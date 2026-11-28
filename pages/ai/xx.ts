@@ -113,6 +113,14 @@ set -e
 `,
       description: `pick directories from WORKSPACE_DIR and link them in ./__linked. Arguments: restore [path/to/__linked.json] | --help`,
     },
+    [`git`]: {
+      command: `
+set -e
+shopt -s expand_aliases && source ~/.bashrc
+xx --config "${dir}/xx/git/xx.ts"
+`,
+      description: `pick directories from WORKSPACE_DIR and link them in ./__linked. Arguments: restore [path/to/__linked.json] | --help`,
+    },
     ...setup,
   };
 };
