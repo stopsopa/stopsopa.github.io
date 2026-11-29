@@ -4,7 +4,7 @@
 - [ls -la - report](https://github.com/stopsopa/skills/blob/main/ls.txt)
 - [edit template](https://github.com/stopsopa/stopsopa.github.io/blob/master/.github/skills-release.README.md)
 - [pipeline](https://github.com/stopsopa/stopsopa.github.io/actions)
-- [stopsopa.github.io/pages/ai/index.html#skills](https://stopsopa.github.io/pages/ai/index.html#skills)
+- [stopsopa.github.io/pages/ai/index.html#skills](https://stopsopa.github.io/pages/ai/index.html#skills) `add [skill] || [skills]`
 
 # all skills present
 
