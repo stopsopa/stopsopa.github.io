@@ -8,3 +8,4 @@
 # node_modules and .git are skipped already on the find level in the script.
 
 .DS_Store
+/bash/hardlink/tests/

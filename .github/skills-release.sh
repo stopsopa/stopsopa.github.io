@@ -1,60 +1,24 @@
 #
-# Releases all skills found in this project to separate repository https://github.com/stopsopa/skills
+# Releases all skills found in this project (directories with SKILL.md) to separate repository
+# defined in .env as SKILLS_REPOSITORY (https://github.com/stopsopa/skills).
+# Called from .github/workflows/pipeline.yml when commit message contains [skill] or [skills].
 #
-# Purpose: skills (directories with SKILL.md) are scattered across this project and are developed here.
-# This script collects them and publishes them in one place so they can be installed from there.
-# It is called from .github/workflows/pipeline.yml after build and tests (to collect files after all processing
-# and transpilation) and only when commit message contains [skill].
+# Full description (purpose, steps, usage, how to generate and where to deposit SKILLS_TOKEN) lives in --help
+# (functions print_help and print_credentials below), kept there and not here in order to reuse
+# the credentials procedure in the error printed when SKILLS_TOKEN is missing:
 #
-# Steps:
-#   1. find all SKILL.md in the project (node_modules and .git are skipped)
-#   2. for each directory with SKILL.md list all files in it (recursively)
-#   3. pass the whole list (paths relative to project root, like ./pages/foo/SKILL.md) through
-#        node gitignore.js skills.gitignore
-#      so everything not desired in the release should be excluded in skills.gitignore (root of this project)
-#   4. list mode (default locally): print the final list and stop
-#   5. real run (CI env var or --run): clone target repository to directory __skills in the root of this project,
-#      remove everything from it except .git, copy files from the list under the same paths as they have in this
-#      project, commit and push to branch main. When nothing changed there is no commit.
-#      __skills is removed at the end no matter what (shell trap on EXIT, also on error).
-#      With --dry-run everything from this step is done except the push and __skills is left
-#      in place for inspection.
-#      __skills left from previous run is removed before the clone and it is skipped when searching for SKILL.md.
+#   /bin/bash .github/skills-release.sh --help
 #
-# Usage (can be called from any directory):
+# Quick usage (can be called from any directory):
 #
 #   /bin/bash .github/skills-release.sh
-#       list mode - prints list of files which would be released (good for tuning skills.gitignore)
+#       list mode - prints list of files which would be released, SKILLS_TOKEN not needed
 #
-#   /bin/bash .github/skills-release.sh --dry-run
-#       clone, wipe, copy and commit but NO push. Leaves directory __skills in the root of this project (clone of
-#       the target repository with the new commit on top) so it can be inspected locally.
-#       Remove that directory yourself.
-#       Wins over --run and over CI env var. Credentials are still needed for the clone (ssh key or SKILLS_TOKEN).
-#
-#   /bin/bash .github/skills-release.sh --run
-#       real release from local machine. Without SKILLS_TOKEN it uses git@github.com:stopsopa/skills.git
-#       so your own ssh key is used
+#   SKILLS_TOKEN="github_pat_..." /bin/bash .github/skills-release.sh --dry-run
+#       everything except the push, pauses for inspection of __skills/
 #
 #   SKILLS_TOKEN="github_pat_..." /bin/bash .github/skills-release.sh --run
-#       real release using token (https), that is how the pipeline is calling it (there CI env var is set so
-#       --run is not needed)
-#
-# Credentials for the pipeline (GITHUB_TOKEN of the workflow can't push to another repository):
-#
-#   1. generate token:
-#        https://github.com/settings/personal-access-tokens/new
-#        (GitHub -> avatar -> Settings -> Developer settings -> Personal access tokens -> Fine-grained tokens
-#         -> Generate new token)
-#          - Resource owner: stopsopa
-#          - Expiration: up to you (after it expires this script will fail on clone/push - generate new one)
-#          - Repository access: Only select repositories -> stopsopa/skills
-#          - Permissions -> Repository permissions -> Contents: Read and write
-#            (Metadata: Read-only is added automatically)
-#   2. deposit it as a secret with name SKILLS_TOKEN in repository stopsopa/stopsopa.github.io:
-#        https://github.com/stopsopa/stopsopa.github.io/settings/secrets/actions/new
-#        (repository -> Settings -> Secrets and variables -> Actions -> New repository secret)
-#   3. pipeline.yml passes it to this script as env var SKILLS_TOKEN
+#       real release
 #
 
 set -e
@@ -93,21 +57,163 @@ _ROOT="$(cd "${_DIR}/.." && pwd)"
 IGNORE_FILE="${_ROOT}/skills.gitignore"
 GITIGNORE_JS="${_ROOT}/gitignore.js"
 TARGET_BRANCH="main"
-TARGET_REPO_SSH="git@github.com:stopsopa/skills.git"
-TARGET_REPO_HTTPS="github.com/stopsopa/skills.git"
 # working directory for the clone of the target repository, name used also to skip it in find below
 TARGET_NAME="__skills"
 TARGET="${_ROOT}/${TARGET_NAME}"
 
-# real run only in CI or with --run, otherwise dry run (the same convention as .github/urlwizzard.sh)
+# Removes working directory.
+# Called right here at the beginning so the script always starts with clean state (leftover from previous
+# --dry-run or killed run) and registered below as EXIT trap to clean up at the end no matter what
+# (success, error, exit in the middle), also in --dry-run (there after the pause, see pause_for_inspection).
+function cleanup {
+  rm -rf "${TARGET}"
+}
+cleanup
+
+# Procedure how to generate SKILLS_TOKEN and where to deposit it.
+# Separate function because it is printed in two places: as a part of --help
+# and together with the error when SKILLS_TOKEN is missing.
+function print_credentials {
+  cat <<EEE
+Credentials - SKILLS_TOKEN (GITHUB_TOKEN of the workflow can't push to another repository):
+
+  Do exactly in this order:
+
+   1. open https://github.com/settings/personal-access-tokens/new
+      (form "New fine-grained personal access token")
+   2. field "Token name": type anything, e.g. "skills-release"
+   3. field "Description" (optional): paste
+        Used by .github/skills-release.sh in stopsopa/stopsopa.github.io pipeline to push skills to stopsopa/skills. Stored there as secret SKILLS_TOKEN.
+   4. field "Resource owner": stopsopa
+   5. field "Expiration": up to you (after it expires this script will fail on clone/push - generate new one)
+   6. section "Repository access": choose "Only select repositories", select stopsopa/skills
+   7. section "Permissions", tab "Repositories": click button "Add permissions"
+   8. in the dropdown tick "Contents", close the dropdown
+   9. row "Contents" appeared with access "Read-only": change it in the select on the right to "Read and write"
+      (row "Metadata: Read-only" is added automatically - leave it, tab "Account" - leave empty)
+  10. click button "Generate token" at the bottom of the form
+  11. copy the token (github_pat_...), it is shown only once
+  12. open https://github.com/stopsopa/stopsopa.github.io/settings/secrets/actions/new
+      (form "New secret" of repository stopsopa/stopsopa.github.io)
+  13. field "Name": SKILLS_TOKEN
+  14. field "Secret": paste the token
+  15. click button "Add secret"
+
+  Nothing more to do for the pipeline: pipeline.yml passes that secret to this script as env var SKILLS_TOKEN.
+
+  Locally pass the same token as env var:
+
+    SKILLS_TOKEN="github_pat_..." /bin/bash .github/skills-release.sh --dry-run
+EEE
+}
+
+# Full documentation of this script (--help). The credentials part comes from print_credentials.
+function print_help {
+  cat <<EEE
+
+Releases all skills found in this project to separate repository https://github.com/stopsopa/skills
+
+Purpose: skills (directories with SKILL.md) are scattered across this project and are developed here.
+This script collects them and publishes them in one place so they can be installed from there.
+It is called from .github/workflows/pipeline.yml after build and tests (to collect files after all processing
+and transpilation) and only when commit message contains [skill] or [skills].
+
+Steps:
+  1. find all SKILL.md in the project (node_modules and .git are skipped)
+  2. for each directory with SKILL.md list all files in it (recursively)
+  3. pass the whole list (paths relative to project root, like ./pages/foo/SKILL.md) through
+       node gitignore.js skills.gitignore
+     so everything not desired in the release should be excluded in skills.gitignore (root of this project)
+  4. list mode (default locally): print the final list and stop
+  5. real run (CI env var or --run): clone target repository to directory ${TARGET_NAME} in the root of this project,
+     remove everything from it except .git, copy files from the list under the same paths as they have in this
+     project, commit and push to branch ${TARGET_BRANCH}. When nothing changed there is no commit.
+     ${TARGET_NAME} is removed at the end no matter what (shell trap on EXIT, also on error).
+     With --dry-run everything from this step is done except the push, then the script pauses and waits
+     for ENTER (window to inspect ${TARGET_NAME}), after ENTER ${TARGET_NAME} is removed like in normal mode.
+     ${TARGET_NAME} left from previous run is removed at the very beginning of every run (also in list mode)
+     and it is skipped when searching for SKILL.md.
+     In CI the content of ${TARGET_NAME} is listed in the log just before exit.
+
+Target repository is defined in .env as SKILLS_REPOSITORY="git@github.com:stopsopa/skills.git"
+(pipeline does 'cp .env.pipeline .env' so it has to be defined in .env.pipeline too).
+Clone and push always go through https with SKILLS_TOKEN - step 5 fails without it (list mode doesn't need it).
+
+Usage (can be called from any directory):
+
+  /bin/bash .github/skills-release.sh --help
+      this page
+
+  /bin/bash .github/skills-release.sh
+      list mode - prints list of files which would be released (good for tuning skills.gitignore).
+      SKILLS_TOKEN not needed.
+
+  SKILLS_TOKEN="github_pat_..." /bin/bash .github/skills-release.sh --dry-run
+      clone, wipe, copy and commit but NO push. Then pauses with directory ${TARGET_NAME} in the root of this project
+      (clone of the target repository with the new commit on top) so it can be inspected locally.
+      Press ENTER and the script removes that directory and exits.
+      Wins over --run and over CI env var.
+
+  SKILLS_TOKEN="github_pat_..." /bin/bash .github/skills-release.sh --run
+      real release from local machine
+
+  SKILLS_TOKEN="github_pat_..." CI="true" /bin/bash .github/skills-release.sh
+      that is how the pipeline is calling it (there CI env var is set so --run is not needed)
+
+$(print_credentials)
+
+EEE
+}
+
+# --dry-run only: stops the script and waits for ENTER, that is the window to inspect working directory.
+# After ENTER script exits and EXIT trap removes the directory.
+function pause_for_inspection {
+  cat <<EEE
+
+${0}: --dry-run - ${1}
+
+This is your window to inspect the result (from another terminal):
+
+  cd "${TARGET}"
+  git status
+  git show --stat
+
+Press ENTER when done - then I will clean up (remove ${TARGET_NAME}/) and exit.
+
+EEE
+  # || true: no stdin (e.g. CI) - don't fail, just go on with cleanup
+  read -r _ || true
+}
+
+# Only in CI (github actions): prints content of working directory just before exit,
+# to have in the log of the pipeline what exactly landed in the target repository.
+# .git internals are skipped - only noise.
+function ci_listing {
+  if [[ -n "${CI}" ]]; then
+    cat <<EEE
+
+${0}: CI env var is present (CI=>${CI}<) - that's why listing of ${TARGET_NAME}/ is printed
+(find ${TARGET_NAME}/ -type f -not -path '${TARGET_NAME}/.git/*'):
+
+EEE
+    (cd "${_ROOT}" && find "${TARGET_NAME}/" -type f -not -path "${TARGET_NAME}/.git/*" | sort)
+    echo ""
+  fi
+}
+
+# real run only in CI or with --run, otherwise list mode (the same convention as .github/urlwizzard.sh)
 RUN="0"
-# --dry-run: do everything except the push and leave temporary directory for inspection
+# --dry-run: do everything except the push and pause for inspection of working directory
 DRY_RUN="0"
 if [[ -n "${CI}" ]]; then
   RUN="1"
 fi
 for ARG in "${@}"; do
   case "${ARG}" in
+    --help|-h)
+      print_help
+      exit 0
+      ;;
     --run)
       RUN="1"
       ;;
@@ -116,11 +222,39 @@ for ARG in "${@}"; do
       DRY_RUN="1"
       ;;
     *)
-      echo "${0} error: unknown argument ARG=>${ARG}<, allowed: --run, --dry-run"
+      echo "${0} error: unknown argument ARG=>${ARG}<, allowed: --help, --run, --dry-run"
       exit 1
       ;;
   esac
 done
+
+trap cleanup EXIT
+
+# everything beyond list mode needs the token - fail early and show how to get it
+if [[ "${RUN}" == "1" && -z "${SKILLS_TOKEN}" ]]; then
+  cat <<EEE
+
+${0} error: env var SKILLS_TOKEN is not defined or empty - it is required for --run, --dry-run and in CI
+
+$(print_credentials)
+
+EEE
+  exit 1
+fi
+
+# target repository comes from .env (SKILLS_REPOSITORY="git@github.com:stopsopa/skills.git"),
+# value already present in environment wins
+if [[ -z "${SKILLS_REPOSITORY}" && -f "${_ROOT}/.env" ]]; then
+  SKILLS_REPOSITORY="$(source "${_ROOT}/.env" && printf '%s' "${SKILLS_REPOSITORY}")"
+fi
+
+if [[ ! "${SKILLS_REPOSITORY}" =~ ^git@github\.com:.+\.git$ ]]; then
+  echo "${0} error: SKILLS_REPOSITORY=>${SKILLS_REPOSITORY}< is not defined in .env or doesn't match git@github.com:owner/repo.git"
+  exit 1
+fi
+
+# git@github.com:stopsopa/skills.git -> github.com/stopsopa/skills.git
+TARGET_REPO_HTTPS="github.com/${SKILLS_REPOSITORY#git@github.com:}"
 
 if [[ ! -f "${IGNORE_FILE}" ]]; then
   echo "${0} error: ignore file IGNORE_FILE=>${IGNORE_FILE}< doesn't exist"
@@ -175,33 +309,15 @@ if [[ "${RUN}" == "0" ]]; then
 ${0}: list mode - nothing released.
 Use --dry-run to build the commit locally without push.
 Use --run (or CI env var) to release for real.
+Use --help for full description.
 
 EEE
   exit 0
 fi
 
 # step 5: clone -> wipe -> copy -> commit -> push
-if [[ -n "${SKILLS_TOKEN}" ]]; then
-  TARGET_REPO="https://x-access-token:${SKILLS_TOKEN}@${TARGET_REPO_HTTPS}"
-else
-  if [[ -n "${CI}" ]]; then
-    echo "${0} error: SKILLS_TOKEN is empty, see top comment of this script how to generate it and where to deposit it"
-    exit 1
-  fi
-  TARGET_REPO="${TARGET_REPO_SSH}"
-fi
-
-# leftover from previous --dry-run (or killed run)
-rm -rf "${TARGET}"
-
-# normal mode: remove working directory at the end no matter what (success, error, exit in the middle).
-# --dry-run: no trap, directory stays for manual inspection.
-function cleanup {
-  rm -rf "${TARGET}"
-}
-if [[ "${DRY_RUN}" == "0" ]]; then
-  trap cleanup EXIT
-fi
+# always https with token (presence of SKILLS_TOKEN was checked above)
+TARGET_REPO="https://x-access-token:${SKILLS_TOKEN}@${TARGET_REPO_HTTPS}"
 
 echo "${0}: cloning ${TARGET_REPO_HTTPS} to TARGET=>${TARGET}<"
 
@@ -224,8 +340,9 @@ git -C "${TARGET}" add -A
 if git -C "${TARGET}" diff --cached --quiet; then
   echo "${0}: nothing changed in skills - no commit, no push"
   if [[ "${DRY_RUN}" == "1" ]]; then
-    echo "${0}: --dry-run - directory left for inspection TARGET=>${TARGET}<"
+    pause_for_inspection "nothing changed, nothing committed, nothing pushed."
   fi
+  ci_listing
   exit 0
 fi
 
@@ -238,21 +355,12 @@ git -C "${TARGET}" \
 
 # --dry-run stops here: commit exists only in the temporary clone
 if [[ "${DRY_RUN}" == "1" ]]; then
-  cat <<EEE
-
-${0}: --dry-run - committed but NOT pushed, directory left for inspection:
-
-  cd "${TARGET}"
-  git show --stat
-
-Remove it when done:
-
-  rm -rf "${TARGET}"
-
-EEE
+  pause_for_inspection "committed but NOT pushed."
   exit 0
 fi
 
 git -C "${TARGET}" push origin "HEAD:${TARGET_BRANCH}"
+
+ci_listing
 
 echo "${0}: skills released to ${TARGET_REPO_HTTPS} branch ${TARGET_BRANCH}"
