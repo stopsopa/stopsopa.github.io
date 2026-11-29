@@ -118,7 +118,9 @@ time /bin/bash es.sh
 # /bin/bash .github/toc-check.sh README.md 
 /bin/bash node_modules/.bin/markdown-toc -i README.md
 
-time /bin/bash node_modules/.bin/prettier --config prettier.config.cjs --write . 1> >(/bin/bash bash/dlogger.sh o prettier) 2> >(/bin/bash bash/dlogger.sh e prettier)
+# '!**/__linked' - prettier 2 follows symlinks and .prettierignore doesn't stop directory traversal,
+# so without it prettier walks into repositories symlinked in /__linked and never finishes
+time /bin/bash node_modules/.bin/prettier --config prettier.config.cjs --write . '!**/__linked' 1> >(/bin/bash bash/dlogger.sh o prettier) 2> >(/bin/bash bash/dlogger.sh e prettier)
 
 # this one after prettier, to hash final content of the files (prettier might reformat hashed *.js files)
 # NOTICE: remember it will not process if --run not passed or CI env var is not present
