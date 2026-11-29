@@ -11,9 +11,13 @@
 #   5. "--pwd config.md" (only positional swallowed by --pwd) -> treated as bare --pwd + config file
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/029/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/029/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/029/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -38,7 +42,7 @@ expect_fail() {
   shift
   local OUTPUT
   local STATUS
-  OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${@}" 2>&1)"
+  OUTPUT="$(${CALL} "${@}" 2>&1)"
   STATUS="${?}"
   echo "${OUTPUT}"
   if [ "${STATUS}" = "0" ]; then
@@ -70,7 +74,7 @@ mkdir -p "${_DIR}/work"
 echo "content 029 work" > "${_DIR}/work/a.txt"
 printf 'node_modules/\n' > "${_DIR}/.gitignore"
 
-if ! node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" "--pwd=${_DIR}/work" "--gitignore=${_DIR}/.gitignore" 2>&1; then
+if ! ${CALL} "${_DIR}/config.md" "--pwd=${_DIR}/work" "--gitignore=${_DIR}/.gitignore" 2>&1; then
   echo "${0} error: --pwd=<path> --gitignore=<path> should work"
   exit 1
 fi
@@ -88,7 +92,7 @@ fi
 
 # step 5
 rm -f "${_DIR}/work/b.txt"
-OUTPUT="$(cd "${_DIR}/work" && node "${_ROOT}/bash/hardlink.ts" --pwd "${_DIR}/config.md" 2>&1)"
+OUTPUT="$(cd "${_DIR}/work" && ${CALL} --pwd "${_DIR}/config.md" 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 

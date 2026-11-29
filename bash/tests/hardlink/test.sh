@@ -4,8 +4,13 @@
 # Runs all hardlink test suites in bash/tests/hardlink/tests/[0-9]*/test.sh sequentially.
 # Exits with 0 if all pass, or 1 if any fail.
 #
-# Usage:
-# /bin/bash bash/tests/hardlink/test.sh
+# The same suite tests both implementations: bash/hardlink.ts and its pure bash port bash/hardlink.sh.
+# Env var CALL is required - command calling the tested implementation (rules: bash/tests/hardlink/call.sh).
+# Without it this script (and every single test) fails with clear error.
+#
+# Usage (from the root of the project):
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/test.sh
 
 GRAY="$(printf '\033[38;5;244m')"
 BLACK="$(printf '\033[30m')"
@@ -22,7 +27,13 @@ RESET="$(printf '\033[0m')"
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../self.sh"
 
-echo "Starting hardlink test suite..."
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/call.sh"
+
+# every test is a separate process - make sure CALL reaches it also when it was not exported
+export CALL
+
+echo "Starting hardlink test suite (CALL=>${CALL}<)..."
 
 set -e
 
@@ -127,5 +138,20 @@ echo "${REVERSE}tests/033/test.sh${RESET}"
 
 echo "${REVERSE}tests/034/test.sh${RESET}"
 /bin/bash "${_DIR}/tests/034/test.sh"
+
+echo "${REVERSE}tests/035/test.sh${RESET}"
+/bin/bash "${_DIR}/tests/035/test.sh"
+
+echo "${REVERSE}tests/036/test.sh${RESET}"
+/bin/bash "${_DIR}/tests/036/test.sh"
+
+echo "${REVERSE}tests/037/test.sh${RESET}"
+/bin/bash "${_DIR}/tests/037/test.sh"
+
+echo "${REVERSE}tests/038/test.sh${RESET}"
+/bin/bash "${_DIR}/tests/038/test.sh"
+
+echo "${REVERSE}tests/039/test.sh${RESET}"
+/bin/bash "${_DIR}/tests/039/test.sh"
 
 echo "All hardlink tests passed!"

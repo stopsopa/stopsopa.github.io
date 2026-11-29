@@ -12,9 +12,13 @@
 #      (skipped when running as root, since root ignores permissions)
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/013/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/013/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/013/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -34,7 +38,7 @@ mkdir -p "${_DIR}/dir"
 echo "content a" > "${_DIR}/dir/b.txt"
 chmod 444 "${_DIR}/dir/b.txt"
 
-if ! node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" 2>&1; then
+if ! ${CALL} "${_DIR}/config.md" 2>&1; then
   echo "${0} error: hardlink.ts should succeed replacing read-only file B inside writable directory"
   exit 1
 fi
@@ -55,7 +59,7 @@ else
   echo "content a" > "${_DIR}/dir/b.txt"
   chmod 555 "${_DIR}/dir"
 
-  OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" 2>&1)"
+  OUTPUT="$(${CALL} "${_DIR}/config.md" 2>&1)"
   STATUS="${?}"
   echo "${OUTPUT}"
 

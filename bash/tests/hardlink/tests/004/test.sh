@@ -5,9 +5,13 @@
 # and --pwd explicit path override.
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/004/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/004/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/004/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -19,7 +23,7 @@ mkdir -p "${_DIR}/folder with space"
 echo "spaced file content" > "${_DIR}/folder with space/a file.txt"
 
 # Run with --pwd pointing to ${_DIR} from elsewhere
-node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" --pwd "${_DIR}"
+${CALL} "${_DIR}/config.md" --pwd "${_DIR}"
 
 if [[ ! -f "${_DIR}/dest with spaces/b file.txt" ]]; then
   echo "${0} error: hardlink with spaces not created"

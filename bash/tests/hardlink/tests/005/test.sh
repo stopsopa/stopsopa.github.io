@@ -10,9 +10,13 @@
 # not next to config.md, and hardlink inode verification passes.
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/005/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/005/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/005/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -25,7 +29,7 @@ echo "data 005" > "${_DIR}/target_work_dir/source_file.txt"
 
 (
   cd "${_DIR}/target_work_dir"
-  node "${_ROOT}/bash/hardlink.ts" "${_DIR}/sub/deep/config.md" --pwd
+  ${CALL} "${_DIR}/sub/deep/config.md" --pwd
 )
 
 if [[ ! -f "${_DIR}/target_work_dir/target_file.txt" ]]; then

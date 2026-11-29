@@ -10,9 +10,13 @@
 #   - content of directory A is reachable through the symlink
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/015/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/015/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/015/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -29,7 +33,7 @@ cleanup
 mkdir -p "${_DIR}/src_dir"
 echo "inside" > "${_DIR}/src_dir/file.txt"
 
-if ! node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" 2>&1; then
+if ! ${CALL} "${_DIR}/config.md" 2>&1; then
   echo "${0} error: hardlink.ts should succeed creating symlink B to directory A"
   exit 1
 fi

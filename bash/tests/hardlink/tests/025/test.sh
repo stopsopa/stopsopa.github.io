@@ -8,9 +8,13 @@
 #   - nothing created
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/025/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/025/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/025/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -26,7 +30,7 @@ cleanup
 # Prep
 echo "content a" > "${_DIR}/a.txt"
 
-OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" 2>&1)"
+OUTPUT="$(${CALL} "${_DIR}/config.md" 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 

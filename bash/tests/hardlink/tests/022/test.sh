@@ -1,18 +1,22 @@
 # test 022: directory pair - symlink B resolves to A but in other form (absolute -> relative)
 #
 # Purpose:
-# Symlink B already points to directory A, but with absolute path (e.g. created earlier with --absolute-symlink-dir).
-# Running without the flag should replace it with relative form, then a next run should just skip.
+# Symlink B already points to directory A, but with absolute path (e.g. created earlier with "~~>" arrow).
+# Running config with "~>" arrow should replace it with relative form, then a next run should just skip.
 #
 # Expected result:
-#   - run 1: exit 0, "CHANGED", readlink link == "src_dir"
-#   - run 2: exit 0, "Already linked"
-#   - run 3 (--absolute-symlink-dir, other way around): exit 0, "CHANGED", readlink link == "<test dir>/src_dir"
+#   - run 1 (config.md, "~>"): exit 0, "CHANGED", readlink link == "src_dir"
+#   - run 2 (config.md, "~>"): exit 0, "Already linked"
+#   - run 3 (config_absolute.md, "~~>", other way around): exit 0, "CHANGED", readlink link == "<test dir>/src_dir"
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/022/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/022/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/022/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -30,7 +34,7 @@ mkdir -p "${_DIR}/src_dir"
 ln -s "${_DIR}/src_dir" "${_DIR}/link"
 
 # run 1: should replace with relative form
-OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" 2>&1)"
+OUTPUT="$(${CALL} "${_DIR}/config.md" 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 
@@ -46,7 +50,7 @@ if [ "${TARGET}" != "src_dir" ]; then
 fi
 
 # run 2: should skip
-OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" 2>&1)"
+OUTPUT="$(${CALL} "${_DIR}/config.md" 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 
@@ -55,13 +59,13 @@ if [ "${STATUS}" != "0" ] || ! echo "${OUTPUT}" | grep -q "Already linked"; then
   exit 1
 fi
 
-# run 3: other way around - with --absolute-symlink-dir relative symlink should become absolute
-OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" --absolute-symlink-dir 2>&1)"
+# run 3: other way around - with "~~>" arrow relative symlink should become absolute
+OUTPUT="$(${CALL} "${_DIR}/config_absolute.md" 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 
 if [ "${STATUS}" != "0" ] || ! echo "${OUTPUT}" | grep -q "CHANGED"; then
-  echo "${0} error: run with --absolute-symlink-dir should replace relative symlink with absolute one and report CHANGED"
+  echo "${0} error: run with \"~~>\" arrow should replace relative symlink with absolute one and report CHANGED"
   exit 1
 fi
 

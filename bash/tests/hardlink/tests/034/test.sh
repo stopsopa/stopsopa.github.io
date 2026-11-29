@@ -10,9 +10,13 @@
 #   - git check-ignore reports all three files B as ignored and similar looking file as not ignored
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/034/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/034/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/034/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -35,7 +39,7 @@ mkdir -p "${REPO}"
 echo "content 034" > "${REPO}/a.txt"
 printf '# hardlink.ts vvv\n# hardlink.ts ^^^\n' > "${REPO}/.gitignore"
 
-if ! node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" --pwd "${REPO}" --gitignore "${REPO}/.gitignore" 2>&1; then
+if ! ${CALL} "${_DIR}/config.md" --pwd "${REPO}" --gitignore "${REPO}/.gitignore" 2>&1; then
   echo "${0} error: hardlink.ts should succeed"
   exit 1
 fi

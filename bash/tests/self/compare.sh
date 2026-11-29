@@ -33,16 +33,19 @@ function compare() {
   EXPECTED_STDOUT="${old}"
   EXPECTED_STDERR=""
   EXPECTED_CODE="0"
+  # kept in own variable: function test unsets COMMAND when it ends
+  local old_command="${COMMAND}"
   test "${label} [old block]"
   # (RESULT_STDOUT is local inside of test function, so the command has to be executed again)
-  OLD_RESULT="$(eval "${COMMAND}")"
+  OLD_RESULT="$(eval "${old_command}")"
 
   COMMAND="(export SELF_MODE=new; ${cmd}) 2>&1 | sed 's#${ROOT}#<ROOT>#g'"
+  local new_command="${COMMAND}"
   EXPECTED_STDOUT="${new}"
   EXPECTED_STDERR=""
   EXPECTED_CODE="0"
   test "${label} [self.sh]"
-  NEW_RESULT="$(eval "${COMMAND}")"
+  NEW_RESULT="$(eval "${new_command}")"
 
   COMMAND='[ "${OLD_RESULT}" = "${NEW_RESULT}" ] && echo SAME || echo DIFFERENT'
   EXPECTED_STDOUT="${verdict}"

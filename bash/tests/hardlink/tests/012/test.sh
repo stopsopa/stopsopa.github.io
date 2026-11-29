@@ -15,9 +15,13 @@
 #   4. create B with the same content -> run again -> expect exit 1, same error, and B still exists
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/012/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/012/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/012/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -63,7 +67,7 @@ rm -f "${_DIR}/other" "${OTHER_DIR}/b.txt"
 ln -s "${OTHER_DIR}" "${_DIR}/other"
 
 # run 1: file B doesn't exist yet
-OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" 2>&1)"
+OUTPUT="$(${CALL} "${_DIR}/config.md" 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 
@@ -80,7 +84,7 @@ fi
 # run 2: file B exists with identical content
 echo "content a" > "${OTHER_DIR}/b.txt"
 
-OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" 2>&1)"
+OUTPUT="$(${CALL} "${_DIR}/config.md" 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 

@@ -31,6 +31,10 @@
 # test015   scripts sourcing each other, each with its own names
 # test016   function _self with --map (here anything else than --map as the first argument is an error), dash
 #
+# only bash/self.sh (nothing to compare with the old block)
+#
+# test017   self.sh sourced with no script at all (directly from "bash -c")
+#
 
 CODE=0
 
@@ -50,6 +54,7 @@ CODE=0
 /bin/bash bash/tests/self/test014/test.sh || CODE=1
 /bin/bash bash/tests/self/test015/test.sh || CODE=1
 /bin/bash bash/tests/self/test016/test.sh || CODE=1
+/bin/bash bash/tests/self/test017/test.sh || CODE=1
 
 if [ "${CODE}" = "0" ]; then
   echo "[ OK ] ${0}: all test directories passed"

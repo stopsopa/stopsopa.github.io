@@ -9,9 +9,13 @@
 # and hardlink inode check succeeds.
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/006/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/006/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/006/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -22,7 +26,7 @@ rm -rf "${_DIR}/explicit_dir"
 mkdir -p "${_DIR}/explicit_dir"
 echo "custom data 006" > "${_DIR}/explicit_dir/src_ext.txt"
 
-node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" --pwd "${_DIR}/explicit_dir"
+${CALL} "${_DIR}/config.md" --pwd "${_DIR}/explicit_dir"
 
 if [[ ! -f "${_DIR}/explicit_dir/dest_ext.txt" ]]; then
   echo "${0} error: dest_ext.txt was not created in explicit_dir"

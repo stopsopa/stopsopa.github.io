@@ -10,9 +10,13 @@
 #   - file B not created, gitignore untouched
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/027/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/027/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/027/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -33,7 +37,7 @@ echo "content 027" > "${_DIR}/a.txt"
 mkdir -p "${_DIR}/sub"
 printf 'node_modules/\n' > "${_DIR}/sub/.gitignore"
 
-OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" --gitignore "${_DIR}/sub/.gitignore" 2>&1)"
+OUTPUT="$(${CALL} "${_DIR}/config.md" --gitignore "${_DIR}/sub/.gitignore" 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 

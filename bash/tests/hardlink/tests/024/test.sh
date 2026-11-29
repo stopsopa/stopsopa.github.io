@@ -9,9 +9,13 @@
 #   2. run again -> "No changes", entry present exactly once
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/024/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/024/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/024/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -29,7 +33,7 @@ mkdir -p "${_DIR}/src_dir"
 printf '# hardlink.ts vvv\n# hardlink.ts ^^^\n' > "${_DIR}/.gitignore"
 
 # run 1
-if ! node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" --gitignore "${_DIR}/.gitignore" 2>&1; then
+if ! ${CALL} "${_DIR}/config.md" --gitignore "${_DIR}/.gitignore" 2>&1; then
   echo "${0} error: hardlink.ts should succeed with --gitignore for directory pair"
   exit 1
 fi
@@ -48,7 +52,7 @@ if [ "${LINE2}" != "out/link" ]; then
 fi
 
 # run 2
-OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" --gitignore "${_DIR}/.gitignore" 2>&1)"
+OUTPUT="$(${CALL} "${_DIR}/config.md" --gitignore "${_DIR}/.gitignore" 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 
