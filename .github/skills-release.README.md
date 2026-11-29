@@ -3,6 +3,7 @@
 - [RAW this file](https://raw.githubusercontent.com/stopsopa/skills/refs/heads/main/README.md)
 - [ls -la - report](https://github.com/stopsopa/skills/blob/main/ls.txt)
 - [edit template](https://github.com/stopsopa/stopsopa.github.io/blob/master/.github/skills-release.README.md)
+- [pipeline](https://github.com/stopsopa/stopsopa.github.io/actions)
 
 # all skills present
 
