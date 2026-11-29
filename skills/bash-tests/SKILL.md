@@ -26,4 +26,6 @@ cd tests/003
 
 ```
 
-the pwd directory doesn't matter for that usually we will need either 
+the pwd directory doesn't matter for that usually.
+
+How to write these test.sh scripts generally follow 'bash-scripting' skill. There you will find 
