@@ -13,11 +13,13 @@
 #        node gitignore.js skills.gitignore
 #      so everything not desired in the release should be excluded in skills.gitignore (root of this project)
 #   4. list mode (default locally): print the final list and stop
-#   5. real run (CI env var or --run): clone target repository to temporary directory, remove everything from it
-#      except .git, copy files from the list under the same paths as they have in this project, commit and push
-#      to branch main. When nothing changed there is no commit.
-#      With --dry-run everything from this step is done except the push and the temporary directory is left
+#   5. real run (CI env var or --run): clone target repository to directory __skills in the root of this project,
+#      remove everything from it except .git, copy files from the list under the same paths as they have in this
+#      project, commit and push to branch main. When nothing changed there is no commit.
+#      __skills is removed at the end no matter what (shell trap on EXIT, also on error).
+#      With --dry-run everything from this step is done except the push and __skills is left
 #      in place for inspection.
+#      __skills left from previous run is removed before the clone and it is skipped when searching for SKILL.md.
 #
 # Usage (can be called from any directory):
 #
@@ -25,8 +27,9 @@
 #       list mode - prints list of files which would be released (good for tuning skills.gitignore)
 #
 #   /bin/bash .github/skills-release.sh --dry-run
-#       clone, wipe, copy and commit but NO push. Prints path of the temporary directory (clone of the target
-#       repository with the new commit on top) so it can be inspected locally. Remove that directory yourself.
+#       clone, wipe, copy and commit but NO push. Leaves directory __skills in the root of this project (clone of
+#       the target repository with the new commit on top) so it can be inspected locally.
+#       Remove that directory yourself.
 #       Wins over --run and over CI env var. Credentials are still needed for the clone (ssh key or SKILLS_TOKEN).
 #
 #   /bin/bash .github/skills-release.sh --run
@@ -92,6 +95,9 @@ GITIGNORE_JS="${_ROOT}/gitignore.js"
 TARGET_BRANCH="main"
 TARGET_REPO_SSH="git@github.com:stopsopa/skills.git"
 TARGET_REPO_HTTPS="github.com/stopsopa/skills.git"
+# working directory for the clone of the target repository, name used also to skip it in find below
+TARGET_NAME="__skills"
+TARGET="${_ROOT}/${TARGET_NAME}"
 
 # real run only in CI or with --run, otherwise dry run (the same convention as .github/urlwizzard.sh)
 RUN="0"
@@ -130,7 +136,7 @@ fi
 cd "${_ROOT}"
 
 # step 1: all SKILL.md files
-SKILLS="$(find . -type f -name SKILL.md -not -path '*/node_modules/*' -not -path './.git/*')"
+SKILLS="$(find . -type f -name SKILL.md -not -path '*/node_modules/*' -not -path './.git/*' -not -path "./${TARGET_NAME}/*")"
 
 if [[ -z "${SKILLS}" ]]; then
   echo "${0} error: no SKILL.md found in _ROOT=>${_ROOT}<"
@@ -142,7 +148,7 @@ fi
 FILES=""
 while IFS= read -r SKILL; do
   SKILL_DIR="$(dirname "${SKILL}")"
-  FOUND="$(find "${SKILL_DIR}" -type f -not -path '*/node_modules/*' -not -path './.git/*')"
+  FOUND="$(find "${SKILL_DIR}" -type f -not -path '*/node_modules/*' -not -path './.git/*' -not -path "./${TARGET_NAME}/*")"
   FILES="${FILES}${FOUND}"$'\n'
 done <<< "${SKILLS}"
 
@@ -185,7 +191,17 @@ else
   TARGET_REPO="${TARGET_REPO_SSH}"
 fi
 
-TARGET="$(mktemp -d)"
+# leftover from previous --dry-run (or killed run)
+rm -rf "${TARGET}"
+
+# normal mode: remove working directory at the end no matter what (success, error, exit in the middle).
+# --dry-run: no trap, directory stays for manual inspection.
+function cleanup {
+  rm -rf "${TARGET}"
+}
+if [[ "${DRY_RUN}" == "0" ]]; then
+  trap cleanup EXIT
+fi
 
 echo "${0}: cloning ${TARGET_REPO_HTTPS} to TARGET=>${TARGET}<"
 
@@ -209,8 +225,6 @@ if git -C "${TARGET}" diff --cached --quiet; then
   echo "${0}: nothing changed in skills - no commit, no push"
   if [[ "${DRY_RUN}" == "1" ]]; then
     echo "${0}: --dry-run - directory left for inspection TARGET=>${TARGET}<"
-  else
-    rm -rf "${TARGET}"
   fi
   exit 0
 fi
@@ -240,7 +254,5 @@ EEE
 fi
 
 git -C "${TARGET}" push origin "HEAD:${TARGET_BRANCH}"
-
-rm -rf "${TARGET}"
 
 echo "${0}: skills released to ${TARGET_REPO_HTTPS} branch ${TARGET_BRANCH}"
