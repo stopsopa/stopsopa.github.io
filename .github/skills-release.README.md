@@ -3,6 +3,8 @@
 
 - https://raw.githubusercontent.com/stopsopa/skills/refs/heads/main/README.md
 - https://github.com/stopsopa/skills/blob/main/README.md
+- [ls -la - report](https://github.com/stopsopa/skills/edit/main/README.md)
+- https://github.com/stopsopa/stopsopa.github.io/blob/master/.github/skills-release.README.md
 
 # all skills present
 
@@ -18,9 +20,8 @@ npm install -g skills
 
 ```
 
-# list of files in this repo
 
-[ls -la - report](https://github.com/stopsopa/skills/edit/main/README.md)
+
 
 # dev note
 

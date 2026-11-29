@@ -103,9 +103,10 @@ export default (setup: Commands, ctx: Ctx): Commands => {
     [`skills`]: {
       command: `
 set -e
-/bin/bash "${dir}/xx/skills.sh" "\${@}"
+shopt -s expand_aliases && source ~/.bashrc
+xx --config "${dir}/xx/skills/xx.ts" "\${@}"
 `,
-      description: `table of skills (global and local) + validation of AGENTS.md / CLAUDE.md in home and in current directory`,
+      description: `group of commands for skills (pages/ai/xx/skills/xx.ts): report (table of skills + validation of AGENTS.md / CLAUDE.md), fix claude links. Arguments: [name of command from the group] [its args]`,
     },
     [`linkrepo`]: {
       command: `
