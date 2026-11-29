@@ -152,14 +152,16 @@ Steps:
      for ENTER (window to inspect ${TARGET_NAME}), after ENTER ${TARGET_NAME} is removed like in normal mode.
      ${TARGET_NAME} left from previous run is removed at the very beginning of every run (also in list mode)
      and it is skipped when searching for SKILL.md.
-     In CI the content of ${TARGET_NAME} is listed in the log just before exit.
+     In CI the content of ${TARGET_NAME} is listed in the log just before exit and a note with link
+     to the target repository is added to the job summary of the workflow run (GITHUB_STEP_SUMMARY).
   6. (part of step 5, after copying, before commit) generate README.md in ${TARGET_NAME} from template
      .github/skills-release.README.md: placeholder ${README_PLACEHOLDER} is replaced with list of
      "npx skills add ..." commands, one per SKILL.md found in ${TARGET_NAME} (name taken from its frontmatter).
      Skills outside of standard directories (skills/, .agents/skills/, .claude/skills/) get direct url
      to their directory instead of "-s name", because 'skills' cli doesn't find them by name.
-  7. (right after 6) generate ls.txt in ${TARGET_NAME}: result of 'find . -type f' (without .git, sorted) -
-     list of all released files, committed together with them.
+  7. (right after 6) generate ls.txt in ${TARGET_NAME}: list of all released files (without .git and ls.txt itself,
+     sorted) in format: permissions, human readable size, path. Committed together with the files.
+     The list is there twice, each under own header: sorted alphabetically and sorted by size (biggest first).
 
 Target repository is defined in .env as SKILLS_REPOSITORY="git@github.com:stopsopa/skills.git"
 (pipeline does 'cp .env.pipeline .env' so it has to be defined in .env.pipeline too).
@@ -232,6 +234,39 @@ ${0}: CI env var is present (CI=>${CI}<) - that's why listing of ${TARGET_NAME}/
 EEE
     (cd "${_ROOT}" && find "${TARGET_NAME}/" -type f -not -path "${TARGET_NAME}/.git/*" | sort)
     echo ""
+  fi
+}
+
+# Only in CI (github actions): adds a note with link to the target repository to "job summary" -
+# the report visible on the page of the workflow run (Actions -> run -> Summary).
+# Github feature: every markdown appended to the file from env var GITHUB_STEP_SUMMARY lands there.
+#   ${1} - what happened, e.g. "released" or "nothing changed"
+function ci_summary {
+  if [[ -n "${CI}" ]]; then
+    if [[ -n "${GITHUB_STEP_SUMMARY}" ]]; then
+      local REPO_URL="https://github.com/${REPO_SLUG}"
+      local COMMIT
+      COMMIT="$(git -C "${TARGET}" rev-parse HEAD)"
+      cat <<EEE
+
+${0}: CI env var is present (CI=>${CI}<) so we think this is github actions - that's why
+note with link to ${REPO_URL} is added to the job summary of this workflow run
+(file from env var GITHUB_STEP_SUMMARY=>${GITHUB_STEP_SUMMARY}<)
+
+EEE
+      cat <<EEE >> "${GITHUB_STEP_SUMMARY}"
+### Skills release
+
+- result: **${1}**
+- repository: [${REPO_SLUG}](${REPO_URL})
+- branch: [${TARGET_BRANCH}](${REPO_URL}/tree/${TARGET_BRANCH})
+- commit: [${COMMIT}](${REPO_URL}/commit/${COMMIT})
+- list of files: [ls.txt](${REPO_URL}/blob/${TARGET_BRANCH}/ls.txt)
+- released files: ${COUNT}
+EEE
+    else
+      echo "${0}: CI env var is present (CI=>${CI}<) but GITHUB_STEP_SUMMARY is empty - no note in the job summary"
+    fi
   fi
 }
 
@@ -441,9 +476,47 @@ ${INSTALL}
 
 EEE
 
-# step 7: ls.txt - list of all files of the release (README.md and ls.txt itself included), committed too.
-# .git internals are skipped and the list is sorted, otherwise the file would differ on every run.
-(cd "${TARGET}" && find . -type f -not -path './.git/*' | sort > ls.txt)
+# step 7: ls.txt - list of all files of the release (README.md included), committed too.
+# Format like 'ls -la' reduced to stable columns: permissions, human readable size, path, e.g.:
+#   -rw-r--r--   4.2K ./bash/hardlink/SKILL.md
+# Skipped on purpose, because they would make ls.txt different on every run (= commit on every run):
+#   - owner, group and dates (those are of the machine and the moment of copying, not of the files)
+#   - .git internals
+#   - ls.txt itself (its own size can't be known while it is being written)
+# The list is printed twice, each with a header: sorted alphabetically and sorted by size (biggest first).
+# awk: $1 permissions, $5 size in bytes, $9 and all next fields - path (may contain spaces).
+# Each row is prefixed with "<bytes><tab>" - sorting key for the second list, cut off before printing.
+# Human readable size is made in awk (not by 'ls -h') in order to have bytes for sorting from the same call.
+LS_ROWS="$(
+  cd "${TARGET}" && \
+  find . -type f -not -path './.git/*' -not -path './ls.txt' -print0 \
+    | LC_ALL=C sort -z \
+    | xargs -0 ls -l \
+    | awk '
+        function human(b,    u, i) {
+          split("B K M G T", u, " ")
+          i = 1
+          while (b >= 1024 && i < 5) { b = b / 1024; i++ }
+          if (i == 1) { return b "B" }
+          return sprintf("%.1f%s", b, u[i])
+        }
+        { p = $9; for (i = 10; i <= NF; i++) { p = p " " $i }; printf "%s\t%s %7s %s\n", $5, $1, human($5), p }
+      '
+)"
+
+LS_ALPHABETICALLY="$(printf '%s\n' "${LS_ROWS}" | cut -f2-)"
+# -s (stable): files of the same size stay in alphabetical order
+LS_BY_SIZE="$(printf '%s\n' "${LS_ROWS}" | LC_ALL=C sort -s -t $'\t' -k1,1nr | cut -f2-)"
+
+cat <<EEE > "${TARGET}/ls.txt"
+# sorted alphabetically (files from the same directory next to each other)
+
+${LS_ALPHABETICALLY}
+
+# sorted by size (biggest first)
+
+${LS_BY_SIZE}
+EEE
 
 git -C "${TARGET}" add -A
 
@@ -453,6 +526,7 @@ if git -C "${TARGET}" diff --cached --quiet; then
     pause_for_inspection "nothing changed, nothing committed, nothing pushed."
   fi
   ci_listing
+  ci_summary "nothing changed - no commit, no push"
   exit 0
 fi
 
@@ -472,5 +546,6 @@ fi
 git -C "${TARGET}" push origin "HEAD:${TARGET_BRANCH}"
 
 ci_listing
+ci_summary "released"
 
 echo "${0}: skills released to ${TARGET_REPO_HTTPS} branch ${TARGET_BRANCH}"

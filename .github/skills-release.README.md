@@ -15,4 +15,14 @@ npm install -g skills
 
 # list of files in this repo
 
-[ls -la]()
+[ls -la - report](https://github.com/stopsopa/skills/edit/main/README.md)
+
+# dev note
+
+run in https://github.com/stopsopa/stopsopa.github.io
+
+```sh
+
+/bin/bash .github/skills-release.sh --dry-run
+
+```
