@@ -22,6 +22,8 @@
 #                                               script ends with exit code 1 then
 #   3. remove dead links from .claude/skills which point to not existing .agents/skills/<name>
 #      (skill was removed from .agents/skills)
+#   4. print report: one line per skill with what was done, summary with counters
+#      and result of 'ls -la .claude/skills'
 #
 # Links are relative (../../.agents/skills/<name>) so they work after moving/cloning the project.
 #
@@ -45,10 +47,14 @@ GRAY=$'\033[38;5;244m'
 RED=$'\033[31m'
 GREEN=$'\033[32m'
 YELLOW=$'\033[33m'
+BOLD=$'\033[1m'
 RESET=$'\033[0m'
 
-SOURCE="${_PWD}/.agents/skills"
-TARGET="${_PWD}/.claude/skills"
+# relative to current directory - used in messages and in final 'ls -la'
+SOURCE_REL=".agents/skills"
+TARGET_REL=".claude/skills"
+SOURCE="${_PWD}/${SOURCE_REL}"
+TARGET="${_PWD}/${TARGET_REL}"
 # target of each link, relative to .claude/skills
 LINK_PREFIX="../../.agents/skills"
 
@@ -57,10 +63,25 @@ if [[ ! -d "${SOURCE}" ]]; then
   exit 1
 fi
 
+cat <<EEE
+
+${BOLD}fix claude links${RESET}
+
+  directory:      ${_PWD}
+  skills live in: ${SOURCE_REL}/<name>
+  links go to:    ${TARGET_REL}/<name> -> ${LINK_PREFIX}/<name>
+
+EEE
+
 # step 1
 mkdir -p "${TARGET}"
 
-CONFLICTS="0"
+# counters for the summary
+COUNT_OK="0"
+COUNT_CREATED="0"
+COUNT_RECREATED="0"
+COUNT_REMOVED="0"
+COUNT_CONFLICT="0"
 
 # step 2: one link for each directory in .agents/skills
 for SKILL_PATH in "${SOURCE}"/*/; do
@@ -76,19 +97,22 @@ for SKILL_PATH in "${SOURCE}"/*/; do
   if [[ -L "${LINK}" ]]; then
     CURRENT="$(readlink "${LINK}")"
     if [[ "${CURRENT}" == "${EXPECTED}" ]]; then
-      echo "${GRAY}ok        ${NAME}${RESET}"
+      COUNT_OK="$((COUNT_OK + 1))"
+      echo "  ${GRAY}already ok  ${NAME}${RESET}"
     else
       rm "${LINK}"
       ln -s "${EXPECTED}" "${LINK}"
-      echo "${YELLOW}recreated ${NAME} (was -> ${CURRENT})${RESET}"
+      COUNT_RECREATED="$((COUNT_RECREATED + 1))"
+      echo "  ${YELLOW}recreated   ${NAME}${RESET}  (was pointing to ${CURRENT})"
     fi
   elif [[ -e "${LINK}" ]]; then
     # real file or directory - might be the only copy of something, never remove it
-    CONFLICTS="1"
-    echo "${RED}conflict  ${NAME} - LINK=>${LINK}< is not a symlink, left untouched, remove or move it manually${RESET}"
+    COUNT_CONFLICT="$((COUNT_CONFLICT + 1))"
+    echo "  ${RED}CONFLICT    ${NAME}${RESET}  (${TARGET_REL}/${NAME} is a real file/directory, not a link - left untouched, remove or move it manually)"
   else
     ln -s "${EXPECTED}" "${LINK}"
-    echo "${GREEN}created   ${NAME}${RESET}"
+    COUNT_CREATED="$((COUNT_CREATED + 1))"
+    echo "  ${GREEN}created     ${NAME}${RESET}"
   fi
 done
 
@@ -98,14 +122,42 @@ for LINK in "${TARGET}"/*; do
     CURRENT="$(readlink "${LINK}")"
     if [[ "${CURRENT}" == "${LINK_PREFIX}/"* ]]; then
       rm "${LINK}"
-      echo "${YELLOW}removed   $(basename "${LINK}") (dead link -> ${CURRENT})${RESET}"
+      COUNT_REMOVED="$((COUNT_REMOVED + 1))"
+      echo "  ${YELLOW}removed     $(basename "${LINK}")${RESET}  (dead link, skill no longer in ${SOURCE_REL})"
     fi
   fi
 done
 
-if [[ "${CONFLICTS}" == "1" ]]; then
-  echo "${0} error: some links were not created because real files/directories are in the way in TARGET=>${TARGET}<, see 'conflict' lines above"
-  exit 1
+# step 4: report
+COUNT_CHANGED="$((COUNT_CREATED + COUNT_RECREATED + COUNT_REMOVED))"
+
+if [[ "${COUNT_CONFLICT}" != "0" ]]; then
+  RESULT="${RED}${BOLD}NOT in sync - ${COUNT_CONFLICT} conflict(s) need manual fix, see CONFLICT lines above${RESET}"
+elif [[ "${COUNT_CHANGED}" == "0" ]]; then
+  RESULT="${GREEN}${BOLD}nothing to do - all links were already in place${RESET}"
+else
+  RESULT="${GREEN}${BOLD}fixed - links are in sync now${RESET}"
 fi
 
-echo "${0}: links in ${TARGET} are in sync with ${SOURCE}"
+cat <<EEE
+
+  ${RESULT}
+
+  already ok: ${COUNT_OK}
+  created:    ${COUNT_CREATED}
+  recreated:  ${COUNT_RECREATED}
+  removed:    ${COUNT_REMOVED}
+  conflicts:  ${COUNT_CONFLICT}
+
+${BOLD}ls -la ${TARGET_REL}${RESET}
+
+EEE
+
+ls -la "${TARGET_REL}"
+
+echo ""
+
+if [[ "${COUNT_CONFLICT}" != "0" ]]; then
+  echo "${0} error: ${COUNT_CONFLICT} link(s) were not created because real files/directories are in the way in TARGET=>${TARGET}<"
+  exit 1
+fi
