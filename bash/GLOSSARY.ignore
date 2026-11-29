@@ -1,8 +1,8 @@
 
 /bash/fs/sync_via_ssh/*
 !bash/fs/sync_via_ssh/sync.sh
-/bash/tests/hardlink/tests/
-/bash/tests/hardlink/test.sh
+/bash/hardlink/tests/
+/bash/hardlink/SKILL.md
 /bash/tests/exportsource/
 /bash/tests/self/
 
