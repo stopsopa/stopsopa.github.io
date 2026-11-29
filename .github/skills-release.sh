@@ -64,7 +64,7 @@ BG_GREEN=$'\033[48;5;28m'
 BOLD=$'\033[1m'
 RESET=$'\033[0m'
 
-IGNORE_FILE="${_ROOT}/skills.gitignore"
+IGNORE_FILE="${_ROOT}/.github/skills-release.gitignore"
 GITIGNORE_JS="${_ROOT}/gitignore.js"
 # template of README.md generated in the target repository, README_PLACEHOLDER in it is replaced
 # with list of "npx skills add ..." commands, one for each released skill
@@ -141,8 +141,8 @@ Steps:
   1. find all SKILL.md in the project (node_modules and .git are skipped)
   2. for each directory with SKILL.md list all files in it (recursively)
   3. pass the whole list (paths relative to project root, like ./pages/foo/SKILL.md) through
-       node gitignore.js skills.gitignore
-     so everything not desired in the release should be excluded in skills.gitignore (root of this project)
+       node gitignore.js .github/skills-release.gitignore
+     so everything not desired in the release should be excluded in .github/skills-release.gitignore (root of this project)
   4. list mode (default locally): print the final list and stop
   5. real run (CI env var or --run): clone target repository to directory ${TARGET_NAME} in the root of this project,
      remove everything from it except .git, copy files from the list under the same paths as they have in this
@@ -174,7 +174,7 @@ Usage (can be called from any directory):
       this page
 
   /bin/bash .github/skills-release.sh
-      list mode - prints list of files which would be released (good for tuning skills.gitignore).
+      list mode - prints list of files which would be released (good for tuning .github/skills-release.gitignore).
       SKILLS_TOKEN not needed.
 
   /bin/bash .github/skills-release.sh --dry-run
@@ -380,7 +380,7 @@ while IFS= read -r SKILL; do
   FILES="${FILES}${FOUND}"$'\n'
 done <<< "${SKILLS}"
 
-# step 3: one deduplicated list filtered by skills.gitignore
+# step 3: one deduplicated list filtered by .github/skills-release.gitignore
 LIST="$(printf '%s' "${FILES}" | sort -u | node "${GITIGNORE_JS}" "${IGNORE_FILE}")"
 
 if [[ -z "${LIST}" ]]; then

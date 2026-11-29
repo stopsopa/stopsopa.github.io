@@ -22,11 +22,10 @@
       "computedHash": "c638ad207e924e6aecbc33416d94f99b5b14306551fbb5e3efec506468f49575"
     },
     "page": {
-      "source": "stopsopa/stopsopa.github.io",
+      "source": "stopsopa/skills",
       "sourceType": "github",
-      "skillPath": "page/SKILL.md",
-      "computedHash": "28c0179e3ecf886d83692099b8e141f95be376cc6c1e97f5463e166c2bc8e3fa",
-      "commit": "784754f9e6e283ba6a9e708de6eb324c69071d6f"
+      "skillPath": ".agents/skills/page/SKILL.md",
+      "computedHash": "362e08328ff965bbe9f3f33825fce763f67fd85b3dd8ccd7aaf014becd22b8c4"
     },
     "vanilla-tabs": {
       "source": "stopsopa/tabs",
