@@ -5,9 +5,13 @@
 # removes it, and replaces it with a hardlink to file A. Also tests nested directory creation.
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/002/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/002/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/002/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -28,7 +32,7 @@ if [[ "${INODE_A_PRE}" == "${INODE_B_PRE}" ]]; then
   exit 1
 fi
 
-node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md"
+${CALL} "${_DIR}/config.md"
 
 INODE_A_POST="$(stat -f "%i" "${_DIR}/src/a.txt" 2>/dev/null || stat -c "%i" "${_DIR}/src/a.txt")"
 INODE_B_POST="$(stat -f "%i" "${_DIR}/dest/b.txt" 2>/dev/null || stat -c "%i" "${_DIR}/dest/b.txt")"

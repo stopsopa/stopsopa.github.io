@@ -9,10 +9,24 @@
 #   1. copy of hardlink.ts inside "dir with space/" -> hardlink created
 #   2. symlink to hardlink.ts                        -> "Already linked" printed (script really ran)
 #
+# Tested script is the last word of CALL (copied / symlinked here), everything before it is the interpreter.
+#
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/032/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/032/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/032/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
+
+# CALL="node /abs/bash/hardlink.ts" -> CALL_SCRIPT="/abs/bash/hardlink.ts" CALL_RUNNER="node" CALL_NAME="hardlink.ts"
+CALL_SCRIPT="${CALL##* }"
+CALL_RUNNER=""
+if [[ "${CALL}" == *" "* ]]; then
+  CALL_RUNNER="${CALL% *}"
+fi
+CALL_NAME="$(basename "${CALL_SCRIPT}")"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -24,7 +38,7 @@ echo "Running 032: script launched from path with spaces and through a symlink..
 
 # remove everything this test created (also when it fails midway)
 cleanup() {
-  rm -rf "${_DIR}/a.txt" "${_DIR}/b.txt" "${_DIR}/dir with space" "${_DIR}/link_to_hardlink.ts"
+  rm -rf "${_DIR}/a.txt" "${_DIR}/b.txt" "${_DIR}/dir with space" "${_DIR}/link_to_hardlink.ts" "${_DIR}/link_to_hardlink.sh" "${_DIR}/link_to_${CALL_NAME}"
 }
 trap cleanup EXIT
 cleanup
@@ -33,9 +47,9 @@ echo "content 032" > "${_DIR}/a.txt"
 
 # step 1
 mkdir -p "${_DIR}/dir with space"
-cp "${_ROOT}/bash/hardlink.ts" "${_DIR}/dir with space/hardlink.ts"
+cp "${CALL_SCRIPT}" "${_DIR}/dir with space/${CALL_NAME}"
 
-if ! node "${_DIR}/dir with space/hardlink.ts" "${_DIR}/config.md" 2>&1; then
+if ! ${CALL_RUNNER} "${_DIR}/dir with space/${CALL_NAME}" "${_DIR}/config.md" 2>&1; then
   echo "${0} error: hardlink.ts launched from path with spaces should succeed"
   exit 1
 fi
@@ -46,9 +60,9 @@ if [ ! -f "${_DIR}/b.txt" ] || [ "$(inode "${_DIR}/a.txt")" != "$(inode "${_DIR}
 fi
 
 # step 2
-ln -s "${_ROOT}/bash/hardlink.ts" "${_DIR}/link_to_hardlink.ts"
+ln -s "${CALL_SCRIPT}" "${_DIR}/link_to_${CALL_NAME}"
 
-OUTPUT="$(node "${_DIR}/link_to_hardlink.ts" "${_DIR}/config.md" 2>&1)"
+OUTPUT="$(${CALL_RUNNER} "${_DIR}/link_to_${CALL_NAME}" "${_DIR}/config.md" 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 

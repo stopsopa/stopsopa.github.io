@@ -7,10 +7,14 @@
 # hardlink.ts prints validation error for file A and exits with code 1.
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/008/test.sh
-# NODE_OPTIONS= /bin/bash test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/008/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/008/test.sh
+# NODE_OPTIONS= CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/008/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -18,7 +22,7 @@ echo "Running 008: validation failure when path A missing..."
 
 rm -f "${_DIR}/missing_a.txt" "${_DIR}/b.txt"
 
-if node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" 2>&1; then
+if ${CALL} "${_DIR}/config.md" 2>&1; then
   echo "${0} error: hardlink.ts should have exited with code 1 when path A does not exist"
   exit 1
 fi

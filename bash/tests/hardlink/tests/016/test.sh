@@ -10,9 +10,13 @@
 #   - symlink target unchanged
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/016/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/016/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/016/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -29,7 +33,7 @@ cleanup
 mkdir -p "${_DIR}/src_dir" "${_DIR}/out"
 ln -s ../src_dir "${_DIR}/out/link"
 
-OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" 2>&1)"
+OUTPUT="$(${CALL} "${_DIR}/config.md" 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 

@@ -11,9 +11,13 @@
 # with clean relative path (without "../").
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/009/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/009/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/009/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -29,7 +33,11 @@ rm -rf "${_DIR}/deep"
 mkdir -p "${REPO_DIR}/nested/cfg"
 mkdir -p "${WORK_DIR}"
 
-echo "./source.txt -> ./build/output.txt" > "${CONFIG_FILE}"
+cat <<'EOF' > "${CONFIG_FILE}"
+<!-- prettier-ignore-start -->
+./source.txt -> ./build/output.txt
+<!-- prettier-ignore-end -->
+EOF
 echo "source data 009" > "${WORK_DIR}/source.txt"
 
 # Exact BEFORE snapshot
@@ -69,7 +77,7 @@ if [[ "${ACTUAL_BEFORE}" != "${BEFORE_SNAPSHOT}" ]]; then
 fi
 
 # Run hardlink with config and work deeper inside the repo
-node "${_ROOT}/bash/hardlink.ts" "${CONFIG_FILE}" --pwd "${WORK_DIR}" --gitignore "${TARGET_GITIGNORE}"
+${CALL} "${CONFIG_FILE}" --pwd "${WORK_DIR}" --gitignore "${TARGET_GITIGNORE}"
 
 if [[ ! -f "${WORK_DIR}/build/output.txt" ]]; then
   echo "${0} error: hardlink file B was not created"

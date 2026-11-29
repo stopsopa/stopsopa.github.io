@@ -10,9 +10,13 @@
 #   3. B is symlink to other file with different content -> exit 1 "does not match", symlink untouched
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/031/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/031/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/031/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -33,7 +37,7 @@ echo "content 031" > "${_DIR}/a.txt"
 ln -s a.txt "${_DIR}/b.txt"
 
 # step 1
-OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" 2>&1)"
+OUTPUT="$(${CALL} "${_DIR}/config.md" 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 
@@ -53,7 +57,7 @@ if [ "$(inode "${_DIR}/a.txt")" != "$(inode "${_DIR}/b.txt")" ]; then
 fi
 
 # step 2
-OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" 2>&1)"
+OUTPUT="$(${CALL} "${_DIR}/config.md" 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 
@@ -67,7 +71,7 @@ rm -f "${_DIR}/b.txt"
 echo "different content" > "${_DIR}/other.txt"
 ln -s other.txt "${_DIR}/b.txt"
 
-OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" 2>&1)"
+OUTPUT="$(${CALL} "${_DIR}/config.md" 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 

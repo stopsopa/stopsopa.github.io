@@ -9,9 +9,13 @@
 #   2. the same line twice (the same A and the same B) is fine -> exit 0, hardlink created
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/028/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/028/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/028/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -32,7 +36,7 @@ echo "content one" > "${_DIR}/a1.txt"
 echo "content two" > "${_DIR}/a2.txt"
 
 # step 1
-OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" 2>&1)"
+OUTPUT="$(${CALL} "${_DIR}/config.md" 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 
@@ -52,9 +56,14 @@ if [ -e "${_DIR}/out" ]; then
 fi
 
 # step 2
-printf './a1.txt -> ./out/b.txt\n[again](./a1.txt) -> out/b.txt\n' > "${_DIR}/same.md"
+cat <<'EOF' > "${_DIR}/same.md"
+<!-- prettier-ignore-start -->
+./a1.txt -> ./out/b.txt
+[again](./a1.txt) -> out/b.txt
+<!-- prettier-ignore-end -->
+EOF
 
-if ! node "${_ROOT}/bash/hardlink.ts" "${_DIR}/same.md" 2>&1; then
+if ! ${CALL} "${_DIR}/same.md" 2>&1; then
   echo "${0} error: identical pair repeated twice should not be an error"
   exit 1
 fi

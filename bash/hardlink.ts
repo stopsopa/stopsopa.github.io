@@ -1,65 +1,29 @@
 /**
  * hardlink.ts
  *
- * Plan, documentation and tests:
+ * Keeps path B linked to path A for every "A <arrow> B" pair from a markdown config file.
+ * Kind of link is always explicit - chosen by the arrow, never guessed:
+ *
+ *   A -> B     hardlink            (files only - hardlink to a directory is not possible)
+ *   A ~> B     relative symlink    (file, or directory when path A ends with "/")
+ *   A ~~> B    absolute symlink    (file, or directory when path A ends with "/")
+ *
+ * Full documentation (config format, rules for every arrow, options, examples) lives in ONE place - the help page:
+ *   node bash/hardlink.ts --help          (text is in showHelp() below)
+ *
+ * Plan, history of decisions and list of tests:
  *   bash/tests/hardlink/PLAN.md
+ *   CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/test.sh
  *
- * Purpose:
- * Reads a markdown configuration file containing pairs of file paths (path A -> path B)
- * and creates hardlinks from path A to path B after a strict validation phase.
- * Optionally updates a specified .gitignore file to ensure path B is ignored.
+ * Pure bash port of this file (the same logic, messages and tests - keep both in sync):
+ *   bash/hardlink.sh
+ *   CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/test.sh
  *
- * Usage examples:
- *   node bash/hardlink.ts ./path/to/config.md
- *   node bash/hardlink.ts ./path/to/config.md --pwd
- *   node bash/hardlink.ts ./path/to/config.md --pwd /custom/base/dir
- *   node bash/hardlink.ts ./path/to/config.md --gitignore ./path/to/.gitignore
- *   node bash/hardlink.ts ./path/to/config.md --absolute-symlink-dir   # directory pairs get absolute symlinks
- *   node bash/hardlink.ts --help
- *
- * Base resolution directory:
- *   - default: directory of config.md
- *   - if --pwd is given alone: process.cwd()
- *   - if --pwd [path] is given: resolved path of [path]
- *
- * Gitignore update:
- *   - if --gitignore [path] is given, file B paths (relative to that gitignore file) are added.
- *   - looks for delimiters "# hardlink.ts vvv" and "# hardlink.ts ^^^". If present, inserts between them.
- *   - if delimiters not present, appends to the end of gitignore.
- *
- * Validation phase checks:
- *   - Path A must exist, be a regular file, and be readable.
- *   - Path B:
- *     - If it exists: must be a file; if same inode as A, skip; must be readable; its parent directory must be writable
- *       (replacing B is a directory operation); must be on the same filesystem as A; content must match file A.
- *     - If it does not exist: parent directory must exist (and be a writable directory) or nearest existing ancestor
- *       must be a writable directory; it must be on the same filesystem as A (hardlinks cannot cross filesystems).
- *
- * Execution phase:
- *   - If same inode, skip.
- *   - If file B exists (and content matches), replace file B atomically with hardlink to A
- *     (link A under temporary name next to B, then rename over B - B is never missing).
- *   - If file B does not exist, ensure parent directory exists and create hardlink from A to B.
- *   - Update .gitignore if --gitignore was specified.
- *
- * Directory pairs (path A ends with "/", e.g. "./lib/ -> ./bin/lib"):
- *   - Hardlinks to directories are not possible, so path B becomes a symlink to directory A.
- *   - Symlink target is relative to the directory of B by default, absolute with --absolute-symlink-dir.
- *   - Validation: A must be an existing directory; B must be missing (parent checks as for files),
- *     or a symlink resolving to A. B pointing elsewhere, B being a real directory or a file -> error.
- *   - Execution: create symlink (creating parent dirs), skip when symlink is exactly as expected,
- *     replace atomically when it resolves to A but in other form (relative vs absolute).
- *   - --gitignore adds B like for files (no trailing "/" - git sees symlink as a file, "link/" would not match it).
- *   - --unlink skips directory pairs.
- *
- * Safety nets:
- *   - Unknown options and extra positional arguments are errors (typo like --unlnk must not silently run link mode).
- *   - Path B used by two pairs with different path A -> validation error.
- *   - Path B being a symlink (file pair): broken symlink -> error, symlink to a file with content of A -> replaced
- *     with real hardlink (symlink is never reported as "Already linked").
- *   - --gitignore: path B outside of the directory of gitignore -> validation error (gitignore can't reach it),
- *     entry without "/" is anchored with leading "/" (otherwise it would match on every level),
- *     special characters of gitignore (\ * ? [ leading # and !, trailing spaces) are escaped.
+ * Implementation notes (not interesting for the operator, so not in the help page):
+ *   - Two phases: validation of all pairs (nothing is changed, all errors reported at once), then execution.
+ *   - Existing path B is replaced atomically (new entry under temporary name next to B, then rename over B -
+ *     B is never missing).
+ *   - Path B is checked with lstat (symlink itself, not what it points to).
  *   - Expected failures are thrown as HardlinkError - only the entry point at the bottom calls process.exit().
  */
 
@@ -80,15 +44,28 @@ function fail(msg: string): never {
   throw new HardlinkError(msg);
 }
 
+export type LinkKind = "hardlink" | "symlink-relative" | "symlink-absolute";
+
+// arrow used in config.md -> kind of link it creates
+const ARROWS: Record<string, LinkKind> = {
+  "->": "hardlink",
+  "~>": "symlink-relative",
+  "~~>": "symlink-absolute",
+};
+
 export interface ParsedPair {
   rawLine: string;
   rawA: string;
   rawB: string;
   resolvedA: string;
   resolvedB: string;
-  // true when path A ends with "/" - pair of directories, B becomes symlink to A
+  // arrow as written in config.md: "->", "~>" or "~~>"
+  arrow: string;
+  // kind of link derived from the arrow
+  kind: LinkKind;
+  // true when path A ends with "/" - path A is declared to be a directory (allowed only for symlinks)
   isDir: boolean;
-  // only for directory pairs: what symlink B should contain (relative or absolute path to A)
+  // only for symlink pairs: what symlink B should contain (relative or absolute path to A)
   symlinkTarget: string;
 }
 
@@ -98,64 +75,211 @@ export interface CliOptions {
   useCwd?: boolean;
   gitignorePath?: string;
   unlink?: boolean;
-  absoluteSymlinkDir?: boolean;
+  // --template was given (with or without path)
+  template?: boolean;
+  // path given to --template, undefined -> DEFAULT_TEMPLATE_PATH
+  templatePath?: string;
   help?: boolean;
+}
+
+// where --template (given without path) creates example config - relative to current working directory
+const DEFAULT_TEMPLATE_PATH = "hardlink.md";
+
+/**
+ * Example config created by --template.
+ * WARNING: it goes through the same parser as every config, so outside of prettier ignore blocks
+ * there can't be any line with an arrow surrounded by spaces (it would be a pair outside of the block).
+ * Test 039 runs generated template as a real config to guard that.
+ */
+const TEMPLATE = `# hardlink.md
+
+Config for hardlink.ts - list of pairs: path A, arrow, path B (path B becomes a link to path A).
+
+    node bash/hardlink.ts ${DEFAULT_TEMPLATE_PATH}
+    node bash/hardlink.ts --help
+
+Arrows (spaces around the arrow are required):
+
+- \`->\` hardlink (files only)
+- \`~>\` relative symlink (file or directory)
+- \`~~>\` absolute symlink (file or directory)
+
+Rules:
+
+- path A of a directory has to end with \`/\`, path A of a file can't
+- paths are relative to the directory of this file (see \`--pwd\` in help), \`~\` is the home directory
+- path can be plain, in quotes (spaces in path) or a markdown link \`[label](path)\`
+- pairs have to stay inside of prettier-ignore blocks like the ones below (any number of blocks),
+  everything else in this file is free form markdown
+
+Replace examples below with your own pairs.
+
+## files
+
+<!-- prettier-ignore-start -->
+./lib/test.ts -> ./bin/test.ts
+[label a](./lib/test.ts) ~> [label b](./bin/relative link.ts)
+"./lib/test.ts" ~~> "./bin/absolute link.ts"
+<!-- prettier-ignore-end -->
+
+## directories
+
+<!-- prettier-ignore-start -->
+./lib/ ~> ./bin/lib
+./lib/ ~~> ./bin/lib_absolute
+<!-- prettier-ignore-end -->
+`;
+
+/**
+ * --template [path]: create example config under given path (default: DEFAULT_TEMPLATE_PATH in cwd).
+ *   - path already exists (file, directory, even broken symlink) -> error, nothing is overwritten
+ *   - missing parent directories are created
+ * Returns absolute path of created file.
+ */
+export function createTemplate(templatePath: string | undefined): string {
+  const raw = templatePath ?? DEFAULT_TEMPLATE_PATH;
+  const resolved = path.resolve(process.cwd(), expandHome(raw));
+
+  // lstat: broken symlink also counts as "something is already there"
+  if (lstatOrNull(resolved) !== null) {
+    fail(`Error: --template: path "${raw}" already exists, refusing to overwrite it: "${resolved}"`);
+  }
+
+  try {
+    fs.mkdirSync(path.dirname(resolved), { recursive: true });
+    // "wx" - fail if the file appeared in the meantime, never overwrite
+    fs.writeFileSync(resolved, TEMPLATE, { encoding: "utf-8", flag: "wx" });
+  } catch (err) {
+    fail(`Error: --template: cannot create "${resolved}": ${(err as Error).message}`);
+  }
+
+  return resolved;
 }
 
 /**
  * Print help page and exit with code 1
+ * This is the full documentation of the tool - keep it in sync with the logic.
  */
 export function showHelp(): never {
   const helpText = `
+Keeps path B linked to path A for every pair from a markdown config file.
+
 Usage:
   node bash/hardlink.ts <path/to/config.md> [options]
+
+  node bash/hardlink.ts ./config.md
+  node bash/hardlink.ts ./config.md --pwd
+  node bash/hardlink.ts ./config.md --pwd /custom/base/dir
+  node bash/hardlink.ts ./config.md --gitignore ./path/to/.gitignore
+  node bash/hardlink.ts ./config.md --unlink
+  node bash/hardlink.ts --template                      # creates ./${DEFAULT_TEMPLATE_PATH} with example config
+  node bash/hardlink.ts --template path/to/config.md    # creates example config under given path
+
+Arrows (kind of link is always explicit):
+  A -> B      hardlink           B is another name of file A (same inode). Files only, same filesystem only.
+  A ~> B      relative symlink   B is a symlink with path to A relative to the directory of B.
+  A ~~> B     absolute symlink   B is a symlink with absolute path to A.
+
+File or directory (explicit too - decided by the end of path A, checked against the disk):
+  path A without "/" at the end   A has to be a regular file
+  path A with "/" at the end      A has to be a directory (only with ~> and ~~>)
+
+    ./lib/test.ts -> ./bin/test.ts       hardlink to a file
+    ./lib/test.ts ~> ./bin/test.ts       relative symlink to a file
+    ./lib/test.ts ~~> ./bin/test.ts      absolute symlink to a file
+    ./lib/ ~> ./bin/lib                  relative symlink to a directory
+    ./lib/ ~~> ./bin/lib                 absolute symlink to a directory
+
+  Errors:
+    ./lib/ -> ./bin/lib                  hardlink to a directory is not possible - use ~> or ~~>
+    ./lib -> ./bin/lib                   (lib is a directory) the same
+    ./lib ~> ./bin/lib                   (lib is a directory) path A has to end with "/"
+    ./lib/test.ts/ ~> ./bin/test.ts      (test.ts is a file) path A can't end with "/"
+    ./lib/test.ts -> ./bin/              path B ends with "/" but path A doesn't
+
+Config file format:
+  One pair per line: <path A> <arrow> <path B> (spaces around the arrow are required).
+  Paths can be in plain text, in quotes (paths with spaces) or in markdown link format [label](path).
+  Tilde (~) expands to the current user's home directory.
+  Lines which are not pairs (any other markdown, empty lines) are ignored.
+
+  Pairs have to be inside of prettier ignore block (any number of blocks, any markdown around them):
+    <!-- prettier-ignore-start -->
+    ./lib/test.ts -> ./bin/test.ts
+    <!-- prettier-ignore-end -->
+  Otherwise prettier escapes characters like * and _ in paths (we*ird.txt -> we\\*ird.txt).
+  Pair outside of a block, not closed block, end without start, start inside of opened block -> error.
+
+  Example config.md:
+    any markdown here (but not pairs)
+
+    <!-- prettier-ignore-start -->
+    [one](./lib/test.ts) -> [two](./bin/test.ts)
+    [one](./node_modules/some_lib/test.ts) -> [two](somewhere else/test.ts)
+    path/to/file.log -> [two](./bin/path/to/file2.log)
+    [one](./test/ttt.sh) ~> ./test/ttt2.sh
+    <!-- prettier-ignore-end -->
+
+    any markdown between blocks (but not pairs)
+
+    <!-- prettier-ignore-start -->
+    "path/with/ spaces /file log.log" -> [two](./bin/path/with/ spaces /file log2.log)
+    ~/.test/ttt.sh ~~> [in home user](./test/ttt2.sh)
+    [lib dir](./lib/) ~> [link](./bin/lib)
+    <!-- prettier-ignore-end -->
 
 Options:
   --pwd                     Resolve paths relative to current working directory (process.cwd())
   --pwd <path>              Resolve paths relative to explicit <path> (also --pwd=<path>)
-  --gitignore <path>        Path to .gitignore to ensure target file B paths are ignored (also --gitignore=<path>)
-  --unlink                  Unlink existing hardlinked pairs (cannot be used with --gitignore)
-                            (directory pairs are skipped)
-  --absolute-symlink-dir    Directory pairs: create symlinks with absolute target path
-                            (default: target relative to the directory of symlink B)
+                            (default: paths are resolved relative to the directory of config.md)
+  --gitignore <path>        Path to .gitignore to ensure every path B is ignored (also --gitignore=<path>)
+  --unlink                  Turn file B of every hardlinked pair (->) back into independent copy of file A
+                            (symlink pairs are skipped, cannot be used with --gitignore)
+  --template [path]         Create example config under [path] (also --template=<path>) and exit.
+                            Default path: ./${DEFAULT_TEMPLATE_PATH} (in current working directory).
+                            Missing parent directories are created. Fails if the path already exists.
+                            Cannot be used with config file nor with other options.
   --help, -h                Show this help page
 
   Unknown options and more than one config file are errors.
 
-Gitignore delimiters:
-  If the target gitignore contains the block delimiters:
+How it works:
+  1. Validation of all pairs - nothing is changed, all errors are reported at once.
+  2. Execution - only when there are no errors. Every line is printed with the action taken ("CHANGED" when
+     something was changed on disk). Existing path B is replaced atomically, it is never missing.
+  3. Update of gitignore (with --gitignore).
+
+Hardlink (->) rules:
+  - A has to exist, be a regular file and be readable.
+  - B doesn't exist: parent directory (or nearest existing ancestor - missing directories are created) has to be
+    a writable directory on the same filesystem as A (hardlinks cannot cross filesystems).
+  - B is already a hardlink to A (same inode): skipped ("Already linked").
+  - B is a file (or symlink to a file) with the same content as A: replaced with hardlink to A.
+  - B has different content, is a broken symlink, is a directory, is on other filesystem -> error.
+
+Symlink (~> and ~~>) rules:
+  - A has to exist and be a regular file (or a directory when path A ends with "/").
+  - B doesn't exist: symlink is created (missing parent directories too). Symlinks can cross filesystems.
+  - B is a symlink exactly as expected: skipped ("Already linked").
+  - B is a symlink resolving to A but in other form (relative vs absolute): replaced.
+  - B is a symlink pointing elsewhere -> error (operator has to decide, nothing is touched).
+  - File pair, B is a regular file with the same content as A (e.g. hardlink to A): replaced with symlink.
+  - File pair, B is a regular file with different content -> error.
+  - Directory pair, B is a real directory (no way to compare it with A) or a file -> error.
+
+Other safety nets:
+  - The same path B used by two pairs with different path A or different arrow -> error.
+
+Gitignore (--gitignore <path>):
+  Every path B (relative to the directory of gitignore) is added to that file (if not already present).
+  If the gitignore contains the block delimiters:
     # hardlink.ts vvv
     # hardlink.ts ^^^
-  new file B entries (relative to gitignore) are inserted inside this block (if not already present).
-  If either delimiter is missing, entries are appended to the end of the file.
+  new entries are inserted inside this block. If either delimiter is missing, entries are appended to the end.
   Entry without "/" inside gets leading "/" (otherwise gitignore would match it on every level).
+  Characters special for gitignore are escaped (\\ * ? [ leading # and !, trailing spaces).
+  Symlink to a directory is added without trailing "/" (git sees symlink as a file).
   Path B outside of the directory of gitignore is an error.
-
-Config file format:
-  The config file defines pairs of paths separated by " -> " (one pair per line).
-  Empty lines are allowed.
-  Paths can be in plain text or markdown link format [label](path).
-  Quotes can be used for paths with spaces.
-  Tilde (~) expands to the current user's home directory.
-
-Examples of valid pairs in config.md:
-  [one](./lib/test.ts) -> [two](./bin/test.ts)
-  [one](./node_modules/some_lib/test.ts) -> [two](somewhere else/test.ts)
-  path/to/file.log -> [two](./bin/path/to/file2.log)
-  [one](./test/ttt.sh) -> ./test/ttt2.sh
-  "path/with/ spaces /file log.log" -> [two](./bin/path/with/ spaces /file log2.log)
-  ~/.test/ttt.sh -> [in home user](./test/ttt2.sh)
-
-Directory pairs:
-  When path A ends with "/" the pair links directories. Directory hardlinks are not possible,
-  so path B becomes a symlink to directory A:
-    [lib dir](./lib/) -> [link](./bin/lib)
-    ./lib/ -> ./bin/lib
-  - A must be an existing directory
-  - B must be missing (symlink is created) or already a symlink resolving to A
-    (if its form differs - relative vs absolute - it is replaced)
-  - B pointing elsewhere, B being a real directory or a file -> error (nothing is changed)
-  - path B ending with "/" while path A doesn't -> error
 `;
   console.log(helpText.trim());
   process.exit(1);
@@ -225,8 +349,26 @@ export function parseArgs(args: string[]): CliOptions {
       pwdFromNextArg = false;
     } else if (arg === "--unlink") {
       options.unlink = true;
+    } else if (arg === "--template") {
+      // path is optional - next argument is taken as the path unless it is another option
+      options.template = true;
+      const nextArg = args[i + 1];
+      if (nextArg && !nextArg.startsWith("-")) {
+        options.templatePath = nextArg;
+        i++;
+      }
+    } else if (arg.startsWith("--template=")) {
+      const value = arg.slice("--template=".length);
+      if (value === "") {
+        fail(`Error: --template= requires a path (use --template alone for ./${DEFAULT_TEMPLATE_PATH}).`);
+      }
+      options.template = true;
+      options.templatePath = value;
     } else if (arg === "--absolute-symlink-dir") {
-      options.absoluteSymlinkDir = true;
+      // flag from the times when kind of link was guessed - point operator to the new notation
+      fail(
+        `Error: Option "--absolute-symlink-dir" was removed - use "~~>" arrow in config file for absolute symlink ("~>" for relative one).`
+      );
     } else if (arg === "--gitignore") {
       const nextArg = args[i + 1];
       if (nextArg && !nextArg.startsWith("-")) {
@@ -358,7 +500,7 @@ function lstatOrNull(p: string): fs.Stats | null {
 }
 
 /**
- * Validate the place where missing path B will be created (shared by file and directory pairs).
+ * Validate the place where missing path B will be created (shared by hardlink and symlink pairs).
  * statA given -> also check B lands on the same filesystem as A (needed for hardlinks).
  * statA null  -> skip filesystem check (symlinks can cross filesystems).
  * Returns error message or null when all good.
@@ -413,23 +555,59 @@ function replaceAtomically(resolvedB: string, create: (tmpB: string) => void): v
 }
 
 /**
- * Validation of directory pair (path A ends with "/").
- * Directory A has to exist, path B has to be missing (symlink will be created)
- * or be a symlink resolving to directory A.
- * Returns error message (already formatted with "Directory A"/"Symlink B" header) or null when all good.
+ * Compare content of two files. Sizes first, so files of different size are never read.
  */
-function validateDirPair(pair: ParsedPair): string | null {
-  const errA = (msg: string) => `Directory A [${pair.rawA}] error:\n   ${msg}`;
+function sameContent(fileA: string, sizeA: number, fileB: string, sizeB: number): boolean {
+  if (sizeA !== sizeB) {
+    return false;
+  }
+  return fs.readFileSync(fileA).equals(fs.readFileSync(fileB));
+}
+
+// message shared by hardlink and symlink pairs: path B declared as directory ("/" at the end) while path A is not
+const MIXED_PAIR_ERROR = `Path B ends with "/" (directory) but path A doesn't - add "/" to the end of path A to link directories`;
+
+/**
+ * Validation of symlink pair ("~>" or "~~>"), file or directory. Nothing is changed here, only checks.
+ *   - path A ends with "/"  -> A has to be an existing directory
+ *   - otherwise             -> A has to be an existing regular file
+ * Path B has to be missing (symlink will be created), be a symlink resolving to A,
+ * or (file pair only) be a regular file with the same content as A (it will be replaced with symlink).
+ * Returns error message (already formatted with "File A"/"Directory A"/"Symlink B" header) or null when all good.
+ */
+function validateSymlinkPair(pair: ParsedPair): string | null {
+  const nameA = pair.isDir ? "Directory" : "File";
+  const errA = (msg: string) => `${nameA} A [${pair.rawA}] error:\n   ${msg}`;
   const errB = (msg: string) => `Symlink B [${pair.rawB}] error:\n   ${msg}`;
 
-  // - directory A has to exist
-  if (!fs.existsSync(pair.resolvedA)) {
-    return errA(`Directory does not exist: "${pair.resolvedA}"`);
+  // - path B ends with "/" (directory) but path A doesn't - mixed pair, most likely "/" is missing at the end of path A
+  if (!pair.isDir && pair.rawB.endsWith("/")) {
+    return errB(MIXED_PAIR_ERROR);
   }
 
-  // - thing under path A has to be a directory (trailing "/" in config.md promises that)
-  if (!fs.statSync(pair.resolvedA).isDirectory()) {
-    return errA(`Path is not a directory (path A ends with "/"): "${pair.resolvedA}"`);
+  // - thing under path A has to exist
+  if (!fs.existsSync(pair.resolvedA)) {
+    return errA(`${nameA} does not exist: "${pair.resolvedA}"`);
+  }
+
+  const statA = fs.statSync(pair.resolvedA);
+
+  if (pair.isDir) {
+    // - thing under path A has to be a directory (trailing "/" in config.md promises that)
+    if (!statA.isDirectory()) {
+      return errA(`Path is not a directory (path A ends with "/"): "${pair.resolvedA}"`);
+    }
+  } else {
+    // - directory has to be declared explicitly with "/" at the end of path A
+    if (statA.isDirectory()) {
+      return errA(
+        `Path is a directory but path A doesn't end with "/" - add "/" to the end of path A to link a directory: "${pair.resolvedA}"`
+      );
+    }
+    // - thing under path A has to be a regular file (no trailing "/" in config.md promises that)
+    if (!statA.isFile()) {
+      return errA(`Path is not a regular file: "${pair.resolvedA}"`);
+    }
   }
 
   const lstatB = lstatOrNull(pair.resolvedB);
@@ -443,6 +621,8 @@ function validateDirPair(pair: ParsedPair): string | null {
     return errB(parentError);
   }
 
+  const parentB = path.dirname(pair.resolvedB);
+
   if (lstatB.isSymbolicLink()) {
     const current = fs.readlinkSync(pair.resolvedB);
 
@@ -451,14 +631,10 @@ function validateDirPair(pair: ParsedPair): string | null {
       return null;
     }
 
-    // - symlink B resolves to directory A but in different form (relative vs absolute, e.g. after toggling --absolute-symlink-dir)
+    // - symlink B resolves to A but in different form (relative vs absolute, e.g. after changing "~>" to "~~>")
     //   it will be replaced, so parent directory has to be writable
     //   (compared as written and after resolving all symlinks on the way)
-    if (
-      path.resolve(path.dirname(pair.resolvedB), current) === pair.resolvedA ||
-      sameRealPath(pair.resolvedB, pair.resolvedA)
-    ) {
-      const parentB = path.dirname(pair.resolvedB);
+    if (path.resolve(parentB, current) === pair.resolvedA || sameRealPath(pair.resolvedB, pair.resolvedA)) {
       if (isWritableDir(parentB)) {
         return null;
       }
@@ -466,78 +642,96 @@ function validateDirPair(pair: ParsedPair): string | null {
     }
 
     // - symlink B points somewhere else - don't touch it, operator has to decide
-    return errB(
-      `Symlink points to "${current}" but expected "${pair.symlinkTarget}" (directory A: "${pair.resolvedA}")`
-    );
+    return errB(`Symlink points to "${current}" but expected "${pair.symlinkTarget}" (path A: "${pair.resolvedA}")`);
   }
 
-  // - path B is a real directory - we have no way to compare it with directory A
+  // - path B is a real directory - we have no way to compare it with path A
   if (lstatB.isDirectory()) {
     return errB(
-      `Path is a real directory, not a symlink - no way to compare it with directory A, remove it manually if it should become a symlink: "${pair.resolvedB}"`
+      `Path is a real directory, not a symlink - no way to compare it with path A, remove it manually if it should become a symlink: "${pair.resolvedB}"`
     );
   }
 
-  // - anything else under path B (regular file, socket, ...)
+  // - file pair and path B is a regular file (e.g. hardlink to A after changing "->" to "~>"):
+  //   it will be replaced with symlink, but only when nothing is lost - content has to be the same as in file A
+  if (!pair.isDir && lstatB.isFile()) {
+    if (!sameInode(statA, lstatB)) {
+      if (!isReadable(pair.resolvedA)) {
+        return errA(`File is not readable (needed to compare it with file B): "${pair.resolvedA}"`);
+      }
+      if (!isReadable(pair.resolvedB)) {
+        return errB(`File is not readable: "${pair.resolvedB}"`);
+      }
+      if (!sameContent(pair.resolvedA, statA.size, pair.resolvedB, lstatB.size)) {
+        return errB(
+          `Path is a regular file and its content does not match content of file A (it would be replaced with symlink): "${pair.resolvedB}"`
+        );
+      }
+    }
+    if (isWritableDir(parentB)) {
+      return null;
+    }
+    return errB(`Parent directory "${parentB}" is not writable (needed to replace file B with symlink)`);
+  }
+
+  // - anything else under path B (regular file in directory pair, socket, ...)
   return errB(`Path exists but is not a symlink: "${pair.resolvedB}"`);
 }
 
 /**
- * Execution of directory pair. Validation phase guarantees path B is missing
- * or is a symlink resolving to directory A.
+ * Execution of symlink pair. Validation phase guarantees path B is missing, is a symlink resolving to A
+ * or (file pair) is a regular file with the same content as file A.
  *   - B missing                      -> create parent dirs and symlink
  *   - B exactly as expected          -> skip
  *   - B resolves to A in other form  -> replace atomically
- * Prints final proof: where B resolves to vs directory A.
+ *   - B regular file                 -> replace atomically
+ * Prints final proof: where B resolves to vs path A.
  */
-function executeDirPair(pair: ParsedPair, changedLabel: string): void {
+function executeSymlinkPair(pair: ParsedPair, changedLabel: string): void {
   const lstatB = lstatOrNull(pair.resolvedB);
+  // type matters only on Windows, on other systems it is ignored
+  const type = pair.isDir ? "dir" : "file";
 
   if (lstatB === null) {
     // - make sure parent directory of symlink B exist, if not then create it
     fs.mkdirSync(path.dirname(pair.resolvedB), { recursive: true });
     // - create symlink B -> A
-    fs.symlinkSync(pair.symlinkTarget, pair.resolvedB, "dir");
+    fs.symlinkSync(pair.symlinkTarget, pair.resolvedB, type);
     console.log(`   ${changedLabel}: Created symlink B -> "${pair.symlinkTarget}"`);
-  } else {
+  } else if (lstatB.isSymbolicLink()) {
     const current = fs.readlinkSync(pair.resolvedB);
     if (current === pair.symlinkTarget) {
       console.log(`   Already linked (symlink B -> "${current}")`);
     } else {
       // - symlink resolves to A but has different form - replace it atomically
-      replaceAtomically(pair.resolvedB, (tmpB) => fs.symlinkSync(pair.symlinkTarget, tmpB, "dir"));
+      replaceAtomically(pair.resolvedB, (tmpB) => fs.symlinkSync(pair.symlinkTarget, tmpB, type));
       console.log(`   ${changedLabel}: Replaced symlink B "${current}" -> "${pair.symlinkTarget}"`);
     }
+  } else {
+    // - regular file with the content of file A (validation phase checked that) - replace it atomically with symlink
+    replaceAtomically(pair.resolvedB, (tmpB) => fs.symlinkSync(pair.symlinkTarget, tmpB, type));
+    console.log(`   ${changedLabel}: Replaced file B with symlink B -> "${pair.symlinkTarget}"`);
   }
 
-  console.log(
-    `   (B resolves to: ${fs.realpathSync(pair.resolvedB)}, directory A: ${fs.realpathSync(pair.resolvedA)})`
-  );
+  console.log(`   (B resolves to: ${fs.realpathSync(pair.resolvedB)}, path A: ${fs.realpathSync(pair.resolvedA)})`);
 }
 
 /**
- * Compare content of two files. Sizes first, so files of different size are never read.
- */
-function sameContent(fileA: string, sizeA: number, fileB: string, sizeB: number): boolean {
-  if (sizeA !== sizeB) {
-    return false;
-  }
-  return fs.readFileSync(fileA).equals(fs.readFileSync(fileB));
-}
-
-/**
- * Validation of file pair. Nothing is changed here, only checks.
+ * Validation of hardlink pair ("->"). Nothing is changed here, only checks.
  * Returns error message (already formatted with "File A"/"File B" header) or null when all good.
  */
 function validateFilePair(pair: ParsedPair): string | null {
   const errA = (msg: string) => `File A [${pair.rawA}] error:\n   ${msg}`;
   const errB = (msg: string) => `File B [${pair.rawB}] error:\n   ${msg}`;
 
+  // - path A ends with "/" (directory) - hardlink to a directory is not possible
+  if (pair.isDir) {
+    return `Directory A [${pair.rawA}] error:\n   Hardlink ("->") to a directory is not possible - use "~>" (relative symlink) or "~~>" (absolute symlink)`;
+  }
+
   // - path B ends with "/" (directory) but path A doesn't - mixed pair, most likely "/" is missing at the end of path A
   if (pair.rawB.endsWith("/")) {
-    return errB(
-      `Path B ends with "/" (directory) but path A doesn't - add "/" to the end of path A to link directories`
-    );
+    return errB(MIXED_PAIR_ERROR);
   }
 
   // - we will check if something exist under path A (it has to exist, if nothing is there then error)
@@ -547,6 +741,11 @@ function validateFilePair(pair: ParsedPair): string | null {
 
   // - check the thing under path A is a file
   const statA = fs.statSync(pair.resolvedA);
+  if (statA.isDirectory()) {
+    return errA(
+      `Path is a directory - hardlink ("->") to a directory is not possible, use symlink: "dir/ ~> link" or "dir/ ~~> link" (path A of a directory has to end with "/"): "${pair.resolvedA}"`
+    );
+  }
   if (!statA.isFile()) {
     return errA(`Path is not a regular file: "${pair.resolvedA}"`);
   }
@@ -564,7 +763,7 @@ function validateFilePair(pair: ParsedPair): string | null {
   if (lstatB === null) {
     // when file B doesn't exist:
     //   parent directory checks (exists / is directory / writable / can be created / same filesystem as A)
-    //   live in validateMissingBParent() since directory pairs use them too
+    //   live in validateMissingBParent() since symlink pairs use them too
     const parentError = validateMissingBParent(pair.resolvedB, statA);
     return parentError === null ? null : errB(parentError);
   }
@@ -627,7 +826,7 @@ function validateFilePair(pair: ParsedPair): string | null {
 }
 
 /**
- * Execution of file pair. Validation phase guarantees path B is missing, is already a hardlink to file A,
+ * Execution of hardlink pair. Validation phase guarantees path B is missing, is already a hardlink to file A,
  * or leads to a file with the same content as file A.
  * Prints final proof: inodes of file A and file B.
  */
@@ -670,7 +869,7 @@ function executeFilePair(pair: ParsedPair, changedLabel: string): void {
 
 /**
  * Unlink mode: turn file B of every hardlinked pair back into independent copy of file A.
- * Very lenient - anything unusual (missing file, directory, symlink, not hardlinked, directory pair) is skipped
+ * Very lenient - anything unusual (missing file, directory, symlink, not hardlinked, symlink pair) is skipped
  * and only what was unlinked is reported.
  * File B is replaced atomically (copy under temporary name + rename), it is never missing.
  * Returns number of pairs which should have been unlinked but failed.
@@ -679,8 +878,8 @@ function unlinkPairs(pairs: ParsedPair[], unlinkedLabel: string): number {
   let failures = 0;
 
   for (const pair of pairs) {
-    // directory pairs (symlinks) are not handled by --unlink - skip them
-    if (pair.isDir) {
+    // symlink pairs ("~>" and "~~>") and directories are not handled by --unlink - skip them
+    if (pair.kind !== "hardlink" || pair.isDir) {
       continue;
     }
 
@@ -750,22 +949,73 @@ export function toGitignoreEntry(gitignoreDir: string, resolvedB: string): strin
 }
 
 /**
- * Parse config file lines into pairs of paths
+ * Delimiters of the block where pairs are allowed (the same comments prettier uses to leave markdown untouched).
+ * Compared exactly (after trimming the line): form with other whitespaces inside of the comment
+ * might not be recognised by prettier, so accepting it here would give false safety.
  */
-export function parseConfigFile(content: string, baseDir: string, absoluteSymlinkDir = false): ParsedPair[] {
+const BLOCK_START = "<!-- prettier-ignore-start -->";
+const BLOCK_END = "<!-- prettier-ignore-end -->";
+
+/**
+ * Parse config file lines into pairs of paths
+ *
+ * Line format: <path A> <arrow> <path B>, arrow decides about kind of link:
+ *   ->   hardlink
+ *   ~>   relative symlink (target relative to the directory of B)
+ *   ~~>  absolute symlink
+ * Only syntax is handled here - what is allowed for which arrow is checked in validation phase.
+ *
+ * Pairs are accepted only inside of <!-- prettier-ignore-start --> ... <!-- prettier-ignore-end --> blocks
+ * (any number of blocks). Without it prettier escapes characters like * and _ in paths and silently changes them.
+ * Throws HardlinkError listing all anomalies with line numbers:
+ *   - pair outside of a block (before, between or after blocks)
+ *   - block never closed
+ *   - end of block without start
+ *   - start of block inside of already opened block
+ */
+export function parseConfigFile(content: string, baseDir: string): ParsedPair[] {
   const lines = content.split(/\r?\n/);
   const pairs: ParsedPair[] = [];
+  const blockErrors: string[] = [];
+  // line number (1 based) where currently opened block started, 0 when we are outside of any block
+  let blockOpenedAt = 0;
 
-  for (const line of lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const lineNumber = i + 1;
     const trimmed = line.trim();
     if (trimmed === "") {
       continue;
     }
-    // Match: left \s+->\s+ right
-    const match = trimmed.match(/^(.*?)\s+->\s+(.*)$/);
+    if (trimmed === BLOCK_START) {
+      if (blockOpenedAt === 0) {
+        blockOpenedAt = lineNumber;
+      } else {
+        blockErrors.push(
+          `line ${lineNumber}: ${BLOCK_START} inside of the block opened in line ${blockOpenedAt} (missing ${BLOCK_END}?)`
+        );
+      }
+      continue;
+    }
+    if (trimmed === BLOCK_END) {
+      if (blockOpenedAt === 0) {
+        blockErrors.push(`line ${lineNumber}: ${BLOCK_END} without ${BLOCK_START} above it`);
+      } else {
+        blockOpenedAt = 0;
+      }
+      continue;
+    }
+    // Match: left \s+(->|~>|~~>)\s+ right
+    const match = trimmed.match(/^(.*?)\s+(->|~>|~~>)\s+(.*)$/);
     if (match) {
+      if (blockOpenedAt === 0) {
+        blockErrors.push(`line ${lineNumber}: pair outside of the block: ${trimmed}`);
+        continue;
+      }
+
       const rawA = extractPathString(match[1]);
-      const rawB = extractPathString(match[2]);
+      const arrow = match[2];
+      const rawB = extractPathString(match[3]);
 
       const expandedA = expandHome(rawA);
       const expandedB = expandHome(rawB);
@@ -773,13 +1023,17 @@ export function parseConfigFile(content: string, baseDir: string, absoluteSymlin
       const resolvedA = path.resolve(baseDir, expandedA);
       const resolvedB = path.resolve(baseDir, expandedB);
 
-      // path A ending with "/" marks pair of directories (path.resolve above already stripped that "/")
+      const kind = ARROWS[arrow];
+
+      // path A ending with "/" declares a directory (path.resolve above already stripped that "/")
       const isDir = rawA.endsWith("/");
 
-      // symlink content for directory pairs: absolute path to A, or path to A relative to the directory of B
+      // symlink content: absolute path to A ("~~>"), or path to A relative to the directory of B ("~>")
       let symlinkTarget = "";
-      if (isDir) {
-        symlinkTarget = absoluteSymlinkDir ? resolvedA : path.relative(path.dirname(resolvedB), resolvedA) || ".";
+      if (kind === "symlink-absolute") {
+        symlinkTarget = resolvedA;
+      } else if (kind === "symlink-relative") {
+        symlinkTarget = path.relative(path.dirname(resolvedB), resolvedA) || ".";
       }
 
       pairs.push({
@@ -788,10 +1042,24 @@ export function parseConfigFile(content: string, baseDir: string, absoluteSymlin
         rawB,
         resolvedA,
         resolvedB,
+        arrow,
+        kind,
         isDir,
         symlinkTarget,
       });
     }
+  }
+
+  if (blockOpenedAt !== 0) {
+    blockErrors.push(`line ${blockOpenedAt}: block opened here is never closed (missing ${BLOCK_END})`);
+  }
+
+  if (blockErrors.length > 0) {
+    fail(
+      `Error: config file: pairs have to be inside of ${BLOCK_START} ... ${BLOCK_END} block (otherwise prettier escapes characters like * and _ in paths):\n   ${blockErrors.join(
+        "\n   "
+      )}`
+    );
   }
 
   return pairs;
@@ -866,6 +1134,24 @@ export function updateGitignore(
 export async function run(args: string[]): Promise<void> {
   const options = parseArgs(args);
 
+  // # template mode - only creates example config, so anything else next to it is most likely a mistake
+  if (options.template && !options.help) {
+    if (
+      options.configFile !== undefined ||
+      options.unlink ||
+      options.gitignorePath !== undefined ||
+      options.pwdOverride !== undefined ||
+      options.useCwd
+    ) {
+      fail(
+        "Error: --template cannot be used together with config file nor with other options (usage: --template [path])."
+      );
+    }
+    const created = createTemplate(options.templatePath);
+    console.log(`Created example config: "${created}"`);
+    return;
+  }
+
   if (options.help || !options.configFile) {
     showHelp();
   }
@@ -918,7 +1204,7 @@ export async function run(args: string[]): Promise<void> {
   }
 
   const content = fs.readFileSync(configPath, "utf-8");
-  const pairs = parseConfigFile(content, baseDir, options.absoluteSymlinkDir === true);
+  const pairs = parseConfigFile(content, baseDir);
 
   const isTTY = process.stdout.isTTY;
   const green = isTTY ? "\x1b[32m" : "";
@@ -944,23 +1230,24 @@ export async function run(args: string[]): Promise<void> {
   const seenB = new Map<string, ParsedPair>();
 
   for (const pair of pairs) {
-    const labelB = pair.isDir ? "Symlink B" : "File B";
+    const isHardlink = pair.kind === "hardlink";
+    const labelB = isHardlink ? "File B" : "Symlink B";
 
-    // - the same path B used by two pairs with different path A - only one of them can win,
+    // - the same path B used by two pairs with different path A (or different arrow) - only one of them can win,
     //   and the second one would replace B without content check (B didn't exist yet during validation)
     const first = seenB.get(pair.resolvedB);
     if (first === undefined) {
       seenB.set(pair.resolvedB, pair);
-    } else if (first.resolvedA !== pair.resolvedA || first.isDir !== pair.isDir) {
+    } else if (first.resolvedA !== pair.resolvedA || first.isDir !== pair.isDir || first.kind !== pair.kind) {
       errors.push(
-        `${labelB} [${pair.rawB}] error:\n   Path B is used by more than one pair with different path A: [${first.rawA}] and [${pair.rawA}]: "${pair.resolvedB}"`
+        `${labelB} [${pair.rawB}] error:\n   Path B is used by more than one pair with different path A or different arrow: [${first.rawA} ${first.arrow}] and [${pair.rawA} ${pair.arrow}]: "${pair.resolvedB}"`
       );
       continue;
     }
 
-    // directory pair (path A ends with "/") - path B has to be (or become) a symlink to directory A
-    // file pair otherwise - checks in the order described in PLAN.md live in validateFilePair()
-    const pairError = pair.isDir ? validateDirPair(pair) : validateFilePair(pair);
+    // hardlink pair ("->")           - checks in the order described in PLAN.md live in validateFilePair()
+    // symlink pair ("~>" or "~~>")   - path B has to be (or become) a symlink to file/directory A
+    const pairError = isHardlink ? validateFilePair(pair) : validateSymlinkPair(pair);
     if (pairError !== null) {
       errors.push(pairError);
       continue;
@@ -968,7 +1255,7 @@ export async function run(args: string[]): Promise<void> {
 
     // - with --gitignore: path B has to be inside of the directory of gitignore file
     if (resolvedGitignore) {
-      // for directory pairs B is a symlink - no trailing "/" on purpose, git sees symlink as a file and "link/" would not match it
+      // for symlinks to directories no trailing "/" on purpose, git sees symlink as a file and "link/" would not match it
       const entry = toGitignoreEntry(path.dirname(resolvedGitignore), pair.resolvedB);
       if (entry === null) {
         errors.push(
@@ -990,11 +1277,11 @@ export async function run(args: string[]): Promise<void> {
     console.log(`\n${pair.rawLine}`);
 
     try {
-      if (pair.isDir) {
-        // directory pair - symlink B -> A
-        executeDirPair(pair, `${green}CHANGED${reset}`);
-      } else {
+      if (pair.kind === "hardlink") {
         executeFilePair(pair, `${green}CHANGED${reset}`);
+      } else {
+        // symlink pair - symlink B -> A
+        executeSymlinkPair(pair, `${green}CHANGED${reset}`);
       }
     } catch (err) {
       // something changed on disk between validation and execution (or validation missed something)

@@ -13,9 +13,13 @@
 # are inserted inside the delimiter block in .gitignore.
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/011/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/011/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/011/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -71,7 +75,7 @@ EOF
 echo "${BEFORE_SNAPSHOT}" > "${TARGET_GITIGNORE}"
 
 # Run hardlink
-node "${_ROOT}/bash/hardlink.ts" "${CONFIG_FILE}" --pwd "${WORKSPACE}" --gitignore "${TARGET_GITIGNORE}"
+${CALL} "${CONFIG_FILE}" --pwd "${WORKSPACE}" --gitignore "${TARGET_GITIGNORE}"
 
 # Verify hardlinks and inodes
 check_pair() {

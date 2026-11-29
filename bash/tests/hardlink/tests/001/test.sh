@@ -5,9 +5,13 @@
 # and creates a hardlink when target file B does not exist.
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/001/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/001/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/001/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -17,7 +21,7 @@ echo "Running 001: basic creation..."
 rm -f "${_DIR}/b.txt"
 echo "hello world" > "${_DIR}/a.txt"
 
-node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md"
+${CALL} "${_DIR}/config.md"
 
 if [[ ! -f "${_DIR}/b.txt" ]]; then
   echo "${0} error: file B was not created"

@@ -13,9 +13,13 @@
 #   3. --unlink together with --gitignore -> exit 1
 #
 # Usage:
-# /bin/bash bash/tests/hardlink/tests/033/test.sh
+# CALL="node $(pwd)/bash/hardlink.ts" /bin/bash bash/tests/hardlink/tests/033/test.sh
+# CALL="/bin/bash $(pwd)/bash/hardlink.sh" /bin/bash bash/tests/hardlink/tests/033/test.sh
 
 source "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/../../../../self.sh"
+
+# CALL env var is required (command calling tested implementation), details in bash/tests/hardlink/call.sh
+source "${_DIR}/../../call.sh"
 
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
@@ -40,7 +44,7 @@ mkdir -p "${_DIR}/src_dir"
 # config.md has a line with missing file A, so linking is done with config without it
 grep -v "missing.txt" "${_DIR}/config.md" > "${_DIR}/link.md"
 
-if ! node "${_ROOT}/bash/hardlink.ts" "${_DIR}/link.md" 2>&1; then
+if ! ${CALL} "${_DIR}/link.md" 2>&1; then
   echo "${0} error: linking should succeed"
   exit 1
 fi
@@ -55,7 +59,7 @@ fi
 rm -f "${_DIR}/sym.txt"
 ln -s a.txt "${_DIR}/sym.txt"
 
-OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" --unlink 2>&1)"
+OUTPUT="$(${CALL} "${_DIR}/config.md" --unlink 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 
@@ -103,7 +107,7 @@ if [ ! -L "${_DIR}/link" ]; then
 fi
 
 # everything is unlinked now - second run has nothing to do and reports nothing
-OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" --unlink 2>&1)"
+OUTPUT="$(${CALL} "${_DIR}/config.md" --unlink 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 
@@ -113,7 +117,7 @@ if [ "${STATUS}" != "0" ] || echo "${OUTPUT}" | grep -q "UNLINKED"; then
 fi
 
 # step 3
-OUTPUT="$(node "${_ROOT}/bash/hardlink.ts" "${_DIR}/config.md" --unlink --gitignore "${_DIR}/config.md" 2>&1)"
+OUTPUT="$(${CALL} "${_DIR}/config.md" --unlink --gitignore "${_DIR}/config.md" 2>&1)"
 STATUS="${?}"
 echo "${OUTPUT}"
 
