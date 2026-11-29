@@ -74,6 +74,8 @@ README_PLACEHOLDER="[here]"
 # For skill living anywhere else (e.g. bash/hardlink) direct url to its directory has to be used instead.
 STANDARD_SKILLS_DIR_REGEX='^(skills|\.agents/skills|\.claude/skills)/[^/]+$'
 TARGET_BRANCH="main"
+# branch of THIS (source) repository used in links to the original location of each skill (see step 6)
+SOURCE_BRANCH="master"
 # working directory for the clone of the target repository, name used also to skip it in find below
 TARGET_NAME="__skills"
 TARGET="${_ROOT}/${TARGET_NAME}"
@@ -159,6 +161,10 @@ Steps:
      "npx skills add ..." commands, one per SKILL.md found in ${TARGET_NAME} (name taken from its frontmatter).
      Skills outside of standard directories (skills/, .agents/skills/, .claude/skills/) get direct url
      to their directory instead of "-s name", because 'skills' cli doesn't find them by name.
+     Above each command there is a comment with link to the directory of that skill in THIS (source) repository
+     (not in the target one), built from GITHUB_SOURCES_PREFIX from .env, like:
+       # source: https://github.com/stopsopa/stopsopa.github.io/tree/${SOURCE_BRANCH}/.agents/skills/docker-coding-style
+     Script fails (in every mode) when GITHUB_SOURCES_PREFIX can't be loaded from .env.
   7. (right after 6) generate ls.txt in ${TARGET_NAME}: list of all released files (without .git and ls.txt itself,
      sorted) in format: permissions, human readable size, path. Committed together with the files.
      The list is there twice, each under own header: sorted alphabetically and sorted by size (biggest first).
@@ -328,6 +334,20 @@ TARGET_REPO_HTTPS="github.com/${SKILLS_REPOSITORY#git@github.com:}"
 REPO_SLUG="${TARGET_REPO_HTTPS#github.com/}"
 REPO_SLUG="${REPO_SLUG%.git}"
 
+# url of THIS (source) repository comes from .env (GITHUB_SOURCES_PREFIX="https://github.com/stopsopa/stopsopa.github.io"),
+# value already present in environment wins. Used to build links to original location of each skill (step 6).
+if [[ -z "${GITHUB_SOURCES_PREFIX}" && -f "${_ROOT}/.env" ]]; then
+  GITHUB_SOURCES_PREFIX="$(source "${_ROOT}/.env" && printf '%s' "${GITHUB_SOURCES_PREFIX}")"
+fi
+
+# trailing slash would give double slash in generated links
+GITHUB_SOURCES_PREFIX="${GITHUB_SOURCES_PREFIX%/}"
+
+if [[ ! "${GITHUB_SOURCES_PREFIX}" =~ ^https://github\.com/[^/]+/[^/]+$ ]]; then
+  echo "${0} error: GITHUB_SOURCES_PREFIX=>${GITHUB_SOURCES_PREFIX}< is not defined in .env=>${_ROOT}/.env< or doesn't match https://github.com/owner/repo"
+  exit 1
+fi
+
 if [[ ! -f "${README_TEMPLATE}" || "$(cat "${README_TEMPLATE}")" != *"${README_PLACEHOLDER}"* ]]; then
   cat <<EEE
 
@@ -440,6 +460,9 @@ done <<< "${LIST}"
 #   skill in standard directory -> npx skills add stopsopa/skills -s <name> ...
 #   skill anywhere else         -> npx skills add https://github.com/stopsopa/skills/tree/main/<dir> ...
 #                                  (there 'skills' cli doesn't find it by name)
+# Above each command lands a comment with link to the directory of the skill in THIS (source) repository:
+#   # source: https://github.com/stopsopa/stopsopa.github.io/tree/master/.agents/skills/docker-coding-style
+# NOTICE: that link points to GITHUB_SOURCES_PREFIX (stopsopa.github.io), not to the target repository (skills).
 SKILL_FILES="$(cd "${TARGET}" && find . -type f -name SKILL.md -not -path './.git/*' | sort)"
 
 INSTALL=""
@@ -456,11 +479,30 @@ while IFS= read -r SKILL_FILE; do
   else
     LINE="npx skills add https://github.com/${REPO_SLUG}/tree/${TARGET_BRANCH}/${SKILL_DIR} -a claude-code universal -y"
   fi
-  INSTALL="${INSTALL}${LINE}"$'\n'
+  if [[ "${SKILL_DIR}" == "." ]]; then
+    SOURCE_LINK="${GITHUB_SOURCES_PREFIX}/tree/${SOURCE_BRANCH}"
+  else
+    SOURCE_LINK="${GITHUB_SOURCES_PREFIX}/tree/${SOURCE_BRANCH}/${SKILL_DIR}"
+  fi
+  # row: "<install command><tab><source link>" - glued into final shape by awk below
+  INSTALL="${INSTALL}${LINE}"$'\t'"${SOURCE_LINK}"$'\n'
 done <<< "${SKILL_FILES}"
 
-# sort -u: the same skill present in few standard directories gives identical line
-INSTALL="$(printf '%s' "${INSTALL}" | sort -u)"
+# sort: rows with identical install command (the same skill present in few standard directories) land
+# next to each other. awk then prints that command only once, with all its source links above it:
+#   # source: <link>
+#   # source: <link of the same skill in another directory>
+#   npx skills add ...
+#   (empty line between skills)
+INSTALL="$(
+  printf '%s' "${INSTALL}" \
+    | sort -u \
+    | awk -F'\t' '
+        NR > 1 && $1 != prev { print prev; print "" }
+        { print "# source: " $2; prev = $1 }
+        END { print prev }
+      '
+)"
 
 # replace (first) placeholder: everything before it + list + everything after it
 README_CONTENT="$(cat "${README_TEMPLATE}")"

@@ -30,6 +30,7 @@ fi
 
 find . -type d \( \
        -name node_modules \
+    -o -name __linked \
     -o -name .git \
     -o -name coverage \
     -o -name noprettier \

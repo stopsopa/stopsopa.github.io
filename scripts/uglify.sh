@@ -35,7 +35,7 @@ if [ ! -e node_modules/.bin/esbuild ]; then
     exit 1
 fi
 
-LIST="$(find . -type d -name 'node_modules' -prune -o -type f -name '*.uglify.js' -print)"
+LIST="$(find . -type d \( -name 'node_modules' -o -name '__linked' \) -prune -o -type f -name '*.uglify.js' -print)"
 
 while read -r FILE
 do

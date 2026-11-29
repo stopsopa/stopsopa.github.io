@@ -20,6 +20,10 @@ npm install -g skills
 
 ```
 
+# paths
+
+[links]
+
 # dev note
 
 run in https://github.com/stopsopa/stopsopa.github.io
