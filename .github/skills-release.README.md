@@ -1,4 +1,9 @@
 
+# TLDR
+
+- https://raw.githubusercontent.com/stopsopa/skills/refs/heads/main/README.md
+- https://github.com/stopsopa/skills/blob/main/README.md
+
 # all skills present
 
 ```sh
