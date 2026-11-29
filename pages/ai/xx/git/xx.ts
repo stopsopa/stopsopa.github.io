@@ -105,6 +105,13 @@ export default (setup: Commands, ctx: Ctx): Commands => {
       description: `read only: commits which touched a file or range of lines, enter shows the diff  [args: [file] [first line] [last line]]`,
     },
 
+    [`stash staged`]: {
+      command: `
+/bin/bash "${dir}/stash_staged.sh" "\${@}"
+`,
+      description: `stash only staged changes (they disappear from working tree), not staged + untracked stay  [args: [stash message], asked when not given]`,
+    },
+
     ...setup,
   };
 };

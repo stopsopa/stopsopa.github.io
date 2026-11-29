@@ -94,6 +94,7 @@ type Ctx = {
  * New tool: create script in pages/ai/xx/ and register it below as next command.
  * Scripts are found through ctx.configPath (path of this file), never through the current directory.
  */
+
 export default (setup: Commands, ctx: Ctx): Commands => {
   // directory of this file: pages/ai
   const dir = ctx.configPath.replace(/\/[^/]*$/, "");
