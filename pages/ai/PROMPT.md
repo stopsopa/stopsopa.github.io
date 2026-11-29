@@ -28,10 +28,10 @@ alias ai='NODE_OPTIONS= xx --config "/Users/szdz/Workspace/SPECIAL_web/SPECIAL_w
 
 Everything in this formation has to keep these two apart:
 
-|                | what it is                             | where it comes from                                      | used for                              |
-| -------------- | -------------------------------------- | -------------------------------------------------------- | ------------------------------------- |
-| **config dir** | directory of the `xx.ts` being used    | `ctx.configPath` / `ctx.configDir` inside `xx.ts`        | finding scripts and next level menus  |
-| **cwd**        | directory where `ai` was typed         | `$(pwd)` inside a script, never changed on the way down  | the thing the script works on         |
+|                | what it is                          | where it comes from                                     | used for                             |
+| -------------- | ----------------------------------- | ------------------------------------------------------- | ------------------------------------ |
+| **config dir** | directory of the `xx.ts` being used | `ctx.configPath` / `ctx.configDir` inside `xx.ts`       | finding scripts and next level menus |
+| **cwd**        | directory where `ai` was typed      | `$(pwd)` inside a script, never changed on the way down | the thing the script works on        |
 
 A script is FOUND through config dir and WORKS on cwd. Mixing them up is the typical bug:
 a relative path in `command` resolves against cwd (some random project), not against `pages/ai`.

@@ -73,15 +73,15 @@ node bash/hardlink/hardlink.ts ./config.md --gitignore ./.gitignore   # also mak
 node bash/hardlink/hardlink.ts ./config.md --unlink           # turn hardlinked B back into independent copies
 ```
 
-| option               | effect                                                                                           |
-| -------------------- | ------------------------------------------------------------------------------------------------ |
-| (none)               | paths are resolved relative to the directory of the config file                                  |
-| `--pwd`              | resolve relative to current working directory                                                    |
-| `--pwd <path>`       | resolve relative to `<path>` (also `--pwd=<path>`)                                               |
-| `--gitignore <path>` | add every path B to that gitignore (file has to exist), also `--gitignore=<path>`                |
-| `--unlink`           | only `->` pairs: B becomes independent copy of A. Symlink pairs skipped. Not with `--gitignore`  |
-| `--template [path]`  | create example config and exit. Not with config file nor other options                           |
-| `--help`, `-h`       | help page                                                                                        |
+| option               | effect                                                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------- |
+| (none)               | paths are resolved relative to the directory of the config file                                 |
+| `--pwd`              | resolve relative to current working directory                                                   |
+| `--pwd <path>`       | resolve relative to `<path>` (also `--pwd=<path>`)                                              |
+| `--gitignore <path>` | add every path B to that gitignore (file has to exist), also `--gitignore=<path>`               |
+| `--unlink`           | only `->` pairs: B becomes independent copy of A. Symlink pairs skipped. Not with `--gitignore` |
+| `--template [path]`  | create example config and exit. Not with config file nor other options                          |
+| `--help`, `-h`       | help page                                                                                       |
 
 Unknown options and more than one config file are errors. Exit code 1 on any error (and for the help page).
 
@@ -119,16 +119,16 @@ any markdown here (but not pairs)
 
 What happens with path B:
 
-| state of B                                                  | `->`              | `~>` / `~~>`                    |
-| ----------------------------------------------------------- | ----------------- | ------------------------------- |
-| doesn't exist                                               | created (+ dirs)  | created (+ dirs)                |
-| already linked as expected                                  | skipped           | skipped                         |
-| file with the same content as A                             | replaced          | replaced (file pairs only)      |
-| symlink to A in other form (relative vs absolute)           | replaced          | replaced                        |
-| file with different content                                 | error             | error                           |
-| symlink pointing elsewhere / broken symlink                 | error             | error                           |
-| real directory                                              | error             | error (remove it manually)      |
-| on other filesystem than A                                  | error             | fine                            |
+| state of B                                        | `->`             | `~>` / `~~>`               |
+| ------------------------------------------------- | ---------------- | -------------------------- |
+| doesn't exist                                     | created (+ dirs) | created (+ dirs)           |
+| already linked as expected                        | skipped          | skipped                    |
+| file with the same content as A                   | replaced         | replaced (file pairs only) |
+| symlink to A in other form (relative vs absolute) | replaced         | replaced                   |
+| file with different content                       | error            | error                      |
+| symlink pointing elsewhere / broken symlink       | error            | error                      |
+| real directory                                    | error            | error (remove it manually) |
+| on other filesystem than A                        | error            | fine                       |
 
 Also an error: the same path B used by two pairs with different path A or different arrow.
 
@@ -161,6 +161,7 @@ When the content differs, the operator has to decide which version stays (make B
   CALL="node $(pwd)/bash/hardlink/hardlink.ts" /bin/bash bash/hardlink/tests/test.sh
   CALL="/bin/bash $(pwd)/bash/hardlink/hardlink.sh" /bin/bash bash/hardlink/tests/test.sh
   ```
+
 - plan and history of decisions: `bash/hardlink/tests/PLAN.md`
 - help text lives in `showHelp()` and is the documentation - keep it (and this file) in sync with the logic
 - logic is exported (`run`, `parseArgs`, `parseConfigFile`, `updateGitignore`, ...) and throws `HardlinkError`,

@@ -17,7 +17,7 @@ When this skill is used it is general suggestion for how to structure tests for 
 Ideally we want to have directory for tests like `test` or `tests` and then in it directories like `001`, `002`, `003` ... and so on. In each directory we will have single test.sh which can be called directly like:
 
 ```sh
-/bin/bash tests/003/test.sh 
+/bin/bash tests/003/test.sh
 
 # or
 
@@ -28,4 +28,4 @@ cd tests/003
 
 the pwd directory doesn't matter for that usually.
 
-How to write these test.sh scripts generally follow 'bash-scripting' skill. There you will find 
+How to write these test.sh scripts generally follow 'bash-scripting' skill. There you will find
