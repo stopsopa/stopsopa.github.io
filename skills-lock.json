@@ -8,6 +8,12 @@
       "skillPath": "ace-editor-web-component/SKILL.md",
       "computedHash": "1635cd9ea89fcb93f259b0ec520b1d9d562a2ccf6c71a8547897f743d5eb4939"
     },
+    "docker-coding-style": {
+      "source": "stopsopa/skills",
+      "sourceType": "github",
+      "skillPath": "skills/docker-coding-style/SKILL.md",
+      "computedHash": "7a382b79ea5f93818a351aed61e97bbe43038ce9831d47dd5f9c6c9d72431b5d"
+    },
     "gcp-css": {
       "source": "stopsopa/gcp-css",
       "commit": "d7289afef16a6b7fe7d953f50a72f5925e02da00",
