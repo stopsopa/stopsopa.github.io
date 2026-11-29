@@ -48,7 +48,7 @@ use [q] in git comment to skip test (for fast release) [.github/workflows/pipeli
 
 # skills release
 
-Use `[skill]` or `[skills]` anywhere in git comment (push to master) to release all skills to https://github.com/stopsopa/skills. Step `Release skills` in [.github/workflows/pipeline.yml](.github/workflows/pipeline.yml) runs [.github/skills-release.sh](.github/skills-release.sh) after build and tests: it finds every `SKILL.md` in this project, takes all files next to it, filters the list through [skills.gitignore](skills.gitignore) and pushes them (under the same paths) to repository from `SKILLS_REPOSITORY` in `.env`. It needs secret `SKILLS_TOKEN`. Details and how to generate the token: `/bin/bash .github/skills-release.sh --help`. Without arguments the script only lists files which would be released.
+Use `[skill]` or `[skills]` anywhere in git comment (push to master) to release all skills to https://github.com/stopsopa/skills. Step `Release skills` in [.github/workflows/pipeline.yml](.github/workflows/pipeline.yml) runs [.github/skills-release.sh](.github/skills-release.sh) after build and tests: it finds every `SKILL.md` in this project, takes all files next to it, filters the list through [.github/skills-release.gitignore](.github/skills-release.gitignore) and pushes them (under the same paths) to repository from `SKILLS_REPOSITORY` in `.env`. It needs secret `SKILLS_TOKEN`. Details and how to generate the token: `/bin/bash .github/skills-release.sh --help`. Without arguments the script only lists files which would be released.
 
 # &lt;script type="editor|syntax" data-eval>
 
