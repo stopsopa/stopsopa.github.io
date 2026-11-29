@@ -167,7 +167,7 @@ Steps:
      Second placeholder ${README_LINKS_PLACEHOLDER} is replaced with markdown list of links, one per SKILL.md,
      to the directory of that skill in THIS (source) repository (not in the target one),
      built from GITHUB_SOURCES_PREFIX from .env, like:
-       - [.agents/skills/docker-coding-style](https://github.com/stopsopa/stopsopa.github.io/tree/${SOURCE_BRANCH}/.agents/skills/docker-coding-style)
+       - [\\[docker-coding-style\\]&nbsp;&nbsp;-&nbsp;&nbsp;.agents/skills/docker-coding-style](https://github.com/stopsopa/stopsopa.github.io/tree/${SOURCE_BRANCH}/.agents/skills/docker-coding-style)
      Script fails (in every mode) when GITHUB_SOURCES_PREFIX can't be loaded from .env.
   7. (right after 6) generate ls.txt in ${TARGET_NAME}: list of all released files (without .git and ls.txt itself,
      sorted) in format: permissions, human readable size, path. Committed together with the files.
@@ -472,7 +472,7 @@ done <<< "${LIST}"
 #                                  (there 'skills' cli doesn't find it by name)
 # Second placeholder README_LINKS_PLACEHOLDER is replaced with markdown list of links, one per SKILL.md,
 # to the directory of the skill in THIS (source) repository:
-#   - [.agents/skills/docker-coding-style](https://github.com/stopsopa/stopsopa.github.io/tree/master/.agents/skills/docker-coding-style)
+#   - [\[docker-coding-style\]&nbsp;&nbsp;-&nbsp;&nbsp;.agents/skills/docker-coding-style](https://github.com/stopsopa/stopsopa.github.io/tree/master/.agents/skills/docker-coding-style)
 # NOTICE: that link points to GITHUB_SOURCES_PREFIX (stopsopa.github.io), not to the target repository (skills).
 SKILL_FILES="$(cd "${TARGET}" && find . -type f -name SKILL.md -not -path './.git/*' | sort)"
 
@@ -497,8 +497,10 @@ while IFS= read -r SKILL_FILE; do
     SOURCE_LINK="${GITHUB_SOURCES_PREFIX}/tree/${SOURCE_BRANCH}/${SKILL_DIR}"
   fi
   INSTALL="${INSTALL}${LINE}"$'\n'
-  # markdown list item, text of the link is the path of the skill in the source repository
-  LINKS="${LINKS}- [${SKILL_DIR}](${SOURCE_LINK})"$'\n'
+  # markdown list item, text of the link: name of the skill in square brackets and then its path
+  # in the source repository. Those brackets are escaped (\[ \]) to not collide with brackets of the link itself.
+  # Name and path are separated with dash surrounded by double &nbsp; (regular spaces would collapse to one).
+  LINKS="${LINKS}- [\\[${NAME}\\]&nbsp;&nbsp;-&nbsp;&nbsp;${SKILL_DIR}](${SOURCE_LINK})"$'\n'
 done <<< "${SKILL_FILES}"
 
 # sort -u: the same skill present in few standard directories gives identical line
