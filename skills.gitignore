@@ -1,0 +1,10 @@
+# Ignore file for .github/skills-release.sh (used through gitignore.js, regular .gitignore syntax).
+# Everything matched here will NOT be released to https://github.com/stopsopa/skills
+# Patterns are matched against paths relative to the root of this project.
+#
+# Check the result with dry run:
+#   /bin/bash .github/skills-release.sh
+#
+# node_modules and .git are skipped already on the find level in the script.
+
+.DS_Store

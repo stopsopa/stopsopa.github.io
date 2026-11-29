@@ -153,6 +153,17 @@ jobs:
           ps aux > ps_aux.log
           git diff ps_aux.log
 
+      # releases all SKILL.md directories to https://github.com/stopsopa/skills
+      # only on master and only when commit message contains [skill]
+      # credentials (secret SKILLS_TOKEN) are described in the top comment of .github/skills-release.sh
+      - name: Release skills
+        if: |
+          github.ref == 'refs/heads/master' &&
+          contains(github.event.head_commit.message, '[skill]')
+        env:
+          SKILLS_TOKEN: ${{ secrets.SKILLS_TOKEN }}
+        run: /bin/bash .github/skills-release.sh
+
       - name: Clean before artifact
         run: /bin/bash .github/clean_before_artifact.sh
 
