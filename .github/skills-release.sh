@@ -14,8 +14,8 @@
 #   /bin/bash .github/skills-release.sh
 #       list mode - prints list of files which would be released, SKILLS_TOKEN not needed
 #
-#   SKILLS_TOKEN="github_pat_..." /bin/bash .github/skills-release.sh --dry-run
-#       everything except the push, pauses for inspection of __skills/
+#   /bin/bash .github/skills-release.sh --dry-run
+#       everything except the push, pauses for inspection of __skills/, SKILLS_TOKEN not needed
 #
 #   SKILLS_TOKEN="github_pat_..." /bin/bash .github/skills-release.sh --run
 #       real release
@@ -54,8 +54,25 @@ _PWD="$(pwd)"
 
 _ROOT="$(cd "${_DIR}/.." && pwd)"
 
+# colors used in messages
+# Colors from fixed 256 palette (231 = #ffffff, 28 = #008700) instead of basic 37/97/42:
+#   - basic colors are remapped by terminal theme (37 is usually light gray)
+#   - on basic bright green background VSCode terminal changes white letters to dark ones
+#     (setting terminal.integrated.minimumContrastRatio), white on darker green 28 has enough contrast
+WHITE=$'\033[38;5;231m'
+BG_GREEN=$'\033[48;5;28m'
+BOLD=$'\033[1m'
+RESET=$'\033[0m'
+
 IGNORE_FILE="${_ROOT}/skills.gitignore"
 GITIGNORE_JS="${_ROOT}/gitignore.js"
+# template of README.md generated in the target repository, README_PLACEHOLDER in it is replaced
+# with list of "npx skills add ..." commands, one for each released skill
+README_TEMPLATE="${_DIR}/skills-release.README.md"
+README_PLACEHOLDER="[here]"
+# Directories (relative to root of repository) where "npx skills add owner/repo -s name" finds skills by name.
+# For skill living anywhere else (e.g. bash/hardlink) direct url to its directory has to be used instead.
+STANDARD_SKILLS_DIR_REGEX='^(skills|\.agents/skills|\.claude/skills)/[^/]+$'
 TARGET_BRANCH="main"
 # working directory for the clone of the target repository, name used also to skip it in find below
 TARGET_NAME="__skills"
@@ -101,9 +118,11 @@ Credentials - SKILLS_TOKEN (GITHUB_TOKEN of the workflow can't push to another r
 
   Nothing more to do for the pipeline: pipeline.yml passes that secret to this script as env var SKILLS_TOKEN.
 
-  Locally pass the same token as env var:
+  Locally the token is needed only for real release (--run), pass it as env var:
 
-    SKILLS_TOKEN="github_pat_..." /bin/bash .github/skills-release.sh --dry-run
+    SKILLS_TOKEN="github_pat_..." /bin/bash .github/skills-release.sh --run
+
+  List mode and --dry-run don't push so they work without it.
 EEE
 }
 
@@ -134,10 +153,18 @@ Steps:
      ${TARGET_NAME} left from previous run is removed at the very beginning of every run (also in list mode)
      and it is skipped when searching for SKILL.md.
      In CI the content of ${TARGET_NAME} is listed in the log just before exit.
+  6. (part of step 5, after copying, before commit) generate README.md in ${TARGET_NAME} from template
+     .github/skills-release.README.md: placeholder ${README_PLACEHOLDER} is replaced with list of
+     "npx skills add ..." commands, one per SKILL.md found in ${TARGET_NAME} (name taken from its frontmatter).
+     Skills outside of standard directories (skills/, .agents/skills/, .claude/skills/) get direct url
+     to their directory instead of "-s name", because 'skills' cli doesn't find them by name.
+  7. (right after 6) generate ls.txt in ${TARGET_NAME}: result of 'find . -type f' (without .git, sorted) -
+     list of all released files, committed together with them.
 
 Target repository is defined in .env as SKILLS_REPOSITORY="git@github.com:stopsopa/skills.git"
 (pipeline does 'cp .env.pipeline .env' so it has to be defined in .env.pipeline too).
-Clone and push always go through https with SKILLS_TOKEN - step 5 fails without it (list mode doesn't need it).
+Push goes through https with SKILLS_TOKEN - real run fails without it.
+List mode and --dry-run don't push so they don't need it (--dry-run clones through ssh then, with your own key).
 
 Usage (can be called from any directory):
 
@@ -148,7 +175,8 @@ Usage (can be called from any directory):
       list mode - prints list of files which would be released (good for tuning skills.gitignore).
       SKILLS_TOKEN not needed.
 
-  SKILLS_TOKEN="github_pat_..." /bin/bash .github/skills-release.sh --dry-run
+  /bin/bash .github/skills-release.sh --dry-run
+      SKILLS_TOKEN not needed.
       clone, wipe, copy and commit but NO push. Then pauses with directory ${TARGET_NAME} in the root of this project
       (clone of the target repository with the new commit on top) so it can be inspected locally.
       Press ENTER and the script removes that directory and exits.
@@ -168,6 +196,10 @@ EEE
 # --dry-run only: stops the script and waits for ENTER, that is the window to inspect working directory.
 # After ENTER script exits and EXIT trap removes the directory.
 function pause_for_inspection {
+  # banner: message with one line of spaces of the same length above and below (all on green background)
+  local BANNER=" Press ENTER when done - then I will clean up (remove ${TARGET_NAME}/) and exit. "
+  local BANNER_PAD
+  BANNER_PAD="$(printf '%*s' "${#BANNER}" '')"
   cat <<EEE
 
 ${0}: --dry-run - ${1}
@@ -178,7 +210,9 @@ This is your window to inspect the result (from another terminal):
   git status
   git show --stat
 
-Press ENTER when done - then I will clean up (remove ${TARGET_NAME}/) and exit.
+${BG_GREEN}${WHITE}${BOLD}${BANNER_PAD}${RESET}
+${BG_GREEN}${WHITE}${BOLD}${BANNER}${RESET}
+${BG_GREEN}${WHITE}${BOLD}${BANNER_PAD}${RESET}
 
 EEE
   # || true: no stdin (e.g. CI) - don't fail, just go on with cleanup
@@ -230,11 +264,11 @@ done
 
 trap cleanup EXIT
 
-# everything beyond list mode needs the token - fail early and show how to get it
-if [[ "${RUN}" == "1" && -z "${SKILLS_TOKEN}" ]]; then
+# only the push needs the token (list mode and --dry-run don't push) - fail early and show how to get it
+if [[ "${RUN}" == "1" && "${DRY_RUN}" == "0" && -z "${SKILLS_TOKEN}" ]]; then
   cat <<EEE
 
-${0} error: env var SKILLS_TOKEN is not defined or empty - it is required for --run, --dry-run and in CI
+${0} error: env var SKILLS_TOKEN is not defined or empty - it is required for --run and in CI
 
 $(print_credentials)
 
@@ -255,6 +289,31 @@ fi
 
 # git@github.com:stopsopa/skills.git -> github.com/stopsopa/skills.git
 TARGET_REPO_HTTPS="github.com/${SKILLS_REPOSITORY#git@github.com:}"
+# github.com/stopsopa/skills.git -> stopsopa/skills
+REPO_SLUG="${TARGET_REPO_HTTPS#github.com/}"
+REPO_SLUG="${REPO_SLUG%.git}"
+
+if [[ ! -f "${README_TEMPLATE}" || "$(cat "${README_TEMPLATE}")" != *"${README_PLACEHOLDER}"* ]]; then
+  cat <<EEE
+
+${0} error: template README_TEMPLATE=>${README_TEMPLATE}< doesn't exist or doesn't contain placeholder ${README_PLACEHOLDER}
+
+It is the template of README.md for ${REPO_SLUG}: any text with one placeholder ${README_PLACEHOLDER}
+which will be replaced with list of "npx skills add ..." commands. Create it with basic structure like:
+
+# all skills present
+
+\`\`\`sh
+
+npm install -g skills
+
+${README_PLACEHOLDER}
+
+\`\`\`
+
+EEE
+  exit 1
+fi
 
 if [[ ! -f "${IGNORE_FILE}" ]]; then
   echo "${0} error: ignore file IGNORE_FILE=>${IGNORE_FILE}< doesn't exist"
@@ -316,8 +375,13 @@ EEE
 fi
 
 # step 5: clone -> wipe -> copy -> commit -> push
-# always https with token (presence of SKILLS_TOKEN was checked above)
-TARGET_REPO="https://x-access-token:${SKILLS_TOKEN}@${TARGET_REPO_HTTPS}"
+# with token: https (for real run presence of SKILLS_TOKEN was checked above)
+# without token (possible only in --dry-run): SKILLS_REPOSITORY as is (ssh), only for the clone, there is no push
+if [[ -n "${SKILLS_TOKEN}" ]]; then
+  TARGET_REPO="https://x-access-token:${SKILLS_TOKEN}@${TARGET_REPO_HTTPS}"
+else
+  TARGET_REPO="${SKILLS_REPOSITORY}"
+fi
 
 echo "${0}: cloning ${TARGET_REPO_HTTPS} to TARGET=>${TARGET}<"
 
@@ -334,6 +398,52 @@ while IFS= read -r FILE; do
   mkdir -p "${TARGET}/$(dirname "${FILE}")"
   cp "${FILE}" "${TARGET}/${FILE}"
 done <<< "${LIST}"
+
+# step 6: generate README.md of the target repository from README_TEMPLATE.
+# Looks into every SKILL.md which landed in the working directory, extracts "name:" from its frontmatter
+# and builds one install command per skill:
+#   skill in standard directory -> npx skills add stopsopa/skills -s <name> ...
+#   skill anywhere else         -> npx skills add https://github.com/stopsopa/skills/tree/main/<dir> ...
+#                                  (there 'skills' cli doesn't find it by name)
+SKILL_FILES="$(cd "${TARGET}" && find . -type f -name SKILL.md -not -path './.git/*' | sort)"
+
+INSTALL=""
+while IFS= read -r SKILL_FILE; do
+  NAME="$(sed -n '/^name:/{s/^name:[[:space:]]*//p;q;}' "${TARGET}/${SKILL_FILE}" | tr -d "\"'\r" | sed 's/[[:space:]]*$//')"
+  if [[ -z "${NAME}" ]]; then
+    echo "${0} error: can't extract 'name:' from frontmatter of SKILL_FILE=>${SKILL_FILE}<"
+    exit 1
+  fi
+  SKILL_DIR="$(dirname "${SKILL_FILE}")"
+  SKILL_DIR="${SKILL_DIR#./}"
+  if [[ "${SKILL_DIR}" == "." || "${SKILL_DIR}" =~ ${STANDARD_SKILLS_DIR_REGEX} ]]; then
+    LINE="npx skills add ${REPO_SLUG} -s ${NAME} -a claude-code universal -y"
+  else
+    LINE="npx skills add https://github.com/${REPO_SLUG}/tree/${TARGET_BRANCH}/${SKILL_DIR} -a claude-code universal -y"
+  fi
+  INSTALL="${INSTALL}${LINE}"$'\n'
+done <<< "${SKILL_FILES}"
+
+# sort -u: the same skill present in few standard directories gives identical line
+INSTALL="$(printf '%s' "${INSTALL}" | sort -u)"
+
+# replace (first) placeholder: everything before it + list + everything after it
+README_CONTENT="$(cat "${README_TEMPLATE}")"
+README_BEFORE="${README_CONTENT%%"${README_PLACEHOLDER}"*}"
+README_AFTER="${README_CONTENT#*"${README_PLACEHOLDER}"}"
+printf '%s\n' "${README_BEFORE}${INSTALL}${README_AFTER}" > "${TARGET}/README.md"
+
+cat <<EEE
+
+${0}: README.md generated from ${README_TEMPLATE} with:
+
+${INSTALL}
+
+EEE
+
+# step 7: ls.txt - list of all files of the release (README.md and ls.txt itself included), committed too.
+# .git internals are skipped and the list is sorted, otherwise the file would differ on every run.
+(cd "${TARGET}" && find . -type f -not -path './.git/*' | sort > ls.txt)
 
 git -C "${TARGET}" add -A
 
