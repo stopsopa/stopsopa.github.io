@@ -70,6 +70,9 @@ GITIGNORE_JS="${_ROOT}/gitignore.js"
 # with list of "npx skills add ..." commands, one for each released skill
 README_TEMPLATE="${_DIR}/skills-release.README.md"
 README_PLACEHOLDER="[here]"
+# second placeholder in the same template, replaced with markdown list of links to the directory of each skill
+# in THIS (source) repository (GITHUB_SOURCES_PREFIX from .env), one for each released skill
+README_LINKS_PLACEHOLDER="[links]"
 # Directories (relative to root of repository) where "npx skills add owner/repo -s name" finds skills by name.
 # For skill living anywhere else (e.g. bash/hardlink) direct url to its directory has to be used instead.
 STANDARD_SKILLS_DIR_REGEX='^(skills|\.agents/skills|\.claude/skills)/[^/]+$'
@@ -161,9 +164,10 @@ Steps:
      "npx skills add ..." commands, one per SKILL.md found in ${TARGET_NAME} (name taken from its frontmatter).
      Skills outside of standard directories (skills/, .agents/skills/, .claude/skills/) get direct url
      to their directory instead of "-s name", because 'skills' cli doesn't find them by name.
-     Above each command there is a comment with link to the directory of that skill in THIS (source) repository
-     (not in the target one), built from GITHUB_SOURCES_PREFIX from .env, like:
-       # source: https://github.com/stopsopa/stopsopa.github.io/tree/${SOURCE_BRANCH}/.agents/skills/docker-coding-style
+     Second placeholder ${README_LINKS_PLACEHOLDER} is replaced with markdown list of links, one per SKILL.md,
+     to the directory of that skill in THIS (source) repository (not in the target one),
+     built from GITHUB_SOURCES_PREFIX from .env, like:
+       - [.agents/skills/docker-coding-style](https://github.com/stopsopa/stopsopa.github.io/tree/${SOURCE_BRANCH}/.agents/skills/docker-coding-style)
      Script fails (in every mode) when GITHUB_SOURCES_PREFIX can't be loaded from .env.
   7. (right after 6) generate ls.txt in ${TARGET_NAME}: list of all released files (without .git and ls.txt itself,
      sorted) in format: permissions, human readable size, path. Committed together with the files.
@@ -348,13 +352,15 @@ if [[ ! "${GITHUB_SOURCES_PREFIX}" =~ ^https://github\.com/[^/]+/[^/]+$ ]]; then
   exit 1
 fi
 
-if [[ ! -f "${README_TEMPLATE}" || "$(cat "${README_TEMPLATE}")" != *"${README_PLACEHOLDER}"* ]]; then
+if [[ ! -f "${README_TEMPLATE}" || "$(cat "${README_TEMPLATE}")" != *"${README_PLACEHOLDER}"* || "$(cat "${README_TEMPLATE}")" != *"${README_LINKS_PLACEHOLDER}"* ]]; then
   cat <<EEE
 
-${0} error: template README_TEMPLATE=>${README_TEMPLATE}< doesn't exist or doesn't contain placeholder ${README_PLACEHOLDER}
+${0} error: template README_TEMPLATE=>${README_TEMPLATE}< doesn't exist or doesn't contain placeholder ${README_PLACEHOLDER} or placeholder ${README_LINKS_PLACEHOLDER}
 
-It is the template of README.md for ${REPO_SLUG}: any text with one placeholder ${README_PLACEHOLDER}
-which will be replaced with list of "npx skills add ..." commands. Create it with basic structure like:
+It is the template of README.md for ${REPO_SLUG}: any text with two placeholders:
+  ${README_PLACEHOLDER} - will be replaced with list of "npx skills add ..." commands
+  ${README_LINKS_PLACEHOLDER} - will be replaced with markdown list of links to skills in ${GITHUB_SOURCES_PREFIX}
+Create it with basic structure like:
 
 # all skills present
 
@@ -365,6 +371,10 @@ npm install -g skills
 ${README_PLACEHOLDER}
 
 \`\`\`
+
+# paths
+
+${README_LINKS_PLACEHOLDER}
 
 EEE
   exit 1
@@ -460,12 +470,14 @@ done <<< "${LIST}"
 #   skill in standard directory -> npx skills add stopsopa/skills -s <name> ...
 #   skill anywhere else         -> npx skills add https://github.com/stopsopa/skills/tree/main/<dir> ...
 #                                  (there 'skills' cli doesn't find it by name)
-# Above each command lands a comment with link to the directory of the skill in THIS (source) repository:
-#   # source: https://github.com/stopsopa/stopsopa.github.io/tree/master/.agents/skills/docker-coding-style
+# Second placeholder README_LINKS_PLACEHOLDER is replaced with markdown list of links, one per SKILL.md,
+# to the directory of the skill in THIS (source) repository:
+#   - [.agents/skills/docker-coding-style](https://github.com/stopsopa/stopsopa.github.io/tree/master/.agents/skills/docker-coding-style)
 # NOTICE: that link points to GITHUB_SOURCES_PREFIX (stopsopa.github.io), not to the target repository (skills).
 SKILL_FILES="$(cd "${TARGET}" && find . -type f -name SKILL.md -not -path './.git/*' | sort)"
 
 INSTALL=""
+LINKS=""
 while IFS= read -r SKILL_FILE; do
   NAME="$(sed -n '/^name:/{s/^name:[[:space:]]*//p;q;}' "${TARGET}/${SKILL_FILE}" | tr -d "\"'\r" | sed 's/[[:space:]]*$//')"
   if [[ -z "${NAME}" ]]; then
@@ -484,37 +496,34 @@ while IFS= read -r SKILL_FILE; do
   else
     SOURCE_LINK="${GITHUB_SOURCES_PREFIX}/tree/${SOURCE_BRANCH}/${SKILL_DIR}"
   fi
-  # row: "<install command><tab><source link>" - glued into final shape by awk below
-  INSTALL="${INSTALL}${LINE}"$'\t'"${SOURCE_LINK}"$'\n'
+  INSTALL="${INSTALL}${LINE}"$'\n'
+  # markdown list item, text of the link is the path of the skill in the source repository
+  LINKS="${LINKS}- [${SKILL_DIR}](${SOURCE_LINK})"$'\n'
 done <<< "${SKILL_FILES}"
 
-# sort: rows with identical install command (the same skill present in few standard directories) land
-# next to each other. awk then prints that command only once, with all its source links above it:
-#   # source: <link>
-#   # source: <link of the same skill in another directory>
-#   npx skills add ...
-#   (empty line between skills)
-INSTALL="$(
-  printf '%s' "${INSTALL}" \
-    | sort -u \
-    | awk -F'\t' '
-        NR > 1 && $1 != prev { print prev; print "" }
-        { print "# source: " $2; prev = $1 }
-        END { print prev }
-      '
-)"
+# sort -u: the same skill present in few standard directories gives identical line
+INSTALL="$(printf '%s' "${INSTALL}" | sort -u)"
 
-# replace (first) placeholder: everything before it + list + everything after it
+# no sort needed: SKILL_FILES is sorted and each directory is unique, only trailing new line is cut off
+LINKS="$(printf '%s' "${LINKS}")"
+
+# replace (first) README_PLACEHOLDER: everything before it + list of commands + everything after it,
+# then the same way (first) README_LINKS_PLACEHOLDER with list of links
 README_CONTENT="$(cat "${README_TEMPLATE}")"
 README_BEFORE="${README_CONTENT%%"${README_PLACEHOLDER}"*}"
 README_AFTER="${README_CONTENT#*"${README_PLACEHOLDER}"}"
-printf '%s\n' "${README_BEFORE}${INSTALL}${README_AFTER}" > "${TARGET}/README.md"
+README_CONTENT="${README_BEFORE}${INSTALL}${README_AFTER}"
+README_BEFORE="${README_CONTENT%%"${README_LINKS_PLACEHOLDER}"*}"
+README_AFTER="${README_CONTENT#*"${README_LINKS_PLACEHOLDER}"}"
+printf '%s\n' "${README_BEFORE}${LINKS}${README_AFTER}" > "${TARGET}/README.md"
 
 cat <<EEE
 
 ${0}: README.md generated from ${README_TEMPLATE} with:
 
 ${INSTALL}
+
+${LINKS}
 
 EEE
 
