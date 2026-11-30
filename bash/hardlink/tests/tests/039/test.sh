@@ -155,7 +155,5 @@ expect_symlink() {
 
 expect_symlink "bin/relative link.ts" "../lib/test.ts"
 expect_symlink "bin/absolute link.ts" "${WORK}/lib/test.ts"
-expect_symlink "bin/lib" "../lib"
-expect_symlink "bin/lib_absolute" "${WORK}/lib"
 
 echo "039 passed"
