@@ -233,14 +233,13 @@ cat <<EEE
 EEE
 ```
 
-Rules:
 
-- One block (`echo` + `/bin/bash`) per test, listed explicitly - no loop over directories.
-  This way a single test can be commented out and the order is visible.
-- When new `tests/NNN/test.sh` is created, add its block to `tests/test.sh` right away (before the final `cat`).
 - When tests need something from the environment (e.g. env var with the command to test), check it and `export` it
   at the top, before `set -e` - every test is a separate process.
-- Nothing after the final message - reaching it means all tests passed.
+- echo "${REVERSE}tests/002/test.sh${RESET}" these are quite important because due to use of color it helps to see where one each test start and end
+
+# Presenting errors
+make sure to present errors in understandible way. Ideally explaining what given error mean or what is the anomaly exactly
 
 
 # Multiple such formations of directories
