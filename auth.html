@@ -103,6 +103,11 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>auth</title>
     <style>
+      /* gcp-css sets "display" of buttons, which would win with the hidden attribute - keep hidden elements hidden */
+      [hidden] {
+        display: none !important;
+      }
+
       /* page layout - local styles of this page */
       body {
         font-family: sans-serif;
@@ -532,7 +537,20 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
 
         history.replaceState(null, "", location.pathname + location.search);
 
-        onDelivered();
+        /**
+         * Not called straight away on purpose: this code runs while the page is still loading
+         * and content scripts of browser extensions are injected later (after the page is loaded).
+         * onDelivered() might talk to such extension (e.g. event for os-browser-bridge to close the tab) -
+         * dispatched too early the event would have no listener yet and would be lost.
+         * So: wait for "load" and then a moment more.
+         */
+        const callOnDelivered = () => setTimeout(onDelivered, 500);
+
+        if (document.readyState === "complete") {
+          callOnDelivered();
+        } else {
+          window.addEventListener("load", callOnDelivered);
+        }
       } else if (match && !PROD_URL_ERROR) {
         form.action = `http://127.0.0.1:${match[1]}/`;
 
