@@ -43,6 +43,8 @@ pages/services/xor.js
 # transpile_sh vvv
 .github/sha384.browser.js
 .github/sha384.express.js
+bash/auth/auth.js
+bash/auth/server.js
 bash/env_repack.js
 bash/env_repack.unit.parallel.test.js
 bash/exportsource.js

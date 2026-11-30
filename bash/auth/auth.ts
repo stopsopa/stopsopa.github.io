@@ -3,7 +3,7 @@
  * in the browser to the stdout of this process.
  *
  * Reason: to reuse the browser integration of the password manager from cli scripts,
- * without any backend - the landing page is just a static html file (see index.html).
+ * without any backend - the landing page is just a static html file (see auth.html).
  * Don't call directly, use the wrapper auth.sh.
  *
  * Executed directly by node (native type stripping) - only erasable typescript syntax allowed here.
@@ -38,14 +38,14 @@
  * Field with "pass", "secret" or "token" in the name is rendered as masked input (type="password").
  *
  * Examples:
- *   node auth.ts "http://localhost:8765/index.html"
- *   node auth.ts "http://localhost:8765/index.html" --browser Firefox
- *   BROWSER=firefox node auth.ts "http://localhost:8765/index.html"
- *   AUTH_TIMEOUT=30 node auth.ts "http://localhost:8765/index.html"     # give up after 30 sec (default 120)
- *   node auth.ts "http://localhost:8765/index.html" --json username password extra_data
- *   node auth.ts "http://localhost:8765/index.html" --map username MY_USER password MY_PASS
- *   node auth.ts "http://localhost:8765/index.html" --browser Firefox --json username password
- *   echo "<h2>Production database</h2>" | node auth.ts "http://localhost:8765/index.html" --html --json username password
+ *   node auth.ts "http://localhost:8765/auth.html"
+ *   node auth.ts "http://localhost:8765/auth.html" --browser Firefox
+ *   BROWSER=firefox node auth.ts "http://localhost:8765/auth.html"
+ *   AUTH_TIMEOUT=30 node auth.ts "http://localhost:8765/auth.html"     # give up after 30 sec (default 120)
+ *   node auth.ts "http://localhost:8765/auth.html" --json username password extra_data
+ *   node auth.ts "http://localhost:8765/auth.html" --map username MY_USER password MY_PASS
+ *   node auth.ts "http://localhost:8765/auth.html" --browser Firefox --json username password
+ *   echo "<h2>Production database</h2>" | node auth.ts "http://localhost:8765/auth.html" --html --json username password
  *
  * Exit codes: 0 - values printed, 1 - error or timeout
  */
@@ -221,7 +221,9 @@ function respond(res: ServerResponse, status: number, text: string): void {
     "Access-Control-Allow-Origin": origin,
     Connection: "close",
   });
-  res.end(`<!doctype html><meta charset="utf-8"><title>auth</title><body style="font-family: sans-serif"><h3>${text}</h3>`);
+  res.end(
+    `<!doctype html><meta charset="utf-8"><title>auth</title><body style="font-family: sans-serif"><h3>${text}</h3>`
+  );
 }
 
 const args: Args = parseArgs(process.argv.slice(2));
@@ -229,7 +231,9 @@ const args: Args = parseArgs(process.argv.slice(2));
 const { url, browser } = args;
 
 if (!url) {
-  fail("url of the landing page not specified, usage: node auth.ts <url> [--browser <name>] [--html] [--json <field> ... | --map <field> <ENV> ...]");
+  fail(
+    "url of the landing page not specified, usage: node auth.ts <url> [--browser <name>] [--html] [--json <field> ... | --map <field> <ENV> ...]"
+  );
 }
 
 /**
@@ -254,6 +258,27 @@ const state: string = crypto.randomBytes(16).toString("hex");
 
 const server = http.createServer((req: IncomingMessage, res: ServerResponse) => {
   const reqUrl = new URL(req.url || "/", "http://127.0.0.1");
+
+  /**
+   * CORS preflight. Needed when the landing page is hosted on public https domain (e.g. github pages):
+   * browsers can ask with OPTIONS before a request from public site to local address.
+   * "Access-Control-Allow-Private-Network" is the answer for Chrome "Private Network Access" preflight.
+   * Only the origin of the landing page is allowed.
+   */
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": req.headers["access-control-request-headers"] || "content-type",
+      "Access-Control-Allow-Private-Network": "true",
+      "Access-Control-Max-Age": "600",
+      Connection: "close",
+    });
+
+    res.end();
+
+    return;
+  }
 
   // GET /html?state=<state> - html passed through stdin (--html), empty when not passed
   if (req.method === "GET" && reqUrl.pathname === "/html") {
@@ -323,7 +348,19 @@ server.on("error", (e: Error) => fail(`listener failed: ${e.message}`));
 server.listen(0, "127.0.0.1", () => {
   const { port } = server.address() as AddressInfo;
 
-  const target = `${url}#${port}.${state}.${args.fields.join(",")}`;
+  /**
+   * The url can have its own hash: "<base>#<own hash>". There can be only one hash in the url,
+   * so it is moved behind our part, after a slash:
+   *   <base>#<port>.<state>.<fields>/<own hash>
+   * The page restores "<base>#<own hash>" in the address bar after reading our part.
+   */
+  const hashIndex = url.indexOf("#");
+
+  const base = hashIndex === -1 ? url : url.slice(0, hashIndex);
+
+  const ownHash = hashIndex === -1 ? "" : `/${url.slice(hashIndex + 1)}`;
+
+  const target = `${base}#${port}.${state}.${args.fields.join(",")}${ownHash}`;
 
   log(`listening on http://127.0.0.1:${port}/ (timeout ${timeoutSec} sec)`);
   log(`opening ${target}`);

@@ -1,16 +1,16 @@
 
 #
-# Starts simplest possible static server with the landing page (index.html) for the demo of auth.sh.
+# Starts simplest possible static server with the landing page (auth.html) for the demo of auth.sh.
 # It stands in for any static hosting (like github pages). Launch it before demo.sh and leave it running.
 # Can be called from any directory.
 #
 # Examples:
 #
 #   /bin/bash bash/auth/server.sh
-#       serves http://localhost:8765/index.html
+#       serves http://localhost:8765/auth.html
 #
 #   AUTH_DEMO_PORT=9000 /bin/bash bash/auth/server.sh
-#       serves http://localhost:9000/index.html
+#       serves http://localhost:9000/auth.html
 #       (then run demo.sh with the same AUTH_DEMO_PORT)
 #
 
