@@ -111,6 +111,20 @@ ${enter}
       confirm: false,
       source: false,
     },
+    [`secureenv`]: {
+      command: `
+cat <<EEE
+
+/bin/bash scripts/secureenv.sh encode
+
+/bin/bash scripts/secureenv.sh decode
+
+EEE
+`,
+      description: `check or regenerate https cert`,
+      confirm: false,
+      source: false,
+    },
     [`cert`]: {
       command: `
 cat <<EEE
@@ -419,6 +433,28 @@ in search for  injector: path/to_file.(js|txt|any...)
 set -e
 cat <<EEE
 
+WHAT IT IS FOR: rotation of the AES256 key.
+
+  Some files of this project contain secrets encrypted with AES256, stored as text blocks like:
+
+    :[v1:AbCd1::bG9yZW0gaXBzdW0...::
+      ZG9sb3Igc2l0IGFtZXQ...:]:
+
+  scripts/reencode.sh finds all these blocks in the project (*.html *.js *.ts *.jsx *.tsx *.css *.scss
+  *.md *.txt *.sh *.env, except pages/services/encryptor/ and directories like node_modules, dist, .git ...),
+  decrypts each of them with the OLD key (first argument: PREVIOUS_KEY)
+  and encrypts it again with the NEW key (AES256_KEY from .env), in place.
+
+  So "reencode" = encrypt the same secrets again with another key.
+
+WHEN TO USE IT:
+  - the key leaked or you just want to change it:
+      1. remember the current AES256_KEY - it becomes PREVIOUS_KEY
+      2. generate new key (link below) and put it to .env as AES256_KEY
+      3. dry run, then RUN=true
+  - to check if all encrypted blocks can be decrypted with the current key:
+      dry run with PREVIOUS_KEY equal to the current AES256_KEY (nothing is changed)
+
 # generate new key:
 https://stopsopa.github.io/pages/services/encryptor/index.rendered.html
 
@@ -438,7 +474,9 @@ EEE
 
 `,
       description: `
-AES256 encryption - encrypt again or check
+AES256 key rotation: finds all encrypted blocks :[v1:...:]: in the files of the project,
+decrypts them with the previous key and encrypts again with AES256_KEY from .env (or just checks - dry run).
+Only prints explanation and the commands to run - it doesn't change anything itself.
 `,
       confirm: false,
     },

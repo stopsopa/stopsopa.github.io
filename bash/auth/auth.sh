@@ -13,14 +13,22 @@
 #
 # URL of the landing page is built as:
 #
-#   ${GITHUB_SOURCES_PREFIX}/auth.html<first argument>
+#   ${PROD_SCHEMA}://${PROD_HOSTNAME}[:${PROD_PORT}]/auth.html<first argument>
 #
-#   GITHUB_SOURCES_PREFIX - read from .env in the root of the project (through bash/exportsource.sh).
-#       The script fails when .env doesn't exist or the variable is empty.
-#       Variable already exported in the environment wins over .env, that is the way to run it
+#   PROD_SCHEMA, PROD_HOSTNAME, PROD_PORT - read from .env in the root of the project
+#       (through bash/exportsource.sh), e.g.:
+#         PROD_SCHEMA="https"
+#         PROD_HOSTNAME="stopsopa.github.io"
+#         PROD_PORT="443"
+#       gives https://stopsopa.github.io/auth.html...
+#       The port is added to the url only when it is not default for the schema:
+#       not for https + 443, not for http + 80, not when PROD_PORT is empty.
+#       The script fails when .env doesn't exist, PROD_SCHEMA is not "http" or "https",
+#       PROD_HOSTNAME is empty or PROD_PORT is not a number.
+#       Variables already exported in the environment win over .env, that is the way to run it
 #       against any other server which serves /auth.html and /public/preprocessed.js
 #       (e.g. local dev server of this project):
-#         GITHUB_SOURCES_PREFIX="http://localhost:<port>" /bin/bash bash/auth/json.sh
+#         PROD_SCHEMA="http" PROD_HOSTNAME="localhost" PROD_PORT="<port>" /bin/bash bash/auth/json.sh
 #   first argument - REQUIRED, everything what should be after /auth.html: query and/or hash in one string.
 #       It has to start with ? or #, e.g. "?test=abc&two=val#some_hash", "?db=prod", "#only_hash"
 #       (when you need nothing pass just "?"). The script fails when it is empty.
@@ -140,7 +148,7 @@ fi
 # Returns 0 on success, 1 on error (after printing the message to stderr).
 ___auth_main() {
 
-  local _SUFFIX _PREFIX _URL _SHELL _DIR _0 _SCRIPT _BINARY _ROOT _ARG _MAP _JSON _OUT _TMP _EXPORTS _CODE
+  local _SUFFIX _PREFIX _URL _ENV _SCHEMA _HOST _PORT _SHELL _DIR _0 _SCRIPT _BINARY _ROOT _ARG _MAP _JSON _OUT _TMP _EXPORTS _CODE
 
   _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
   _SHELL="$(basename ${_SHELL//-/})"
@@ -194,27 +202,55 @@ ___auth_main() {
 
   if [[ ! -f "${_ROOT}/.env" ]]; then
 
-    echo "${_SCRIPT} error: file >${_ROOT}/.env< doesn't exist, GITHUB_SOURCES_PREFIX is expected to be defined there" >&2
+    echo "${_SCRIPT} error: file >${_ROOT}/.env< doesn't exist, PROD_SCHEMA, PROD_HOSTNAME and PROD_PORT are expected to be defined there" >&2
 
     return 1
   fi
 
-  # read GITHUB_SOURCES_PREFIX from .env in a subshell: other variables from .env are not leaked
+  # read the variables from .env in a subshell: other variables from .env are not leaked
   # to the calling shell. exportsource.sh without override mode: value already exported in the environment wins
-  _PREFIX="$(
+  # (PROD_SCHEMA, PROD_HOSTNAME, PROD_PORT - one per line, in this order)
+  _ENV="$(
     eval "$(/bin/bash "${_ROOT}/bash/exportsource.sh" "${_ROOT}/.env")"
-    printf '%s' "${GITHUB_SOURCES_PREFIX}"
+    printf '%s\n%s\n%s\n' "${PROD_SCHEMA}" "${PROD_HOSTNAME}" "${PROD_PORT}"
   )"
 
-  if [[ -z "${_PREFIX}" ]]; then
+  {
+    IFS= read -r _SCHEMA
+    IFS= read -r _HOST
+    IFS= read -r _PORT
+  } <<< "${_ENV}"
 
-    echo "${_SCRIPT} error: GITHUB_SOURCES_PREFIX is not defined or empty in >${_ROOT}/.env<" >&2
+  if [[ "${_SCHEMA}" != "http" && "${_SCHEMA}" != "https" ]]; then
+
+    echo "${_SCRIPT} error: PROD_SCHEMA=>${_SCHEMA}< from >${_ROOT}/.env< should be 'http' or 'https'" >&2
 
     return 1
   fi
 
-  # ${_PREFIX%/} - without trailing slash if there is one
-  _URL="${_PREFIX%/}/auth.html${_SUFFIX}"
+  if [[ -z "${_HOST}" ]]; then
+
+    echo "${_SCRIPT} error: PROD_HOSTNAME is not defined or empty in >${_ROOT}/.env<" >&2
+
+    return 1
+  fi
+
+  if [[ ! "${_PORT}" =~ ^[0-9]*$ ]]; then
+
+    echo "${_SCRIPT} error: PROD_PORT=>${_PORT}< from >${_ROOT}/.env< should be a number or empty" >&2
+
+    return 1
+  fi
+
+  # the port is added only when it is not default for the schema (https + 443, http + 80) and not empty
+  _PREFIX="${_SCHEMA}://${_HOST}"
+
+  if [[ -n "${_PORT}" && "${_SCHEMA}:${_PORT}" != "https:443" && "${_SCHEMA}:${_PORT}" != "http:80" ]]; then
+
+    _PREFIX="${_PREFIX}:${_PORT}"
+  fi
+
+  _URL="${_PREFIX}/auth.html${_SUFFIX}"
 
   if ! command -v node > /dev/null 2>&1; then
 

@@ -20,7 +20,7 @@
 #   /bin/bash bash/auth/env_vars.sh --browser Firefox
 #       particular browser
 #
-#   GITHUB_SOURCES_PREFIX="http://localhost:<port>" /bin/bash bash/auth/env_vars.sh
+#   PROD_SCHEMA="http" PROD_HOSTNAME="localhost" PROD_PORT="<port>" /bin/bash bash/auth/env_vars.sh
 #       landing page from another server instead of the one from .env
 #
 
@@ -53,28 +53,7 @@ _PWD="$(pwd)"
 
 export NODE_OPTIONS=
 
-# STEP 2-3: nothing to do - url of the landing page is built by auth.sh:
-#   ${GITHUB_SOURCES_PREFIX}/auth.html<first argument of auth.sh>
-# GITHUB_SOURCES_PREFIX comes from .env in the root of the project.
-# To run this demo against another server which serves /auth.html and /public/preprocessed.js
-# (e.g. local dev server of this project):
-#   GITHUB_SOURCES_PREFIX="http://localhost:<port>" /bin/bash bash/auth/env_vars.sh
-
-# STEP 4: get the values. --map takes pairs: <field in the browser> <name of env var>.
-# The browser shows 3 inputs: username, password, extra_data.
-# After pressing "Send to CLI" auth.sh (because it is SOURCED, not executed) exports
-# ENV_TARGET_USERNAME, ENV_TARGET_PASSWORD and ENV_TARGET_EXTRA_DATA into this shell.
-# On error (timeout, wrong arguments...) auth.sh prints the message to stderr and terminates this script
-# with exit code 1 - so no check is needed here.
-# "${@}" (e.g. --browser Firefox) goes before --map, because --map takes all following values as pairs
-#
-# --html + heredoc: raw html from stdin is shown on the page above the generated fields.
-# Without the --html flag stdin is not read at all (then remove also the heredoc).
-# <script> tags in that html are executed by the page - here it loads <alert-box> web component from cdn
-# (https://stopsopa.github.io/alert-webcomponent/).
-# Shell variables are expanded in it (like ${0} below),
-# use <<'EEE' (quoted delimiter) to pass the text without expanding anything.
-source "${_DIR}/auth.sh" "?test=abc&two=val#some_hash" "${@}" --html --map username ENV_TARGET_USERNAME password ENV_TARGET_PASSWORD extra_data ENV_TARGET_EXTRA_DATA <<EEE
+source "${_DIR}/auth.sh" "?project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh" "${@}" --html --map username ENV_TARGET_USERNAME password ENV_TARGET_PASSWORD extra_data ENV_TARGET_EXTRA_DATA <<EEE
 <script src="https://stopsopa.github.io/alert-webcomponent/alert-box.js"></script>
 <!-- the html is rendered above the form in full width of the page - the width is limited here -->
 <div style="max-width: 1000px; margin: 0 auto">

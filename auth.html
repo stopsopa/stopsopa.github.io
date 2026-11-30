@@ -57,29 +57,48 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
     <script src="/public/preprocessed.js"></script>
     <script>
       /**
-       * Url controlled by env var GITHUB_SOURCES_PREFIX (from /public/preprocessed.js).
-       * It is required: when it is missing (preprocessed.js not loaded or the variable not exposed
-       * by EXPOSE_EXTRA_ENV_VARIABLES mask) the page shows an error and the form is not created.
+       * Url of the server this page is released on, controlled by 3 env vars (from /public/preprocessed.js):
+       *   PROD_SCHEMA   - required, "http" or "https"
+       *   PROD_HOSTNAME - required
+       *   PROD_PORT     - optional, digits
+       * The same variables (from .env) are used by bash/auth/auth.sh to build the url it opens.
        */
-      const GITHUB_SOURCES_PREFIX = String(window.process?.env?.GITHUB_SOURCES_PREFIX || "").trim();
+      const PROD_SCHEMA = String(window.process?.env?.PROD_SCHEMA || "").trim();
+
+      const PROD_HOSTNAME = String(window.process?.env?.PROD_HOSTNAME || "").trim();
+
+      const PROD_PORT = String(window.process?.env?.PROD_PORT || "").trim();
 
       /**
-       * Validation of GITHUB_SOURCES_PREFIX: it has to exist and start with http:// or https://
+       * Validation of the variables above.
        * Empty string = valid. Not empty = the message of the error: the script at the end of <body>
        * shows it on the page (the elements of the page don't exist yet here) and doesn't create the form.
        */
-      let GITHUB_SOURCES_PREFIX_ERROR = "";
+      let PROD_URL_ERROR = "";
 
-      if (GITHUB_SOURCES_PREFIX === "") {
-        GITHUB_SOURCES_PREFIX_ERROR =
-          "Env var GITHUB_SOURCES_PREFIX is not present in /public/preprocessed.js - the file is not generated or the variable is not exposed (EXPOSE_EXTRA_ENV_VARIABLES)";
-      } else if (!/^https?:\/\//.test(GITHUB_SOURCES_PREFIX)) {
-        GITHUB_SOURCES_PREFIX_ERROR = `Env var GITHUB_SOURCES_PREFIX >${GITHUB_SOURCES_PREFIX}< from /public/preprocessed.js doesn't match /^https?:\\/\\//`;
+      const PROD_HINT =
+        "from /public/preprocessed.js - the file is not generated or the variable is not exposed (EXPOSE_EXTRA_ENV_VARIABLES)";
+
+      if (!/^https?$/.test(PROD_SCHEMA)) {
+        PROD_URL_ERROR = `Env var PROD_SCHEMA >${PROD_SCHEMA}< is not "http" or "https" ${PROD_HINT}`;
+      } else if (PROD_HOSTNAME === "") {
+        PROD_URL_ERROR = `Env var PROD_HOSTNAME is not present ${PROD_HINT}`;
+      } else if (!/^\d*$/.test(PROD_PORT)) {
+        PROD_URL_ERROR = `Env var PROD_PORT >${PROD_PORT}< is not a number ${PROD_HINT}`;
       }
 
-      if (GITHUB_SOURCES_PREFIX_ERROR) {
-        console.error(GITHUB_SOURCES_PREFIX_ERROR);
+      if (PROD_URL_ERROR) {
+        console.error(PROD_URL_ERROR);
       }
+
+      /**
+       * e.g. https://stopsopa.github.io or http://localhost:8080
+       * The port is not included when it is empty or default for the schema (https + 443, http + 80).
+       */
+      const PROD_DEFAULT_PORT =
+        PROD_PORT === "" || (PROD_SCHEMA === "https" && PROD_PORT === "443") || (PROD_SCHEMA === "http" && PROD_PORT === "80");
+
+      const PROD_URL = `${PROD_SCHEMA}://${PROD_HOSTNAME}${PROD_DEFAULT_PORT ? "" : `:${PROD_PORT}`}`;
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>auth</title>
@@ -494,11 +513,27 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
 
       // GITHUB_SOURCES_PREFIX is validated at the top of <head>, here the error is only shown
       // (the else branch below makes it visible and disables the form)
-      if (GITHUB_SOURCES_PREFIX_ERROR) {
-        error.textContent = GITHUB_SOURCES_PREFIX_ERROR;
+      if (PROD_URL_ERROR) {
+        error.textContent = PROD_URL_ERROR;
       }
 
-      if (match && !GITHUB_SOURCES_PREFIX_ERROR) {
+      /**
+       * "#delivered" - the fallback path: the browser blocked fetch(), the values were sent with regular
+       * form POST (top level navigation) to the listener of auth.sh and its response brought us back here
+       * with this hash. The values are already delivered - only onDelivered() has to be called,
+       * this way it is defined only once (at the top of <head>) for both paths.
+       */
+      const delivered = location.hash === "#delivered";
+
+      if (delivered) {
+        submit.hidden = true;
+
+        document.querySelector('[data-testid="auth-done"]').hidden = false;
+
+        history.replaceState(null, "", location.pathname + location.search);
+
+        onDelivered();
+      } else if (match && !PROD_URL_ERROR) {
         form.action = `http://127.0.0.1:${match[1]}/`;
 
         form.elements.state.value = match[2];
