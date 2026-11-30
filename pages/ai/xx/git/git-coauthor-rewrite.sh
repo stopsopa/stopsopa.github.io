@@ -11,8 +11,10 @@
 #
 # Steps:
 #   1. validation: git repository, branch checked out, no uncommitted changes
-#   2. string to append: picked with the fuzzy finder (bash/file/fuzzy.ts) from the templates -
-#      files of the directory git-coauthor-rewrite/ living next to this script (one file = one string)
+#   2. strings to append: one or more picked with the fuzzy finder (bash/file/fuzzyMultiple.ts, Tab ticks a row)
+#      from the templates - files of the directory git-coauthor-rewrite/ living next to this script
+#      (one file = one string). Each picked string is handled separately: a commit gets only those
+#      it doesn't contain yet, in the order of the list.
 #   3. range of commits, picked interactively:
 #        [h] paste two hashes (any order, both included)
 #        [l] select both ends from the list of commits (lib/select_commits_from_list.sh)
@@ -107,7 +109,7 @@ _PWD="$(pwd)"
 
 # _DIR / _ROOT are used only to reach helpers (templates, lib, fuzzy finder), the target of the work is always _PWD
 _ROOT="$(cd "${_DIR}/../../../.." && pwd)"
-FUZZY="${_ROOT}/bash/file/fuzzy.ts"
+FUZZY="${_ROOT}/bash/file/fuzzyMultiple.ts"
 TEMPLATES_DIR="${_DIR}/git-coauthor-rewrite"
 
 GRAY=$'\033[38;5;244m'
@@ -258,10 +260,20 @@ trap 'rm -rf "${TMP}"' EXIT
 
 # stdin is not a terminal and it is not empty -> it is the string to append.
 # After reading it stdin is switched to the terminal, so interactive questions still work.
+#
+# Strings to append end up in two parallel arrays:
+#   APPENDS          the strings (stdin: one, templates: one per picked template, in the order of the list)
+#   APPENDS_TRAILER  "true" when the string of the same index is a git trailer, otherwise empty
+APPENDS=()
+APPENDS_TRAILER=()
 APPEND=""
 if [[ ! -t 0 ]]; then
   cat > "${TMP}/append.txt"
   load_append "${TMP}/append.txt"
+  if [[ -n "${APPEND}" ]]; then
+    APPENDS+=("${APPEND}")
+    APPENDS_TRAILER+=("${APPEND_IS_TRAILER}")
+  fi
   if [[ -z "${APPEND}" || "${FORCE}" == "0" || "${#HASHES[@]}" == "0" ]]; then
     if ! (: </dev/tty) 2>/dev/null; then
       fail "no terminal available for interactive questions - provide two hashes, string on stdin and --force"
@@ -270,7 +282,7 @@ if [[ ! -t 0 ]]; then
   fi
 fi
 
-if [[ -z "${APPEND}" ]]; then
+if [[ "${#APPENDS[@]}" == "0" ]]; then
   if [[ ! -d "${TEMPLATES_DIR}" ]]; then
     fail "directory with templates not found >${TEMPLATES_DIR}<"
   fi
@@ -281,23 +293,31 @@ if [[ -z "${APPEND}" ]]; then
     fail "node is required to run >${FUZZY}<"
   fi
 
-  echo "${BOLD}Pick the template to append${RESET} (type to filter, up/down, enter to pick, esc to abort)"
+  echo "${BOLD}Pick templates to append${RESET} (type to filter, Tab to tick more than one, enter to confirm, esc to abort)"
 
-  # paths relative to the directory of templates, hidden files skipped
-  TEMPLATE="$(cd "${TEMPLATES_DIR}" && find . -type f ! -name '.*' | sed 's#^\./##' | sort | NODE_OPTIONS= node "${FUZZY}")"
+  # paths relative to the directory of templates, hidden files skipped.
+  # One or more lines come back (nothing ticked + enter = the current row), nothing when aborted.
+  TEMPLATES="$(cd "${TEMPLATES_DIR}" && find . -type f ! -name '.*' | sed 's#^\./##' | sort | NODE_OPTIONS= node "${FUZZY}")"
 
-  if [[ -z "${TEMPLATE}" ]]; then
+  if [[ -z "${TEMPLATES}" ]]; then
     echo "stopped, no template picked, nothing changed"
     exit 0
   fi
 
-  echo "  ${TEMPLATE}"
+  while IFS= read -r TEMPLATE; do
+    if [[ -n "${TEMPLATE}" ]]; then
+      echo "  ${TEMPLATE}"
 
-  load_append "${TEMPLATES_DIR}/${TEMPLATE}"
+      load_append "${TEMPLATES_DIR}/${TEMPLATE}"
 
-  if [[ -z "${APPEND}" ]]; then
-    fail "template is empty >${TEMPLATES_DIR}/${TEMPLATE}<"
-  fi
+      if [[ -z "${APPEND}" ]]; then
+        fail "template is empty >${TEMPLATES_DIR}/${TEMPLATE}<"
+      fi
+
+      APPENDS+=("${APPEND}")
+      APPENDS_TRAILER+=("${APPEND_IS_TRAILER}")
+    fi
+  done <<< "${TEMPLATES}"
 fi
 
 # ---------------------------------------------------------------------------------------------
@@ -444,17 +464,30 @@ while IFS= read -r -d '' REC || [[ -n "${REC}" ]]; do
   TOTAL="$((TOTAL + 1))"
   LABEL="${HASH:0:8} ${MSG%%$'\n'*}"
 
-  if [[ "${MSG}" == *"${APPEND}"* ]]; then
-    printf '%s\n' "${GRAY}    ${LABEL}  (contains the string already)${RESET}"
-  else
-    SEP=$'\n\n'
-    if [[ -z "${MSG}" ]]; then
-      SEP=""
-    elif [[ -n "${APPEND_IS_TRAILER}" && -n "${TRAILERS}" ]]; then
-      SEP=$'\n'
+  # Every string the message doesn't contain yet is added, one after another.
+  # TAIL_IS_TRAILERS: what the message ends with at the moment - decides about the separator (see "New lines").
+  NEW_MSG="${MSG}"
+  ADDED="0"
+  TAIL_IS_TRAILERS="${TRAILERS}"
+  for I in "${!APPENDS[@]}"; do
+    if [[ "${MSG}" != *"${APPENDS[${I}]}"* ]]; then
+      SEP=$'\n\n'
+      if [[ -z "${NEW_MSG}" ]]; then
+        SEP=""
+      elif [[ -n "${APPENDS_TRAILER[${I}]}" && -n "${TAIL_IS_TRAILERS}" ]]; then
+        SEP=$'\n'
+      fi
+      NEW_MSG="${NEW_MSG}${SEP}${APPENDS[${I}]}"
+      TAIL_IS_TRAILERS="${APPENDS_TRAILER[${I}]}"
+      ADDED="$((ADDED + 1))"
     fi
-    printf '%s%s%s\n' "${MSG}" "${SEP}" "${APPEND}" > "${TMP}/msg/${HASH}"
-    printf '%s\n' "${GREEN}  + ${LABEL}${RESET}"
+  done
+
+  if [[ "${ADDED}" == "0" ]]; then
+    printf '%s\n' "${GRAY}    ${LABEL}  (contains it already)${RESET}"
+  else
+    printf '%s\n' "${NEW_MSG}" > "${TMP}/msg/${HASH}"
+    printf '%s\n' "${GREEN}  + ${LABEL}${RESET}${GRAY}  (${ADDED} of ${#APPENDS[@]} added)${RESET}"
     CHANGED="$((CHANGED + 1))"
     OLDEST_CHANGED="${HASH}"
     if [[ -z "${NEWEST_CHANGED}" ]]; then
@@ -490,14 +523,19 @@ done <<< "$(if [[ -n "${REWRITE_FROM}" ]]; then git tag --contains "${REWRITE_FR
 # step 4: plan + confirmation
 # ---------------------------------------------------------------------------------------------
 
+for I in "${!APPENDS[@]}"; do
+  cat <<EEE
+
+${BOLD}String to append ($((I + 1)) of ${#APPENDS[@]}):${RESET}
+${GRAY}--------------------------------------------------${RESET}
+${YELLOW}${APPENDS[${I}]}${RESET}
+${GRAY}--------------------------------------------------${RESET}
+EEE
+done
+
 cat <<EEE
 
-${BOLD}String to append:${RESET}
-${GRAY}--------------------------------------------------${RESET}
-${YELLOW}${APPEND}${RESET}
-${GRAY}--------------------------------------------------${RESET}
-
-${BOLD}Commits of the range:${RESET}  ${GREEN}+ will get the string${RESET}   ${GRAY}skipped${RESET}
+${BOLD}Commits of the range:${RESET}  ${GREEN}+ will get missing strings${RESET}   ${GRAY}skipped${RESET}
 
 EEE
 
