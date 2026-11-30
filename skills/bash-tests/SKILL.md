@@ -241,6 +241,9 @@ EEE
 # Presenting errors
 make sure to present errors in understandible way. Ideally explaining what given error mean or what is the anomaly exactly
 
+# description
+
+next to each final test003/test.sh file create file EXPLANATION.md and put some description in that what test in this directory meant to test. make it easy to understand the idea behind the test and actions and expected result
 
 # Multiple such formations of directories
 

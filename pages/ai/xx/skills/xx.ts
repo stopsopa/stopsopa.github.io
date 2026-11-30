@@ -73,6 +73,7 @@ type Ctx = {
  *   ai skills                    # this menu straight away
  *   ai skills report             # pages/ai/xx/skills/skills.sh
  *   ai skills "fix claude links" # pages/ai/xx/skills/fix-claude-links.sh
+ *   ai skills "find SKILL.md"    # pages/ai/xx/skills/find-skill-md.sh
  *
  * All commands work on the directory where "ai" was typed, scripts are found through ctx.configPath.
  *
@@ -97,6 +98,14 @@ set -e
 /bin/bash "${dir}/fix-claude-links.sh" "\${@}"
 `,
       description: `recreate links .claude/skills/<name> -> ../../.agents/skills/<name> for every skill in .agents/skills of current directory, removes dead ones`,
+    },
+
+    [`find SKILL.md`]: {
+      command: `
+set -e
+/bin/bash "${dir}/find-skill-md.sh" "\${@}"
+`,
+      description: `list all SKILL.md files in current directory (recursively), skips node_modules, .git and __linked directories`,
     },
 
     ...setup,

@@ -122,6 +122,11 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
         align-self: stretch;
       }
 
+      /* direct mode: converter of the url to regex for Bitwarden - wide, urls are long */
+      .auth_bitwarden {
+        width: min(900px, calc(100% - 32px));
+      }
+
       .auth_form {
         width: 320px;
 
@@ -464,6 +469,52 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
 
       <button type="submit" data-testid="auth-submit">Send to CLI</button>
     </form>
+
+    <!--
+      DIRECT MODE: shown instead of the form above when the page was opened directly, not by bash/auth/auth.sh
+      (detection: the script below, logic: the module script at the end of <body>).
+      Converts pasted url of this page to the regex for Bitwarden using /bash/auth/toBitwarden.js
+    -->
+    <form class="gcp-css auth_bitwarden" hidden data-testid="bitwarden-form">
+      <h2>Bitwarden URI regex</h2>
+      <p>
+        This page was opened directly, not by bash/auth/auth.sh. Paste the url auth.sh opens (printed by it in the
+        terminal) to get the regular expression for the field "URI" of the login item in Bitwarden (match detection:
+        "Regular expression"). Only the query string of the url is used.
+      </p>
+      <p class="auth_error" hidden data-testid="bitwarden-env-error"></p>
+
+      <div class="input-wrapper" data-testid="bitwarden-url-wrapper">
+        <input
+          type="text"
+          id="bitwarden-url"
+          placeholder=" "
+          autocomplete="off"
+          spellcheck="false"
+          aria-describedby="bitwarden-url-helper"
+          data-testid="bitwarden-url"
+        />
+        <label for="bitwarden-url">Url of auth.html with query string</label>
+        <div class="error" id="bitwarden-url-error" data-testid="bitwarden-url-error"></div>
+        <div class="helper-text" id="bitwarden-url-helper">
+          e.g. https://stopsopa.github.io/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&amp;script=scripts/secureenv.sh
+        </div>
+      </div>
+
+      <div class="input-wrapper">
+        <input
+          type="text"
+          id="bitwarden-regex"
+          placeholder=" "
+          readonly
+          spellcheck="false"
+          data-testid="bitwarden-regex"
+        />
+        <label for="bitwarden-regex">Regular expression for Bitwarden</label>
+      </div>
+
+      <button type="button" data-testid="bitwarden-copy">Copy regex</button>
+    </form>
     <script>
       const form = document.querySelector('[data-testid="auth-form"]');
 
@@ -516,8 +567,8 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
         return wrapper;
       }
 
-      // GITHUB_SOURCES_PREFIX is validated at the top of <head>, here the error is only shown
-      // (the else branch below makes it visible and disables the form)
+      // PROD_SCHEMA, PROD_HOSTNAME and PROD_PORT are validated at the top of <head>, here the error is only shown
+      // (the "else if (match)" branch below makes it visible and disables the form)
       if (PROD_URL_ERROR) {
         error.textContent = PROD_URL_ERROR;
       }
@@ -638,10 +689,125 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
 
         // remove port and state from the address bar, leave the query and restore own hash passed to auth.sh
         history.replaceState(null, "", location.pathname + location.search + (match[4] ? `#${match[4]}` : ""));
-      } else {
+      } else if (match) {
+        // opened by auth.sh (the hash is correct), but PROD_URL_ERROR is set: show it instead of the fields
         error.hidden = false;
 
         submit.disabled = true;
+      } else {
+        /**
+         * DIRECT MODE: no "#<port>.<state>.<fields>" and no "#delivered" in the url, so the page
+         * was not opened by bash/auth/auth.sh - somebody just loaded it in the browser.
+         * There is no listener to send anything to: instead of the form show the converter
+         * of the url to the regex for Bitwarden. The module script below does the rest.
+         * It doesn't depend on PROD_URL_ERROR: the converter needs no env vars, so it is shown also
+         * when /public/preprocessed.js is missing or old (the error is only printed above the inputs).
+         */
+        form.hidden = true;
+
+        document.body.dataset.mode = "direct";
+      }
+    </script>
+    <script type="module">
+      /**
+       * DIRECT MODE (see the script above): converter of pasted url to the regex for Bitwarden.
+       * The logic of the conversion lives in bash/auth/toBitwarden.ts (tests next to it),
+       * here its transpiled version is loaded as it is.
+       */
+      if (document.body.dataset.mode === "direct") {
+        const bitwardenForm = document.querySelector('[data-testid="bitwarden-form"]');
+
+        const wrapper = document.querySelector('[data-testid="bitwarden-url-wrapper"]');
+
+        const url = document.querySelector('[data-testid="bitwarden-url"]');
+
+        const urlError = document.querySelector('[data-testid="bitwarden-url-error"]');
+
+        const regex = document.querySelector('[data-testid="bitwarden-regex"]');
+
+        const copy = document.querySelector('[data-testid="bitwarden-copy"]');
+
+        // gcp-css: error state = data-error on the wrapper, the message in .error
+        const setError = (message) => {
+          urlError.textContent = message;
+
+          wrapper.toggleAttribute("data-error", message !== "");
+
+          if (message === "") {
+            url.removeAttribute("aria-invalid");
+
+            url.setAttribute("aria-describedby", "bitwarden-url-helper");
+          } else {
+            url.setAttribute("aria-invalid", "true");
+
+            url.setAttribute("aria-describedby", "bitwarden-url-helper bitwarden-url-error");
+          }
+        };
+
+        bitwardenForm.hidden = false;
+
+        // problem with env vars doesn't block the converter, it is only reported
+        if (PROD_URL_ERROR) {
+          const envError = document.querySelector('[data-testid="bitwarden-env-error"]');
+
+          envError.textContent = PROD_URL_ERROR;
+
+          envError.hidden = false;
+        }
+
+        bitwardenForm.addEventListener("submit", (e) => e.preventDefault());
+
+        // always prepopulated with the entire url from the address bar, it is just the initial value:
+        // the input stays editable, any other url can be pasted over it.
+        // Done before loading toBitwarden.js on purpose - to not depend on it.
+        url.value = location.href;
+
+        let toBitwarden;
+
+        try {
+          toBitwarden = (await import("/bash/auth/toBitwarden.js")).default;
+        } catch (e) {
+          setError(`Can't load /bash/auth/toBitwarden.js (is it transpiled from toBitwarden.ts?): ${e.message}`);
+
+          copy.disabled = true;
+        }
+
+        if (toBitwarden) {
+          const update = () => {
+            const value = url.value.trim();
+
+            regex.value = "";
+
+            setError("");
+
+            if (value !== "") {
+              try {
+                regex.value = toBitwarden(value);
+              } catch (e) {
+                setError(e.message);
+              }
+            }
+
+            copy.disabled = regex.value === "";
+          };
+
+          url.addEventListener("input", update);
+
+          copy.addEventListener("click", async () => {
+            await navigator.clipboard.writeText(regex.value);
+
+            copy.textContent = "Copied";
+
+            setTimeout(() => {
+              copy.textContent = "Copy regex";
+            }, 1500);
+          });
+
+          // convert the prepopulated url straight away
+          update();
+
+          url.focus();
+        }
       }
     </script>
   </body>
