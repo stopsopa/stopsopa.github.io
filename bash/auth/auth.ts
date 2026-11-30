@@ -1,0 +1,334 @@
+/**
+ * Delivers values typed (or autofilled by a password manager extension like Bitwarden)
+ * in the browser to the stdout of this process.
+ *
+ * Reason: to reuse the browser integration of the password manager from cli scripts,
+ * without any backend - the landing page is just a static html file (see index.html).
+ * Don't call directly, use the wrapper auth.sh.
+ *
+ * Executed directly by node (native type stripping) - only erasable typescript syntax allowed here.
+ *
+ * Steps:
+ *   1. start temporary http listener on 127.0.0.1 on random free port
+ *   2. generate one-time random "state" (nonce)
+ *   3. open the browser on "<url>#<port>.<state>.<field>,<field>,..."
+ *      (fragment is never sent to the server hosting the page, the page builds one input per field)
+ *   4. the page asks for optional html to show above the fields: GET http://127.0.0.1:<port>/html?state=<state>
+ *   5. the page sends all fields + state with fetch() POST to http://127.0.0.1:<port>/
+ *      (when the browser blocks fetch, the page falls back to regular form POST - top level navigation)
+ *   6. when state matches: print the values to stdout, respond 200 and exit 0
+ *      (then the page runs its onDelivered() which closes the tab)
+ *
+ * --html     read html from stdin and show it on the page above the fields.
+ *            It is a flag (stdin is not read without it) on purpose: reading stdin always
+ *            would hang or steal the input of the calling script when stdin is not a terminal.
+ *            <script> tags in that html (inline and with src) are executed by the page.
+ *
+ * Only the values go to stdout, everything else goes to stderr.
+ *
+ * Output modes:
+ *   (default)                        one field "password", printed as is
+ *   --json <field> [<field> ...]     one line of json: {"<field>":"<value>", ...}
+ *   --map <field> <ENV> [...]        pairs: name of the field + name of env var, printed as lines
+ *                                      ENV='value'
+ *                                    safe to source in bash (single quotes, ' escaped as '\'')
+ *                                    so it can be saved to a file and passed to bash/exportsource.sh
+ *
+ * Field names: only a-z A-Z 0-9 _ ("state" is reserved).
+ * Field with "pass", "secret" or "token" in the name is rendered as masked input (type="password").
+ *
+ * Examples:
+ *   node auth.ts "http://localhost:8765/index.html"
+ *   node auth.ts "http://localhost:8765/index.html" --browser Firefox
+ *   BROWSER=firefox node auth.ts "http://localhost:8765/index.html"
+ *   AUTH_TIMEOUT=30 node auth.ts "http://localhost:8765/index.html"     # give up after 30 sec (default 120)
+ *   node auth.ts "http://localhost:8765/index.html" --json username password extra_data
+ *   node auth.ts "http://localhost:8765/index.html" --map username MY_USER password MY_PASS
+ *   node auth.ts "http://localhost:8765/index.html" --browser Firefox --json username password
+ *   echo "<h2>Production database</h2>" | node auth.ts "http://localhost:8765/index.html" --html --json username password
+ *
+ * Exit codes: 0 - values printed, 1 - error or timeout
+ */
+import http, { type IncomingMessage, type ServerResponse } from "node:http";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import { spawn } from "node:child_process";
+import type { AddressInfo } from "node:net";
+
+type Mode = "plain" | "json" | "map";
+
+type Args = {
+  url: string | undefined;
+  browser: string;
+  mode: Mode;
+  // names of the fields to render in the browser
+  fields: string[];
+  // only for mode "map": names of env vars, the same order as fields
+  envs: string[];
+  // true: read html from stdin and show it on the page above the fields
+  html: boolean;
+};
+
+const MAX_BODY_BYTES: number = 64 * 1024;
+
+const FIELD_REG = /^[a-zA-Z0-9_]+$/;
+
+const ENV_REG = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
+
+const log = (msg: string): void => {
+  process.stderr.write(`auth.ts: ${msg}\n`);
+};
+
+function fail(msg: string): never {
+  process.stderr.write(`auth.ts error: ${msg}\n`);
+  process.exit(1);
+}
+
+/**
+ * Extracts url, optional browser and output mode from cli arguments.
+ * --json and --map collect all following arguments up to the next argument starting with "--".
+ * Browser priority: --browser argument, then BROWSER env var, then system default.
+ */
+function parseArgs(argv: string[]): Args {
+  let url: string | undefined;
+  let browser: string = process.env.BROWSER || "";
+  let mode: Mode = "plain";
+  let html = false;
+  // what the currently processed argument belongs to
+  let collecting: "none" | "json" | "map" = "none";
+
+  const list: string[] = [];
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+
+    if (arg === "--browser") {
+      i += 1;
+      browser = argv[i] || "";
+      collecting = "none";
+    } else if (arg === "--html") {
+      html = true;
+      collecting = "none";
+    } else if (arg === "--json" || arg === "--map") {
+      if (mode !== "plain") {
+        fail("--json and --map can be used only once and not together");
+      }
+
+      mode = arg === "--json" ? "json" : "map";
+      collecting = mode;
+    } else if (arg.startsWith("--")) {
+      fail(`unknown argument >${arg}<`);
+    } else if (collecting === "none") {
+      url = arg;
+    } else {
+      list.push(arg);
+    }
+  }
+
+  let fields: string[] = ["password"];
+  let envs: string[] = [];
+
+  if (mode === "json") {
+    fields = list;
+  }
+
+  if (mode === "map") {
+    if (list.length % 2 !== 0) {
+      fail(`--map expects pairs: <field> <ENV> [<field> <ENV> ...], got ${list.length} values`);
+    }
+
+    fields = list.filter((_, i) => i % 2 === 0);
+    envs = list.filter((_, i) => i % 2 === 1);
+  }
+
+  if (fields.length === 0) {
+    fail(`--${mode} expects at least one field`);
+  }
+
+  for (const field of fields) {
+    if (!FIELD_REG.test(field) || field === "state") {
+      fail(`invalid name of the field >${field}<, allowed characters: a-z A-Z 0-9 _ ("state" is reserved)`);
+    }
+  }
+
+  if (new Set(fields).size !== fields.length) {
+    fail(`names of the fields have to be unique: ${fields.join(", ")}`);
+  }
+
+  for (const env of envs) {
+    if (!ENV_REG.test(env)) {
+      fail(`invalid name of env var >${env}<`);
+    }
+  }
+
+  return { url, browser, mode, fields, envs, html };
+}
+
+/**
+ * Builds what will be printed to stdout, depending on the mode:
+ *   plain: value of the only field
+ *   json:  {"field":"value",...}
+ *   map:   ENV='value' lines, safe to source in bash
+ */
+function formatOutput(args: Args, values: string[]): string {
+  if (args.mode === "json") {
+    return JSON.stringify(Object.fromEntries(args.fields.map((field, i) => [field, values[i]])));
+  }
+
+  if (args.mode === "map") {
+    // single quotes, each ' in the value replaced with '\'' - nothing in the value is interpreted by bash
+    return args.envs.map((env, i) => `${env}='${values[i].replaceAll("'", "'\\''")}'`).join("\n");
+  }
+
+  return values[0];
+}
+
+/**
+ * Opens given url in the browser, without waiting for the browser process.
+ *   macOS:   open [-a <browser>] <url>
+ *   windows: rundll32 url.dll,FileProtocolHandler <url>   (or "<browser> <url>")
+ *   other:   xdg-open <url>                               (or "<browser> <url>")
+ */
+function openBrowser(url: string, browser: string): void {
+  let cmd: string;
+  let args: string[];
+
+  if (process.platform === "darwin") {
+    cmd = "open";
+    args = browser ? ["-a", browser, url] : [url];
+  } else if (browser) {
+    cmd = browser;
+    args = [url];
+  } else if (process.platform === "win32") {
+    cmd = "rundll32";
+    args = ["url.dll,FileProtocolHandler", url];
+  } else {
+    cmd = "xdg-open";
+    args = [url];
+  }
+
+  const child = spawn(cmd, args, { stdio: "ignore", detached: true });
+
+  // not fatal: user can still open the url printed to stderr manually
+  child.on("error", (e: Error) => log(`can't launch the browser (${cmd}): ${e.message} - open the url above manually`));
+
+  child.unref();
+}
+
+function respond(res: ServerResponse, status: number, text: string): void {
+  res.writeHead(status, {
+    "Content-Type": "text/html; charset=utf-8",
+    "Access-Control-Allow-Origin": origin,
+    Connection: "close",
+  });
+  res.end(`<!doctype html><meta charset="utf-8"><title>auth</title><body style="font-family: sans-serif"><h3>${text}</h3>`);
+}
+
+const args: Args = parseArgs(process.argv.slice(2));
+
+const { url, browser } = args;
+
+if (!url) {
+  fail("url of the landing page not specified, usage: node auth.ts <url> [--browser <name>] [--html] [--json <field> ... | --map <field> <ENV> ...]");
+}
+
+/**
+ * Origin of the landing page: the only origin allowed (CORS) to read responses of the listener,
+ * the page talks to the listener with fetch().
+ */
+let origin: string;
+
+try {
+  origin = new URL(url).origin;
+} catch {
+  fail(`invalid url of the landing page >${url}<`);
+}
+
+// html to show on the page above the fields - the page fetches it from the listener (GET /html)
+const html: string = args.html ? fs.readFileSync(0, "utf8") : "";
+
+const timeoutSec: number = parseInt(process.env.AUTH_TIMEOUT || "120", 10);
+
+// one-time secret: only the page opened by this process knows it
+const state: string = crypto.randomBytes(16).toString("hex");
+
+const server = http.createServer((req: IncomingMessage, res: ServerResponse) => {
+  const reqUrl = new URL(req.url || "/", "http://127.0.0.1");
+
+  // GET /html?state=<state> - html passed through stdin (--html), empty when not passed
+  if (req.method === "GET" && reqUrl.pathname === "/html") {
+    if (reqUrl.searchParams.get("state") === state) {
+      res.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Access-Control-Allow-Origin": origin,
+        Connection: "close",
+      });
+
+      res.end(html);
+    } else {
+      respond(res, 403, "Wrong state - request rejected");
+    }
+
+    return;
+  }
+
+  if (req.method !== "POST") {
+    respond(res, 405, "Only POST is allowed");
+
+    return;
+  }
+
+  let body = "";
+
+  req.on("data", (chunk: Buffer) => {
+    body += chunk;
+
+    if (body.length > MAX_BODY_BYTES) {
+      req.destroy();
+    }
+  });
+
+  req.on("end", () => {
+    const params = new URLSearchParams(body);
+
+    if (params.get("state") !== state) {
+      log("request with wrong state rejected");
+
+      respond(res, 403, "Wrong state - request rejected");
+
+      return;
+    }
+
+    const values: string[] = args.fields.map((field) => params.get(field) || "");
+
+    // in other modes empty values are allowed - it is up to the caller to validate them
+    if (args.mode === "plain" && values[0] === "") {
+      respond(res, 400, "Empty password - go back and try again");
+
+      return;
+    }
+
+    respond(res, 200, "Delivered to the CLI. You can close this tab.");
+
+    // exit only after response and stdout are flushed
+    res.on("finish", () => {
+      process.stdout.write(`${formatOutput(args, values)}\n`, () => process.exit(0));
+    });
+  });
+});
+
+server.on("error", (e: Error) => fail(`listener failed: ${e.message}`));
+
+// port 0 = system picks random free port
+server.listen(0, "127.0.0.1", () => {
+  const { port } = server.address() as AddressInfo;
+
+  const target = `${url}#${port}.${state}.${args.fields.join(",")}`;
+
+  log(`listening on http://127.0.0.1:${port}/ (timeout ${timeoutSec} sec)`);
+  log(`opening ${target}`);
+
+  openBrowser(target, browser);
+});
+
+setTimeout(() => fail(`timeout: no values received in ${timeoutSec} sec`), timeoutSec * 1000);

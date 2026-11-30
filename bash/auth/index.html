@@ -1,0 +1,554 @@
+<!doctype html>
+<!--
+  Static landing page for bash/auth/auth.sh - no backend needed, can be hosted anywhere.
+
+  auth.sh opens this page as:   <url>#<port>.<state>.<field>,<field>,...
+    port   - port of the temporary listener started by auth.sh on 127.0.0.1
+    state  - one-time secret, the listener rejects requests without it
+    fields - names of the inputs to create (a-z A-Z 0-9 _), e.g. username,password,extra_data
+
+  The page builds regular form with these inputs (so password manager extension can autofill it)
+  and on submit sends it with fetch() POST to http://127.0.0.1:<port>/
+  then runs onDelivered() (see below in the script) which closes the tab.
+  When the browser blocks that fetch it falls back to plain form POST (top level navigation - no CORS involved).
+
+  Optional html passed to auth.sh through stdin (--html) is fetched from
+  http://127.0.0.1:<port>/html?state=<state> and shown above the fields.
+
+  Styles: gcp-css (https://stopsopa.github.io/gcp-css/) embedded below on purpose,
+  to keep this page a single self-contained file without external dependencies.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <script>
+      /**
+       * EVENT: called once, after the listener of auth.sh confirmed that it received the values
+       * (at this moment the cli already has them and the inputs are removed from the page).
+       * Place for your own logic - add it before window.close().
+       *
+       * It is here, at the top of the file, to be easy to find and modify. It is global function,
+       * called from the submit handler in the script at the end of <body>.
+       *
+       * NOTICE: browser might refuse to close the tab (Firefox allows scripts to close only tabs
+       * opened by scripts) - then the tab stays open with the message "You can close this tab".
+       */
+      async function onDelivered() {
+        window.close();
+      }
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>auth</title>
+    <style>
+      /* page layout - local styles of this page */
+      body {
+        font-family: sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding-top: 15vh;
+      }
+
+      /* html from --html: full width of the page, outside of the form - its content controls its own width */
+      .auth_html {
+        align-self: stretch;
+      }
+
+      .auth_form {
+        width: 320px;
+
+        .auth_error {
+          color: var(--gcp-css-error);
+        }
+      }
+    </style>
+    <style>
+      /* =============================================================
+         gcp-css - embedded copy of gcp-css.css (GCP-like form styles, no JavaScript needed).
+         Rules are copied without changes. Sections not used on this page are left out:
+         links (a) and checkbox & radio. To use them copy these sections from the original file.
+
+         How to use it (markup rules, states, variables): gcp-css skill / https://stopsopa.github.io/gcp-css/
+         Used by: elements inside class="gcp-css" (search this file for "gcp-css", "input-wrapper")
+
+         MARKUP (order of elements matters)
+           <div class="input-wrapper">
+             <input type="text" id="x" placeholder=" " aria-describedby="x-helper" />
+             <label for="x">Label</label>                              <- directly after the control
+             <div class="error" id="x-error">Error message</div>       <- optional
+             <div class="helper-text" id="x-helper">Helper</div>       <- optional
+           </div>
+           - placeholder must not be empty (single space is enough) - label floating depends on it.
+         ============================================================= */
+
+      :root {
+        --gcp-css-primary: #1a73e8;
+        --gcp-css-primary-hover: #1765cc;
+        --gcp-css-link: #0c67df;
+        --gcp-css-error: #d93025;
+        --gcp-css-border: #99999b;
+        --gcp-css-text: #3c4043;
+        --gcp-css-gray-text: #5f6368;
+        --gcp-css-bg: #ffffff;
+        --gcp-css-font-size: 16px;
+        --gcp-css-small-font-size: 12px;
+        --gcp-css-field-gap: 19px;
+        --gcp-css-transition: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      /*
+        Everything below applies from .gcp-css down to the nearest .no-gcp-css
+
+        Inside @scope plain selectors match only what is INSIDE .gcp-css, not .gcp-css element itself.
+        The rule below covers both, so in all rules nested in it:
+           "&" = element with class .gcp-css or any element inside it
+      */
+      @scope (.gcp-css) to (.no-gcp-css) {
+        :scope,
+        :scope * {
+          /* -------------------------------------------------------------
+             TEXT
+             ------------------------------------------------------------- */
+          &:is(h2) {
+            font-size: 14px;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #202124d4;
+          }
+
+          &:is(p) {
+            font-size: 14px;
+            margin-bottom: 10px;
+            font-weight: 400;
+            margin-top: 0;
+            line-height: 18px;
+            color: rgb(32 33 36 / 77%);
+          }
+
+          /* -------------------------------------------------------------
+             BUTTONS
+             ------------------------------------------------------------- */
+          &:is(input[type="submit"], input[type="button"], input[type="reset"], button) {
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: normal;
+            padding: 0 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition:
+              background-color var(--gcp-css-transition),
+              box-shadow var(--gcp-css-transition);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid transparent;
+            outline: none;
+            box-sizing: border-box;
+            background-color: var(--gcp-css-primary);
+            color: #fff;
+            line-height: 30px;
+
+            &:hover {
+              background-color: var(--gcp-css-primary-hover);
+              box-shadow:
+                0 1px 2px 0 rgba(66, 133, 244, 0.3),
+                0 1px 3px 1px rgba(66, 133, 244, 0.15);
+            }
+
+            &:active {
+              box-shadow:
+                0 1px 2px 0 rgba(60, 64, 67, 0.3),
+                0 2px 6px 2px rgba(60, 64, 67, 0.15);
+            }
+
+            &:focus-visible {
+              outline: 2px solid var(--gcp-css-primary);
+              outline-offset: 2px;
+            }
+
+            /* pointer-events: none - mouse ignores disabled button entirely: no hover styles, regular cursor */
+            &:disabled {
+              opacity: 0.6;
+              pointer-events: none;
+              box-shadow: none;
+            }
+
+            /* secondary button: declared after :hover/:active above, so box-shadow: none wins there too */
+            /* .white is the old name of .secondary - kept so existing pages keep working */
+            &:is(.secondary, .white) {
+              background-color: transparent;
+              color: var(--gcp-css-primary);
+              box-shadow: none;
+
+              &:hover {
+                background-color: color-mix(in srgb, var(--gcp-css-primary) 4%, transparent);
+              }
+
+              &:active {
+                background-color: color-mix(in srgb, var(--gcp-css-primary) 12%, transparent);
+              }
+
+              &:focus-visible {
+                outline-offset: 0;
+              }
+            }
+          }
+
+          /* -------------------------------------------------------------
+             HELPER TEXT & ERROR MESSAGE (shared by all wrappers)
+             ------------------------------------------------------------- */
+          &.helper-text {
+            color: var(--gcp-css-gray-text);
+            font-size: var(--gcp-css-small-font-size);
+            padding-top: 6px;
+          }
+
+          &.hide-helper .helper-text {
+            display: none;
+          }
+
+          &:is(.input-wrapper, .checkbox-wrapper, .radio-wrapper) > .error {
+            display: none; /* shown only in the error state - see below */
+            align-items: center;
+            padding-top: 6px;
+            color: var(--gcp-css-error);
+            font-size: var(--gcp-css-small-font-size);
+            line-height: var(--gcp-css-font-size);
+
+            &::before {
+              content: "";
+              width: 18px;
+              height: 18px;
+              flex-shrink: 0;
+              background-color: currentColor;
+              -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M9 2a7 7 0 100 14A7 7 0 009 2m-1 8V5h2v5zm0 3v-2h2v2z'/%3E%3C/svg%3E")
+                no-repeat center / contain;
+              mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M9 2a7 7 0 100 14A7 7 0 009 2m-1 8V5h2v5zm0 3v-2h2v2z'/%3E%3C/svg%3E")
+                no-repeat center / contain;
+            }
+          }
+
+          /* error state: data-error attribute on the wrapper OR native browser validation */
+          &:is(.input-wrapper, .checkbox-wrapper, .radio-wrapper):is([data-error], :has(:user-invalid)) > .error {
+            display: flex;
+          }
+
+          /* -------------------------------------------------------------
+             FLOATING LABELS (input, textarea, select)
+             control and label are stacked in the same grid cell,
+             label is later in the html so it is painted on top
+             ------------------------------------------------------------- */
+          &.input-wrapper {
+            display: grid;
+            margin-bottom: var(--gcp-css-field-gap);
+
+            input,
+            textarea,
+            select {
+              grid-area: 1 / 1;
+              width: 100%;
+              margin: 0;
+              box-sizing: border-box;
+              border: 1px solid var(--gcp-css-border);
+              border-radius: 4px;
+              padding: 7px 11px;
+              background-color: var(--gcp-css-bg);
+              color: var(--gcp-css-text);
+              font-size: var(--gcp-css-font-size);
+              font-family: inherit;
+              outline: none;
+              appearance: none; /* For select arrow */
+              transition:
+                border-color var(--gcp-css-transition),
+                box-shadow var(--gcp-css-transition);
+
+              /* 1px border + 1px shadow = 2px ring without moving anything */
+              &:focus {
+                border-color: var(--gcp-css-primary);
+                box-shadow: 0 0 0 1px var(--gcp-css-primary);
+              }
+
+              &::placeholder {
+                color: transparent;
+                transition: color var(--gcp-css-transition);
+              }
+
+              &:focus::placeholder {
+                color: var(--gcp-css-gray-text);
+              }
+            }
+
+            textarea {
+              resize: vertical;
+            }
+
+            select {
+              padding-right: 30px;
+              cursor: pointer;
+            }
+
+            /* select arrow (triangle on the right) - follows the colour of the state */
+            &:has(select)::after {
+              content: "";
+              grid-area: 1 / 1;
+              align-self: center;
+              justify-self: end;
+              margin-right: 8px;
+              width: 20px;
+              height: 20px;
+              pointer-events: none;
+              background-color: var(--gcp-css-gray-text);
+              -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E")
+                no-repeat center / contain;
+              mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E")
+                no-repeat center / contain;
+            }
+
+            &:has(select:focus)::after {
+              background-color: var(--gcp-css-primary);
+            }
+
+            label {
+              grid-area: 1 / 1;
+              align-self: start;
+              justify-self: start;
+              box-sizing: border-box;
+              max-width: calc(100% - 14px);
+              margin: 7px 0 0 7px; /* vertically centers label in single line field */
+              padding: 0 4px;
+              /* long label gets "..." instead of sticking out of the field */
+              overflow: hidden;
+              text-overflow: ellipsis;
+              white-space: nowrap;
+              font-size: var(--gcp-css-font-size);
+              line-height: 1.25;
+              color: var(--gcp-css-gray-text);
+              background: var(--gcp-css-bg);
+              pointer-events: none;
+              transition:
+                transform var(--gcp-css-transition),
+                font-size var(--gcp-css-transition),
+                color var(--gcp-css-transition),
+                margin-top var(--gcp-css-transition);
+            }
+
+            textarea + label {
+              margin-top: 6px;
+            }
+
+            /* Float if input has text or is focused */
+            :is(input, textarea):is(:not(:placeholder-shown), :focus) + label,
+            /* Float if select has a real value chosen (not the placeholder) */
+            select:has(option:not([value=""]):checked) + label {
+              margin-top: 0;
+              transform: translateY(-50%);
+              font-size: var(--gcp-css-small-font-size);
+            }
+
+            &:focus-within label {
+              color: var(--gcp-css-primary);
+            }
+
+            /* error state - declared after focus rules above so it wins also when focused */
+            &:is([data-error], :has(:user-invalid)) {
+              input,
+              textarea,
+              select {
+                color: var(--gcp-css-error);
+                border-color: var(--gcp-css-error);
+
+                &:focus {
+                  box-shadow: 0 0 0 1px var(--gcp-css-error);
+                }
+              }
+
+              label {
+                color: var(--gcp-css-error);
+              }
+
+              /* the same selector weight as the focus rule above + declared later = red arrow also when focused */
+              &:has(select)::after {
+                background-color: var(--gcp-css-error);
+              }
+            }
+
+            &:has(:disabled) {
+              opacity: 0.6;
+              cursor: not-allowed;
+              & * {
+                cursor: not-allowed;
+              }
+            }
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      optional html passed to auth.sh through stdin (--html) is inserted here:
+      above the form, not limited by its width and not styled by gcp-css
+    -->
+    <div class="auth_html" data-testid="auth-html"></div>
+
+    <form class="gcp-css auth_form" method="POST" data-testid="auth-form">
+      <h2>Deliver values to CLI</h2>
+      <p>The values are sent only to the script waiting on this computer (127.0.0.1).</p>
+      <p class="auth_error" hidden data-testid="auth-error">
+        Missing or invalid #port.state.fields in the url - this page has to be opened by auth.sh
+      </p>
+
+      <!-- one .input-wrapper per field requested by auth.sh is created here by the script below -->
+      <div data-testid="auth-fields"></div>
+
+      <p hidden data-testid="auth-done">Delivered to the CLI. You can close this tab.</p>
+
+      <input type="hidden" name="state" />
+
+      <button type="submit" data-testid="auth-submit">Send to CLI</button>
+    </form>
+    <script>
+      const form = document.querySelector('[data-testid="auth-form"]');
+
+      const submit = document.querySelector('[data-testid="auth-submit"]');
+
+      const error = document.querySelector('[data-testid="auth-error"]');
+
+      // onDelivered() - the event called after the values were delivered - is defined at the top of <head>
+
+      // expected format: #<port>.<state>.<field>,<field>,...
+      // e.g. #54321.0123456789abcdef0123456789abcdef.username,password,extra_data
+      const match = location.hash.match(/^#(\d{1,5})\.([0-9a-f]{32})\.([a-zA-Z0-9_]+(?:,[a-zA-Z0-9_]+)*)$/);
+
+      /**
+       * Creates one gcp-css field (order of elements matters: input, then label):
+       *   <div class="input-wrapper">
+       *     <input type="text" id="<name>" name="<name>" placeholder=" " data-testid="auth-field-<name>" />
+       *     <label for="<name>"><name></label>
+       *   </div>
+       * id and name are equal to the name of the field, so password manager can match its custom fields by them.
+       * Field with "pass", "secret" or "token" in the name is masked (type="password").
+       */
+      function buildField(name) {
+        const wrapper = document.createElement("div");
+        wrapper.className = "input-wrapper";
+
+        const input = document.createElement("input");
+        input.type = /pass|secret|token/i.test(name) ? "password" : "text";
+        input.id = name;
+        input.name = name;
+        input.placeholder = " ";
+        input.dataset.testid = `auth-field-${name}`;
+
+        if (/user|login|email/i.test(name)) {
+          input.autocomplete = "username";
+        }
+
+        if (input.type === "password") {
+          input.autocomplete = "current-password";
+        }
+
+        const label = document.createElement("label");
+        label.htmlFor = name;
+        label.textContent = name;
+
+        wrapper.append(input, label);
+
+        return wrapper;
+      }
+
+      if (match) {
+        form.action = `http://127.0.0.1:${match[1]}/`;
+
+        form.elements.state.value = match[2];
+
+        const fields = document.querySelector('[data-testid="auth-fields"]');
+
+        fields.append(...match[3].split(",").map(buildField));
+
+        fields.querySelector("input").focus();
+
+        /**
+         * Optional html from stdin of auth.sh (--html).
+         * Browser doesn't execute <script> tags inserted with innerHTML, so each of them is replaced
+         * with its copy created with createElement - these are executed (inline and with src),
+         * in the order they appear in the html. That allows to load e.g. web components from cdn.
+         * The html comes from the cli of the user (the listener on 127.0.0.1), so it is trusted.
+         * Failure is ignored: the form is usable without it.
+         */
+        fetch(`${form.action}html?state=${match[2]}`)
+          .then((res) => (res.ok ? res.text() : ""))
+          .then((html) => {
+            const container = document.querySelector('[data-testid="auth-html"]');
+
+            container.innerHTML = html;
+
+            for (const old of container.querySelectorAll("script")) {
+              const script = document.createElement("script");
+
+              for (const attr of old.attributes) {
+                script.setAttribute(attr.name, attr.value);
+              }
+
+              script.textContent = old.textContent;
+
+              // not async: keep the order of execution of scripts with src
+              script.async = false;
+
+              old.replaceWith(script);
+            }
+          })
+          .catch(() => {});
+
+        /**
+         * Sends the values with fetch(), so the page stays here and can run onDelivered().
+         * When the browser blocks fetch to 127.0.0.1 (request never reaches the listener) it falls back
+         * to regular form POST (top level navigation) - then "close this tab" page of the listener is shown
+         * and onDelivered() is not called.
+         */
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+
+          submit.disabled = true;
+
+          let res;
+
+          try {
+            res = await fetch(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)) });
+          } catch (err) {
+            // form.submit() doesn't trigger "submit" event, so no loop here
+            form.submit();
+
+            return;
+          }
+
+          if (res.ok) {
+            // remove the values from the page
+            fields.replaceChildren();
+
+            submit.hidden = true;
+
+            error.hidden = true;
+
+            document.querySelector('[data-testid="auth-done"]').hidden = false;
+
+            await onDelivered();
+          } else {
+            error.textContent = `The listener rejected the request (status ${res.status}) - fix the values and try again`;
+
+            error.hidden = false;
+
+            submit.disabled = false;
+          }
+        });
+
+        // remove port and state from the address bar
+        history.replaceState(null, "", location.pathname + location.search);
+      } else {
+        error.hidden = false;
+
+        submit.disabled = true;
+      }
+    </script>
+  </body>
+</html>
