@@ -1,0 +1,19 @@
+```sh
+
+NODE_OPTIONS= node bash/hardlink/hardlink.ts hardlink.md --gitignore .gitignore
+NODE_OPTIONS= node bash/hardlink/hardlink.ts --help
+
+```
+
+Arrows (spaces around the arrow are required):
+
+- SOURCE ->|~>|~~> TARGET
+- where SOURSE|TARGET can be ./test/log || "./test/log" || [whatever](./test/my file.log)
+- `->` hardlink (files only)
+- `~>` relative symlink (file or directory)
+- `~~>` absolute symlink (file or directory)
+- directories have to end with / in SOURCE
+
+<!-- prettier-ignore-start -->
+[bash/test.sh](bash/test.sh) -> skills/bash-tests/test.sh
+<!-- prettier-ignore-end -->

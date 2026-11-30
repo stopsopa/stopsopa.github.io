@@ -15,7 +15,7 @@ pairs already linked are skipped, and nothing is replaced when content would be 
 The full and authoritative documentation is the help page - when this file and the help page differ, the help page wins:
 
 ```
-node bash/hardlink/hardlink.ts --help
+NODE_OPTIONS= node bash/hardlink/hardlink.ts --help
 ```
 
 ## Make sure the script is in the project
@@ -34,7 +34,7 @@ else
   curl -fsSL "https://raw.githubusercontent.com/stopsopa/stopsopa.github.io/master/bash/hardlink/hardlink.ts" -o bash/hardlink/hardlink.ts
 fi
 
-node bash/hardlink/hardlink.ts --help
+NODE_OPTIONS= node bash/hardlink/hardlink.ts --help
 ```
 
 - wget instead of curl: `wget -q "https://raw.githubusercontent.com/stopsopa/stopsopa.github.io/master/bash/hardlink/hardlink.ts" -O bash/hardlink/hardlink.ts`

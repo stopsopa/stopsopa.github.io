@@ -455,30 +455,21 @@ EEE
 # Test 039 runs generated template as a real config to guard that.
 function print_template {
   cat << 'EEE'
-# hardlink.md
+```sh
 
-Config for hardlink.sh (and hardlink.ts) - list of pairs: path A, arrow, path B (path B becomes a link to path A).
+/bin/bash bash/hardlink/hardlink.sh hardlink.md --gitignore .gitignore
+/bin/bash bash/hardlink/hardlink.sh --help
 
-    /bin/bash bash/hardlink/hardlink.sh hardlink.md
-    /bin/bash bash/hardlink/hardlink.sh --help
+```
 
 Arrows (spaces around the arrow are required):
 
+- SOURCE ->|~>|~~> TARGET
+- where SOURSE|TARGET can be ./test/log || "./test/log" || [whatever](./test/my file.log)
 - `->` hardlink (files only)
 - `~>` relative symlink (file or directory)
 - `~~>` absolute symlink (file or directory)
-
-Rules:
-
-- path A of a directory has to end with `/`, path A of a file can't
-- paths are relative to the directory of this file (see `--pwd` in help), `~` is the home directory
-- path can be plain, in quotes (spaces in path) or a markdown link `[label](path)`
-- pairs have to stay inside of prettier-ignore blocks like the ones below (any number of blocks),
-  everything else in this file is free form markdown
-
-Replace examples below with your own pairs.
-
-## files
+- directories have to end with / in SOURCE
 
 <!-- prettier-ignore-start -->
 ./lib/test.ts -> ./bin/test.ts
@@ -486,12 +477,6 @@ Replace examples below with your own pairs.
 "./lib/test.ts" ~~> "./bin/absolute link.ts"
 <!-- prettier-ignore-end -->
 
-## directories
-
-<!-- prettier-ignore-start -->
-./lib/ ~> ./bin/lib
-./lib/ ~~> ./bin/lib_absolute
-<!-- prettier-ignore-end -->
 EEE
 }
 

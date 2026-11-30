@@ -23,6 +23,8 @@ esac
 
 cd "${_DIR}"
 
+NODE_OPTIONS= node bash/hardlink/hardlink.ts hardlink.md --gitignore .gitignore
+
 OPENBROWSER="0"
 OPENIDE="0"
 if [ "${1}" = "browser" ]; then

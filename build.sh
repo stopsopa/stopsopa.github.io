@@ -18,6 +18,10 @@ export DLOGGERN=12
 
 ROOT="${_DIR}"
 
+cd "${ROOT}"
+
+NODE_OPTIONS= node bash/hardlink/hardlink.ts hardlink.md --gitignore .gitignore
+
 # let's not enable it here
 # because some scripts here will use node some only in CI
 # and by fixing this export here additional logs will appear in CI mode

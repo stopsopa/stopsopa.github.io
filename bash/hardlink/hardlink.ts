@@ -9,7 +9,7 @@
  *   A ~~> B    absolute symlink    (file, or directory when path A ends with "/")
  *
  * Full documentation (config format, rules for every arrow, options, examples) lives in ONE place - the help page:
- *   node bash/hardlink/hardlink.ts --help          (text is in showHelp() below)
+ *   NODE_OPTIONS= node bash/hardlink/hardlink.ts --help          (text is in showHelp() below)
  *
  * Plan, history of decisions and list of tests:
  *   bash/hardlink/tests/PLAN.md
@@ -91,42 +91,26 @@ const DEFAULT_TEMPLATE_PATH = "hardlink.md";
  * there can't be any line with an arrow surrounded by spaces (it would be a pair outside of the block).
  * Test 039 runs generated template as a real config to guard that.
  */
-const TEMPLATE = `# hardlink.md
+const TEMPLATE = `\`\`\`sh
 
-Config for hardlink.ts - list of pairs: path A, arrow, path B (path B becomes a link to path A).
+NODE_OPTIONS= node bash/hardlink/hardlink.ts hardlink.md --gitignore .gitignore
+NODE_OPTIONS= node bash/hardlink/hardlink.ts --help
 
-    node bash/hardlink/hardlink.ts ${DEFAULT_TEMPLATE_PATH}
-    node bash/hardlink/hardlink.ts --help
+\`\`\`
 
 Arrows (spaces around the arrow are required):
 
+- SOURCE ->|~>|~~> TARGET
+- where SOURSE|TARGET can be ./test/log || "./test/log" || [whatever](./test/my file.log)
 - \`->\` hardlink (files only)
 - \`~>\` relative symlink (file or directory)
 - \`~~>\` absolute symlink (file or directory)
-
-Rules:
-
-- path A of a directory has to end with \`/\`, path A of a file can't
-- paths are relative to the directory of this file (see \`--pwd\` in help), \`~\` is the home directory
-- path can be plain, in quotes (spaces in path) or a markdown link \`[label](path)\`
-- pairs have to stay inside of prettier-ignore blocks like the ones below (any number of blocks),
-  everything else in this file is free form markdown
-
-Replace examples below with your own pairs.
-
-## files
+- directories have to end with / in SOURCE
 
 <!-- prettier-ignore-start -->
 ./lib/test.ts -> ./bin/test.ts
 [label a](./lib/test.ts) ~> [label b](./bin/relative link.ts)
 "./lib/test.ts" ~~> "./bin/absolute link.ts"
-<!-- prettier-ignore-end -->
-
-## directories
-
-<!-- prettier-ignore-start -->
-./lib/ ~> ./bin/lib
-./lib/ ~~> ./bin/lib_absolute
 <!-- prettier-ignore-end -->
 `;
 
@@ -165,15 +149,15 @@ export function showHelp(): never {
 Keeps path B linked to path A for every pair from a markdown config file.
 
 Usage:
-  node bash/hardlink/hardlink.ts <path/to/config.md> [options]
+  NODE_OPTIONS= node bash/hardlink/hardlink.ts <path/to/config.md> [options]
 
-  node bash/hardlink/hardlink.ts ./config.md
-  node bash/hardlink/hardlink.ts ./config.md --pwd
-  node bash/hardlink/hardlink.ts ./config.md --pwd /custom/base/dir
-  node bash/hardlink/hardlink.ts ./config.md --gitignore ./path/to/.gitignore
-  node bash/hardlink/hardlink.ts ./config.md --unlink
-  node bash/hardlink/hardlink.ts --template                      # creates ./${DEFAULT_TEMPLATE_PATH} with example config
-  node bash/hardlink/hardlink.ts --template path/to/config.md    # creates example config under given path
+  NODE_OPTIONS= node bash/hardlink/hardlink.ts ./config.md
+  NODE_OPTIONS= node bash/hardlink/hardlink.ts ./config.md --pwd
+  NODE_OPTIONS= node bash/hardlink/hardlink.ts ./config.md --pwd /custom/base/dir
+  NODE_OPTIONS= node bash/hardlink/hardlink.ts ./config.md --gitignore ./path/to/.gitignore
+  NODE_OPTIONS= node bash/hardlink/hardlink.ts ./config.md --unlink
+  NODE_OPTIONS= node bash/hardlink/hardlink.ts --template                      # creates ./${DEFAULT_TEMPLATE_PATH} with example config
+  NODE_OPTIONS= node bash/hardlink/hardlink.ts --template path/to/config.md    # creates example config under given path
 
 Arrows (kind of link is always explicit):
   A -> B      hardlink           B is another name of file A (same inode). Files only, same filesystem only.
