@@ -115,13 +115,33 @@ ${enter}
       command: `
 cat <<EEE
 
-/bin/bash scripts/secureenv.sh encode
+encode:    .env     -> .env.enc
 
-/bin/bash scripts/secureenv.sh decode
+decode:    .env.enc -> .env
 
 EEE
+
+# interactive menu (bash/file/fuzzy.ts) - selected line is the command to execute
+SELECTED="$(cat <<EEE | NODE_OPTIONS= node bash/file/fuzzy.ts
+/bin/bash scripts/secureenv.sh encode
+/bin/bash scripts/secureenv.sh decode
+EEE
+)"
+
+if [[ -z "\${SELECTED}" ]]; then
+  echo "xx secureenv error: nothing selected"
+  exit 1
+fi
+
+cat <<EEE
+
+\${SELECTED}
+
+EEE
+
+eval "\${SELECTED}"
 `,
-      description: `check or regenerate https cert`,
+      description: `encode .env -> .env.enc or decode .env.enc -> .env (choose from the menu)`,
       confirm: false,
       source: false,
     },
