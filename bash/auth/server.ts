@@ -1,13 +1,14 @@
 /**
- * Simplest possible static server for the demo: serves only index.html from this directory.
+ * Simplest possible static server for the demo: serves only auth.html from the root of the project
+ * (the landing page lives there to have the shortest possible url after release to github pages).
  * It stands in for any static hosting (like github pages) - it has no logic related to passwords.
  * Don't call directly, use the wrapper server.sh.
  *
  * Executed directly by node (native type stripping) - only erasable typescript syntax allowed here.
  *
  * Examples:
- *   node server.ts                       # http://localhost:8765/index.html
- *   AUTH_DEMO_PORT=9000 node server.ts   # http://localhost:9000/index.html
+ *   node server.ts                       # http://localhost:8765/auth.html
+ *   AUTH_DEMO_PORT=9000 node server.ts   # http://localhost:9000/auth.html
  */
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import fs from "node:fs";
@@ -21,11 +22,11 @@ const port: number = parseInt(process.env.AUTH_DEMO_PORT || "8765", 10);
 const server = http.createServer((req: IncomingMessage, res: ServerResponse) => {
   const pathname: string = (req.url || "/").split("?")[0];
 
-  if (req.method === "GET" && (pathname === "/" || pathname === "/index.html")) {
+  if (req.method === "GET" && (pathname === "/" || pathname === "/auth.html")) {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
 
-    // read on every request, so edits of index.html are visible without restart
-    res.end(fs.readFileSync(path.join(dir, "index.html")));
+    // read on every request, so edits of auth.html are visible without restart
+    res.end(fs.readFileSync(path.join(dir, "..", "..", "auth.html")));
 
     return;
   }
@@ -42,5 +43,5 @@ server.on("error", (e: Error) => {
 });
 
 server.listen(port, "127.0.0.1", () => {
-  console.log(`server.ts: landing page http://localhost:${port}/index.html (ctrl+c to stop)`);
+  console.log(`server.ts: landing page http://localhost:${port}/auth.html (ctrl+c to stop)`);
 });
