@@ -292,7 +292,7 @@ body .github-menu {
   <a href="//github.com/stopsopa/stopsopa.github.io/blob/master/README.md#toc">TOC</a>
   <a href="//github.com/stopsopa/stopsopa.github.io/blob/master/README.md#template">Template</a>
   <a href="/pages/services/encryptor/index.rendered.html">Encryptor</a>
-  <a href="https://github.com/stopsopa/skills">Skills</a>
+  <a href="https://github.com/stopsopa/skills#all-skills-present">Skills</a>
   <a href="${github.replace(/\/edit\//, "/blob/")}">View</a>
   <hr />  
   <a href="https://stopsopa.github.io.local:4339/index.html">Local</a>  
