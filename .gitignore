@@ -1,6 +1,4 @@
 /__linked/
-/_linked/
-
 /nbproject
 .idea/
 /.env
@@ -58,7 +56,6 @@ bash/fs/touchWatch.js
 bash/fs/watch.js
 bash/git/addToGitignore.js
 bash/git/submodules/xx.template.js
-bash/hardlink.js
 bash/hardlink/hardlink.js
 bash/node/is-port-free.js
 bash/node/json/sortObjectNested.js
@@ -122,9 +119,6 @@ tests/url/toolsURLSearchParams.test.js
 transpile_prettier_pipe_old.js
 xx.js
 # transpile_sh ^^^
-
-
-_linked/url
 
 
 
