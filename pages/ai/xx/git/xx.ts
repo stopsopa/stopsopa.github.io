@@ -116,7 +116,7 @@ export default (setup: Commands, ctx: Ctx): Commands => {
       command: `
 /bin/bash "${dir}/git-coauthor-rewrite.sh" "\${@}"
 `,
-      description: `DANGER rewrites history: append string (e.g. Co-Authored-By) to commit messages of current branch, string picked from templates, range picked interactively (two hashes / from list / all), list of commits + confirm first, nothing pushed  [args: [--force] [hash hash], string can come from stdin]`,
+      description: `DANGER rewrites history: append string (e.g. Co-Authored-By) to commit messages of current branch, string picked from templates, range picked interactively (two hashes / range from list / checkboxes / all), list of commits + confirm first, nothing pushed  [args: [--force] [hash hash], string can come from stdin]`,
     },
 
     ...setup,

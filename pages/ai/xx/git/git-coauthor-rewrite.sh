@@ -16,6 +16,7 @@
 #   3. range of commits, picked interactively:
 #        [h] paste two hashes (any order, both included)
 #        [l] select both ends from the list of commits (lib/select_commits_from_list.sh)
+#        [c] check individual commits on the list of commits (lib/select_commits_checkboxes.sh)
 #        [a] all commits of the branch
 #   4. plan: list of commits of the range (green - will get the string, gray - contains it already, skipped),
 #      then question: continue?
@@ -186,7 +187,8 @@ Usage:
 
 Arguments:
 
-  (no hashes)        range is asked interactively: paste two hashes / select from the list / all commits
+  (no hashes)        range is asked interactively: paste two hashes / select range from the list /
+                     check individual commits / all commits
   <hash> <hash>      both ends of the range (inclusive), any order, both in history of current branch
   --force            no confirmation
   --help, -h         this page
@@ -305,6 +307,8 @@ fi
 # empty HASH_A + HASH_B means: all commits of the branch
 HASH_A=""
 HASH_B=""
+# not empty PICKED means: only these individual commits (checked on the list, newest first)
+PICKED=()
 if [[ "${#HASHES[@]}" == "2" ]]; then
   HASH_A="$(git rev-parse --verify --quiet "${HASHES[0]}^{commit}")"
   HASH_B="$(git rev-parse --verify --quiet "${HASHES[1]}^{commit}")"
@@ -318,12 +322,13 @@ ${BOLD}Which commits should get the string?${RESET}
 
   [h] paste two hashes (any order, both included)
   [l] select both ends of the range from the list of commits
+  [c] check individual commits on the list of commits
   [a] all commits of branch >${BRANCH}<
   [q] quit
 
 EEE
   while true; do
-    read -r -p "[h/l/a/q]: " MODE
+    read -r -p "[h/l/c/a/q]: " MODE
     case "${MODE}" in
       h|H)
         HASH_A="$(ask_hash "Paste first hash: ")"
@@ -337,6 +342,18 @@ EEE
           exit 0
         fi
         read -r HASH_A HASH_B <<< "${SELECTED}"
+        break
+        ;;
+      c|C)
+        while IFS= read -r LINE; do
+          if [[ -n "${LINE}" ]]; then
+            PICKED+=("${LINE}")
+          fi
+        done <<< "$(/bin/bash "${_DIR}/lib/select_commits_checkboxes.sh")"
+        if [[ "${#PICKED[@]}" == "0" ]]; then
+          echo "stopped, no commits checked, nothing changed"
+          exit 0
+        fi
         break
         ;;
       a|A)
@@ -357,6 +374,9 @@ fi
 OLDER=""
 NEWER="${HEAD_HASH}"
 RANGE="entire history of the branch"
+if [[ "${#PICKED[@]}" -gt 0 ]]; then
+  RANGE="${#PICKED[@]} commits checked individually"
+fi
 if [[ -n "${HASH_A}" ]]; then
   # figure out which is which: older one is an ancestor of the newer one
   if git merge-base --is-ancestor "${HASH_A}" "${HASH_B}"; then
@@ -392,8 +412,15 @@ mkdir "${TMP}/msg"
 #   line 1: hash
 #   line 2: trailers of the message in one line (empty: message doesn't end with trailers block)
 #   rest:   raw message
-git log -z --topo-order --format='%H%n%(trailers:only=true,unfold=true,separator=%x2C)%n%B' \
-  "${NEWER}" "${RANGE_NEG[@]}" > "${TMP}/log.bin"
+#
+# Individually checked commits: only they are read (--no-walk), in the order they were given (newest first).
+LOG_ARGS=(--topo-order "${NEWER}" "${RANGE_NEG[@]}")
+if [[ "${#PICKED[@]}" -gt 0 ]]; then
+  LOG_ARGS=(--no-walk=unsorted "${PICKED[@]}")
+fi
+
+git log -z --format='%H%n%(trailers:only=true,unfold=true,separator=%x2C)%n%B' \
+  "${LOG_ARGS[@]}" > "${TMP}/log.bin"
 
 # For every commit not containing the string its new message is written to ${TMP}/msg/<hash>
 # (existence of that file = commit will be changed), list for the confirmation page goes to ${TMP}/plan.txt
