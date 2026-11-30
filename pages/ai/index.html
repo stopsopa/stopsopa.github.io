@@ -337,6 +337,13 @@
                 '  created: "${CREATED}"',
                 "---",
                 "EEE",
+                `
+cat <<EEE
+
+  "\${SKILLS_DIR}/\${SKILL_NAME}/SKILL.md"
+
+EEE
+`
               ].join("\n");
             }
 
