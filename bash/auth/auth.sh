@@ -4,36 +4,51 @@
 # (or lets password manager extension like Bitwarden autofill it) and prints that password to stdout.
 #
 # Purpose: delegate delivering passwords from the password manager to cli scripts
-# using its browser integration. No backend needed - the landing page is static html (see index.html).
+# using its browser integration. No backend needed - the landing page is static html (see auth.html).
 # The listener on 127.0.0.1 and the output formats are implemented in auth.ts - this script wraps it
 # and adds the "sourced" mode which exports the values directly to the calling shell.
 #
 # Only the values are printed to stdout, all other messages go to stderr.
 # Can be called from any directory.
 #
+# URL of the landing page is built as:
+#
+#   ${GITHUB_SOURCES_PREFIX}/auth.html<first argument>
+#
+#   GITHUB_SOURCES_PREFIX - read from .env in the root of the project (through bash/exportsource.sh).
+#       The script fails when .env doesn't exist or the variable is empty.
+#       Variable already exported in the environment wins over .env, that is the way to run it
+#       against the local demo server (bash/auth/server.sh):
+#         GITHUB_SOURCES_PREFIX="http://localhost:8765" /bin/bash bash/auth/json.sh
+#   first argument - REQUIRED, everything what should be after /auth.html: query and/or hash in one string.
+#       It has to start with ? or #, e.g. "?test=abc&two=val#some_hash", "?db=prod", "#only_hash"
+#       (when you need nothing pass just "?"). The script fails when it is empty.
+#       The query and the hash stay in the address bar of the page, so they can be used
+#       by password manager to match the right entry or by your logic in onDelivered() in auth.html.
+#
 # Examples:
 #
-#   PASSWORD="$(/bin/bash bash/auth/auth.sh "http://localhost:8765/index.html")"
+#   PASSWORD="$(/bin/bash bash/auth/auth.sh "?a=b#my_hash")"
 #       default browser
 #
-#   PASSWORD="$(/bin/bash bash/auth/auth.sh "http://localhost:8765/index.html" --browser Firefox)"
-#   PASSWORD="$(BROWSER=Firefox /bin/bash bash/auth/auth.sh "http://localhost:8765/index.html")"
+#   PASSWORD="$(/bin/bash bash/auth/auth.sh "?a=b#my_hash" --browser Firefox)"
+#   PASSWORD="$(BROWSER=Firefox /bin/bash bash/auth/auth.sh "?a=b#my_hash")"
 #       particular browser (macOS: application name, linux/windows: binary name)
 #
-#   PASSWORD="$(AUTH_TIMEOUT=30 /bin/bash bash/auth/auth.sh "http://localhost:8765/index.html")"
+#   PASSWORD="$(AUTH_TIMEOUT=30 /bin/bash bash/auth/auth.sh "?a=b#my_hash")"
 #       give up after 30 sec (default 120)
 #
-#   JSON_STDOUT="$(/bin/bash bash/auth/auth.sh "http://localhost:8765/index.html" --json username password extra_data)"
+#   JSON_STDOUT="$(/bin/bash bash/auth/auth.sh "?a=b#my_hash" --json username password extra_data)"
 #       more fields: the page shows one input per field, stdout is one line of json:
 #       {"username":"...","password":"...","extra_data":"..."}
 #
-#   source bash/auth/auth.sh "http://localhost:8765/index.html" --json username password extra_data
+#   source bash/auth/auth.sh "?a=b#my_hash" --json username password extra_data
 #       SOURCED with --json: nothing is printed to stdout, the same json is assigned to the variable
 #       ${JSON_STDOUT} of the calling shell (the name is fixed, the variable is not exported).
 #       On error: the same behaviour as in sourced --map described below (calling script is terminated).
 #       see json.sh
 #
-#   source bash/auth/auth.sh "http://localhost:8765/index.html" --map username MY_USER password MY_PASS
+#   source bash/auth/auth.sh "?a=b#my_hash" --map username MY_USER password MY_PASS
 #       SOURCED with --map: pairs <field> <ENV>, the page shows one input per field
 #       and the values are exported straight to the calling shell: in the next line
 #       ${MY_USER} and ${MY_PASS} are available (existing variables with these names are overridden).
@@ -43,12 +58,12 @@
 #       (when sourced directly in interactive terminal it does "return 1" instead, to not close the terminal)
 #       see env_vars.sh
 #
-#   ENV_VARS="$(/bin/bash bash/auth/auth.sh "http://localhost:8765/index.html" --map username MY_USER password MY_PASS)"
+#   ENV_VARS="$(/bin/bash bash/auth/auth.sh "?a=b#my_hash" --map username MY_USER password MY_PASS)"
 #       EXECUTED with --map: nothing is exported, stdout is in .env format:
 #       MY_USER='...'
 #       MY_PASS='...'
 #
-#   source bash/auth/auth.sh "http://localhost:8765/index.html" --html --map password MY_PASS <<EEE
+#   source bash/auth/auth.sh "?a=b#my_hash" --html --map password MY_PASS <<EEE
 #   <h2>Production database</h2>
 #   <p>Password of user <b>admin</b></p>
 #   EEE
@@ -62,7 +77,7 @@
 #   Field names: only a-z A-Z 0-9 _ . Field with "pass", "secret" or "token" in the name is masked in the browser.
 #   --browser and --html can be combined with --json or --map (put them before --json / --map).
 #
-#   After the values are delivered the page tries to close its tab (see onDelivered() in index.html).
+#   After the values are delivered the page tries to close its tab (see onDelivered() in auth.html).
 #
 # Exit codes: 0 - values printed/exported, 1 - error or timeout
 #
@@ -94,7 +109,7 @@ fi
 # Returns 0 on success, 1 on error (after printing the message to stderr).
 ___auth_main() {
 
-  local _SHELL _DIR _0 _SCRIPT _BINARY _ROOT _ARG _MAP _JSON _OUT _TMP _EXPORTS _CODE
+  local _SUFFIX _PREFIX _URL _SHELL _DIR _0 _SCRIPT _BINARY _ROOT _ARG _MAP _JSON _OUT _TMP _EXPORTS _CODE
 
   _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
   _SHELL="$(basename ${_SHELL//-/})"
@@ -125,12 +140,18 @@ ___auth_main() {
 
   # ${_SCRIPT} instead of ${0} in error messages: when sourced ${0} is the name of the calling script
 
-  if [[ -z "${1}" ]]; then
+  # first argument: what goes after /auth.html (query and/or hash), required
+  _SUFFIX="${1}"
 
-    echo "${_SCRIPT} error: url of the landing page not specified, usage: /bin/bash ${_SCRIPT} <url> [--browser <name>] [--html] [--json <field> ... | --map <field> <ENV> ...]" >&2
+  if [[ "${_SUFFIX}" != "?"* && "${_SUFFIX}" != "#"* ]]; then
+
+    echo "${_SCRIPT} error: first argument (query and/or hash to add after /auth.html) is required and has to start with ? or #, it is _SUFFIX=>${_SUFFIX}<, usage: /bin/bash ${_SCRIPT} \"?query=string#hash\" [--browser <name>] [--html] [--json <field> ... | --map <field> <ENV> ...]" >&2
 
     return 1
   fi
+
+  # from now on "${@}" are only the arguments for auth.ts after the url
+  shift
 
   # required by the sourced mode with --map, checked always and early to not find it out after typing the values
   if [[ ! -f "${_ROOT}/bash/exportsource.sh" ]]; then
@@ -139,6 +160,30 @@ ___auth_main() {
 
     return 1
   fi
+
+  if [[ ! -f "${_ROOT}/.env" ]]; then
+
+    echo "${_SCRIPT} error: file >${_ROOT}/.env< doesn't exist, GITHUB_SOURCES_PREFIX is expected to be defined there" >&2
+
+    return 1
+  fi
+
+  # read GITHUB_SOURCES_PREFIX from .env in a subshell: other variables from .env are not leaked
+  # to the calling shell. exportsource.sh without override mode: value already exported in the environment wins
+  _PREFIX="$(
+    eval "$(/bin/bash "${_ROOT}/bash/exportsource.sh" "${_ROOT}/.env")"
+    printf '%s' "${GITHUB_SOURCES_PREFIX}"
+  )"
+
+  if [[ -z "${_PREFIX}" ]]; then
+
+    echo "${_SCRIPT} error: GITHUB_SOURCES_PREFIX is not defined or empty in >${_ROOT}/.env<" >&2
+
+    return 1
+  fi
+
+  # ${_PREFIX%/} - without trailing slash if there is one
+  _URL="${_PREFIX%/}/auth.html${_SUFFIX}"
 
   if ! command -v node > /dev/null 2>&1; then
 
@@ -168,7 +213,7 @@ ___auth_main() {
   if [[ "${___AUTH_SOURCED}" == "true" && "${_MAP}" == "true" ]]; then
 
     # auth.ts prints its own error message to stderr
-    if ! _OUT="$(node "${_DIR}/auth.ts" "${@}")"; then
+    if ! _OUT="$(node "${_DIR}/auth.ts" "${_URL}" "${@}")"; then
 
       echo "${_SCRIPT} error: capturing values from the browser failed (timeout or other error - see messages above)" >&2
 
@@ -211,7 +256,7 @@ ___auth_main() {
   if [[ "${___AUTH_SOURCED}" == "true" && "${_JSON}" == "true" ]]; then
 
     # auth.ts prints its own error message to stderr
-    if ! _OUT="$(node "${_DIR}/auth.ts" "${@}")"; then
+    if ! _OUT="$(node "${_DIR}/auth.ts" "${_URL}" "${@}")"; then
 
       echo "${_SCRIPT} error: capturing values from the browser failed (timeout or other error - see messages above)" >&2
 
@@ -225,7 +270,7 @@ ___auth_main() {
   fi
 
   # all other cases: just print what auth.ts prints
-  node "${_DIR}/auth.ts" "${@}"
+  node "${_DIR}/auth.ts" "${_URL}" "${@}"
 }
 
 ___auth_main "${@}"

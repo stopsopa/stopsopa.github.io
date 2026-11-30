@@ -48,16 +48,11 @@ _PWD="$(pwd)"
 
 export NODE_OPTIONS=
 
-# STEP 2: url of the static landing page (served by server.sh)
-URL="http://localhost:${AUTH_DEMO_PORT:-8765}/index.html"
-
-# STEP 3: make sure the landing page is reachable (server.sh is running)
-if ! curl -s -o /dev/null "${URL}"; then
-
-  echo "${0} error: landing page URL=>${URL}< is not reachable, start it first: /bin/bash ${_DIR}/server.sh" >&2
-
-  exit 1
-fi
+# STEP 2-3: nothing to do - url of the landing page is built by auth.sh:
+#   ${GITHUB_SOURCES_PREFIX}/auth.html<first argument of auth.sh>
+# GITHUB_SOURCES_PREFIX comes from .env in the root of the project.
+# To run this demo against the local server (/bin/bash bash/auth/server.sh):
+#   GITHUB_SOURCES_PREFIX="http://localhost:8765" /bin/bash bash/auth/json.sh
 
 # STEP 4: get the values. The browser shows 3 inputs: username, password, extra_data.
 # After pressing "Send to CLI" auth.sh (because it is SOURCED, not executed) assigns one line of json
@@ -71,9 +66,9 @@ fi
 # Without the --html flag stdin is not read at all (then remove also the heredoc).
 # <script> tags in that html are executed by the page - here it loads <alert-box> web component from cdn
 # (https://stopsopa.github.io/alert-webcomponent/).
-# Shell variables are expanded in it (like ${URL} below),
+# Shell variables are expanded in it (like ${0} below),
 # use <<'EEE' (quoted delimiter) to pass the text without expanding anything.
-source "${_DIR}/auth.sh" "${URL}" "${@}" --html --json username password extra_data <<EEE
+source "${_DIR}/auth.sh" "?test=abc&two=val#some_hash" "${@}" --html --json username password extra_data <<EEE
 <script src="https://stopsopa.github.io/alert-webcomponent/alert-box.js"></script>
 <!-- the html is rendered above the form in full width of the page - the width is limited here -->
 <div style="max-width: 1000px; margin: 0 auto">
@@ -83,7 +78,7 @@ source "${_DIR}/auth.sh" "${URL}" "${@}" --html --json username password extra_d
 <alert-box type="tip" data-oneline>Let Bitwarden fill the fields in.</alert-box>
 <h2>Custom html from json.sh</h2>
 <p>
-  This block was passed through <b>stdin</b> of auth.sh from the page <a href="${URL}">${URL}</a>.
+  This block was passed through <b>stdin</b> of auth.sh by ${0}.
   <br />
   Fill in credentials of <span style="color: red">production</span> database.
 </p>
