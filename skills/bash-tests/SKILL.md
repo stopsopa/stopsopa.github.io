@@ -55,4 +55,3 @@ Rules:
 - If `bash/test.sh` already exists, don't overwrite it without asking the user.
 - Don't modify the pulled file - it is a copy of the upstream. To update it, pull it again with the command above.
 - If `curl` fails (`-f` makes it exit non-zero on HTTP errors), stop and report it. Don't create the file by hand.
-
