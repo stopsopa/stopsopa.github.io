@@ -3,10 +3,6 @@
 # Demo of auth.sh --json: captures 3 values typed (or autofilled by Bitwarden) in the browser as one json.
 # Can be called from any directory.
 #
-# Before running start the server with the landing page in another terminal:
-#
-#   /bin/bash bash/auth/server.sh
-#
 # Examples:
 #
 #   /bin/bash bash/auth/json.sh
@@ -15,8 +11,8 @@
 #   /bin/bash bash/auth/json.sh --browser Firefox
 #       particular browser
 #
-#   AUTH_DEMO_PORT=9000 /bin/bash bash/auth/json.sh
-#       when server.sh was started with the same AUTH_DEMO_PORT
+#   GITHUB_SOURCES_PREFIX="http://localhost:<port>" /bin/bash bash/auth/json.sh
+#       landing page from another server instead of the one from .env
 #
 
 # STEP 1: find the directory of this script, to call auth.sh no matter from where this script is called
@@ -51,8 +47,9 @@ export NODE_OPTIONS=
 # STEP 2-3: nothing to do - url of the landing page is built by auth.sh:
 #   ${GITHUB_SOURCES_PREFIX}/auth.html<first argument of auth.sh>
 # GITHUB_SOURCES_PREFIX comes from .env in the root of the project.
-# To run this demo against the local server (/bin/bash bash/auth/server.sh):
-#   GITHUB_SOURCES_PREFIX="http://localhost:8765" /bin/bash bash/auth/json.sh
+# To run this demo against another server which serves /auth.html and /public/preprocessed.js
+# (e.g. local dev server of this project):
+#   GITHUB_SOURCES_PREFIX="http://localhost:<port>" /bin/bash bash/auth/json.sh
 
 # STEP 4: get the values. The browser shows 3 inputs: username, password, extra_data.
 # After pressing "Send to CLI" auth.sh (because it is SOURCED, not executed) assigns one line of json

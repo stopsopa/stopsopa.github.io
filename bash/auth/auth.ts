@@ -344,8 +344,20 @@ const server = http.createServer((req: IncomingMessage, res: ServerResponse) => 
 
 server.on("error", (e: Error) => fail(`listener failed: ${e.message}`));
 
-// port 0 = system picks random free port
-server.listen(0, "127.0.0.1", () => {
+/**
+ * Port of the listener:
+ *   default (AUTH_PORT not set): port 0 = the system picks a free port itself, in the moment of binding.
+ *     Collision with existing server is not possible: we never choose the number, so there is nothing to collide.
+ *   AUTH_PORT=<number>: exactly that port. When it is taken by another server binding fails (EADDRINUSE)
+ *     and the script ends with an error (see server.on("error") above) - it never shares or takes over a port.
+ */
+const listenPort: number = parseInt(process.env.AUTH_PORT || "0", 10);
+
+if (Number.isNaN(listenPort) || listenPort < 0 || listenPort > 65535) {
+  fail(`invalid port in env var AUTH_PORT=>${process.env.AUTH_PORT}<`);
+}
+
+server.listen(listenPort, "127.0.0.1", () => {
   const { port } = server.address() as AddressInfo;
 
   /**
@@ -362,7 +374,11 @@ server.listen(0, "127.0.0.1", () => {
 
   const target = `${base}#${port}.${state}.${args.fields.join(",")}${ownHash}`;
 
-  log(`listening on http://127.0.0.1:${port}/ (timeout ${timeoutSec} sec)`);
+  log(`listener launched on http://127.0.0.1:${port}/ (timeout ${timeoutSec} sec)`);
+
+  // every way of ending this process (values delivered, timeout, error) goes through process.exit()
+  // and the listener lives exactly as long as this process
+  process.on("exit", (code: number) => log(`listener on http://127.0.0.1:${port}/ closed (exit code ${code})`));
   log(`opening ${target}`);
 
   openBrowser(target, browser);

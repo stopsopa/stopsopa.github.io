@@ -27,6 +27,9 @@ bash/exportsource.js
 bash/fs/watch.js
 bash/GLOSSARY.ts
 
+# bash/auth/*.ts are executed directly by node (native type stripping, see bash/auth/auth.sh) - no *.js needed
+bash/auth/*.ts
+
 pages/*
 !pages/children/
 pages/children/*
