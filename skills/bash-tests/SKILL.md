@@ -241,3 +241,25 @@ Rules:
 - When tests need something from the environment (e.g. env var with the command to test), check it and `export` it
   at the top, before `set -e` - every test is a separate process.
 - Nothing after the final message - reaching it means all tests passed.
+
+
+# Multiple such formations of directories
+
+such formations of tests might be more than one for testing different component/libraries/functionalities/functions/classes in given project.
+
+It is perfectly ok to create:
+
+```sh
+libraries/tools/lib.ts
+```
+
+and right next to it
+
+```sh
+libraries/tools/test/test.sh
+libraries/tools/test/001/test.sh
+libraries/tools/test/002/test.sh
+...
+```
+
+for testing it
