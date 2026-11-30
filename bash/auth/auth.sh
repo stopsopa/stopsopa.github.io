@@ -42,7 +42,29 @@
 #
 #   PASSWORD="$(/bin/bash bash/auth/auth.sh "?a=b#my_hash" --browser Firefox)"
 #   PASSWORD="$(BROWSER=Firefox /bin/bash bash/auth/auth.sh "?a=b#my_hash")"
-#       particular browser (macOS: application name, linux/windows: binary name)
+#       particular browser by name (macOS: application name, linux/windows: name of the binary from PATH)
+#       Name is portable between machines - prefer it. Use a path (below) only to pin one particular install,
+#       e.g. when there are few versions of the same browser.
+#
+#   PASSWORD="$(/bin/bash bash/auth/auth.sh "?a=b#my_hash" --browser "/Applications/Firefox.app")"
+#   PASSWORD="$(/bin/bash bash/auth/auth.sh "?a=b#my_hash" --browser "/Applications/Firefox Developer Edition.app")"
+#   PASSWORD="$(/bin/bash bash/auth/auth.sh "?a=b#my_hash" --browser "/Applications/Google Chrome.app")"
+#       macOS: particular browser by path - it has to be the path to the application bundle (*.app),
+#       because the value is passed to "open -a <browser> <url>".
+#       WARNING: path to the binary inside of the bundle (/Applications/Firefox.app/Contents/MacOS/firefox)
+#       will not work here.
+#
+#   PASSWORD="$(/bin/bash bash/auth/auth.sh "?a=b#my_hash" --browser "/usr/bin/firefox")"
+#   PASSWORD="$(/bin/bash bash/auth/auth.sh "?a=b#my_hash" --browser "/usr/bin/google-chrome")"
+#   PASSWORD="$(/bin/bash bash/auth/auth.sh "?a=b#my_hash" --browser "/snap/bin/chromium")"
+#       linux: particular browser by full path to its binary, it is executed as "<browser> <url>"
+#
+#   PASSWORD="$(/bin/bash bash/auth/auth.sh "?a=b#my_hash" --browser "C:/Program Files/Mozilla Firefox/firefox.exe")"
+#   PASSWORD="$(/bin/bash bash/auth/auth.sh "?a=b#my_hash" --browser "C:/Program Files/Google/Chrome/Application/chrome.exe")"
+#       windows (git bash): particular browser by full path to its binary, it is executed as "<browser> <url>"
+#
+#   PASSWORD="$(BROWSER="/usr/bin/firefox" /bin/bash bash/auth/auth.sh "?a=b#my_hash")"
+#       every path above can be passed also through BROWSER env var (--browser wins when both are given)
 #
 #   PASSWORD="$(AUTH_TIMEOUT=30 /bin/bash bash/auth/auth.sh "?a=b#my_hash")"
 #       give up after 30 sec (default 120)
