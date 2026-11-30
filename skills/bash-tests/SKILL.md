@@ -118,7 +118,7 @@ test "error goes to stderr with exit code 3"
 ## Demo: stdin for the tested command
 
 Stdin of the test script never reaches the command (`test` runs `COMMAND` with `< /dev/null`),
-so stdin has to be given inside `COMMAND`. Three ways:
+so stdin has to be given inside `COMMAND`. Four ways:
 
 ```sh
 # pipe
@@ -149,6 +149,18 @@ c"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "stdin from heredoc"
+
+# heredoc piped through cat - the same data, but the tested command stays at the end of the line
+# (handy when the command is long or has its own redirections)
+COMMAND="cat <<EEE | node \"${_DIR}/script.js\"
+some data
+second line
+EEE"
+EXPECTED_STDOUT="some data
+second line"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "stdin from heredoc piped through cat"
 ```
 
 Notes:
@@ -157,3 +169,75 @@ Notes:
   on mismatch prints `[ ERROR ]` block and the script ends with non zero exit code. No extra `if` needed.
 - No `exit` at the end - summary and exit code of the script come from the EXIT trap of `bash/test.sh`.
 - `out.txt` is left in place after the test for manual inspection and removed at the beginning of the next run.
+
+# Running all tests: tests/test.sh
+
+Next to the numbered directories (`tests/001`, `tests/002`, ...) there is one main script `tests/test.sh`.
+Don't confuse it with `bash/test.sh` (library with the `test` function) - this one only launches the single tests.
+
+Function of this script:
+
+- runs every `tests/NNN/test.sh` one by one, in order, each as a separate process (`/bin/bash ...`),
+  so tests can't influence each other (variables, traps, pwd)
+- prints the path of the test in reverse colors before running it - easy to spot in long output where each test starts
+- stops on the first failing test (`set -e`) and exits with its non zero exit code
+- prints the final message only when all tests passed (exit code 0)
+- don't be too clever - just call them one by one with proper headers before. Avoid doing clever 'search for all' tests and run them in loop.
+- present all options how it could be called
+- if it would be called with different env vars then in top comment present these too
+
+Format:
+
+```sh
+#
+# Main runner of all tests: runs tests/[0-9]*/test.sh one by one.
+# Exits with 0 if all pass, stops with non zero exit code on the first failing test.
+#
+# usage (pwd doesn't matter):
+#
+#   /bin/bash tests/test.sh
+#
+
+REVERSE="$(printf '\033[7m')"
+RESET="$(printf '\033[0m')"
+
+_SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
+_SHELL="$(basename ${_SHELL//-/})"
+case ${_SHELL} in
+  zsh)
+    _DIR="$( cd "$( dirname "${(%):-%x}" )" && pwd -P )"
+    ;;
+  sh)
+    _DIR="$( cd "$( dirname "${0}" )" && pwd -P )"
+    ;;
+  *)
+    _DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+    ;;
+esac
+
+echo "Starting test suite..."
+
+# from here first failing test stops the whole script
+set -e
+
+echo "${REVERSE}tests/001/test.sh${RESET}"
+/bin/bash "${_DIR}/001/test.sh"
+
+echo "${REVERSE}tests/002/test.sh${RESET}"
+/bin/bash "${_DIR}/002/test.sh"
+
+cat <<EEE
+
+    🎉 All tests passed!
+
+EEE
+```
+
+Rules:
+
+- One block (`echo` + `/bin/bash`) per test, listed explicitly - no loop over directories.
+  This way a single test can be commented out and the order is visible.
+- When new `tests/NNN/test.sh` is created, add its block to `tests/test.sh` right away (before the final `cat`).
+- When tests need something from the environment (e.g. env var with the command to test), check it and `export` it
+  at the top, before `set -e` - every test is a separate process.
+- Nothing after the final message - reaching it means all tests passed.
