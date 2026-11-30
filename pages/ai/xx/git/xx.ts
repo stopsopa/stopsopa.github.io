@@ -112,6 +112,13 @@ export default (setup: Commands, ctx: Ctx): Commands => {
       description: `stash only staged changes (they disappear from working tree), not staged + untracked stay  [args: [stash message], asked when not given]`,
     },
 
+    [`coauthor rewrite`]: {
+      command: `
+/bin/bash "${dir}/git-coauthor-rewrite.sh" "\${@}"
+`,
+      description: `DANGER rewrites history: append string (e.g. Co-Authored-By) to commit messages of current branch, string picked from templates, range picked interactively (two hashes / from list / all), list of commits + confirm first, nothing pushed  [args: [--force] [hash hash], string can come from stdin]`,
+    },
+
     ...setup,
   };
 };
