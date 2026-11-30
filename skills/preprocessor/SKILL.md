@@ -97,7 +97,7 @@ Mask is a regex tested against the name of each env var. Rules:
 - recommended shape - one group of prefixes and one group of exact names:
 
   ```
-EXPOSE_EXTRA_ENV_VARIABLES="/(^(PUBLIC_|FIREBASE_|PROD_|NODE_API_)|^(PROJECT_NAME|GIPHY_API_KEY|GOOGLE_DRIVE_APPDATA_CLIENT_ID|LOCAL_HOSTS)<dollar>)/"
+EXPOSE_EXTRA_ENV_VARIABLES="/(^(PUBLIC_|FIREBASE_|PROD_|NODE_API_)|^(PROJECT_NAME|GIPHY_API_KEY|GOOGLE_DRIVE_APPDATA_CLIENT_ID|LOCAL_HOSTS|GITHUB_SOURCES_PREFIX)<dollar>)/"
   ```
 
   - `^(PUBLIC_|FIREBASE_)` - every env var starting with one of these prefixes
