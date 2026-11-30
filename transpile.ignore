@@ -28,7 +28,9 @@ bash/fs/watch.js
 bash/GLOSSARY.ts
 
 # bash/auth/*.ts are executed directly by node (native type stripping, see bash/auth/auth.sh) - no *.js needed
+# except toBitwarden.ts: its toBitwarden.js is loaded in the browser by /auth.html
 bash/auth/*.ts
+!bash/auth/toBitwarden.ts
 
 pages/*
 !pages/children/
