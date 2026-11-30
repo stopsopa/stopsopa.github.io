@@ -21,6 +21,13 @@
       "skillPath": "gcp-css/SKILL.md",
       "computedHash": "c638ad207e924e6aecbc33416d94f99b5b14306551fbb5e3efec506468f49575"
     },
+    "hardlink": {
+      "source": "stopsopa/skills",
+      "ref": "main",
+      "sourceType": "github",
+      "skillPath": "bash/hardlink/SKILL.md",
+      "computedHash": "1593f3f3d5d2cc6198a560b459c347929d06f6329f722349db1f34692ea19ce7"
+    },
     "page": {
       "source": "stopsopa/skills",
       "sourceType": "github",

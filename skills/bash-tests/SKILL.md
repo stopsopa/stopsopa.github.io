@@ -28,30 +28,132 @@ cd tests/003
 
 the pwd directory doesn't matter for that usually.
 
-How to write these test.sh scripts generally follow 'bash-scripting' skill. There you will find
+How to write these test.sh scripts generally follow 'bash-scripting' skill. 
 
 We will definitely need `_DIR=` producing section from `bash-scripting` skill in each file and using that as relative path.
 
-each `003` like directory should have it's own .gitignore and ignore all ephemeral files which test.sh will create in this directory.
+Each `003` like directory should have it's own .gitignore and ignore all ephemeral files which test.sh will create in this directory.
 
-When test.sh produces any files it doesn't hurt to leave them in place after finishing test for manual inspection - acutally this is even desired.
+When test.sh produces any files it doesn't hurt to leave them in place after finishing test for manual inspection - actually this is even desired.
 
-But each test.sh should clean own directory leaving only not ephemeral files (fixed files) prepared for this given test.
+Cleaning procedure: But each test.sh should clean own directory leaving only not ephemeral files (fixed files) prepared for this given test at the very beginning of running that test. And generally on each change of test script update cleaning procedure for that test script.
 
 # Test runner: bash/test.sh
 
-It is encourage to run tests via and assess this way extracted values https://github.com/stopsopa/stopsopa.github.io/blob/master/bash/test.sh
+It is encouraged to run tests via `test.sh` and assess this way extracted values.
 
-If the project doesn't have it yet, pull it. Run from the root of the project:
+Source: the script is shipped with this skill, nothing to download. It lies next to this `SKILL.md` file
+(below `<skill-dir>` = directory of this `SKILL.md`) as `test.sh`.
+
+If the project doesn't have it yet, copy it. Run from the root of the project:
 
 ```sh
-mkdir -p bash
-curl -fsSL "https://raw.githubusercontent.com/stopsopa/stopsopa.github.io/master/bash/test.sh" -o bash/test.sh
+if [ -f bash/test.sh ]; then
+  echo "bash/test.sh already exists"
+else
+  mkdir -p bash
+  cp "<skill-dir>/test.sh" bash/test.sh
+fi
 ```
 
 Rules:
 
 - The file always goes to `bash/test.sh` (relative to the project root) and only there. Never save it under a different name or in a different directory.
 - If `bash/test.sh` already exists, don't overwrite it without asking the user.
-- Don't modify the pulled file - it is a copy of the upstream. To update it, pull it again with the command above.
-- If `curl` fails (`-f` makes it exit non-zero on HTTP errors), stop and report it. Don't create the file by hand.
+- Don't modify the copied file - it is a copy of the one shipped with this skill. To update it, copy it again (the same `cp` without the `if`).
+- If `cp` fails, stop and report it. Don't create the file by hand.
+- Commit the copied file to the project, so the project doesn't depend on this skill being installed.
+
+## Demo: tests/003/test.sh
+
+Two calls of `test` - one for success path, one for error path (stderr + non zero exit code).
+
+```sh
+#
+# Test 003: demo of bash/test.sh - writing a file and reading it back, and a failing command.
+#
+# usage (pwd doesn't matter):
+#
+#   /bin/bash tests/003/test.sh
+#
+# Ephemeral files (listed in tests/003/.gitignore): out.txt
+#
+
+_SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
+_SHELL="$(basename ${_SHELL//-/})"
+case ${_SHELL} in
+  zsh)
+    _DIR="$( cd "$( dirname "${(%):-%x}" )" && pwd -P )"
+    ;;
+  sh)
+    _DIR="$( cd "$( dirname "${0}" )" && pwd -P )"
+    ;;
+  *)
+    _DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+    ;;
+esac
+
+_ROOT="$(cd "${_DIR}/../.." && pwd)"
+
+# cleaning procedure: remove ephemeral files left by the previous run
+rm -f "${_DIR}/out.txt"
+
+source "${_ROOT}/bash/test.sh" "${0}"
+
+# all four variables have to be set before EVERY call of "test"
+COMMAND="echo 'hello' > \"${_DIR}/out.txt\" && cat \"${_DIR}/out.txt\""
+EXPECTED_STDOUT="hello"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "writes file and reads it back"
+
+# "exit" ends only the COMMAND (it runs in a subshell), the test script continues
+COMMAND="echo 'boom' >&2; exit 3"
+EXPECTED_STDOUT=""
+EXPECTED_STDERR="boom"
+EXPECTED_CODE="3"
+test "error goes to stderr with exit code 3"
+```
+
+## Demo: stdin for the tested command
+
+Stdin of the test script never reaches the command (`test` runs `COMMAND` with `< /dev/null`),
+so stdin has to be given inside `COMMAND`. Three ways:
+
+```sh
+# pipe
+COMMAND="echo 'abc' | tr 'a-z' 'A-Z'"
+EXPECTED_STDOUT="ABC"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "stdin from pipe"
+
+# fixture file - best for bigger input, input.txt is a fixed (not ephemeral) file of this test directory
+COMMAND="sort < \"${_DIR}/input.txt\""
+EXPECTED_STDOUT="a
+b
+c"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "stdin from fixture file"
+
+# heredoc - multiline input kept inline in the test
+COMMAND="sort <<'EOF'
+b
+c
+a
+EOF"
+EXPECTED_STDOUT="a
+b
+c"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "stdin from heredoc"
+```
+
+Notes:
+
+- `EXPECTED_*` are the assertions: `test` compares them with real exit code, stdout and stderr of `COMMAND`,
+  on mismatch prints `[ ERROR ]` block and the script ends with non zero exit code. No extra `if` needed.
+- No `exit` at the end - summary and exit code of the script come from the EXIT trap of `bash/test.sh`.
+- `out.txt` is left in place after the test for manual inspection and removed at the beginning of the next run.

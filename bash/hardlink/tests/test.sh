@@ -9,19 +9,9 @@
 # Without it this script (and every single test) fails with clear error.
 #
 # Usage (from the root of the project):
-# CALL="node $(pwd)/bash/hardlink/hardlink.ts" /bin/bash bash/hardlink/tests/test.sh
+# NODE_OPTIONS= CALL="node $(pwd)/bash/hardlink/hardlink.ts" /bin/bash bash/hardlink/tests/test.sh
 # CALL="/bin/bash $(pwd)/bash/hardlink/hardlink.sh" /bin/bash bash/hardlink/tests/test.sh
 
-GRAY="$(printf '\033[38;5;244m')"
-BLACK="$(printf '\033[30m')"
-RED="$(printf '\033[31m')"
-GREEN="$(printf '\033[32m')"
-YELLOW="$(printf '\033[33m')"
-BLUE="$(printf '\033[34m')"
-MAGENTA="$(printf '\033[35m')"
-CYAN="$(printf '\033[36m')"
-WHITE="$(printf '\033[37m')"
-BOLD="$(printf '\033[1m')"
 REVERSE="$(printf '\033[7m')"
 RESET="$(printf '\033[0m')"
 
@@ -154,4 +144,8 @@ echo "${REVERSE}tests/038/test.sh${RESET}"
 echo "${REVERSE}tests/039/test.sh${RESET}"
 /bin/bash "${_DIR}/tests/039/test.sh"
 
-echo "All hardlink tests passed!"
+cat <<EEE
+
+    🎉 All hardlink tests passed!
+
+EEE

@@ -5,7 +5,7 @@ description: Keep files/directories linked (hardlink, relative symlink, absolute
 
 # hardlink.ts
 
-`bash/hardlink/hardlink.ts` keeps path B linked to path A for every `A <arrow> B` pair listed in a markdown config file.
+`bash/hardlink/hardlink.ts` (also available as `hardlink.sh` and `hardlink.js`, see below) keeps path B linked to path A for every `A <arrow> B` pair listed in a markdown config file.
 One source of truth (A), any number of other places (B) where it has to be visible: a shared script used by few
 projects, a config living in the home directory, a library directory mounted in another directory.
 
@@ -20,10 +20,28 @@ NODE_OPTIONS= node bash/hardlink/hardlink.ts --help
 
 ## Make sure the script is in the project
 
-Source: https://github.com/stopsopa/stopsopa.github.io/blob/master/bash/hardlink/hardlink.ts
+Source: the script is shipped with this skill, nothing to download. It lies next to this `SKILL.md` file
+(below `<skill-dir>` = directory of this `SKILL.md`) in three versions with the same config format, options and messages:
 
-It is a single file using only node built-in modules - no `npm install`, nothing else to download.
-Before the first use check if `bash/hardlink/hardlink.ts` exists in the project, download it only when it is missing
+| file          | run with                                 | needs                                                    |
+| ------------- | ---------------------------------------- | -------------------------------------------------------- |
+| `hardlink.ts` | `NODE_OPTIONS= node .../hardlink.ts ...` | node running TypeScript directly (type stripping)        |
+| `hardlink.sh` | `/bin/bash .../hardlink.sh ...`          | only bash 3.2+ (so also /bin/bash on macOS), no node     |
+| `hardlink.js` | `NODE_OPTIONS= node .../hardlink.js ...` | any node, also one too old to run TypeScript             |
+
+Each is a single file (node versions use only built-in modules) - no `npm install`.
+
+In every project where it is used, the script has to be saved in that project as `bash/hardlink/hardlink.*`
+(`bash/hardlink/hardlink.ts`, `bash/hardlink/hardlink.sh` or `bash/hardlink/hardlink.js`).
+
+Which version to copy - the user is free to choose, when there is no preference then first matching from the top:
+
+1. `hardlink.ts` - preferred, when node with type stripping is available (`--experimental-strip-types`, on by default
+   in node 22.18+ / 23.6+, TypeScript support in node is stable since 25.2.0)
+2. `hardlink.sh` - when node is not available
+3. `hardlink.js` - last, when node is available but can't run TypeScript
+
+Before the first use check if `bash/hardlink/hardlink.*` exists in the project, copy it only when it is missing
 (never overwrite an existing copy silently - it might be modified locally, ask first):
 
 ```
@@ -31,22 +49,19 @@ if [ -f bash/hardlink/hardlink.ts ]; then
   echo "bash/hardlink/hardlink.ts already exists"
 else
   mkdir -p bash/hardlink
-  curl -fsSL "https://raw.githubusercontent.com/stopsopa/stopsopa.github.io/master/bash/hardlink/hardlink.ts" -o bash/hardlink/hardlink.ts
+  cp "<skill-dir>/hardlink.ts" bash/hardlink/hardlink.ts
 fi
 
 NODE_OPTIONS= node bash/hardlink/hardlink.ts --help
 ```
 
-- wget instead of curl: `wget -q "https://raw.githubusercontent.com/stopsopa/stopsopa.github.io/master/bash/hardlink/hardlink.ts" -O bash/hardlink/hardlink.ts`
-- update to the newest version: the same curl without the `if` (overwrites the local copy)
-- other directory than `bash/` is fine, the script doesn't depend on its location - then use that path in all
-  commands below
-- node has to run TypeScript directly (type stripping: node 22.18+ / 23.6+, older 22.x with
-  `--experimental-strip-types`). When `node bash/hardlink/hardlink.ts --help` fails with a syntax error, node is too old
-- commit the downloaded file to the project, so the project doesn't depend on the network
-- no node at all: `bash/hardlink/hardlink.sh` (next to the .ts file in the same repository, download it the same way) is
-  a pure bash port (bash 3.2+, so also /bin/bash on macOS) with the same config format, options and messages.
-  Call it with `/bin/bash bash/hardlink/hardlink.sh ...` instead of `node bash/hardlink/hardlink.ts ...` in all commands below
+- for the other versions the same with `hardlink.sh` / `hardlink.js`
+- update to the newest version: the same `cp` without the `if` (overwrites the local copy)
+- when `node bash/hardlink/hardlink.ts --help` fails with a syntax error, node is too old to run TypeScript -
+  use `hardlink.sh` or `hardlink.js`
+- commit the copied file to the project, so the project doesn't depend on this skill being installed
+- commands below use `node bash/hardlink/hardlink.ts ...` - with the other versions replace it with
+  `/bin/bash bash/hardlink/hardlink.sh ...` or `node bash/hardlink/hardlink.js ...`
 
 ## Arrows
 
@@ -150,19 +165,14 @@ When the content differs, the operator has to decide which version stays (make B
   symlink to a directory is added without trailing `/`
 - path B outside of the directory of the gitignore is an error (reported in validation, before any change)
 
-## Working on the script itself
+# most used commands
 
-- there are two implementations which have to stay in sync: `bash/hardlink/hardlink.ts` and its pure bash port
-  `bash/hardlink/hardlink.sh`. Every change of logic, option or message goes to both
-- one test suite for both, env var `CALL` (required, absolute path to the script) decides which one is tested.
-  Run both and extend them after every change (single test: the same with `tests/001/test.sh` at the end):
+from prefered on top (.ts when node runs TypeScript, .sh when there is no node, .js last):
 
-  ```
-  CALL="node $(pwd)/bash/hardlink/hardlink.ts" /bin/bash bash/hardlink/tests/test.sh
-  CALL="/bin/bash $(pwd)/bash/hardlink/hardlink.sh" /bin/bash bash/hardlink/tests/test.sh
-  ```
+```sh
 
-- plan and history of decisions: `bash/hardlink/tests/PLAN.md`
-- help text lives in `showHelp()` and is the documentation - keep it (and this file) in sync with the logic
-- logic is exported (`run`, `parseArgs`, `parseConfigFile`, `updateGitignore`, ...) and throws `HardlinkError`,
-  only the entry point at the bottom calls `process.exit()`
+NODE_OPTIONS= node bash/hardlink/hardlink.ts hardlink.md --gitignore .gitignore
+/bin/bash bash/hardlink/hardlink.sh hardlink.md --gitignore .gitignore
+NODE_OPTIONS= node bash/hardlink/hardlink.js hardlink.md --gitignore .gitignore
+
+```
