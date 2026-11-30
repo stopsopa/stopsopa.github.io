@@ -1,0 +1,259 @@
+
+#
+# Opens the browser on given static landing page, lets the user type the password there
+# (or lets password manager extension like Bitwarden autofill it) and prints that password to stdout.
+#
+# Purpose: delegate delivering passwords from the password manager to cli scripts
+# using its browser integration. No backend needed - the landing page is static html (see index.html).
+# The listener on 127.0.0.1 and the output formats are implemented in auth.ts - this script wraps it
+# and adds the "sourced" mode which exports the values directly to the calling shell.
+#
+# Only the values are printed to stdout, all other messages go to stderr.
+# Can be called from any directory.
+#
+# Examples:
+#
+#   PASSWORD="$(/bin/bash bash/auth/auth.sh "http://localhost:8765/index.html")"
+#       default browser
+#
+#   PASSWORD="$(/bin/bash bash/auth/auth.sh "http://localhost:8765/index.html" --browser Firefox)"
+#   PASSWORD="$(BROWSER=Firefox /bin/bash bash/auth/auth.sh "http://localhost:8765/index.html")"
+#       particular browser (macOS: application name, linux/windows: binary name)
+#
+#   PASSWORD="$(AUTH_TIMEOUT=30 /bin/bash bash/auth/auth.sh "http://localhost:8765/index.html")"
+#       give up after 30 sec (default 120)
+#
+#   JSON_STDOUT="$(/bin/bash bash/auth/auth.sh "http://localhost:8765/index.html" --json username password extra_data)"
+#       more fields: the page shows one input per field, stdout is one line of json:
+#       {"username":"...","password":"...","extra_data":"..."}
+#
+#   source bash/auth/auth.sh "http://localhost:8765/index.html" --json username password extra_data
+#       SOURCED with --json: nothing is printed to stdout, the same json is assigned to the variable
+#       ${JSON_STDOUT} of the calling shell (the name is fixed, the variable is not exported).
+#       On error: the same behaviour as in sourced --map described below (calling script is terminated).
+#       see json.sh
+#
+#   source bash/auth/auth.sh "http://localhost:8765/index.html" --map username MY_USER password MY_PASS
+#       SOURCED with --map: pairs <field> <ENV>, the page shows one input per field
+#       and the values are exported straight to the calling shell: in the next line
+#       ${MY_USER} and ${MY_PASS} are available (existing variables with these names are overridden).
+#       Nothing is printed to stdout.
+#       On error: message is printed to stderr and the calling script is terminated (exit 1),
+#       so no check is needed after this line.
+#       (when sourced directly in interactive terminal it does "return 1" instead, to not close the terminal)
+#       see env_vars.sh
+#
+#   ENV_VARS="$(/bin/bash bash/auth/auth.sh "http://localhost:8765/index.html" --map username MY_USER password MY_PASS)"
+#       EXECUTED with --map: nothing is exported, stdout is in .env format:
+#       MY_USER='...'
+#       MY_PASS='...'
+#
+#   source bash/auth/auth.sh "http://localhost:8765/index.html" --html --map password MY_PASS <<EEE
+#   <h2>Production database</h2>
+#   <p>Password of user <b>admin</b></p>
+#   EEE
+#       --html: html from stdin (heredoc) is shown on the page above the generated fields.
+#       Works in every mode (also executed, also with --json and without it).
+#       It is a flag (stdin is not read without it) on purpose: reading stdin always would hang
+#       or steal the input of the calling script when its stdin is not a terminal.
+#       <script> tags in that html (inline and with src) are executed by the page,
+#       so it can load e.g. web components from cdn - see json.sh and env_vars.sh
+#
+#   Field names: only a-z A-Z 0-9 _ . Field with "pass", "secret" or "token" in the name is masked in the browser.
+#   --browser and --html can be combined with --json or --map (put them before --json / --map).
+#
+#   After the values are delivered the page tries to close its tab (see onDelivered() in index.html).
+#
+# Exit codes: 0 - values printed/exported, 1 - error or timeout
+#
+# How the sourced mode with --map works:
+#   1. auth.ts prints ENV='value' lines (values in single quotes, safe to source)
+#   2. they are saved to temporary file (mktemp - readable only by the current user)
+#   3. bash/exportsource.sh turns that file into "export ENV='value'" lines
+#   4. the temporary file is removed
+#   5. export lines are evaluated in the calling shell
+#
+# All logic is in a function with local variables, to not overwrite variables of the calling script
+# (like _DIR) when this file is sourced. Only ___AUTH_* names are used outside and they are removed at the end.
+#
+
+# "true" when this file is sourced, "false" when executed
+___AUTH_SOURCED="false"
+
+if [[ -n "${BASH_VERSION}" && "${BASH_SOURCE[0]}" != "${0}" ]]; then
+
+  ___AUTH_SOURCED="true"
+fi
+
+if [[ -n "${ZSH_VERSION}" && "${ZSH_EVAL_CONTEXT}" == *:file* ]]; then
+
+  ___AUTH_SOURCED="true"
+fi
+
+# Whole logic of the script. Arguments: the same as arguments of the script.
+# Returns 0 on success, 1 on error (after printing the message to stderr).
+___auth_main() {
+
+  local _SHELL _DIR _0 _SCRIPT _BINARY _ROOT _ARG _MAP _JSON _OUT _TMP _EXPORTS _CODE
+
+  _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
+  _SHELL="$(basename ${_SHELL//-/})"
+  case ${_SHELL} in
+    zsh)
+      _DIR="$( cd "$( dirname "${(%):-%x}" )" && pwd -P )"
+      _0="$( basename "${(%):-%N}" )"
+      _SCRIPT="${(%):-%x}"
+      _BINARY="/bin/zsh"
+      ;;
+    sh)
+      # be carefull this will not work when sourcing this file in sh shell
+      # will though work when called /bin/sh my_script.sh from any shell
+      _DIR="$( cd "$( dirname "${0}" )" && pwd -P )"
+      _0="$( basename "${0}" )"
+      _SCRIPT="${0}"
+      _BINARY="/bin/sh"
+      ;;
+    *)
+      _DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+      _0="$( basename "${BASH_SOURCE[0]}" )"
+      _SCRIPT="${BASH_SOURCE[0]}"
+      _BINARY="/bin/bash"
+      ;;
+  esac
+
+  _ROOT="$(cd "${_DIR}/../.." && pwd)"
+
+  # ${_SCRIPT} instead of ${0} in error messages: when sourced ${0} is the name of the calling script
+
+  if [[ -z "${1}" ]]; then
+
+    echo "${_SCRIPT} error: url of the landing page not specified, usage: /bin/bash ${_SCRIPT} <url> [--browser <name>] [--html] [--json <field> ... | --map <field> <ENV> ...]" >&2
+
+    return 1
+  fi
+
+  # required by the sourced mode with --map, checked always and early to not find it out after typing the values
+  if [[ ! -f "${_ROOT}/bash/exportsource.sh" ]]; then
+
+    echo "${_SCRIPT} error: required script >${_ROOT}/bash/exportsource.sh< doesn't exist" >&2
+
+    return 1
+  fi
+
+  if ! command -v node > /dev/null 2>&1; then
+
+    echo "${_SCRIPT} error: node is not installed or not in PATH" >&2
+
+    return 1
+  fi
+
+  _MAP="false"
+
+  _JSON="false"
+
+  for _ARG in "${@}"
+  do
+    if [[ "${_ARG}" == "--map" ]]; then
+
+      _MAP="true"
+    fi
+
+    if [[ "${_ARG}" == "--json" ]]; then
+
+      _JSON="true"
+    fi
+  done
+
+  # sourced with --map: export the values to the calling shell instead of printing them
+  if [[ "${___AUTH_SOURCED}" == "true" && "${_MAP}" == "true" ]]; then
+
+    # auth.ts prints its own error message to stderr
+    if ! _OUT="$(node "${_DIR}/auth.ts" "${@}")"; then
+
+      echo "${_SCRIPT} error: capturing values from the browser failed (timeout or other error - see messages above)" >&2
+
+      return 1
+    fi
+
+    # exportsource.sh accepts only a path to a regular file
+    if ! _TMP="$(mktemp)"; then
+
+      echo "${_SCRIPT} error: can't create temporary file with mktemp" >&2
+
+      return 1
+    fi
+
+    printf '%s\n' "${_OUT}" > "${_TMP}"
+
+    # second argument "true" = override mode: freshly typed values win over
+    # variables with the same names already present in the environment
+    _EXPORTS="$(/bin/bash "${_ROOT}/bash/exportsource.sh" "${_TMP}" true)"
+
+    _CODE="${?}"
+
+    # no trap for that on purpose: trap would replace the trap of the calling script
+    rm -f "${_TMP}"
+
+    if [[ "${_CODE}" != "0" ]]; then
+
+      echo "${_SCRIPT} error: ${_ROOT}/bash/exportsource.sh failed with exit code _CODE=>${_CODE}<" >&2
+
+      return 1
+    fi
+
+    # export inside the function creates global exported variables
+    eval "${_EXPORTS}"
+
+    return 0
+  fi
+
+  # sourced with --json: assign the json to JSON_STDOUT of the calling shell instead of printing it
+  if [[ "${___AUTH_SOURCED}" == "true" && "${_JSON}" == "true" ]]; then
+
+    # auth.ts prints its own error message to stderr
+    if ! _OUT="$(node "${_DIR}/auth.ts" "${@}")"; then
+
+      echo "${_SCRIPT} error: capturing values from the browser failed (timeout or other error - see messages above)" >&2
+
+      return 1
+    fi
+
+    # not declared as local on purpose: it is the result for the calling shell (not exported)
+    JSON_STDOUT="${_OUT}"
+
+    return 0
+  fi
+
+  # all other cases: just print what auth.ts prints
+  node "${_DIR}/auth.ts" "${@}"
+}
+
+___auth_main "${@}"
+
+___AUTH_CODE="${?}"
+
+unset -f ___auth_main
+
+if [[ "${___AUTH_SOURCED}" == "true" ]]; then
+
+  unset ___AUTH_SOURCED
+
+  if [[ "${___AUTH_CODE}" != "0" ]]; then
+
+    # interactive terminal: exit would close it
+    if [[ "${-}" == *i* ]]; then
+
+      unset ___AUTH_CODE
+
+      return 1
+    fi
+
+    # sourced from a script: stop that script, so the caller doesn't have to check anything
+    exit 1
+  fi
+
+  unset ___AUTH_CODE
+else
+
+  exit "${___AUTH_CODE}"
+fi
