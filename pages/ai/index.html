@@ -255,6 +255,10 @@
             skill name:
             <input type="text" value="mysuperskill" data-testid="skill-generator-name" spellcheck="false" />
           </label>
+          <label>
+            skills directory:
+            <input type="text" value=".agents/skills" data-testid="skill-generator-dir" spellcheck="false" />
+          </label>
           <div data-vanilla-tabs>
             <div data-buttons>
               <span class="active" data-testid="skill-generator-tab-skillmd">SKILL.md</span>
@@ -272,9 +276,12 @@
         </div>
         <script>
           /**
-           * Skill generator: takes skill name from the input and renders
-           *   - tab "SKILL.md" - content of .agents/skills/<name>/SKILL.md (what the shell script would generate)
-           *   - tab "shell"    - the shell script itself with SKILL_NAME filled in
+           * Skill generator: takes skill name and skills directory from the inputs and renders
+           *   - tab "SKILL.md" - content of <dir>/<name>/SKILL.md (what the shell script would generate)
+           *   - tab "shell"    - the shell script itself with SKILL_NAME and SKILLS_DIR filled in
+           *
+           * Skills directory defaults to ".agents/skills", can be changed to anything, e.g. "skills"
+           * (trailing slashes are ignored).
            *
            * Editor in not active tab is created lazily by github.js (see AGENTS.md - Tabs), so:
            *   - <script type="editor"> still in the DOM -> set its content, doace() will pick it up later
@@ -283,16 +290,18 @@
           (function () {
             const root = document.querySelector("#skill-generator");
 
-            const input = root.querySelector("input");
+            const input = root.querySelector('[data-testid="skill-generator-name"]');
+
+            const dirInput = root.querySelector('[data-testid="skill-generator-dir"]');
 
             // the same format as: date -u +"%Y-%m-%d %H:%M:%S"
             function created() {
               return new Date().toISOString().slice(0, 19).replace("T", " ");
             }
 
-            function skillMd(name) {
+            function skillMd(name, dir) {
               return [
-                "# .agents/skills/" + name + "/SKILL.md",
+                "# " + dir + "/" + name + "/SKILL.md",
                 "---",
                 "name: " + name,
                 "description: >",
@@ -308,12 +317,13 @@
               ].join("\n");
             }
 
-            function shell(name) {
+            function shell(name, dir) {
               return [
                 'export SKILL_NAME="' + name + '"',
-                'mkdir -p ".agents/skills/${SKILL_NAME}"',
+                'export SKILLS_DIR="' + dir + '"',
+                'mkdir -p "${SKILLS_DIR}/${SKILL_NAME}"',
                 'CREATED="$(date -u +"%Y-%m-%d %H:%M:%S")"',
-                'cat <<EEE > ".agents/skills/${SKILL_NAME}/SKILL.md"',
+                'cat <<EEE > "${SKILLS_DIR}/${SKILL_NAME}/SKILL.md"',
                 "---",
                 "name: ${SKILL_NAME}",
                 "description: >",
@@ -348,12 +358,17 @@
             function render() {
               const name = input.value.trim() || "mysuperskill";
 
-              setCode("md", skillMd(name));
+              // trailing slashes removed, so "skills/" and "skills" give the same paths
+              const dir = dirInput.value.trim().replace(/\/+$/, "") || ".agents/skills";
 
-              setCode("sh", shell(name));
+              setCode("md", skillMd(name, dir));
+
+              setCode("sh", shell(name, dir));
             }
 
             input.addEventListener("input", render);
+
+            dirInput.addEventListener("input", render);
 
             render();
           })();

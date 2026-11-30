@@ -353,7 +353,7 @@ const server = http.createServer((req: IncomingMessage, res: ServerResponse) => 
     respond(
       res,
       200,
-      `Delivered to the CLI. You can close this tab.<script>location.replace(${deliveredUrl})</script>`,
+      `Delivered to the CLI. You can close this tab.<script>location.replace(${deliveredUrl})</script>`
     );
 
     // exit only after response and stdout are flushed

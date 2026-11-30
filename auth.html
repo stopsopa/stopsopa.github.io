@@ -96,7 +96,9 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
        * The port is not included when it is empty or default for the schema (https + 443, http + 80).
        */
       const PROD_DEFAULT_PORT =
-        PROD_PORT === "" || (PROD_SCHEMA === "https" && PROD_PORT === "443") || (PROD_SCHEMA === "http" && PROD_PORT === "80");
+        PROD_PORT === "" ||
+        (PROD_SCHEMA === "https" && PROD_PORT === "443") ||
+        (PROD_SCHEMA === "http" && PROD_PORT === "80");
 
       const PROD_URL = `${PROD_SCHEMA}://${PROD_HOSTNAME}${PROD_DEFAULT_PORT ? "" : `:${PROD_PORT}`}`;
     </script>
@@ -497,7 +499,8 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
         <label for="bitwarden-url">Url of auth.html with query string</label>
         <div class="error" id="bitwarden-url-error" data-testid="bitwarden-url-error"></div>
         <div class="helper-text" id="bitwarden-url-helper">
-          e.g. https://stopsopa.github.io/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&amp;script=scripts/secureenv.sh
+          e.g.
+          https://stopsopa.github.io/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&amp;script=scripts/secureenv.sh
         </div>
       </div>
 

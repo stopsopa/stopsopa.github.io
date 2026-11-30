@@ -28,7 +28,7 @@ cd tests/003
 
 the pwd directory doesn't matter for that usually.
 
-How to write these test.sh scripts generally follow 'bash-scripting' skill. 
+How to write these test.sh scripts generally follow 'bash-scripting' skill.
 
 We will definitely need `_DIR=` producing section from `bash-scripting` skill in each file and using that as relative path.
 
@@ -233,12 +233,12 @@ cat <<EEE
 EEE
 ```
 
-
 - When tests need something from the environment (e.g. env var with the command to test), check it and `export` it
   at the top, before `set -e` - every test is a separate process.
 - echo "${REVERSE}tests/002/test.sh${RESET}" these are quite important because due to use of color it helps to see where one each test start and end
 
 # Presenting errors
+
 make sure to present errors in understandible way. Ideally explaining what given error mean or what is the anomaly exactly
 
 # description

@@ -23,11 +23,11 @@ NODE_OPTIONS= node bash/hardlink/hardlink.ts --help
 Source: the script is shipped with this skill, nothing to download. It lies next to this `SKILL.md` file
 (below `<skill-dir>` = directory of this `SKILL.md`) in three versions with the same config format, options and messages:
 
-| file          | run with                                 | needs                                                    |
-| ------------- | ---------------------------------------- | -------------------------------------------------------- |
-| `hardlink.ts` | `NODE_OPTIONS= node .../hardlink.ts ...` | node running TypeScript directly (type stripping)        |
-| `hardlink.sh` | `/bin/bash .../hardlink.sh ...`          | only bash 3.2+ (so also /bin/bash on macOS), no node     |
-| `hardlink.js` | `NODE_OPTIONS= node .../hardlink.js ...` | any node, also one too old to run TypeScript             |
+| file          | run with                                 | needs                                                |
+| ------------- | ---------------------------------------- | ---------------------------------------------------- |
+| `hardlink.ts` | `NODE_OPTIONS= node .../hardlink.ts ...` | node running TypeScript directly (type stripping)    |
+| `hardlink.sh` | `/bin/bash .../hardlink.sh ...`          | only bash 3.2+ (so also /bin/bash on macOS), no node |
+| `hardlink.js` | `NODE_OPTIONS= node .../hardlink.js ...` | any node, also one too old to run TypeScript         |
 
 Each is a single file (node versions use only built-in modules) - no `npm install`.
 

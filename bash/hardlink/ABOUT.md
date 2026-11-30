@@ -1,4 +1,3 @@
-
 ## Working on the script itself
 
 - there are two implementations which have to stay in sync: `bash/hardlink/hardlink.ts` and its pure bash port
