@@ -12,7 +12,8 @@ import toBitwarden from "./toBitwarden.ts";
 const URL_MAIN =
   "https://stopsopa.github.io.com:4339/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh";
 
-const REGEX_MAIN = ".*[?&]project=https://github\\.com/stopsopa/stopsopa\\.github\\.io&script=scripts/secureenv\\.sh(&.*)?$";
+const REGEX_MAIN =
+  ".*[?&]project=https://github\\.com/stopsopa/stopsopa\\.github\\.io&script=scripts/secureenv\\.sh(&.*)?$";
 
 describe("toBitwarden - generated regex", () => {
   it("main example: host with port", () => {
@@ -22,16 +23,16 @@ describe("toBitwarden - generated regex", () => {
   it("schema, host and port don't matter", () => {
     assert.equal(
       toBitwarden(
-        "https://stopsopa.github.io/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh",
+        "https://stopsopa.github.io/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh"
       ),
-      REGEX_MAIN,
+      REGEX_MAIN
     );
 
     assert.equal(
       toBitwarden(
-        "http://localhost/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh",
+        "http://localhost/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh"
       ),
-      REGEX_MAIN,
+      REGEX_MAIN
     );
   });
 
@@ -46,7 +47,7 @@ describe("toBitwarden - generated regex", () => {
   it("hash of auth.sh (#port.state.fields) is ignored", () => {
     assert.equal(
       toBitwarden("https://stopsopa.github.io/auth.html?a=b#55532.935667d501c275af5d083f4a69b2e038.username,password"),
-      ".*[?&]a=b(&.*)?$",
+      ".*[?&]a=b(&.*)?$"
     );
   });
 
@@ -69,7 +70,7 @@ describe("toBitwarden - generated regex", () => {
   it("characters special for regex are escaped", () => {
     assert.equal(
       toBitwarden("https://stopsopa.github.io/auth.html?a=.*+?^${}()|[]\\"),
-      ".*[?&]a=\\.\\*\\+\\?\\^\\$\\{\\}\\(\\)\\|\\[\\]\\\\(&.*)?$",
+      ".*[?&]a=\\.\\*\\+\\?\\^\\$\\{\\}\\(\\)\\|\\[\\]\\\\(&.*)?$"
     );
   });
 
@@ -122,9 +123,9 @@ describe("toBitwarden - generated regex matches urls", () => {
   it("the same query on different schema, host and port", () => {
     assert.equal(
       regex.test(
-        "http://localhost:8080/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh",
+        "http://localhost:8080/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh"
       ),
-      true,
+      true
     );
   });
 
@@ -135,9 +136,9 @@ describe("toBitwarden - generated regex matches urls", () => {
   it("more parameters before", () => {
     assert.equal(
       regex.test(
-        "https://stopsopa.github.io/auth.html?extra=1&project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh",
+        "https://stopsopa.github.io/auth.html?extra=1&project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh"
       ),
-      true,
+      true
     );
   });
 
@@ -145,26 +146,28 @@ describe("toBitwarden - generated regex matches urls", () => {
     assert.equal(regex.test(`${URL_MAIN}x`), false);
 
     assert.equal(
-      regex.test("https://stopsopa.github.io/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&script=other.sh"),
-      false,
+      regex.test(
+        "https://stopsopa.github.io/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&script=other.sh"
+      ),
+      false
     );
   });
 
   it("not: different name of the first parameter", () => {
     assert.equal(
       regex.test(
-        "https://stopsopa.github.io/auth.html?xproject=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh",
+        "https://stopsopa.github.io/auth.html?xproject=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh"
       ),
-      false,
+      false
     );
   });
 
   it("not: escaped dot doesn't match any character", () => {
     assert.equal(
       regex.test(
-        "https://stopsopa.github.io/auth.html?project=https://githubXcom/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh",
+        "https://stopsopa.github.io/auth.html?project=https://githubXcom/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh"
       ),
-      false,
+      false
     );
   });
 
