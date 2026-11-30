@@ -119,6 +119,12 @@ function parseArgs(argv: string[]): Args {
     } else if (arg.startsWith("--")) {
       fail(`unknown argument >${arg}<`);
     } else if (collecting === "none") {
+      // second value which is not a flag and not a value of a flag - most likely arguments
+      // of the calling script passed here by mistake ("${@}")
+      if (url !== undefined) {
+        fail(`unexpected argument >${arg}<, the url of the landing page is already given >${url}<`);
+      }
+
       url = arg;
     } else {
       list.push(arg);
@@ -333,7 +339,22 @@ const server = http.createServer((req: IncomingMessage, res: ServerResponse) => 
       return;
     }
 
-    respond(res, 200, "Delivered to the CLI. You can close this tab.");
+    /**
+     * The body of this response is visible only in the fallback path: when the browser blocked fetch()
+     * and the page sent the values with regular form POST (top level navigation), so the browser shows
+     * this response instead of auth.html.
+     * Then onDelivered() from auth.html is not reachable from here (it is another document), so instead
+     * of defining it second time we go back to auth.html with the hash "#delivered":
+     * auth.html sees that hash and calls its own onDelivered().
+     * (when the values were sent with fetch() the body is ignored and auth.html calls onDelivered() itself)
+     */
+    const deliveredUrl: string = JSON.stringify(`${url.split("#")[0]}#delivered`).replaceAll("<", "\\u003c");
+
+    respond(
+      res,
+      200,
+      `Delivered to the CLI. You can close this tab.<script>location.replace(${deliveredUrl})</script>`,
+    );
 
     // exit only after response and stdout are flushed
     res.on("finish", () => {
