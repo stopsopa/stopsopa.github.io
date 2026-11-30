@@ -18,13 +18,22 @@
 #   GITHUB_SOURCES_PREFIX - read from .env in the root of the project (through bash/exportsource.sh).
 #       The script fails when .env doesn't exist or the variable is empty.
 #       Variable already exported in the environment wins over .env, that is the way to run it
-#       against the local demo server (bash/auth/server.sh):
-#         GITHUB_SOURCES_PREFIX="http://localhost:8765" /bin/bash bash/auth/json.sh
+#       against any other server which serves /auth.html and /public/preprocessed.js
+#       (e.g. local dev server of this project):
+#         GITHUB_SOURCES_PREFIX="http://localhost:<port>" /bin/bash bash/auth/json.sh
 #   first argument - REQUIRED, everything what should be after /auth.html: query and/or hash in one string.
 #       It has to start with ? or #, e.g. "?test=abc&two=val#some_hash", "?db=prod", "#only_hash"
 #       (when you need nothing pass just "?"). The script fails when it is empty.
 #       The query and the hash stay in the address bar of the page, so they can be used
 #       by password manager to match the right entry or by your logic in onDelivered() in auth.html.
+#
+# Server: the only server this script needs is the temporary listener on 127.0.0.1 (inside auth.ts).
+#   It is launched by this script and closed when this script ends (values delivered, timeout or error),
+#   both moments are printed to stderr:
+#     auth.ts: listener launched on http://127.0.0.1:54321/ (timeout 120 sec)
+#     auth.ts: listener on http://127.0.0.1:54321/ closed (exit code 0)
+#   Port: by default the system picks a free port (no collision possible).
+#   AUTH_PORT=4567 forces particular port - when it is taken by another server the script fails with an error.
 #
 # Examples:
 #
