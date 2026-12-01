@@ -174,7 +174,7 @@ h6 {
 
     /* temporary vvv */
 
-    background-image: url("/img/tree-top.png");
+    background-image: url("/img/tree-top.crf15.avif");
     background-size: 52px 1855px;
     /* temporary ^^^ */
 
@@ -189,7 +189,7 @@ h6 {
         /*width: 78px;* /
         /*top: 48px;* /
         /*left: 0;* /
-        background-image: url("/img/tree-top.png");
+        background-image: url("/img/tree-top.crf15.avif");
         background-size: 78px 2783px;
         background-repeat: no-repeat;
     }
