@@ -3,12 +3,14 @@
 # Changes nothing - only reads configuration and reports. Works on $(pwd): inside of a git repository
 # local config of that repository is taken into account, outside only global / system config.
 #
-# The key to check is the public key from env var GIT_GPGSIGN_PUBLIC_KEY (path to .pub file),
-# defined globally in ~/.any_shell_common.sh
+# The key to check is the public key built from two env vars defined globally in ~/.any_shell_common.sh:
+#   export SSH_KEYS="/Volumes/WINSCP/ssh/ssh"         # directory with ssh keys
+#   export GIT_GPGSIGN_PUBLIC_KEY="stopsopa.pub"      # name of the .pub file in that directory
+# which gives path to the key: ${SSH_KEYS}/${GIT_GPGSIGN_PUBLIC_KEY}
 #
 # Steps (script stops with exit code 1 on the first step which fails):
-#    1. env var GIT_GPGSIGN_PUBLIC_KEY is defined
-#    2. file from GIT_GPGSIGN_PUBLIC_KEY exists
+#    1. env vars SSH_KEYS and GIT_GPGSIGN_PUBLIC_KEY are defined
+#    2. file ${SSH_KEYS}/${GIT_GPGSIGN_PUBLIC_KEY} exists
 #    3. versions: git >= 2.34 (ssh signing), OpenSSH >= 8.2 (ssh-keygen -Y)
 #    4. git config: gpg.format, user.signingkey, commit.gpgsign, tag.gpgsign
 #       - current value (and file it comes from) next to default value and value needed for signing
@@ -118,6 +120,13 @@ Checking if git is configured to do proper gpgsign:
 
 EEE
 
+if [[ "${SSH_KEYS}" == "" ]]; then
+
+    echo "${_0} error: env var SSH_KEYS is not defined globally in ~/.any_shell_common.sh"
+
+    exit 1
+fi
+
 if [[ "${GIT_GPGSIGN_PUBLIC_KEY}" == "" ]]; then
 
     echo "${_0} error: env var GIT_GPGSIGN_PUBLIC_KEY is not defined globally in ~/.any_shell_common.sh"
@@ -127,30 +136,33 @@ fi
 
 cat <<EEE
 
-1) GIT_GPGSIGN_PUBLIC_KEY is defined >${GIT_GPGSIGN_PUBLIC_KEY}<
+1) SSH_KEYS is defined >${SSH_KEYS}<, GIT_GPGSIGN_PUBLIC_KEY is defined >${GIT_GPGSIGN_PUBLIC_KEY}<
 
 EEE
 
-if [[ ! -f "${GIT_GPGSIGN_PUBLIC_KEY}" ]]; then
+# full path to the public key: directory SSH_KEYS (trailing slash tolerated) + file name GIT_GPGSIGN_PUBLIC_KEY
+KEY_FILE="${SSH_KEYS%/}/${GIT_GPGSIGN_PUBLIC_KEY}"
 
-    echo "${_0} error: file GIT_GPGSIGN_PUBLIC_KEY doesn't exist"
+if [[ ! -f "${KEY_FILE}" ]]; then
+
+    echo "${_0} error: file \${SSH_KEYS}/\${GIT_GPGSIGN_PUBLIC_KEY}=>${KEY_FILE}< doesn't exist"
 
     exit 1
 fi
 
 # public key file: <type> <base64 blob> [comment] - the blob identifies the key everywhere below
-KEY_BLOB="$(cut -d' ' -f2 "${GIT_GPGSIGN_PUBLIC_KEY}")"
+KEY_BLOB="$(cut -d' ' -f2 "${KEY_FILE}")"
 
 if [[ -z "${KEY_BLOB}" ]]; then
 
-    echo "${_0} error: file GIT_GPGSIGN_PUBLIC_KEY=>${GIT_GPGSIGN_PUBLIC_KEY}< doesn't look like ssh public key (expected: <type> <key> [comment])"
+    echo "${_0} error: file >${KEY_FILE}< doesn't look like ssh public key (expected: <type> <key> [comment])"
 
     exit 1
 fi
 
 cat <<EEE
 
-2) file GIT_GPGSIGN_PUBLIC_KEY does exist
+2) file >${KEY_FILE}< does exist
 
 EEE
 
@@ -216,9 +228,9 @@ elif [[ -f "${SIGNINGKEY/#\~/${HOME}}" ]]; then
   SIGNINGKEY_BLOB="$(cut -d' ' -f2 "${SIGNINGKEY/#\~/${HOME}}")"
 fi
 
-RESULT_SIGNINGKEY="OK (the same key as GIT_GPGSIGN_PUBLIC_KEY)"
+RESULT_SIGNINGKEY="OK (the same key as >${KEY_FILE}<)"
 if [[ "${SIGNINGKEY_BLOB}" != "${KEY_BLOB}" ]]; then
-  RESULT_SIGNINGKEY="WRONG (not set, file doesn't exist or it is different key than GIT_GPGSIGN_PUBLIC_KEY) - fix: git config --global user.signingkey \"${GIT_GPGSIGN_PUBLIC_KEY}\""
+  RESULT_SIGNINGKEY="WRONG (not set, file doesn't exist or it is different key than >${KEY_FILE}<) - fix: git config --global user.signingkey \"${KEY_FILE}\""
   CONFIG_ERRORS="$((CONFIG_ERRORS + 1))"
 fi
 
@@ -239,7 +251,7 @@ cat <<EEE
 4) git config (in directory >${_PWD}<):
 
 $(config_row "gpg.format" "openpgp (signing with gpg, not with ssh key)" "ssh" "${RESULT_FORMAT}")
-$(config_row "user.signingkey" "(not set)" "${GIT_GPGSIGN_PUBLIC_KEY} (or that key itself)" "${RESULT_SIGNINGKEY}")
+$(config_row "user.signingkey" "(not set)" "${KEY_FILE} (or that key itself)" "${RESULT_SIGNINGKEY}")
 $(config_row "commit.gpgsign" "false (commits are not signed)" "true" "${RESULT_COMMIT}")
 $(config_row "tag.gpgsign" "false (tags are not signed)" "true (only to sign tags, commits are signed without it)" "${RESULT_TAG}")
 
@@ -268,7 +280,7 @@ fi
 
 if [[ "${AGENT_KEYS}" != *"${KEY_BLOB}"* ]]; then
 
-    echo "${_0} error: private part of GIT_GPGSIGN_PUBLIC_KEY=>${GIT_GPGSIGN_PUBLIC_KEY}< is not loaded in ssh-agent - fix: ssh-add <path to the private key>"
+    echo "${_0} error: private part of the key >${KEY_FILE}< is not loaded in ssh-agent - fix: ssh-add <path to the private key>"
 
     exit 1
 fi
@@ -281,11 +293,11 @@ EEE
 
 # ---- 6: test signature
 
-SIGN_OUTPUT="$(echo "test" | ssh-keygen -Y sign -n git -f "${GIT_GPGSIGN_PUBLIC_KEY}" 2>&1)"
+SIGN_OUTPUT="$(echo "test" | ssh-keygen -Y sign -n git -f "${KEY_FILE}" 2>&1)"
 
 if [[ "${?}" != "0" ]]; then
 
-    echo "${_0} error: test signature with GIT_GPGSIGN_PUBLIC_KEY=>${GIT_GPGSIGN_PUBLIC_KEY}< failed: ${SIGN_OUTPUT}"
+    echo "${_0} error: test signature with the key >${KEY_FILE}< failed: ${SIGN_OUTPUT}"
 
     exit 1
 fi
@@ -327,7 +339,7 @@ elif [[ ! -f "${ALLOWED_SIGNERS}" ]]; then
 elif grep -F -- "${KEY_BLOB}" "${ALLOWED_SIGNERS}" | grep -qF -- "${USER_EMAIL}"; then
   ALLOWED_RESULT="allowed signers file >${ALLOWED_SIGNERS}< has line with >${USER_EMAIL}< and the key"
 else
-  ALLOWED_RESULT="WARNING allowed signers file >${ALLOWED_SIGNERS}< has no line with >${USER_EMAIL}< and the key - add: ${USER_EMAIL} $(cut -d' ' -f1,2 "${GIT_GPGSIGN_PUBLIC_KEY}")"
+  ALLOWED_RESULT="WARNING allowed signers file >${ALLOWED_SIGNERS}< has no line with >${USER_EMAIL}< and the key - add: ${USER_EMAIL} $(cut -d' ' -f1,2 "${KEY_FILE}")"
 fi
 
 cat <<EEE
@@ -431,13 +443,13 @@ if [[ "${GH_KEYS}" != *"${KEY_BLOB}"* ]]; then
 
 ${_0} error: the key is not registered on GitHub as SIGNING key
 
-  key: ${GIT_GPGSIGN_PUBLIC_KEY}
+  key: ${KEY_FILE}
 
   (key added only as "Authentication key" doesn't count, it has to be added again as "Signing key")
 
   to fix it run:
 
-    gh ssh-key add "${GIT_GPGSIGN_PUBLIC_KEY}" --type signing
+    gh ssh-key add "${KEY_FILE}" --type signing
 
   or add it by hand (New SSH key -> Key type: Signing Key):
 
