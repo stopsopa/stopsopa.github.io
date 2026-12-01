@@ -1,5 +1,5 @@
 #
-# Shared helpers for interactive git scripts from this directory (reword.sh, fixup.sh, reset.sh, who.sh).
+# Shared helpers for interactive git scripts from this directory (reword.sh, fixup.sh, reset.sh, who.sh, squash.sh).
 # Created to not repeat the arrow picker, confirmation page and similar in every script.
 #
 # Not to be executed directly, source it from a script living in the same directory:
@@ -72,14 +72,40 @@ function load_commits {
   done <<<"$(git log --format="%H ${COMMIT_FORMAT}" "${@}")"
 }
 
+#
+# Reads size of the terminal: PICK_ROWS, PICK_COLS and PICK_WIN (how many elements of the list fit on the screen).
+# Called by pick at the beginning and every time the size of the terminal might have changed.
+#
+function _pick_size {
+  local COUNT="${#PICK_LABELS[@]}"
+  PICK_COLS="$(tput cols 2>/dev/null)"
+  if [[ -z "${PICK_COLS}" ]]; then
+    PICK_COLS="80"
+  fi
+  PICK_ROWS="$(tput lines 2>/dev/null)"
+  if [[ -z "${PICK_ROWS}" ]]; then
+    PICK_ROWS="24"
+  fi
+  PICK_WIN="$((PICK_ROWS - 6))"
+  if [[ "${PICK_WIN}" -gt "${COUNT}" ]]; then
+    PICK_WIN="${COUNT}"
+  fi
+  if [[ "${PICK_WIN}" -lt 1 ]]; then
+    PICK_WIN="1"
+  fi
+}
+
 # draws visible window of the picker list, selected line highlighted
+# PICK_LENS: number of characters of each drawn line, needed to remove the list after resize of the terminal
 function _pick_draw {
   local I
   local LABEL
+  PICK_LENS=()
   for ((I = PICK_OFFSET; I < PICK_OFFSET + PICK_WIN; I++)); do
     # labels are cut to the terminal width, wrapped line would break redrawing of the list
     LABEL="${PICK_LABELS[${I}]}"
     LABEL="${LABEL:0:$((PICK_COLS - 5))}"
+    PICK_LENS+=("$((${#LABEL} + 4))")
     if [[ "${I}" == "${PICKED}" ]]; then
       printf '\033[K%s\n' "${GREEN}${BOLD}> * ${LABEL}${RESET}"
     else
@@ -92,6 +118,8 @@ function _pick_draw {
 # pick <title> [initial index]
 # Interactive list over PICK_LABELS: up/down arrows or k/j, enter confirms, q exits the whole script.
 # List longer than the terminal is scrolled. Index of the selected element lands in PICKED.
+# Resize of the terminal: the list is drawn again for the new size (number of elements = what fits on the screen).
+# Size is checked every second while waiting for a key, so it might take up to a second.
 #
 #   PICK_LABELS=("first" "second")
 #   pick "Pick one"
@@ -99,28 +127,18 @@ function _pick_draw {
 #
 function pick {
   local COUNT="${#PICK_LABELS[@]}"
-  local ROWS
   local KEY
+  local RESIZED
+  local BEFORE
+  local OLD_SIZE
+  local UP
+  local LEN
   if [[ "${COUNT}" == "0" ]]; then
     fail "nothing to pick from"
   fi
   PICKED="${2:-0}"
   PICK_OFFSET="0"
-  PICK_COLS="$(tput cols 2>/dev/null)"
-  if [[ -z "${PICK_COLS}" ]]; then
-    PICK_COLS="80"
-  fi
-  ROWS="$(tput lines 2>/dev/null)"
-  if [[ -z "${ROWS}" ]]; then
-    ROWS="24"
-  fi
-  PICK_WIN="$((ROWS - 6))"
-  if [[ "${PICK_WIN}" -gt "${COUNT}" ]]; then
-    PICK_WIN="${COUNT}"
-  fi
-  if [[ "${PICK_WIN}" -lt 1 ]]; then
-    PICK_WIN="1"
-  fi
+  _pick_size
 
   cat <<EEE
 
@@ -136,9 +154,55 @@ EEE
     if [[ "${PICKED}" -ge "$((PICK_OFFSET + PICK_WIN))" ]]; then
       PICK_OFFSET="$((PICKED - PICK_WIN + 1))"
     fi
+    # terminal got bigger: no empty space under the last element when there are elements above to show
+    if [[ "$((PICK_OFFSET + PICK_WIN))" -gt "${COUNT}" ]]; then
+      PICK_OFFSET="$((COUNT - PICK_WIN))"
+    fi
     _pick_draw
 
-    IFS= read -rsn1 KEY
+    # Waiting for a key. After every second of silence size of the terminal is checked,
+    # when it changed the list is drawn again for the new size.
+    RESIZED="0"
+    while true; do
+      BEFORE="${SECONDS}"
+      if IFS= read -rsn1 -t 1 KEY; then
+        break
+      fi
+      # failed straight away: it is not the timeout but end of stdin, handled like enter (as before)
+      if [[ "${SECONDS}" == "${BEFORE}" ]]; then
+        KEY=""
+        break
+      fi
+      OLD_SIZE="${PICK_ROWS} ${PICK_COLS}"
+      _pick_size
+      if [[ "${PICK_ROWS} ${PICK_COLS}" != "${OLD_SIZE}" ]]; then
+        RESIZED="1"
+        break
+      fi
+    done
+
+    if [[ "${RESIZED}" == "1" ]]; then
+      # Remove the old list. Narrower terminal rewraps lines which are on the screen already,
+      # so the list might take more rows than it had lines - counted again from lengths of the lines.
+      # Never more than height of the screen: the rest is in the scrollback, out of reach.
+      UP="0"
+      for LEN in "${PICK_LENS[@]}"; do
+        LEN="$(((LEN + PICK_COLS - 1) / PICK_COLS))"
+        if [[ "${LEN}" -lt 1 ]]; then
+          LEN="1"
+        fi
+        UP="$((UP + LEN))"
+      done
+      if [[ "${UP}" -gt "$((PICK_ROWS - 1))" ]]; then
+        UP="$((PICK_ROWS - 1))"
+      fi
+      if [[ "${UP}" -gt 0 ]]; then
+        printf '\033[%sA' "${UP}"
+      fi
+      printf '\r\033[J'
+      continue
+    fi
+
     # arrows come as escape sequence: ESC [ A (up), ESC [ B (down)
     if [[ "${KEY}" == $'\033' ]]; then
       IFS= read -rsn2 KEY

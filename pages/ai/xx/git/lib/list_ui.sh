@@ -9,6 +9,8 @@
 #   - nothing wraps: rows longer than the terminal are cut, moving above the first / below the last row
 #     stops there (no jump to the other end)
 #   - list longer than the terminal is scrolled
+#   - resize of the terminal: the list is drawn again for the new size (number of rows = what fits on the screen).
+#     Size is checked every second while waiting for a key, so it might take up to a second.
 #   - whole interface is drawn on /dev/tty and keys are read from /dev/tty, so the caller can be
 #     executed in "$( ... )" and keep stdout for its result. List is removed from the screen at the end.
 #
@@ -57,6 +59,30 @@
 #   fi
 #
 
+#
+# Reads size of the terminal (fd 3 = /dev/tty) and calculates how many rows of the list fit on the screen.
+# Not to be called directly: works on variables local to list_ui (ROWS COLS VISIBLE COUNT).
+# Called at the beginning and every time the size of the terminal might have changed.
+#
+function _list_ui_size {
+  read -r ROWS COLS <<< "$(stty size <&3 2>/dev/null)"
+  if [[ ! "${ROWS}" =~ ^[0-9]+$ || "${ROWS}" == "0" ]]; then
+    ROWS="24"
+  fi
+  if [[ ! "${COLS}" =~ ^[0-9]+$ || "${COLS}" == "0" ]]; then
+    COLS="80"
+  fi
+
+  # title + rows + help line have to fit on one screen, otherwise redrawing breaks
+  VISIBLE="$((ROWS - 4))"
+  if [[ "${VISIBLE}" -gt "${COUNT}" ]]; then
+    VISIBLE="${COUNT}"
+  fi
+  if [[ "${VISIBLE}" -lt 1 ]]; then
+    VISIBLE="1"
+  fi
+}
+
 function list_ui {
   local GRAY=$'\033[38;5;244m'
   local GREEN=$'\033[32m'
@@ -75,6 +101,10 @@ function list_ui {
   local FIRST="1"
   local CHECKED_COUNT="0"
   local I KEY SEQ BUF ROW NUM MARK POINTER COLOR LO HI HELP TARGET
+  local RESIZED BEFORE OLD_SIZE UP LEN
+  # number of characters of each line of the last frame, needed to remove it after resize
+  local LENS
+  LENS=()
 
   if [[ "${COUNT}" == "0" ]]; then
     return 1
@@ -85,22 +115,7 @@ function list_ui {
     return 1
   fi
 
-  read -r ROWS COLS <<< "$(stty size <&3 2>/dev/null)"
-  if [[ ! "${ROWS}" =~ ^[0-9]+$ || "${ROWS}" == "0" ]]; then
-    ROWS="24"
-  fi
-  if [[ ! "${COLS}" =~ ^[0-9]+$ || "${COLS}" == "0" ]]; then
-    COLS="80"
-  fi
-
-  # title + rows + help line have to fit on one screen, otherwise redrawing breaks
-  VISIBLE="$((ROWS - 4))"
-  if [[ "${VISIBLE}" -lt 3 ]]; then
-    VISIBLE="3"
-  fi
-  if [[ "${VISIBLE}" -gt "${COUNT}" ]]; then
-    VISIBLE="${COUNT}"
-  fi
+  _list_ui_size
 
   UI_CHECKED=()
   for I in "${!UI_LABELS[@]}"; do
@@ -131,6 +146,11 @@ function list_ui {
       TOP="$((CURSOR - VISIBLE + 1))"
     fi
 
+    # terminal got bigger: no empty space under the last row when there are rows above to show
+    if [[ "$((TOP + VISIBLE))" -gt "${COUNT}" ]]; then
+      TOP="$((COUNT - VISIBLE))"
+    fi
+
     LO="-1"
     HI="-1"
     if [[ "${MODE}" == "single" && -n "${UI_ANCHOR}" ]]; then
@@ -150,7 +170,11 @@ function list_ui {
     fi
     FIRST="0"
 
-    BUF+=$'\r\033[K'"${BOLD}${UI_TITLE:0:$((COLS - 1))}${RESET}"$'\n'
+    LENS=()
+
+    ROW="${UI_TITLE:0:$((COLS - 1))}"
+    LENS+=("${#ROW}")
+    BUF+=$'\r\033[K'"${BOLD}${ROW}${RESET}"$'\n'
 
     for ((I = TOP; I < TOP + VISIBLE; I++)); do
       printf -v NUM '%*d' "${WIDTH}" "$((I + 1))"
@@ -174,22 +198,65 @@ function list_ui {
         COLOR="${BOLD}${YELLOW}"
       fi
       ROW="${POINTER}${NUM} ${MARK} ${UI_LABELS[${I}]}"
-      BUF+=$'\r\033[K'"${COLOR}${ROW:0:$((COLS - 1))}${RESET}"$'\n'
+      ROW="${ROW:0:$((COLS - 1))}"
+      LENS+=("${#ROW}")
+      BUF+=$'\r\033[K'"${COLOR}${ROW}${RESET}"$'\n'
     done
 
     ROW="($((CURSOR + 1))/${COUNT}) ${HELP}"
     if [[ "${MODE}" == "multi" ]]; then
       ROW="checked: ${CHECKED_COUNT} ${ROW}"
     fi
-    BUF+=$'\r\033[K'"${GRAY}${ROW:0:$((COLS - 1))}${RESET}"$'\n'
+    ROW="${ROW:0:$((COLS - 1))}"
+    LENS+=("${#ROW}")
+    BUF+=$'\r\033[K'"${GRAY}${ROW}${RESET}"$'\n'
 
     printf '%s' "${BUF}" > /dev/tty
 
-    if ! IFS= read -rsn1 -u 3 KEY; then
-      KEY=$'\033'
-      SEQ="EOF"
-    else
-      SEQ=""
+    # Waiting for a key. After every second of silence size of the terminal is checked,
+    # when it changed the list is drawn again for the new size.
+    RESIZED="0"
+    while true; do
+      BEFORE="${SECONDS}"
+      if IFS= read -rsn1 -t 1 -u 3 KEY; then
+        SEQ=""
+        break
+      fi
+      # failed straight away: it is not the timeout, the terminal is gone
+      if [[ "${SECONDS}" == "${BEFORE}" ]]; then
+        KEY=$'\033'
+        SEQ="EOF"
+        break
+      fi
+      OLD_SIZE="${ROWS} ${COLS}"
+      _list_ui_size
+      if [[ "${ROWS} ${COLS}" != "${OLD_SIZE}" ]]; then
+        RESIZED="1"
+        break
+      fi
+    done
+
+    if [[ "${RESIZED}" == "1" ]]; then
+      # Remove the old frame. Narrower terminal rewraps lines which are on the screen already,
+      # so the frame might take more rows than it had lines - counted again from lengths of the lines.
+      # Never more than height of the screen: the rest is in the scrollback, out of reach.
+      UP="0"
+      for LEN in "${LENS[@]}"; do
+        LEN="$(((LEN + COLS - 1) / COLS))"
+        if [[ "${LEN}" -lt 1 ]]; then
+          LEN="1"
+        fi
+        UP="$((UP + LEN))"
+      done
+      if [[ "${UP}" -gt "$((ROWS - 1))" ]]; then
+        UP="$((ROWS - 1))"
+      fi
+      if [[ "${UP}" -gt 0 ]]; then
+        printf '\033[%sA' "${UP}" > /dev/tty
+      fi
+      printf '\r\033[J' > /dev/tty
+      FIRST="1"
+      continue
     fi
 
     # Special keys come as escape sequences: ESC [ A, ESC O H, ESC [ 5 ~ ...

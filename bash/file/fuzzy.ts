@@ -10,6 +10,9 @@
  *   FOUND="$(find bash -iname '*.sh' | NODE_OPTIONS= node bash/file/fuzzy.ts)"
  *
  * find . \( -type d \( -name 'node_modules' -o -name '.git' -o -name '.venv' \) -prune \) -o \( -type f -iname '*.e2e*' -print \) | NODE_OPTIONS= node bash/file/fuzzy.ts
+ *
+ * Resize of the terminal (SIGWINCH): the list is drawn again straight away for the new size,
+ * number of visible rows = what fits in the terminal (whole height is used when the list is long enough).
  */
 
 import fs from "node:fs";
@@ -21,6 +24,16 @@ interface FuzzyMatch {
   line: string;
   indices: number[];
   score: number;
+}
+
+// rows taken by the picker besides the list: prompt + line where the cursor rests
+const RESERVED_ROWS = 2;
+
+/**
+ * Number of columns the text takes on the screen (escape sequences removed).
+ */
+function visibleLength(text: string): number {
+  return text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").length;
 }
 
 /**
@@ -244,7 +257,24 @@ async function main(): Promise<void> {
   let selectedIndex = 0;
   let scrollOffset = 0;
   let renderedLineCount = 0;
+  // width on the screen of each line of the last render, see handler of SIGWINCH
+  let renderedWidths: number[] = [];
   let filtered: FuzzyMatch[] = [];
+
+  /**
+   * Current size of the terminal.
+   * Asked each time: ttyOut.rows / ttyOut.columns are not refreshed on resize
+   * for streams created by hand (node does that only for process.stdout / process.stderr).
+   */
+  function terminalSize(): { rows: number; columns: number } {
+    try {
+      const [columns, rows] = ttyOut.getWindowSize();
+
+      return { rows: rows || 24, columns: columns || 80 };
+    } catch {
+      return { rows: ttyOut.rows || 24, columns: ttyOut.columns || 80 };
+    }
+  }
 
   /**
    * Filters and sorts candidate lines according to current search query.
@@ -312,8 +342,10 @@ async function main(): Promise<void> {
    * Renders the interactive prompt and candidate rows to /dev/tty.
    */
   function render(): void {
-    const terminalHeight = ttyOut.rows || 24;
-    const maxVisible = Math.max(3, Math.min(15, terminalHeight - 3));
+    const { rows: terminalHeight, columns: terminalWidth } = terminalSize();
+    // whole picker has to fit on the screen, otherwise moving cursor up to redraw can't reach its first line
+    // no other limit: the list takes all the height the terminal has
+    const maxVisible = Math.max(1, terminalHeight - RESERVED_ROWS);
 
     // Keep selectedIndex within valid bounds
     if (filtered.length === 0) {
@@ -337,6 +369,9 @@ async function main(): Promise<void> {
     } else if (selectedIndex >= scrollOffset + maxVisible) {
       scrollOffset = selectedIndex - maxVisible + 1;
     }
+
+    // terminal got bigger: don't leave empty space under the last row when there are rows above to show
+    scrollOffset = Math.max(0, Math.min(scrollOffset, filtered.length - maxVisible));
 
     const visibleItems = filtered.slice(scrollOffset, scrollOffset + maxVisible);
     const linesToRender: string[] = [];
@@ -386,8 +421,37 @@ async function main(): Promise<void> {
     }
 
     renderedLineCount = linesToRender.length;
+    // autowrap is off: longer lines are cut by the terminal at its width
+    renderedWidths = linesToRender.map((line) => Math.min(visibleLength(line), terminalWidth));
     ttyOut.write(buf);
   }
+
+  /**
+   * Terminal resized: wipe what was drawn and draw again for the new size.
+   * After making the terminal narrower it rewraps lines already on the screen, so the picker
+   * takes more rows than renderedLineCount - number of rows is calculated again from widths of the lines.
+   * Never more than height of the screen: the rest is in the scrollback, out of reach.
+   */
+  process.on("SIGWINCH", () => {
+    const { rows, columns } = terminalSize();
+
+    if (renderedLineCount > 0) {
+      let up = 0;
+
+      for (const width of renderedWidths) {
+        up += Math.max(1, Math.ceil(width / columns));
+      }
+
+      up = Math.min(up, rows - 1);
+
+      // \x1b[J - erase from the cursor to the end of the screen
+      ttyOut.write(up > 0 ? `\r\x1b[${up}A\x1b[J` : `\r\x1b[J`);
+
+      renderedLineCount = 0;
+    }
+
+    render();
+  });
 
   // Handle process termination signals
   process.on("SIGINT", () => cleanupAndExit(null, 1));

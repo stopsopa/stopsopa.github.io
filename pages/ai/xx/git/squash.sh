@@ -11,7 +11,8 @@
 #   1. help page, wait for key
 #   2. ask for first hash, then for second hash
 #   3. list of commits from the range: pick with up/down arrows (or k/j) + enter the commit which message
-#      will be used as a template (preselected: the newer commit)
+#      will be used as a template (preselected: the newer commit), q quits (nothing changed).
+#      Picker comes from lib.sh: long list is scrolled, it follows resize of the terminal
 #   4. open default git editor (git var GIT_EDITOR, usually vi/vim) with the message of the picked commit
 #   5. confirmation page: graph (green - commit which will remain, red - commits which will be removed)
 #      and the exact command which will be executed
@@ -95,6 +96,9 @@ function fail {
   echo "${0} error: ${1}"
   exit 1
 }
+
+# function pick (arrow picker, _DIR is used only to reach that helper)
+source "${_DIR}/lib.sh"
 
 # asks for a hash until user provides existing commit, prints full hash to stdout
 function ask_hash {
@@ -238,69 +242,16 @@ while read -r H SHORT SUBJECT; do
   RANGE_LABELS+=("${SHORT} ${SUBJECT}")
 done <<<"$(git log --format='%H %h %s' "${PICK_RANGE}")"
 
-COUNT="${#RANGE_HASHES[@]}"
-SELECTED="0"
-
-# labels are cut to the terminal width, wrapped line would break redrawing of the list
-COLS="$(tput cols 2>/dev/null)"
-if [[ -z "${COLS}" ]]; then
-  COLS="80"
-fi
-
-# prints the list of commits with the selected one highlighted
-function draw_list {
-  local I
-  local LABEL
-  for I in "${!RANGE_HASHES[@]}"; do
-    LABEL="${RANGE_LABELS[${I}]}"
-    LABEL="${LABEL:0:$((COLS - 5))}"
-    if [[ "${I}" == "${SELECTED}" ]]; then
-      printf '\033[K%s\n' "${GREEN}${BOLD}> * ${LABEL}${RESET}"
-    else
-      printf '\033[K%s\n' "${GRAY}  * ${LABEL}${RESET}"
-    fi
-  done
-}
-
 MSG_FILE="$(mktemp)"
 trap 'rm -f "${MSG_FILE}"' EXIT
 
 if [[ "${STDIN_MSG}" == "0" ]]; then
-  cat <<EEE
+  # picker from lib.sh: labels are cut to the terminal width, list longer than the terminal is scrolled,
+  # it is drawn again after resize of the terminal. q exits the script (nothing changed yet).
+  PICK_LABELS=("${RANGE_LABELS[@]}")
+  pick "Pick the commit which message will be used as a template" 0
 
-${BOLD}Pick the commit which message will be used as a template${RESET} (up/down or k/j, enter to confirm):
-
-EEE
-
-  draw_list
-
-  while true; do
-    IFS= read -rsn1 KEY
-    # arrows come as escape sequence: ESC [ A (up), ESC [ B (down)
-    if [[ "${KEY}" == $'\033' ]]; then
-      IFS= read -rsn2 KEY
-    fi
-    case "${KEY}" in
-      "[A" | k)
-        if [[ "${SELECTED}" -gt 0 ]]; then
-          SELECTED="$((SELECTED - 1))"
-        fi
-        ;;
-      "[B" | j)
-        if [[ "${SELECTED}" -lt "$((COUNT - 1))" ]]; then
-          SELECTED="$((SELECTED + 1))"
-        fi
-        ;;
-      "")
-        break
-        ;;
-    esac
-    # move cursor back to the first line of the list and redraw
-    printf '\033[%sA' "${COUNT}"
-    draw_list
-  done
-
-  TEMPLATE="${RANGE_HASHES[${SELECTED}]}"
+  TEMPLATE="${RANGE_HASHES[${PICKED}]}"
 
   # ---- step 4: edit message
 
