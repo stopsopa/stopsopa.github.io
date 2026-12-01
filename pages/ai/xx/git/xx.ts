@@ -153,6 +153,20 @@ export default (setup: Commands, ctx: Ctx): Commands => {
       description: `DANGER can't be undone: shrink local repository (git reflog expire + git gc --prune=now --aggressive), size before / after, biggest files in history, then only PRINTS what to run next (push / force push, GitHub side)  [args: [--force]]`,
     },
 
+    [`purge path`]: {
+      command: `
+/bin/bash "${dir}/purge_path.sh" "\${@}"
+`,
+      description: `DANGER rewrites history: search files / directories ever committed (local branches + tags), pick from list with checkboxes, remove them from ALL commits (git filter-branch), confirm first, nothing pushed, then only PRINTS what to run next (force push, gc prune)  [args: [--force] [search phrase]]`,
+    },
+
+    [`backup git`]: {
+      command: `
+/bin/bash "${dir}/backup_git.sh" "\${@}"
+`,
+      description: `copy of the whole .git directory: tar -zcvf <target>/.git.[YYYY-MM-DD_HH-MM-SS]_[custom_name_part].tar.gz .git/, target is ../ when name of the directory = name of the parent directory, otherwise ./ (decision printed), custom_name_part asked interactively, prints how to restore  [args: [custom_name_part], asked when not given]`,
+    },
+
     ...setup,
   };
 };
