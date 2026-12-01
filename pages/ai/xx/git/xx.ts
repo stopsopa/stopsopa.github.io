@@ -139,6 +139,13 @@ export default (setup: Commands, ctx: Ctx): Commands => {
       description: `read only: size of a GitHub repository (reported by GitHub), this repository or any link, asked interactively  [args: [this | link | owner/repo]]`,
     },
 
+    [`config table`]: {
+      command: `
+/bin/bash "${dir}/config_table.sh" "\${@}"
+`,
+      description: `read only: remotes + report of git settings, for each setting: default / global / local, plain text or json  [args: [--json] [filters of names: part (gpg), exact (tag.sort), quoted pattern ('user.*') ...]]`,
+    },
+
     ...setup,
   };
 };
