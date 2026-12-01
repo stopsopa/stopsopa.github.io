@@ -3,11 +3,18 @@
 # Removes from the current project every skill that is also installed globally,
 # then prints the commands needed to reinstall all global skills.
 #
+# Skills living in ./skills of the current project are never touched: that directory holds sources
+# of skills developed in the project, "skills ls" just happens to list them as local ones.
+#
+# Registered in pages/ai/xx/skills/xx.ts as command "auto_reconcile" (menu behind alias "ai" -> skills).
+#
 # Usage:
 #   /bin/bash reconcile_skill.sh
 #   /bin/bash reconcile_skill.sh --dry-run
-#   curl -fsSL https://stopsopa.github.io/pages/ai/reconcile_skill.sh | bash
-#   curl -fsSL https://stopsopa.github.io/pages/ai/reconcile_skill.sh | bash -s -- --dry-run
+#   ai skills auto_reconcile
+#   ai skills auto_reconcile --dry-run
+#   curl -fsSL https://stopsopa.github.io/pages/ai/xx/skills/reconcile_skill.sh | bash
+#   curl -fsSL https://stopsopa.github.io/pages/ai/xx/skills/reconcile_skill.sh | bash -s -- --dry-run
 #
 # Agents used in the printed "skills add" commands can be overridden:
 #   SKILLS_AGENTS="claude-code cursor" /bin/bash reconcile_skill.sh
@@ -38,7 +45,10 @@ done
 LOCAL_JSON="$(npx --yes skills ls --json </dev/null)"
 GLOBAL_JSON="$(npx --yes skills ls -g --json </dev/null)"
 
-export LOCAL_JSON GLOBAL_JSON SKILLS_AGENTS
+# directory ./skills of the project holds SOURCES of skills (not installed ones) - never touched, see below
+SKILLS_SOURCES_PREFIX="$(pwd)/skills/"
+
+export LOCAL_JSON GLOBAL_JSON SKILLS_AGENTS SKILLS_SOURCES_PREFIX
 
 # names of skills installed locally which also exist globally, one per line
 TO_REMOVE="$(
@@ -49,14 +59,23 @@ const parse = (name) => {
     if (!Array.isArray(list)) {
       throw new Error("not an array");
     }
-    return list.map((s) => s.name);
+    return list;
   } catch (e) {
     console.error(`reconcile_skill.sh error: can't parse ${name}: ${e.message}`);
     process.exit(1);
   }
 };
-const globalNames = new Set(parse("GLOBAL_JSON"));
-const duplicated = parse("LOCAL_JSON").filter((name) => globalNames.has(name));
+const globalNames = new Set(parse("GLOBAL_JSON").map((s) => s.name));
+/**
+ * "skills ls" lists also skills found in ./skills of the project - those are sources of skills
+ * developed in this repository, not installed ones, so they are skipped (never removed).
+ * The same as:
+ *   npx skills ls --json | jq --arg pwd "$PWD" '[.[] | select(.path | startswith($pwd + "/skills/") | not)]'
+ */
+const duplicated = parse("LOCAL_JSON")
+  .filter((s) => !String(s.path || "").startsWith(process.env.SKILLS_SOURCES_PREFIX))
+  .map((s) => s.name)
+  .filter((name) => globalNames.has(name));
 if (duplicated.length > 0) {
   console.log(duplicated.join("\n"));
 }
