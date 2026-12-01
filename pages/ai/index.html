@@ -8,6 +8,7 @@
     />
 
     <title>AI - Table of Contents | LLM Models, Claude, MCP & Tools</title>
+    <link rel="stylesheet" href="/css/gcp-css.css" />
   </head>
   <body class="layout bg" toc>
     <div class="body">
@@ -251,14 +252,52 @@
         </script>
         <h2>Skills</h2>
         <div id="skill-generator">
-          <label>
-            skill name:
-            <input type="text" value="mysuperskill" data-testid="skill-generator-name" spellcheck="false" />
-          </label>
-          <label>
-            skills directory:
-            <input type="text" value=".agents/skills" data-testid="skill-generator-dir" spellcheck="false" />
-          </label>
+          <!-- only inputs are styled with gcp-css (/css/gcp-css.css), tabs and editors below are left alone -->
+          <div class="gcp-css" style="margin-top: 15px">
+            <div class="input-wrapper">
+              <input
+                type="text"
+                id="skill-generator-name"
+                value="mysuperskill"
+                placeholder="mysuperskill"
+                data-testid="skill-generator-name"
+                spellcheck="false"
+              />
+              <label for="skill-generator-name">skill name</label>
+            </div>
+            <div class="input-wrapper">
+              <input
+                type="text"
+                id="skill-generator-description"
+                placeholder=" "
+                data-testid="skill-generator-description"
+                spellcheck="false"
+              />
+              <label for="skill-generator-description">description</label>
+            </div>
+            <div class="input-wrapper">
+              <input
+                type="text"
+                id="skill-generator-dir"
+                value=".agents/skills"
+                placeholder=".agents/skills"
+                data-testid="skill-generator-dir"
+                spellcheck="false"
+              />
+              <label for="skill-generator-dir">skills directory</label>
+            </div>
+            <div class="input-wrapper">
+              <input
+                type="text"
+                id="skill-generator-website"
+                value="https://github.com/stopsopa/stopsopa.github.io"
+                placeholder="https://github.com/stopsopa/stopsopa.github.io"
+                data-testid="skill-generator-website"
+                spellcheck="false"
+              />
+              <label for="skill-generator-website">repository (metadata.website)</label>
+            </div>
+          </div>
           <div data-vanilla-tabs>
             <div data-buttons>
               <span class="active" data-testid="skill-generator-tab-skillmd">SKILL.md</span>
@@ -276,12 +315,17 @@
         </div>
         <script>
           /**
-           * Skill generator: takes skill name and skills directory from the inputs and renders
+           * Skill generator: takes skill name, skills directory and repository url from the inputs and renders
            *   - tab "SKILL.md" - content of <dir>/<name>/SKILL.md (what the shell script would generate)
            *   - tab "shell"    - the shell script itself with SKILL_NAME and SKILLS_DIR filled in
            *
            * Skills directory defaults to ".agents/skills", can be changed to anything, e.g. "skills"
            * (trailing slashes are ignored).
+           *
+           * Description goes to "description" as it is, no default (empty input -> empty value).
+           *
+           * Repository goes to "metadata.website" as it is, defaults to
+           * "https://github.com/stopsopa/stopsopa.github.io" (also when the input is empty).
            *
            * Editor in not active tab is created lazily by github.js (see AGENTS.md - Tabs), so:
            *   - <script type="editor"> still in the DOM -> set its content, doace() will pick it up later
@@ -294,28 +338,32 @@
 
             const dirInput = root.querySelector('[data-testid="skill-generator-dir"]');
 
+            const websiteInput = root.querySelector('[data-testid="skill-generator-website"]');
+
+            const descriptionInput = root.querySelector('[data-testid="skill-generator-description"]');
+
             // the same format as: date -u +"%Y-%m-%d %H:%M:%S"
             function created() {
               return new Date().toISOString().slice(0, 19).replace("T", " ");
             }
 
-            function skillMd(name, dir) {
+            function skillMd(name, dir, website, description) {
               return [
                 "# " + dir + "/" + name + "/SKILL.md",
                 "---",
                 "name: " + name,
-                "description: My super skill",
+                "description: " + description,
                 "license: GPL-2.0-only",
                 "metadata:",
                 "  author: stopsopa",
                 '  version: "1.0.0"',
-                "  website: https://github.com/stopsopa/" + name,
+                "  website: " + website,
                 '  created: "' + created() + '"',
                 "---",
               ].join("\n");
             }
 
-            function shell(name, dir) {
+            function shell(name, dir, website, description) {
               return [
                 'export SKILL_NAME="' + name + '"',
                 'export SKILLS_DIR="' + dir + '"',
@@ -324,12 +372,12 @@
                 'cat <<EEE > "${SKILLS_DIR}/${SKILL_NAME}/SKILL.md"',
                 "---",
                 "name: ${SKILL_NAME}",
-                "description: My super skill",
+                "description: " + description,
                 "license: GPL-2.0-only",
                 "metadata:",
                 "  author: stopsopa",
                 '  version: "1.0.0"',
-                "  website: https://github.com/stopsopa/${SKILL_NAME}",
+                "  website: " + website,
                 '  created: "${CREATED}"',
                 "---",
                 "EEE",
@@ -364,14 +412,22 @@ EEE
               // trailing slashes removed, so "skills/" and "skills" give the same paths
               const dir = dirInput.value.trim().replace(/\/+$/, "") || ".agents/skills";
 
-              setCode("md", skillMd(name, dir));
+              const website = websiteInput.value.trim() || "https://github.com/stopsopa/stopsopa.github.io";
 
-              setCode("sh", shell(name, dir));
+              const description = descriptionInput.value.trim();
+
+              setCode("md", skillMd(name, dir, website, description));
+
+              setCode("sh", shell(name, dir, website, description));
             }
+
+            descriptionInput.addEventListener("input", render);
 
             input.addEventListener("input", render);
 
             dirInput.addEventListener("input", render);
+
+            websiteInput.addEventListener("input", render);
 
             render();
           })();
