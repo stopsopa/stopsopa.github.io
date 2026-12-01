@@ -9,6 +9,8 @@
 #   1. print one table of all skills: global (~/.agents/skills) and local (.agents/skills and .claude/skills in cwd)
 #      one row per skill name, if skill exist in both places then both columns in that row are filled
 #      (skill = directory with SKILL.md in it)
+#      under the table: link how to reconcile duplicated skills and the command updating all skills
+#      (only printed, not executed)
 #   2. validate presence of instruction files, each missing one is reported in red:
 #        ~/.agents/AGENTS.md
 #        ~/.claude/CLAUDE.md
@@ -125,6 +127,10 @@ EEE
 cat <<EEE
 
     For duplicated run: ${REVERSE}https://stopsopa.github.io/pages/ai/index.html#skills-reconcile-skill-sh${RESET}
+
+    To update all skills run:
+
+      ${YELLOW}NODE_OPTIONS= npx -y skills@1.9.0 update -p -y -g${RESET}
 
 EEE
 
