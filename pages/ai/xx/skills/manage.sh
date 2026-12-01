@@ -176,6 +176,33 @@ let currentRow = 0;
 let currentCol = 0;
 let scrollOffset = 0;
 let renderedLineCount = 0;
+// width on the screen of each line of the last render, see handler of SIGWINCH
+let renderedWidths = [];
+
+// rows taken besides the list: title + keys + header of the table + status + line where the cursor rests
+const RESERVED_ROWS = 5;
+
+/**
+ * Current size of the terminal.
+ * Asked each time: ttyOut.rows / ttyOut.columns are not refreshed on resize
+ * for streams created by hand (node does that only for process.stdout / process.stderr).
+ */
+function terminalSize() {
+  try {
+    const [columns, rows] = ttyOut.getWindowSize();
+
+    return { rows: rows || 24, columns: columns || 80 };
+  } catch {
+    return { rows: ttyOut.rows || 24, columns: ttyOut.columns || 80 };
+  }
+}
+
+/**
+ * Number of columns the text takes on the screen (escape sequences removed).
+ */
+function visibleLength(text) {
+  return text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").length;
+}
 
 /**
  * Text describing what will happen with the skill of given row, empty when nothing changes.
@@ -201,14 +228,18 @@ function checkbox(checked, active) {
  * Draws the list on /dev/tty. Long rows are cut by the terminal (autowrap is switched off).
  */
 function render() {
-  const terminalHeight = ttyOut.rows || 24;
-  const maxVisible = Math.max(3, Math.min(rows.length, terminalHeight - 5));
+  const { rows: terminalHeight, columns: terminalWidth } = terminalSize();
+  // whole list has to fit on the screen, otherwise moving cursor up to redraw can't reach its first line
+  const maxVisible = Math.max(1, Math.min(rows.length, terminalHeight - RESERVED_ROWS));
 
   if (currentRow < scrollOffset) {
     scrollOffset = currentRow;
   } else if (currentRow >= scrollOffset + maxVisible) {
     scrollOffset = currentRow - maxVisible + 1;
   }
+
+  // terminal got bigger: don't leave empty space under the last row when there are rows above to show
+  scrollOffset = Math.max(0, Math.min(scrollOffset, rows.length - maxVisible));
 
   const lines = [];
 
@@ -245,10 +276,43 @@ function render() {
     buf += `\r\x1b[2K${line}\r\n`;
   }
 
+  // fewer lines than before (terminal got smaller): remove what is left below
+  buf += "\x1b[J";
+
   renderedLineCount = lines.length;
+
+  // autowrap is off: longer lines are cut by the terminal at its width
+  renderedWidths = lines.map((line) => Math.min(visibleLength(line), terminalWidth));
 
   ttyOut.write(buf);
 }
+
+/**
+ * Terminal resized: wipe what was drawn and draw again for the new size.
+ * After making the terminal narrower it rewraps lines already on the screen, so the list
+ * takes more rows than renderedLineCount - number of rows is calculated again from widths of the lines.
+ * Never more than height of the screen: the rest is in the scrollback, out of reach.
+ */
+process.on("SIGWINCH", () => {
+  const { rows: terminalHeight, columns } = terminalSize();
+
+  if (renderedLineCount > 0) {
+    let up = 0;
+
+    for (const width of renderedWidths) {
+      up += Math.max(1, Math.ceil(width / columns));
+    }
+
+    up = Math.min(up, terminalHeight - 1);
+
+    // \x1b[J - erase from the cursor to the end of the screen
+    ttyOut.write(up > 0 ? `\r\x1b[${up}A\x1b[J` : `\r\x1b[J`);
+
+    renderedLineCount = 0;
+  }
+
+  render();
+});
 
 /**
  * Removes the list from the screen, restores the terminal and ends the process.
