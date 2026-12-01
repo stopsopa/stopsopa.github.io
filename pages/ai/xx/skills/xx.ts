@@ -71,16 +71,18 @@ type Ctx = {
  *
  *   ai                           # main menu -> skills -> this menu
  *   ai skills                    # this menu straight away
- *   ai skills help               # prints cheat sheet of raw "npx skills" commands (update, list local / global)
- *   ai skills report             # pages/ai/xx/skills/skills.sh
- *   ai skills manage             # pages/ai/xx/skills/manage.sh
- *   ai skills update             # pages/ai/xx/skills/update.sh
- *   ai skills install            # pages/ai/xx/skills/install.sh
- *   ai skills auto_reconcile     # pages/ai/xx/skills/reconcile_skill.sh
- *   ai skills "fix claude links" # pages/ai/xx/skills/fix-claude-links.sh
- *   ai skills "find SKILL.md"    # pages/ai/xx/skills/find-skill-md.sh
- *   ai skills search             # pages/ai/xx/skills/search.sh (+ search.ts)
- *   ai skills search tabs        # the same, starts with phrase "tabs"
+ *   ai skills -- help               # prints cheat sheet of raw "npx skills" commands (update, list local / global)
+ *   ai skills -- report             # pages/ai/xx/skills/skills.sh
+ *   ai skills -- manage             # pages/ai/xx/skills/manage.sh
+ *   ai skills -- update             # pages/ai/xx/skills/update.sh
+ *   ai skills -- install            # pages/ai/xx/skills/install.sh
+ *   ai skills -- auto_reconcile     # pages/ai/xx/skills/reconcile_skill.sh
+ *   ai skills -- "fix claude links" # pages/ai/xx/skills/fix-claude-links.sh
+ *   ai skills -- "find SKILL.md"    # pages/ai/xx/skills/find-skill-md.sh
+ *   ai skills -- search             # pages/ai/xx/skills/search.sh (+ search.ts)
+ *   ai skills -- search tabs        # the same, starts with phrase "tabs"
+ *
+ * "--" separates levels: "skills" in pages/ai/xx.ts forwards XX_REST (what is after "--") to this config.
  *
  * All commands work on the directory where "ai" was typed, scripts are found through ctx.configPath.
  *
