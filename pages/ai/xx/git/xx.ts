@@ -79,9 +79,9 @@ export default (setup: Commands, ctx: Ctx): Commands => {
 
     [`reword`]: {
       command: `
-/bin/bash "${dir}/reword.sh"
+/bin/bash "${dir}/reword.sh" "\${@}"
 `,
-      description: `change message of any commit picked from the last 50, later commits are kept (new hashes), no conflicts possible`,
+      description: `change message of any commit in the editor: commit given as argument, pasted hash or picked from the list of N latest (asked, default 50), later commits are kept (new hashes), no conflicts possible  [args: [commit hash]]`,
     },
 
     [`fixup`]: {
