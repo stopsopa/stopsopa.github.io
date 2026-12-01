@@ -116,6 +116,8 @@ pages/typescript/node/transform-types.js
 pages/typescript/node/tstest.js
 pages/useCustomState.js
 root.js
+skills/textarea-resize/addCss.js
+skills/textarea-resize/textareaResize.js
 tests/url/001_url.unit.js
 tests/url/toolsURLSearchParams.js
 tests/url/toolsURLSearchParams.test.js
