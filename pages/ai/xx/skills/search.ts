@@ -14,8 +14,10 @@
  *        typing     - filter, case insensitive fuzzy search, matching letters in REVERSE
  *        up / down  - move selection
  *        Enter      - print path of selected SKILL.md to stdout and exit
+ *                     (name, description and empty line above + below the path go to stderr)
  *        Ctrl+U     - clear phrase
  *        Esc/Ctrl+C - exit
+ *      descriptions are wrapped (on spaces) to the width of the terminal, redrawn on terminal resize
  *      when stdin or stderr is not a terminal: no UI, print paths of all found SKILL.md (sorted) to stdout
  *
  * Phrase: words separated by space, every word has to be found (in name or in description).
@@ -36,6 +38,8 @@ import os from "node:os";
 import path from "node:path";
 
 const GRAY = "\x1b[38;5;244m",
+  // names of skills on the list
+  MAGENTA = "\x1b[35m",
   BOLD = "\x1b[1m",
   REVERSE = "\x1b[7m",
   REVERSE_OFF = "\x1b[27m",
@@ -227,12 +231,38 @@ function search(skills: Skill[], phrase: string): Found[] {
   );
 }
 
-// cut text to width and wrap matched letters in REVERSE
-function highlight(text: string, positions: Set<number>, width: number): string {
+/**
+ * Split text into lines not longer than width, breaking on spaces (word longer than width is cut).
+ * Returns ranges [from, to) of the original text, so positions of matched letters stay valid.
+ */
+function wrap(text: string, width: number): number[][] {
+  const out: number[][] = [];
+  let from = 0;
+
+  while (text.length - from > width) {
+    let to = text.lastIndexOf(" ", from + width);
+
+    if (to <= from) {
+      to = from + width;
+    }
+
+    out.push([from, to]);
+
+    // space on which the line was broken is not printed
+    from = text[to] === " " ? to + 1 : to;
+  }
+
+  out.push([from, text.length]);
+
+  return out;
+}
+
+// take part [from, to) of the text and wrap matched letters in REVERSE
+function highlight(text: string, positions: Set<number>, from: number, to: number): string {
   let out = "";
   let on = false;
 
-  for (let i = 0; i < Math.min(text.length, width); i += 1) {
+  for (let i = from; i < Math.min(text.length, to); i += 1) {
     const match = positions.has(i);
 
     if (match !== on) {
@@ -259,40 +289,56 @@ const err = process.stderr;
  * Redraw whole screen:
  *   search: phrase
  *   info line
- *   > global name            <- two lines per skill
+ *   > global name            <- name line + description wrapped to the width of the terminal
  *            description
+ *            description ...
  *   path of selected SKILL.md
+ *
+ * Called also on terminal resize, so wrapping follows the current width.
  */
 function render() {
   const cols = err.columns || 80;
   const rows = err.rows || 24;
-  const visible = Math.max(1, Math.floor((rows - 4) / 2));
-  const width = Math.max(10, cols - INDENT);
+  // lines left for the list: 2 lines of header above, empty line + path below
+  const budget = Math.max(2, rows - 4);
+  // -1: don't touch the last column, some terminals wrap the line then
+  const width = Math.max(10, cols - INDENT - 1);
+
+  // one block of lines per skill: name + wrapped description
+  const blocks = found.map((row, i) => {
+    const scope = row.skill.scope.padEnd(7);
+    const name = `${MAGENTA}${highlight(row.skill.name, row.namePos, 0, width)}${RESET}`;
+
+    const block = [`  ${GRAY}${scope}${RESET}${name}`];
+
+    if (i === selected) {
+      block[0] = `${BOLD}> ${scope}${name}`;
+    }
+
+    wrap(row.skill.description, width).forEach(([from, to]) => {
+      block.push(`${" ".repeat(INDENT)}${GRAY}${highlight(row.skill.description, row.descPos, from, to)}${RESET}`);
+    });
+
+    return block;
+  });
 
   if (selected < offset) {
     offset = selected;
   }
-  if (selected >= offset + visible) {
-    offset = selected - visible + 1;
+
+  // blocks have different heights: scroll down until the whole selected block fits on the screen
+  const height = () => blocks.slice(offset, selected + 1).reduce((sum, block) => sum + block.length, 0);
+
+  while (offset < selected && height() > budget) {
+    offset += 1;
   }
 
   const lines = [
     `search: ${phrase}`,
     `${GRAY}${found.length}/${skills.length}   up/down: move   Enter: print path   Esc: exit${RESET}`,
+    // last visible block might be cut by the bottom of the screen
+    ...blocks.slice(offset).flat().slice(0, budget),
   ];
-
-  found.slice(offset, offset + visible).forEach((row, i) => {
-    const active = offset + i === selected;
-    const scope = row.skill.scope.padEnd(7);
-
-    if (active) {
-      lines.push(`${BOLD}> ${scope}${highlight(row.skill.name, row.namePos, width)}${RESET}`);
-    } else {
-      lines.push(`  ${GRAY}${scope}${RESET}${highlight(row.skill.name, row.namePos, width)}`);
-    }
-
-    lines.push(`${" ".repeat(INDENT)}${GRAY}${highlight(row.skill.description, row.descPos, width)}${RESET}`);
-  });
 
   if (found[selected]) {
     lines.push("", found[selected].skill.file.slice(0, cols));
@@ -327,7 +373,12 @@ function onKey(key: string) {
   } else if (key === "\r" || key === "\n") {
     close();
     if (found[selected]) {
-      process.stdout.write(found[selected].skill.file + "\n");
+      const { name, description, file } = found[selected].skill;
+
+      // name, description and empty lines go to stderr: stdout stays clean (only the path) for $(...)
+      err.write(`${BOLD}${name}${RESET}\n${GRAY}${description}${RESET}\n\n`);
+      process.stdout.write(file + "\n");
+      err.write("\n");
     }
     process.exit(0);
   } else if (key === "\x7f" || key === "\b") {

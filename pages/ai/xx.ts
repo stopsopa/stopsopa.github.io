@@ -104,9 +104,9 @@ export default (setup: Commands, ctx: Ctx): Commands => {
       command: `
 set -e
 shopt -s expand_aliases && source ~/.bashrc
-xx --config "${dir}/xx/skills/xx.ts" "\${@}"
+xx --config "${dir}/xx/skills/xx.ts" "\${XX_REST[@]}"
 `,
-      description: `group of commands for skills (pages/ai/xx/skills/xx.ts): report (table of skills + validation of AGENTS.md / CLAUDE.md), fix claude links. Arguments: [name of command from the group] [its args]`,
+      description: `group of commands for skills (pages/ai/xx/skills/xx.ts): report (table of skills + validation of AGENTS.md / CLAUDE.md), fix claude links. Direct call: ai skills -- [name of command from the group] [its args]`,
     },
     [`linkrepo`]: {
       command: `
@@ -119,9 +119,9 @@ set -e
       command: `
 set -e
 shopt -s expand_aliases && source ~/.bashrc
-xx --config "${dir}/xx/git/xx.ts"
+xx --config "${dir}/xx/git/xx.ts" "\${XX_REST[@]}"
 `,
-      description: `pick directories from WORKSPACE_DIR and link them in ./__linked. Arguments: restore [path/to/__linked.json] | --help`,
+      description: `group of git commands (pages/ai/xx/git/xx.ts): squash, reword, config table... Direct call: ai git -- [name of command from the group] [its args]`,
     },
     ...setup,
   };
