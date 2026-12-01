@@ -160,6 +160,13 @@ export default (setup: Commands, ctx: Ctx): Commands => {
       description: `DANGER rewrites history: search files / directories ever committed (local branches + tags), pick from list with checkboxes, remove them from ALL commits (git filter-branch), confirm first, nothing pushed, then only PRINTS what to run next (force push, gc prune)  [args: [--force] [search phrase]]`,
     },
 
+    [`purge biggest`]: {
+      command: `
+/bin/bash "${dir}/purge_biggest.sh" "\${@}"
+`,
+      description: `DANGER rewrites history: find N biggest files ever committed (local branches + tags, default 100), pick from list with checkboxes (size | path, from the biggest), remove them from ALL commits (git filter-branch), confirm first, nothing pushed, then only PRINTS what to run next (force push, gc prune)  [args: [--force] [number of files]]`,
+    },
+
     [`backup git`]: {
       command: `
 /bin/bash "${dir}/backup_git.sh" "\${@}"
