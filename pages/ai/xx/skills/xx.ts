@@ -71,6 +71,7 @@ type Ctx = {
  *
  *   ai                           # main menu -> skills -> this menu
  *   ai skills                    # this menu straight away
+ *   ai skills help               # prints cheat sheet of raw "npx skills" commands (update, list local / global)
  *   ai skills report             # pages/ai/xx/skills/skills.sh
  *   ai skills manage             # pages/ai/xx/skills/manage.sh
  *   ai skills update             # pages/ai/xx/skills/update.sh
@@ -78,6 +79,8 @@ type Ctx = {
  *   ai skills auto_reconcile     # pages/ai/xx/skills/reconcile_skill.sh
  *   ai skills "fix claude links" # pages/ai/xx/skills/fix-claude-links.sh
  *   ai skills "find SKILL.md"    # pages/ai/xx/skills/find-skill-md.sh
+ *   ai skills search             # pages/ai/xx/skills/search.sh (+ search.ts)
+ *   ai skills search tabs        # the same, starts with phrase "tabs"
  *
  * All commands work on the directory where "ai" was typed, scripts are found through ctx.configPath.
  *
@@ -88,6 +91,37 @@ export default (setup: Commands, ctx: Ctx): Commands => {
   const dir = ctx.configPath.replace(/\/[^/]*$/, "");
 
   return {
+    // only prints, nothing is executed. Quoted heredoc ('EEE') - bash leaves $PWD and the rest as is
+    [`help`]: {
+      command: `
+cat <<'EEE'
+
+# update all skills (global)
+
+  NODE_OPTIONS= npx -y skills@1.9.0 update -p -y -g
+
+# list skills locally (skills from ./skills/ are skipped)
+
+  NODE_OPTIONS= npx skills ls --json | jq --arg pwd "$PWD" '[.[] | select(.path | startswith($pwd + "/skills/") | not)]'
+
+# the same, but plain text instead of json: name <tab> path
+
+  NODE_OPTIONS= npx skills ls --json | jq -r --arg pwd "$PWD" '.[] | select(.path | startswith($pwd + "/skills/") | not) | [.name, .path] | @tsv'
+
+# list skills globally
+
+  NODE_OPTIONS= npx skills ls -g --json
+
+# links
+
+  https://www.skills.sh/
+  https://github.com/vercel-labs/skills/releases
+
+EEE
+`,
+      description: `cheat sheet: raw "npx skills" commands for update and for listing local / global skills (prints only)`,
+    },
+
     [`report`]: {
       command: `
 set -e
@@ -142,6 +176,14 @@ set -e
 /bin/bash "${dir}/find-skill-md.sh" "\${@}"
 `,
       description: `list all SKILL.md files in current directory (recursively), skips node_modules, .git and __linked directories`,
+    },
+
+    [`search`]: {
+      command: `
+set -e
+/bin/bash "${dir}/search.sh" "\${@}"
+`,
+      description: `search as you type through installed skills (global and local) by name and description, up/down to move, Enter prints path to SKILL.md  [args: [initial phrase]]`,
     },
 
     ...setup,

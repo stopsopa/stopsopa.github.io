@@ -1,0 +1,357 @@
+/**
+ * Interactive "search as you type" over installed skills. Helper of search.sh (lives next to it),
+ * not meant to be called directly - search.sh provides the lists of skills.
+ *
+ * Input (env vars, output of "npx skills ls --json" / "npx skills ls -g --json"):
+ *   SKILLS_LOCAL_JSON  - skills of the current directory
+ *   SKILLS_GLOBAL_JSON - skills of the home directory
+ * Arguments: initial phrase (all arguments joined with space).
+ *
+ * Steps:
+ *   1. combine both lists into one, skills from ./skills/ (sources, not installed ones) are skipped
+ *   2. read description of each skill from frontmatter of its SKILL.md
+ *   3. interactive list (drawn on stderr, so stdout stays clean for the result):
+ *        typing     - filter, case insensitive fuzzy search, matching letters in REVERSE
+ *        up / down  - move selection
+ *        Enter      - print path of selected SKILL.md to stdout and exit
+ *        Ctrl+U     - clear phrase
+ *        Esc/Ctrl+C - exit
+ *      when stdin or stderr is not a terminal: no UI, print paths of all found SKILL.md (sorted) to stdout
+ *
+ * Phrase: words separated by space, every word has to be found (in name or in description).
+ *
+ * Sorting:
+ *   1. found in name AND in description goes first
+ *   2. then by number of occurrences (name + description)
+ *   3. then by name
+ *
+ * Paths: global as ~/..., local relative to the current directory.
+ *
+ * Usage:
+ *   SKILLS_LOCAL_JSON='[...]' SKILLS_GLOBAL_JSON='[...]' node search.ts
+ *   SKILLS_LOCAL_JSON='[...]' SKILLS_GLOBAL_JSON='[...]' node search.ts vanilla tabs
+ */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const GRAY = "\x1b[38;5;244m",
+  BOLD = "\x1b[1m",
+  REVERSE = "\x1b[7m",
+  REVERSE_OFF = "\x1b[27m",
+  RESET = "\x1b[0m";
+
+// width of the columns before name / description: marker "> " + "global "
+const INDENT = 9;
+
+// fuzzy match is accepted only when its letters fit in window of (length of the word * MAX_SPREAD) characters
+// without that limit short phrase would match nearly every long description
+const MAX_SPREAD = 3;
+
+type Skill = {
+  scope: "local" | "global";
+  name: string;
+  description: string;
+  // path to SKILL.md ready to print: ~/... or relative to cwd
+  file: string;
+};
+
+type Found = {
+  skill: Skill;
+  namePos: Set<number>;
+  descPos: Set<number>;
+  both: boolean;
+  count: number;
+};
+
+const cwd = process.cwd();
+const home = os.homedir();
+
+// tolerant: anything what is not json array is treated as empty list
+function parseList(json: string | undefined): { name: string; path: string }[] {
+  try {
+    const list = JSON.parse(json || "[]");
+
+    if (Array.isArray(list)) {
+      return list;
+    }
+  } catch (e) {}
+
+  return [];
+}
+
+/**
+ * Extract "description" from yaml frontmatter of SKILL.md.
+ * Handles single line, quoted and multiline (">", "|" or just indented continuation) values.
+ */
+function readDescription(file: string): string {
+  let content = "";
+
+  try {
+    content = fs.readFileSync(file, "utf8");
+  } catch (e) {
+    return "";
+  }
+
+  const front = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+
+  if (!front) {
+    return "";
+  }
+
+  const lines = front[1].split(/\r?\n/);
+
+  const index = lines.findIndex((line) => /^description:/.test(line));
+
+  if (index < 0) {
+    return "";
+  }
+
+  let value = lines[index].replace(/^description:\s*/, "");
+
+  if (/^[>|][+-]?$/.test(value)) {
+    value = "";
+  }
+
+  for (let i = index + 1; i < lines.length && /^\s/.test(lines[i]); i += 1) {
+    value += " " + lines[i];
+  }
+
+  return value
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^(["'])(.*)\1$/, "$2");
+}
+
+function load(json: string | undefined, scope: Skill["scope"]): Skill[] {
+  return (
+    parseList(json)
+      // the same filter as in CRUD.md: ./skills/ holds sources of skills, not installed ones
+      .filter((row) => scope === "global" || !row.path.startsWith(cwd + "/skills/"))
+      .map((row) => {
+        const abs = path.join(row.path, "SKILL.md");
+
+        let file = path.relative(cwd, abs);
+
+        if (scope === "global") {
+          file = abs.startsWith(home + "/") ? "~" + abs.slice(home.length) : abs;
+        }
+
+        return { scope, name: row.name, description: readDescription(abs), file };
+      })
+  );
+}
+
+/**
+ * All not overlapping fuzzy occurrences of word in text (case insensitive).
+ * Fuzzy = letters of the word in the same order, other characters allowed between them (see MAX_SPREAD).
+ * Returns list of occurrences, each is list of positions of matched letters in text.
+ */
+function findAll(text: string, word: string): number[][] {
+  const t = text.toLowerCase();
+  const q = word.toLowerCase();
+  const out: number[][] = [];
+  let from = 0;
+
+  while (from < t.length) {
+    // forward: find where the first possible occurrence ends
+    let ti = from;
+    let qi = 0;
+    for (; ti < t.length && qi < q.length; ti += 1) {
+      if (t[ti] === q[qi]) {
+        qi += 1;
+      }
+    }
+
+    if (qi < q.length) {
+      break;
+    }
+
+    // backward: from the end pick the closest letters, to get the shortest window
+    const end = ti - 1;
+    const pos: number[] = [];
+    qi = q.length - 1;
+    for (let i = end; i >= from && qi >= 0; i -= 1) {
+      if (t[i] === q[qi]) {
+        pos.unshift(i);
+        qi -= 1;
+      }
+    }
+
+    if (end - pos[0] + 1 > q.length * MAX_SPREAD) {
+      from = pos[0] + 1;
+    } else {
+      out.push(pos);
+      from = end + 1;
+    }
+  }
+
+  return out;
+}
+
+// filter + sort, see "Sorting" in the top comment
+function search(skills: Skill[], phrase: string): Found[] {
+  const words = phrase.split(/\s+/).filter(Boolean);
+  const list: Found[] = [];
+
+  for (const skill of skills) {
+    const namePos = new Set<number>();
+    const descPos = new Set<number>();
+    let nameCount = 0;
+    let descCount = 0;
+    let all = true;
+
+    for (const word of words) {
+      const inName = findAll(skill.name, word);
+      const inDesc = findAll(skill.description, word);
+
+      if (inName.length + inDesc.length === 0) {
+        all = false;
+        break;
+      }
+
+      nameCount += inName.length;
+      descCount += inDesc.length;
+      inName.flat().forEach((p) => namePos.add(p));
+      inDesc.flat().forEach((p) => descPos.add(p));
+    }
+
+    if (all) {
+      list.push({ skill, namePos, descPos, both: nameCount > 0 && descCount > 0, count: nameCount + descCount });
+    }
+  }
+
+  return list.sort(
+    (a, b) =>
+      Number(b.both) - Number(a.both) || b.count - a.count || a.skill.name.localeCompare(b.skill.name) || 0,
+  );
+}
+
+// cut text to width and wrap matched letters in REVERSE
+function highlight(text: string, positions: Set<number>, width: number): string {
+  let out = "";
+  let on = false;
+
+  for (let i = 0; i < Math.min(text.length, width); i += 1) {
+    const match = positions.has(i);
+
+    if (match !== on) {
+      out += match ? REVERSE : REVERSE_OFF;
+      on = match;
+    }
+
+    out += text[i];
+  }
+
+  return on ? out + REVERSE_OFF : out;
+}
+
+const skills = [...load(process.env.SKILLS_LOCAL_JSON, "local"), ...load(process.env.SKILLS_GLOBAL_JSON, "global")];
+
+let phrase = process.argv.slice(2).join(" ");
+let found = search(skills, phrase);
+let selected = 0;
+let offset = 0;
+
+const err = process.stderr;
+
+/**
+ * Redraw whole screen:
+ *   search: phrase
+ *   info line
+ *   > global name            <- two lines per skill
+ *            description
+ *   path of selected SKILL.md
+ */
+function render() {
+  const cols = err.columns || 80;
+  const rows = err.rows || 24;
+  const visible = Math.max(1, Math.floor((rows - 4) / 2));
+  const width = Math.max(10, cols - INDENT);
+
+  if (selected < offset) {
+    offset = selected;
+  }
+  if (selected >= offset + visible) {
+    offset = selected - visible + 1;
+  }
+
+  const lines = [
+    `search: ${phrase}`,
+    `${GRAY}${found.length}/${skills.length}   up/down: move   Enter: print path   Esc: exit${RESET}`,
+  ];
+
+  found.slice(offset, offset + visible).forEach((row, i) => {
+    const active = offset + i === selected;
+    const scope = row.skill.scope.padEnd(7);
+
+    if (active) {
+      lines.push(`${BOLD}> ${scope}${highlight(row.skill.name, row.namePos, width)}${RESET}`);
+    } else {
+      lines.push(`  ${GRAY}${scope}${RESET}${highlight(row.skill.name, row.namePos, width)}`);
+    }
+
+    lines.push(`${" ".repeat(INDENT)}${GRAY}${highlight(row.skill.description, row.descPos, width)}${RESET}`);
+  });
+
+  if (found[selected]) {
+    lines.push("", found[selected].skill.file.slice(0, cols));
+  }
+
+  // clear, draw, put the cursor back at the end of the phrase
+  err.write(`\x1b[H\x1b[J${lines.join("\r\n")}\x1b[1;${9 + phrase.length}H`);
+}
+
+function close() {
+  process.stdin.setRawMode(false);
+  process.stdin.pause();
+  // leave alternate screen
+  err.write("\x1b[?1049l");
+}
+
+function update(newPhrase: string) {
+  phrase = newPhrase;
+  found = search(skills, phrase);
+  selected = 0;
+  offset = 0;
+}
+
+function onKey(key: string) {
+  if (key === "\x1b[A") {
+    selected = Math.max(0, selected - 1);
+  } else if (key === "\x1b[B") {
+    selected = Math.max(0, Math.min(found.length - 1, selected + 1));
+  } else if (key === "\x03" || key === "\x1b") {
+    close();
+    process.exit(0);
+  } else if (key === "\r" || key === "\n") {
+    close();
+    if (found[selected]) {
+      process.stdout.write(found[selected].skill.file + "\n");
+    }
+    process.exit(0);
+  } else if (key === "\x7f" || key === "\b") {
+    update(phrase.slice(0, -1));
+  } else if (key === "\x15") {
+    update("");
+  } else if (!key.startsWith("\x1b")) {
+    // printable characters (also pasted text), control characters are dropped
+    update(phrase + key.replace(/[\x00-\x1f]/g, ""));
+  }
+
+  render();
+}
+
+if (process.stdin.isTTY && err.isTTY) {
+  // alternate screen - terminal content from before is restored on exit
+  err.write("\x1b[?1049h");
+  process.stdin.setRawMode(true);
+  process.stdin.setEncoding("utf8");
+  process.stdin.resume();
+  process.stdin.on("data", onKey);
+  err.on("resize", render);
+  render();
+} else {
+  // not interactive (pipes, AI agents): just the sorted list of paths
+  found.forEach((row) => process.stdout.write(row.skill.file + "\n"));
+}
