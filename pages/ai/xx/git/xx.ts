@@ -118,11 +118,25 @@ export default (setup: Commands, ctx: Ctx): Commands => {
 `,
       description: `DANGER rewrites history: append string (e.g. Co-Authored-By) to commit messages of current branch, one or more strings picked from templates, range picked interactively (two hashes / range from list / checkboxes / all), list of commits + confirm first, nothing pushed  [args: [--force] [hash hash], string can come from stdin]`,
     },
-    [`git gpgsign`]: {
+    [`gpgsign status`]: {
       command: `
 /bin/bash "${dir}/gpgsign.sh"
 `,
       description: `check if gpgsign is configured`,
+    },
+
+    [`gpgsign commits`]: {
+      command: `
+/bin/bash "${dir}/gpgsign_commits.sh" "\${@}"
+`,
+      description: `DANGER rewrites history: sign not signed commits of current branch, commits picked interactively (two hashes / range from list / checkboxes / all), list of commits + confirm first, nothing pushed  [args: [--force] [hash hash]]`,
+    },
+
+    [`repo size`]: {
+      command: `
+/bin/bash "${dir}/repo_size.sh" "\${@}"
+`,
+      description: `read only: size of a GitHub repository (reported by GitHub), this repository or any link, asked interactively  [args: [this | link | owner/repo]]`,
     },
 
     ...setup,

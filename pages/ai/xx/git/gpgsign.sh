@@ -25,7 +25,7 @@
 # Usage:
 #
 #   /bin/bash pages/ai/xx/git/gpgsign.sh
-#   ai git gpgsign
+#   ai git "gpgsign status"
 #
 # Exit codes:
 #   0 - all steps passed (warnings possible)
