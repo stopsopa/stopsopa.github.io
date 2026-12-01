@@ -72,6 +72,10 @@ type Ctx = {
  *   ai                           # main menu -> skills -> this menu
  *   ai skills                    # this menu straight away
  *   ai skills report             # pages/ai/xx/skills/skills.sh
+ *   ai skills manage             # pages/ai/xx/skills/manage.sh
+ *   ai skills update             # pages/ai/xx/skills/update.sh
+ *   ai skills install            # pages/ai/xx/skills/install.sh
+ *   ai skills auto_reconcile     # pages/ai/xx/skills/reconcile_skill.sh
  *   ai skills "fix claude links" # pages/ai/xx/skills/fix-claude-links.sh
  *   ai skills "find SKILL.md"    # pages/ai/xx/skills/find-skill-md.sh
  *
@@ -90,6 +94,38 @@ set -e
 /bin/bash "${dir}/skills.sh" "\${@}"
 `,
       description: `table of skills (global and local) + validation of AGENTS.md / CLAUDE.md in home and in current directory`,
+    },
+
+    [`manage`]: {
+      command: `
+set -e
+/bin/bash "${dir}/manage.sh" "\${@}"
+`,
+      description: `interactive list of skills with two checkboxes per skill (global / local): untick to remove, tick to install from the other copy, duplicated are red, commands shown + confirm first`,
+    },
+
+    [`update`]: {
+      command: `
+set -e
+/bin/bash "${dir}/update.sh" "\${@}"
+`,
+      description: `update installed skills (npx skills update -p -y [-g]): local, global or both - asked interactively  [args: [local | global | both]]`,
+    },
+
+    [`install`]: {
+      command: `
+set -e
+/bin/bash "${dir}/install.sh" "\${@}"
+`,
+      description: `install all skills from skills-lock.json of current directory (npx skills experimental_install --frozen-lockfile), error when the file is missing`,
+    },
+
+    [`auto_reconcile`]: {
+      command: `
+set -e
+/bin/bash "${dir}/reconcile_skill.sh" "\${@}"
+`,
+      description: `remove from current directory every installed skill which is also installed globally (skills in ./skills are never touched), then print commands reinstalling all global skills  [args: [--dry-run]]`,
     },
 
     [`fix claude links`]: {

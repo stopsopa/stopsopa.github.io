@@ -1,0 +1,487 @@
+#
+# Interactive manager of skills: where each skill should be present - globally, locally, both or nowhere.
+# Designed to be executed from any directory - "local" means current working directory.
+# The same skills as in the report (skills.sh), but as a list with two checkboxes per skill.
+#
+# Registered in pages/ai/xx/skills/xx.ts as command "manage" (menu behind alias "ai" -> skills).
+#
+# Steps:
+#   1. skills are collected the same way as in skills.sh:
+#        global: ~/.agents/skills/<name>/SKILL.md
+#        local:  .agents/skills/<name>/SKILL.md or .claude/skills/<name>/SKILL.md in cwd
+#   2. interactive list, one row per skill, columns:
+#        [x] global | [x] local | name | path to global SKILL.md (with ~) | path to local SKILL.md (relative)
+#      Rows of skills ticked in both places (duplicated) are red.
+#      Keys: up / down / left / right move between checkboxes, space toggles, home / end first / last row,
+#            enter confirms, esc or q aborts
+#   3. plan: list of commands needed to get from the current state to the ticked state, question: continue?
+#   4. commands are executed (operations from pages/ai/xx/skills/skills/CRUD.md):
+#        unticked, was present -> NODE_OPTIONS= npx -y skills@1.9.0 remove <name> -y [-g]
+#        ticked, was missing   -> NODE_OPTIONS= npx -y skills@1.9.0 add <directory of the other copy> -y [-g]
+#                                 (a skill can be installed only from its other copy, so ticking is possible
+#                                 for a skill which exists in the other place)
+#      Installing is done before removing, so "move" works: tick the other place and untick the current one.
+#      When installing of a skill fails its removing is skipped (not to lose the only copy).
+#   5. every failed command is printed with its output, at the end general status:
+#      green with 🎉 when everything worked, red when anything failed
+#
+# Usage:
+#   cd /any/project/directory
+#   /bin/bash /path/to/pages/ai/xx/skills/manage.sh
+#
+#   ai skills manage
+#
+# Exit code:
+#   0 - all commands worked, or nothing to change, or stopped by the user
+#   1 - error (no node, no terminal) or at least one command failed
+#
+# Requires: node, npx
+#
+export NODE_OPTIONS=
+
+GRAY="$(printf '\033[38;5;244m')"
+RED="$(printf '\033[31m')"
+GREEN="$(printf '\033[32m')"
+YELLOW="$(printf '\033[33m')"
+BOLD="$(printf '\033[1m')"
+RESET="$(printf '\033[0m')"
+
+_PWD="$(pwd)"
+
+# version of https://github.com/vercel-labs/skills used for all operations
+SKILLS_PACKAGE="skills@1.9.0"
+
+# prints general failure in red and stops the script
+function fail {
+  cat <<EEE
+${RED}${BOLD}
+❌ ${0} error: ${1} (called in _PWD=>${_PWD}<)
+${RESET}
+EEE
+  exit 1
+}
+
+if ! command -v node >/dev/null 2>&1; then
+  fail "node is not installed"
+fi
+
+if ! command -v npx >/dev/null 2>&1; then
+  fail "npx is not installed"
+fi
+
+if ! (: </dev/tty) 2>/dev/null; then
+  fail "no terminal available - this script is interactive"
+fi
+
+TMP_DIR="$(mktemp -d)"
+if [[ ! -d "${TMP_DIR}" ]]; then
+  fail "can't create temporary directory"
+fi
+trap 'rm -rf "${TMP_DIR}"' EXIT
+
+# ---- step 1, 2: interactive list
+
+# The list is drawn on /dev/tty and keys are read from /dev/tty (stdin of node is taken by the script itself).
+# Result goes to stdout (here: to the file) - one operation per line, fields separated with TAB:
+#   add<TAB>global|local<TAB>name<TAB>directory to install from
+#   remove<TAB>global|local<TAB>name
+# Operations "add" are always before "remove".
+# Exit code: 0 confirmed (file might be empty - nothing changed), 2 aborted, 1 error
+node - > "${TMP_DIR}/plan" <<'EEE'
+const fs = require("fs");
+const path = require("path");
+const os = require("os");
+const tty = require("tty");
+
+const home = os.homedir();
+
+const globalDir = path.join(home, ".agents", "skills");
+
+// local skills might live in both directories, the first one where given skill is found wins
+const localDirs = [".agents/skills", ".claude/skills"];
+
+/**
+ * Returns names of directories with SKILL.md inside given directory.
+ * Missing directory just gives empty list.
+ */
+function listSkills(dir) {
+  if (fs.existsSync(dir)) {
+    return fs.readdirSync(dir).filter((name) => fs.existsSync(path.join(dir, name, "SKILL.md")));
+  }
+
+  return [];
+}
+
+const map = {};
+
+function row(name) {
+  if (!map[name]) {
+    // wasGlobal / wasLocal: state on disk, global / local: state of checkboxes
+    map[name] = { name, wasGlobal: false, wasLocal: false, global: false, local: false, globalPath: "", localPath: "", localDir: "" };
+  }
+
+  return map[name];
+}
+
+for (const name of listSkills(globalDir)) {
+  const r = row(name);
+
+  r.wasGlobal = r.global = true;
+
+  r.globalPath = `~/.agents/skills/${name}/SKILL.md`;
+}
+
+for (const dir of localDirs) {
+  for (const name of listSkills(path.resolve(dir))) {
+    const r = row(name);
+
+    if (!r.wasLocal) {
+      r.wasLocal = r.local = true;
+
+      r.localPath = `${dir}/${name}/SKILL.md`;
+
+      r.localDir = `./${dir}/${name}`;
+    }
+  }
+}
+
+const rows = Object.keys(map)
+  .sort()
+  .map((name) => map[name]);
+
+if (rows.length === 0) {
+  process.stderr.write("no skills found (global: ~/.agents/skills, local: .agents/skills, .claude/skills)\n");
+  process.exit(1);
+}
+
+const RESET = "\x1b[0m";
+const RED = "\x1b[31m";
+const YELLOW = "\x1b[33m";
+const GRAY = "\x1b[38;5;244m";
+const BOLD = "\x1b[1m";
+const REVERSE = "\x1b[7m";
+const RESET_REVERSE = "\x1b[27m";
+
+const nameWidth = Math.max(4, ...rows.map((r) => r.name.length));
+const globalWidth = Math.max(15, ...rows.map((r) => r.globalPath.length));
+const localWidth = Math.max(14, ...rows.map((r) => r.localPath.length));
+
+const ttyInFd = fs.openSync("/dev/tty", "r");
+const ttyOutFd = fs.openSync("/dev/tty", "w");
+const ttyIn = new tty.ReadStream(ttyInFd);
+const ttyOut = new tty.WriteStream(ttyOutFd);
+
+// position of the cursor: row and column (0 - global checkbox, 1 - local checkbox)
+let currentRow = 0;
+let currentCol = 0;
+let scrollOffset = 0;
+let renderedLineCount = 0;
+
+/**
+ * Text describing what will happen with the skill of given row, empty when nothing changes.
+ */
+function changes(r) {
+  const list = [];
+
+  if (r.global && !r.wasGlobal) list.push("+global");
+  if (!r.global && r.wasGlobal) list.push("-global");
+  if (r.local && !r.wasLocal) list.push("+local");
+  if (!r.local && r.wasLocal) list.push("-local");
+
+  return list.join(" ");
+}
+
+function checkbox(checked, active) {
+  const text = checked ? "[x]" : "[ ]";
+
+  return active ? `${REVERSE}${text}${RESET_REVERSE}` : text;
+}
+
+/**
+ * Draws the list on /dev/tty. Long rows are cut by the terminal (autowrap is switched off).
+ */
+function render() {
+  const terminalHeight = ttyOut.rows || 24;
+  const maxVisible = Math.max(3, Math.min(rows.length, terminalHeight - 5));
+
+  if (currentRow < scrollOffset) {
+    scrollOffset = currentRow;
+  } else if (currentRow >= scrollOffset + maxVisible) {
+    scrollOffset = currentRow - maxVisible + 1;
+  }
+
+  const lines = [];
+
+  lines.push(`${BOLD}Skills - tick where each skill should be present${RESET} ${GRAY}(local: ${process.cwd()})${RESET}`);
+
+  lines.push(
+    `${GRAY}arrows: move | space: toggle | home/end | enter: apply | esc: abort | ${RESET}${RED}red: present in both places${RESET}`
+  );
+
+  lines.push(`${BOLD}  glo loc  ${"name".padEnd(nameWidth)}  ${"global SKILL.md".padEnd(globalWidth)}  ${"local SKILL.md".padEnd(localWidth)}  change${RESET}`);
+
+  for (let i = scrollOffset; i < scrollOffset + maxVisible; i++) {
+    const r = rows[i];
+    const active = i === currentRow;
+    const color = r.global && r.local ? RED : "";
+
+    lines.push(
+      `${color}${active ? ">" : " "} ${checkbox(r.global, active && currentCol === 0)} ${checkbox(r.local, active && currentCol === 1)}  ` +
+        `${r.name.padEnd(nameWidth)}  ${r.globalPath.padEnd(globalWidth)}  ${r.localPath.padEnd(localWidth)}  ${RESET}${YELLOW}${changes(r)}${RESET}`
+    );
+  }
+
+  const changed = rows.filter((r) => changes(r) !== "").length;
+
+  lines.push(`${GRAY}(${currentRow + 1}/${rows.length}) skills to change: ${changed}${RESET}`);
+
+  let buf = "\x1b[?7l\x1b[?25l"; // autowrap off, cursor hidden
+
+  if (renderedLineCount > 0) {
+    buf += `\r\x1b[${renderedLineCount}A`;
+  }
+
+  for (const line of lines) {
+    buf += `\r\x1b[2K${line}\r\n`;
+  }
+
+  renderedLineCount = lines.length;
+
+  ttyOut.write(buf);
+}
+
+/**
+ * Removes the list from the screen, restores the terminal and ends the process.
+ * output: text for stdout (operations), exitCode: 0 confirmed, 2 aborted
+ */
+function cleanupAndExit(output, exitCode) {
+  let buf = "";
+
+  if (renderedLineCount > 0) {
+    buf += `\r\x1b[${renderedLineCount}A\r\x1b[J`;
+  }
+
+  buf += "\x1b[?7h\x1b[?25h"; // autowrap and cursor back
+
+  ttyOut.write(buf);
+
+  try {
+    ttyIn.setRawMode(false);
+    ttyIn.pause();
+    fs.closeSync(ttyInFd);
+    fs.closeSync(ttyOutFd);
+  } catch {
+    // ignore errors of closing
+  }
+
+  process.stdout.write(output, () => {
+    process.exit(exitCode);
+  });
+}
+
+/**
+ * Operations needed to get from the state on disk to the state of checkboxes.
+ * All "add" first, then all "remove" - so moving a skill never removes the only copy before it is installed.
+ */
+function operations() {
+  const add = [];
+  const remove = [];
+
+  for (const r of rows) {
+    if (r.global && !r.wasGlobal) add.push(["add", "global", r.name, r.localDir].join("\t"));
+    if (r.local && !r.wasLocal) add.push(["add", "local", r.name, path.join(globalDir, r.name)].join("\t"));
+    if (!r.global && r.wasGlobal) remove.push(["remove", "global", r.name].join("\t"));
+    if (!r.local && r.wasLocal) remove.push(["remove", "local", r.name].join("\t"));
+  }
+
+  const all = [...add, ...remove];
+
+  return all.length > 0 ? all.join("\n") + "\n" : "";
+}
+
+process.on("SIGINT", () => cleanupAndExit("", 2));
+process.on("SIGTERM", () => cleanupAndExit("", 2));
+
+ttyIn.setRawMode(true);
+ttyIn.resume();
+ttyIn.setEncoding("utf8");
+
+render();
+
+ttyIn.on("data", (chunk) => {
+  // Ctrl+C, Ctrl+D, Esc, q: abort
+  if (chunk === "\u0003" || chunk === "\u0004" || chunk === "\u001b" || chunk === "q") {
+    cleanupAndExit("", 2);
+    return;
+  }
+
+  // Enter: confirm
+  if (chunk === "\r" || chunk === "\n") {
+    cleanupAndExit(operations(), 0);
+    return;
+  }
+
+  // Space: toggle the checkbox under the cursor.
+  // A skill can be installed only from its other copy, so ticking is possible
+  // only when the skill exists on disk in the other place.
+  if (chunk === " ") {
+    const r = rows[currentRow];
+
+    if (currentCol === 0) {
+      if (r.global || r.wasGlobal || r.wasLocal) r.global = !r.global;
+    } else {
+      if (r.local || r.wasLocal || r.wasGlobal) r.local = !r.local;
+    }
+  }
+
+  // Up / Down (no wrapping around)
+  if (chunk === "\u001b[A" || chunk === "\u001bOA" || chunk === "k") currentRow = Math.max(0, currentRow - 1);
+  if (chunk === "\u001b[B" || chunk === "\u001bOB" || chunk === "j") currentRow = Math.min(rows.length - 1, currentRow + 1);
+
+  // Left / Right: between two columns of checkboxes
+  if (chunk === "\u001b[D" || chunk === "\u001bOD" || chunk === "h") currentCol = 0;
+  if (chunk === "\u001b[C" || chunk === "\u001bOC" || chunk === "l") currentCol = 1;
+
+  // Home / End
+  if (chunk === "\u001b[H" || chunk === "\u001bOH" || chunk === "\u001b[1~" || chunk === "\u001b[7~") currentRow = 0;
+  if (chunk === "\u001b[F" || chunk === "\u001bOF" || chunk === "\u001b[4~" || chunk === "\u001b[8~") currentRow = rows.length - 1;
+
+  // Page Up / Page Down
+  if (chunk === "\u001b[5~") currentRow = Math.max(0, currentRow - 10);
+  if (chunk === "\u001b[6~") currentRow = Math.min(rows.length - 1, currentRow + 10);
+
+  render();
+});
+EEE
+
+CODE="${?}"
+
+if [[ "${CODE}" == "2" ]]; then
+  echo "stopped, nothing changed"
+  exit 0
+fi
+
+if [[ "${CODE}" != "0" ]]; then
+  fail "interactive list failed"
+fi
+
+if [[ ! -s "${TMP_DIR}/plan" ]]; then
+  echo "nothing changed - state of skills is the same as ticked"
+  exit 0
+fi
+
+# ---- step 3: plan + confirmation
+
+# prints the command (one per line of the plan) in the form ready to copy and paste
+#   arguments: operation, scope, name, [directory to install from]
+function command_text {
+  local GLOBAL=""
+  if [[ "${2}" == "global" ]]; then
+    GLOBAL=" -g"
+  fi
+  if [[ "${1}" == "add" ]]; then
+    echo "NODE_OPTIONS= npx -y ${SKILLS_PACKAGE} add $(printf '%q' "${4}") -y${GLOBAL}"
+  else
+    echo "NODE_OPTIONS= npx -y ${SKILLS_PACKAGE} remove $(printf '%q' "${3}") -y${GLOBAL}"
+  fi
+}
+
+cat <<EEE
+
+${BOLD}Commands to execute${RESET} ${GRAY}(in directory ${_PWD})${RESET}
+
+EEE
+
+while IFS=$'\t' read -r OPERATION SCOPE NAME SOURCE; do
+  if [[ -n "${OPERATION}" ]]; then
+    COLOR="${GREEN}"
+    if [[ "${OPERATION}" == "remove" ]]; then
+      COLOR="${RED}"
+    fi
+    echo "  ${COLOR}$(command_text "${OPERATION}" "${SCOPE}" "${NAME}" "${SOURCE}")${RESET}"
+  fi
+done < "${TMP_DIR}/plan"
+
+echo ""
+
+read -r -p "Continue? [y/N]: " ANSWER < /dev/tty
+
+if [[ "${ANSWER}" != "y" && "${ANSWER}" != "Y" ]]; then
+  echo "stopped, nothing changed"
+  exit 0
+fi
+
+# ---- step 4: execution
+
+echo ""
+
+DONE="0"
+FAILED="0"
+# names of skills which failed to install, surrounded with new lines - their "remove" is skipped
+FAILED_ADD=$'\n'
+
+while IFS=$'\t' read -r OPERATION SCOPE NAME SOURCE; do
+  if [[ -z "${OPERATION}" ]]; then
+    continue
+  fi
+
+  TEXT="$(command_text "${OPERATION}" "${SCOPE}" "${NAME}" "${SOURCE}")"
+
+  if [[ "${OPERATION}" == "remove" && "${FAILED_ADD}" == *$'\n'"${NAME}"$'\n'* ]]; then
+    FAILED="$((FAILED + 1))"
+    cat <<EEE
+${RED}skipped (installing of this skill failed, removing could lose the only copy):
+
+  ${TEXT}
+${RESET}
+EEE
+    continue
+  fi
+
+  ARGS=("${OPERATION}")
+  if [[ "${OPERATION}" == "add" ]]; then
+    ARGS+=("${SOURCE}")
+  else
+    ARGS+=("${NAME}")
+  fi
+  ARGS+=(-y)
+  if [[ "${SCOPE}" == "global" ]]; then
+    ARGS+=(-g)
+  fi
+
+  # stdin from /dev/null: the loop reads the plan from stdin, the command must not eat it
+  OUTPUT="$(npx -y "${SKILLS_PACKAGE}" "${ARGS[@]}" 2>&1 </dev/null)"
+
+  if [[ "${?}" == "0" ]]; then
+    DONE="$((DONE + 1))"
+    echo "${GREEN}ok:${RESET}     ${TEXT}"
+  else
+    FAILED="$((FAILED + 1))"
+    if [[ "${OPERATION}" == "add" ]]; then
+      FAILED_ADD="${FAILED_ADD}${NAME}"$'\n'
+    fi
+    cat <<EEE
+${RED}FAILED:${RESET} ${TEXT}
+
+${OUTPUT}
+
+EEE
+  fi
+done < "${TMP_DIR}/plan"
+
+# ---- step 5: general status
+
+if [[ "${FAILED}" != "0" ]]; then
+  cat <<EEE
+${RED}${BOLD}
+❌ failed commands: >${FAILED}<, successful: >${DONE}< - see above
+${RESET}
+EEE
+  exit 1
+fi
+
+cat <<EEE
+${GREEN}${BOLD}
+🎉 all good - >${DONE}< commands executed
+${RESET}
+EEE

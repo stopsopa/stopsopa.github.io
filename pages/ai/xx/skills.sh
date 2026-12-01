@@ -122,12 +122,6 @@ if (sorted.length > 0) {
 }
 EEE
 
-cat <<EEE
-
-    For duplicated run: ${REVERSE}https://stopsopa.github.io/pages/ai/index.html#skills-reconcile-skill-sh${RESET}
-
-EEE
-
 # validation of instruction files
 MISSING=""
 

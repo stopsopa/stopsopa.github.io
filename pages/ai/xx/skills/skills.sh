@@ -126,8 +126,6 @@ EEE
 
 cat <<EEE
 
-    For duplicated run: ${REVERSE}https://stopsopa.github.io/pages/ai/index.html#skills-reconcile-skill-sh${RESET}
-
     To update all skills run:
 
       ${YELLOW}NODE_OPTIONS= npx -y skills@1.9.0 update -p -y -g${RESET}
