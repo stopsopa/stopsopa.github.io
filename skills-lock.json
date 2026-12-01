@@ -12,7 +12,8 @@
       "source": "stopsopa/skills",
       "sourceType": "github",
       "skillPath": "skills/docker-coding-style/SKILL.md",
-      "computedHash": "7a382b79ea5f93818a351aed61e97bbe43038ce9831d47dd5f9c6c9d72431b5d"
+      "computedHash": "7932deb0f361e29353722fd8754ed5b752b4c10b9cc9a69419baa893d788ed13",
+      "commit": "adb25849fb31b7b245d0a0556f1251ae4313dca3"
     },
     "gcp-css": {
       "source": "stopsopa/gcp-css",
@@ -26,7 +27,8 @@
       "ref": "main",
       "sourceType": "github",
       "skillPath": "bash/hardlink/SKILL.md",
-      "computedHash": "1593f3f3d5d2cc6198a560b459c347929d06f6329f722349db1f34692ea19ce7"
+      "computedHash": "97bce89b81a4e092ff8b6826a88b2b782f31cc7a34b820a3201ac80d53000af7",
+      "commit": "adb25849fb31b7b245d0a0556f1251ae4313dca3"
     },
     "page": {
       "source": "stopsopa/skills",
@@ -36,10 +38,10 @@
     },
     "vanilla-tabs": {
       "source": "stopsopa/tabs",
-      "commit": "4cfb60ff67ce49663c9e232c290c6a65fc7e546c",
+      "commit": "3ba0eced6b8cbf01d9bc2217593abe5ffe751110",
       "sourceType": "github",
       "skillPath": "skills/vanilla-tabs/SKILL.md",
-      "computedHash": "5348d2441a2b108d271847d85e4c64b5cbb421f1bf23f164f6b1c53d181a78af"
+      "computedHash": "7134ddc29bb27dad64021bdabd499326e04652a5fdc714f5701ea42edad37605"
     }
   }
 }
