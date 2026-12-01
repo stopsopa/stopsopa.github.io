@@ -146,6 +146,13 @@ export default (setup: Commands, ctx: Ctx): Commands => {
       description: `read only: remotes + report of git settings, for each setting: default / global / local, plain text or json  [args: [--json] [filters of names: part (gpg), exact (tag.sort), quoted pattern ('user.*') ...]]`,
     },
 
+    [`gc prune`]: {
+      command: `
+/bin/bash "${dir}/gc_prune.sh" "\${@}"
+`,
+      description: `DANGER can't be undone: shrink local repository (git reflog expire + git gc --prune=now --aggressive), size before / after, biggest files in history, then only PRINTS what to run next (push / force push, GitHub side)  [args: [--force]]`,
+    },
+
     ...setup,
   };
 };
