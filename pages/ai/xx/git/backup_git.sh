@@ -25,7 +25,7 @@
 #      then the name is just .git.[YYYY-MM-DD_HH-MM-SS].tar.gz
 #   4. tar
 #   5. path + size of the archive and how to restore from it - printed
-#   6. ls -la ../ or ls -la ./ - listing of the directory where the archive was created
+#   6. ls -lah ../ or ls -lah ./ - listing of the directory where the archive was created
 #
 # Nothing in the repository is changed.
 #
@@ -188,12 +188,12 @@ ${BOLD}How to restore${RESET} ${GRAY}(nothing below was executed)${RESET}
 
 ${BOLD}Content of the directory with the archive:${RESET}
 
-  ${YELLOW}ls -la ${TARGET_REL}/${RESET} ${GRAY}(${TARGET_ABS}/)${RESET}
+  ${YELLOW}ls -lah ${TARGET_REL}/${RESET} ${GRAY}(${TARGET_ABS}/)${RESET}
 
 EEE
 
 # ---- step 6: listing of the directory where the archive was created
 
-ls -la "${TARGET_REL}/"
+ls -lah "${TARGET_REL}/"
 
 echo ""
