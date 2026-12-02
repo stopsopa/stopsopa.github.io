@@ -52,6 +52,9 @@ Firebase is only the current implementation (`pages/databases/firebase/useFireba
 | `set`      | write (overwrite) value / subtree                                                           |
 | `push`     | add new child with generated key, returns that key                                          |
 | `del`      | remove value / subtree                                                                      |
+| `searchByKey`   | paths of all nodes below the key whose key name matches the pattern                    |
+| `searchByValue` | paths of all primitive values below the key matching the pattern                       |
+| `searchObjects` | paths of all objects below the key having given field matching the pattern             |
 | `signOut`  | destroy the session, `ready` goes back to `false`                                           |
 | `signIn`   | authenticate again (after `signOut` or error), `ready` goes to `true` when done             |
 
@@ -193,17 +196,60 @@ await del(`todos/${itemId}`); // or del(["todos", itemId])
 
 ---
 
+### E. Search (`searchByKey`, `searchByValue`, `searchObjects`)
+
+All three look through the whole subtree below the given key (any depth, `undefined` = whole section) and return
+`string[]` - paths relative to the section, ready to pass as `key` to `get` / `set` / `del`. Nothing found: `[]`.
+
+Pattern is SQL `LIKE` style, `%` means anything (also nothing), case insensitive by default:
+`%abc%` anywhere, `abc%` prefix, `%abc` suffix, `abc` exact, `a%c` starts with `a` and ends with `c`.
+
+```ts
+// key names
+await searchByKey("todos", "-Nxi98%"); // ["todos/-Nxi98AbCdEf12345"]
+
+// primitive values (string, number, boolean compared as text) - path points to the value itself
+await searchByValue("todos", "%BREAD%"); // ["todos/-Nxi98AbCdEf12345/text"]
+await searchByValue(undefined, "true"); // ["todos/-Nxi99ZzYyXx67890/done"]
+
+// objects by one of their direct fields - path points to the object owning the field
+await searchObjects("todos", "text", "%bread%"); // ["todos/-Nxi98AbCdEf12345"]
+
+// last argument of each: options
+await searchObjects("todos", "text", "Buy%", { caseSensitive: true });
+
+// use of the result
+const [path] = await searchObjects("todos", "text", "%bread%");
+await set({ key: `${path}/done`, data: true });
+```
+
+Firebase implementation downloads the whole subtree under the key and filters it in the browser (realtime database
+has no substring / case insensitive search) - pass the narrowest key you can.
+Generic filtering code: `pages/customStateSearch.ts`.
+
+---
+
 ## 5. Example
-
-Playground demonstrating every part of the interface (ready, error, username, userId, get, set, push, del, signIn, signOut):
-
-- HTML entry: [index.html](../../services/custom_state/index.html)
-- React component: [custom_state.entry.tsx](../../services/custom_state/custom_state.entry.tsx)
 
 Working todo implementation:
 
 - HTML entry: [index.html](../../firebase-example/index.html)
 - React component: [firebase-example.entry.tsx](../../firebase-example/firebase-example.entry.tsx)
+
+## 6. Canonical playground (keep in sync with the interface)
+
+Main UI of this library - the place to explore the full potential of the api by hand
+(ready, error, username, userId, get, set, push, del, searchByKey, searchByValue, searchObjects, signIn, signOut):
+
+- HTML entry: [index.html](../../services/custom_state/index.html)
+- React component: [custom_state.entry.tsx](../../services/custom_state/custom_state.entry.tsx)
+
+Rules:
+
+- It has to reflect all capabilities of `UseCustomStateReturn` (`pages/useCustomState.ts`) - nothing in the interface
+  should be unreachable from this page.
+- Every time the interface is extended or changed (new method, new option, new field) update this page in the same change.
+- Update also the list of members in the brackets above.
 
 ## link firebase dashboard
 

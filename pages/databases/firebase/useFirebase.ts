@@ -16,7 +16,10 @@ import type {
   UseCustomStateReturn,
   StateMutationOptions,
   StateKey,
+  SearchOptions,
 } from "../../useCustomState.ts";
+
+import { keyToPath, searchTreeByKey, searchTreeByValue, searchTreeObjects } from "../../customStateSearch.ts";
 
 // @ts-ignore
 import log from "inspc";
@@ -613,6 +616,30 @@ export default function useFirebase<S = any>({ section }: UseCustomStateOptions)
     }
   }
 
+  /**
+   * Search methods of the contract.
+   * Realtime database can't search by substring nor case insensitive on the server side (only exact / range / prefix
+   * on direct children), so the whole subtree is downloaded with get() (re-authentication included there)
+   * and filtered in the browser by storage agnostic helpers from pages/customStateSearch.ts.
+   * Returned paths are relative to the section - never the internal users/<user>/<section> path.
+   */
+  async function searchByKey(key: StateKey | undefined, pattern: string, opt?: SearchOptions): Promise<string[]> {
+    return searchTreeByKey(await get(key), pattern, opt, keyToPath(key));
+  }
+
+  async function searchByValue(key: StateKey | undefined, pattern: string, opt?: SearchOptions): Promise<string[]> {
+    return searchTreeByValue(await get(key), pattern, opt, keyToPath(key));
+  }
+
+  async function searchObjects(
+    key: StateKey | undefined,
+    field: string,
+    pattern: string,
+    opt?: SearchOptions
+  ): Promise<string[]> {
+    return searchTreeObjects(await get(key), field, pattern, opt, keyToPath(key));
+  }
+
   const expirationData = () => {
     // https://firebase.google.com/docs/auth/admin/manage-cookies
     // api v9 https://firebase.google.com/docs/reference/js/auth.md#getidtoken
@@ -642,6 +669,9 @@ export default function useFirebase<S = any>({ section }: UseCustomStateOptions)
     get,
     del,
     push,
+    searchByKey,
+    searchByValue,
+    searchObjects,
     signIn: reCreateSession,
     signOut: async function (): Promise<void> {
       log("destroy session");
