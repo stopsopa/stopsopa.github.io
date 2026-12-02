@@ -92,6 +92,11 @@ body {
     > .cs-pattern-fields {
       flex: 0 0 220px;
     }
+
+    /* list of keys of fetchMultiple needs more room than a pattern */
+    > .cs-fetch-keys {
+      flex-basis: 360px;
+    }
   }
 
   .cs-pattern-examples {

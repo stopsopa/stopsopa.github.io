@@ -11,6 +11,7 @@
  * @ver 0.2 - 2024-12-12 - refactoring the idea to vanilla js
  * @ver 0.3 - 2026-11-18 - transparent by default, colors via css variables/attributes, overflow navigation
  * @ver 0.4 - 2026-11-27 - visible keyboard focus, <button> can be used as a tab button
+ * @ver 0.5 - 2026-12-02 - colors resolved in one place, animated scrolling of the row of buttons (--vanilla-tabs-scroll-duration)
  * @homepage https://github.com/stopsopa/tabs
  * @demo https://stopsopa.github.io/tabs/
  *
@@ -19,11 +20,19 @@
  * http://en.wikipedia.org/wiki/MIT_License
  */
 /**
- * Colors - set them for all instances:
- *   [data-vanilla-tabs] { --vanilla-tabs-background-color: white; }
- * or for single one:
+ * Colors - two public variables, both optional:
+ *   --vanilla-tabs-background-color   active button + its panel (one surface). Not set = transparent:
+ *                                     tabs have no color of their own, whatever is behind them shows through
+ *   --vanilla-tabs-lines-color        borders, text of the buttons, arrows. Not set = #565656
+ *
+ * for all instances, once:
+ *   [data-vanilla-tabs] { --vanilla-tabs-background-color: white; --vanilla-tabs-lines-color: #565656; }
+ * for single one (wins over the global one):
  *   <div data-vanilla-tabs style="--vanilla-tabs-background-color: white">
  *   <div data-vanilla-tabs data-background-color="white" data-lines-color="gray">
+ *
+ * The rules below never read these two directly. [data-vanilla-tabs] resolves them (with the defaults)
+ * to --_vanilla-tabs-background / --_vanilla-tabs-lines and only those are used - one place to change.
  *
  * How the line under the buttons works:
  *   [data-tabs] > div has no top border at all. The line is drawn by bottom border
@@ -32,6 +41,8 @@
  *   Thanks to that nothing has to be covered with opaque color and everything can be transparent.
  */
 [data-vanilla-tabs] {
+  --_vanilla-tabs-background: var(--vanilla-tabs-background-color, transparent);
+  --_vanilla-tabs-lines: var(--vanilla-tabs-lines-color, #565656);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
@@ -42,6 +53,8 @@
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
+  /* the scripts animate every move of the row themselves (--vanilla-tabs-scroll-duration, default 300ms, 0ms = off) */
+  scroll-behavior: auto;
 }
 [data-vanilla-tabs] > [data-buttons]::-webkit-scrollbar {
   display: none;
@@ -50,7 +63,7 @@
 [data-vanilla-tabs] > [data-buttons]::after {
   content: "";
   flex: 1 0 0;
-  border-bottom: 1px solid var(--vanilla-tabs-lines-color, #565656);
+  border-bottom: 1px solid var(--_vanilla-tabs-lines);
 }
 [data-vanilla-tabs] > [data-buttons] > * {
   flex: 0 0 auto;
@@ -62,7 +75,7 @@
     sans-serif;
   font-size: 15px;
   cursor: pointer;
-  color: var(--vanilla-tabs-lines-color, #565656);
+  color: var(--_vanilla-tabs-lines);
   text-decoration: none;
   white-space: nowrap;
   /* reset for <button> used as a tab button (no effect on span / a) */
@@ -73,25 +86,25 @@
   /* neighbours share 1px column, so there is never double line between them */
   margin: 0 -1px 0 0;
   /* border + padding always gives 11px, only proportions are changing between states */
-  border: 0 solid var(--vanilla-tabs-lines-color, #565656);
+  border: 0 solid var(--_vanilla-tabs-lines);
   border-bottom-width: 1px;
   padding: 11px 11px 10px 11px;
 }
 [data-vanilla-tabs] > [data-buttons] > :hover {
   border-width: 1px;
   padding: 10px;
-  background-color: var(--vanilla-tabs-background-color, transparent);
+  background-color: var(--_vanilla-tabs-background);
 }
 [data-vanilla-tabs] > [data-buttons] > .active {
   /* no bottom border = gap in the line, no need to cover anything */
   border-width: 1px 1px 0 1px;
   padding: 10px 10px 11px 10px;
-  background-color: var(--vanilla-tabs-background-color, transparent);
+  background-color: var(--_vanilla-tabs-background);
 }
 /* keyboard focus (not shown after a mouse click). Inside of the box: the row of buttons clips what sticks out */
 [data-vanilla-tabs] > [data-buttons] > :focus-visible,
 [data-vanilla-tabs] > [data-vanilla-tabs-nav]:focus-visible {
-  outline: 2px solid var(--vanilla-tabs-lines-color, #565656);
+  outline: 2px solid var(--_vanilla-tabs-lines);
   outline-offset: -4px;
 }
 [data-vanilla-tabs] > [data-tabs] {
@@ -100,11 +113,11 @@
   min-width: 0;
 }
 [data-vanilla-tabs] > [data-tabs] > div {
-  border: 1px solid var(--vanilla-tabs-lines-color, #565656);
+  border: 1px solid var(--_vanilla-tabs-lines);
   border-top: 0;
   padding: 10px;
   display: none;
-  background-color: var(--vanilla-tabs-background-color, transparent);
+  background-color: var(--_vanilla-tabs-background);
 }
 [data-vanilla-tabs] > [data-tabs] > div.active {
   display: block;
@@ -126,10 +139,10 @@
   font-weight: bold;
   line-height: 1;
   cursor: pointer;
-  color: var(--vanilla-tabs-lines-color, #565656);
+  color: var(--_vanilla-tabs-lines);
   background: transparent;
   border: 0;
-  border-bottom: 1px solid var(--vanilla-tabs-lines-color, #565656);
+  border-bottom: 1px solid var(--_vanilla-tabs-lines);
   border-radius: 0;
 }
 [data-vanilla-tabs] > [data-vanilla-tabs-nav="prev"] {
@@ -142,10 +155,10 @@
   display: block;
 }
 [data-vanilla-tabs] > [data-vanilla-tabs-nav]:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--vanilla-tabs-lines-color, #565656) 15%, transparent);
+  background-color: color-mix(in srgb, var(--_vanilla-tabs-lines) 15%, transparent);
 }
 [data-vanilla-tabs] > [data-vanilla-tabs-nav]:disabled {
   cursor: default;
   /* fading only the arrow, not the line under it */
-  color: color-mix(in srgb, var(--vanilla-tabs-lines-color, #565656) 30%, transparent);
+  color: color-mix(in srgb, var(--_vanilla-tabs-lines) 30%, transparent);
 }

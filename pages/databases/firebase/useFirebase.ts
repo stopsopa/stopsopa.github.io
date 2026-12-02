@@ -617,6 +617,18 @@ export default function useFirebase<S = any>({ section }: UseCustomStateOptions)
   }
 
   /**
+   * Many keys in one call: realtime database has no "multi get", so it is one get() per key, all in parallel.
+   * Values come back in the same order as keys, null where nothing is there.
+   */
+  async function fetchMultiple(keys: readonly StateKey[]): Promise<any> {
+    if (!Array.isArray(keys)) {
+      throw th(`fetchMultiple: keys is not an array`);
+    }
+
+    return Promise.all(keys.map((key) => get(key)));
+  }
+
+  /**
    * Search methods of the contract.
    * Realtime database can't search by substring nor case insensitive on the server side (only exact / range / prefix
    * on direct children), so the whole subtree is downloaded with get() (re-authentication included there)
@@ -669,6 +681,7 @@ export default function useFirebase<S = any>({ section }: UseCustomStateOptions)
     get,
     del,
     push,
+    fetchMultiple,
     searchByKey,
     searchByValue,
     searchObjects,

@@ -3,6 +3,8 @@
  *
  *   ready, error, username, userId, get, set, push, del, signIn, signOut   (+ `section` option)
  *   searchByKey, searchByValue, searchObjects                              (tab "search")
+ *   fetchMultiple                                                          (tab "search", sub tab "fetchMultiple": list of
+ *                                                                           keys, one per line + examples, the same data)
  *
  * Purpose:
  * - reference of how a component should consume useCustomState (nothing here is specific to firebase)
@@ -31,7 +33,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import useCustomState from "../../useCustomState";
-import type { StateKey } from "../../useCustomState";
+import type { StateKey, UseCustomStateReturn } from "../../useCustomState";
 import CustomStateGate from "../../CustomStateGate";
 import { Tabs, Tab } from "../../tabs/Tabs";
 import { getParts } from "../generator/index";
@@ -188,57 +190,57 @@ const BasicDemo = () => {
     <div className="cs-demo cs-columns gcp-css">
       {/* left column: controls */}
       <div className="cs-left">
-      <section data-testid="status-panel">
-        <h2>status</h2>
-        <table>
-          <tbody>
-            <tr>
-              <td>section</td>
-              <td data-testid="status-section">{section}</td>
-              <td>option of the hook - root of the tree for this app, all keys are relative to it</td>
-            </tr>
-            <tr>
-              <td>ready</td>
-              <td data-testid="status-ready" className={ready ? "cs-yes" : "cs-no"}>
-                {String(ready)}
-              </td>
-              <td>false during authentication and after signOut(), true when methods can be used</td>
-            </tr>
-            <tr>
-              <td>username</td>
-              <td data-testid="status-username">{String(username)}</td>
-              <td>human readable name of the user, undefined when not ready</td>
-            </tr>
-            <tr>
-              <td>userId</td>
-              <td data-testid="status-userid">{String(userId)}</td>
-              <td>stable unique id of the user, undefined when not ready</td>
-            </tr>
-            <tr>
-              <td>error</td>
-              <td data-testid="status-error" className={error ? "cs-no" : ""}>
-                <pre>{json(error)}</pre>
-              </td>
-              <td>false when there is no error</td>
-            </tr>
-          </tbody>
-        </table>
-        <div className="cs-buttons">
-          <button type="button" onClick={() => run("signIn()", signIn, false)} data-testid="button-signin">
-            signIn()
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => run("signOut()", signOut, false)}
-            data-testid="button-signout"
-          >
-            signOut()
-          </button>
-        </div>
-      </section>
+        <section data-testid="status-panel">
+          <h2>status</h2>
+          <table>
+            <tbody>
+              <tr>
+                <td>section</td>
+                <td data-testid="status-section">{section}</td>
+                <td>option of the hook - root of the tree for this app, all keys are relative to it</td>
+              </tr>
+              <tr>
+                <td>ready</td>
+                <td data-testid="status-ready" className={ready ? "cs-yes" : "cs-no"}>
+                  {String(ready)}
+                </td>
+                <td>false during authentication and after signOut(), true when methods can be used</td>
+              </tr>
+              <tr>
+                <td>username</td>
+                <td data-testid="status-username">{String(username)}</td>
+                <td>human readable name of the user, undefined when not ready</td>
+              </tr>
+              <tr>
+                <td>userId</td>
+                <td data-testid="status-userid">{String(userId)}</td>
+                <td>stable unique id of the user, undefined when not ready</td>
+              </tr>
+              <tr>
+                <td>error</td>
+                <td data-testid="status-error" className={error ? "cs-no" : ""}>
+                  <pre>{json(error)}</pre>
+                </td>
+                <td>false when there is no error</td>
+              </tr>
+            </tbody>
+          </table>
+          <div className="cs-buttons">
+            <button type="button" onClick={() => run("signIn()", signIn, false)} data-testid="button-signin">
+              signIn()
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => run("signOut()", signOut, false)}
+              data-testid="button-signout"
+            >
+              signOut()
+            </button>
+          </div>
+        </section>
 
-      {ready ? (
+        {ready ? (
           <section data-testid="operations-panel">
             <h2>operations</h2>
             <div className="cs-buttons">
@@ -360,17 +362,17 @@ const BasicDemo = () => {
               <li>del - removes the key with whole subtree</li>
             </ul>
           </section>
-      ) : (
-        <section data-testid="connecting-screen">
-          <h2>not ready</h2>
-          <div>Authentication in progress or signed out. Methods get/set/push/del are locked until ready: true.</div>
-        </section>
-      )}
+        ) : (
+          <section data-testid="connecting-screen">
+            <h2>not ready</h2>
+            <div>Authentication in progress or signed out. Methods get/set/push/del are locked until ready: true.</div>
+          </section>
+        )}
       </div>
 
       {/* right column: what there is to show */}
       <div className="cs-right">
-      {ready && (
+        {ready && (
           <section data-testid="tree-panel">
             <h2 className="cs-heading">
               whole section - get()
@@ -383,30 +385,32 @@ const BasicDemo = () => {
                 refresh
               </button>
             </h2>
-            <pre className="cs-scroll" data-testid="tree">{json(tree)}</pre>
+            <pre className="cs-scroll" data-testid="tree">
+              {json(tree)}
+            </pre>
           </section>
-      )}
+        )}
 
-      <section data-testid="log-panel">
-        <h2 className="cs-heading">
-          log of calls
-          <button type="button" className="secondary" onClick={() => setLog([])} data-testid="button-clear-log">
-            clear
-          </button>
-        </h2>
-        {log.map((entry, i) => (
-          <div key={`${entry.time}-${i}`} className="cs-log-entry" data-testid="log-entry">
-            <div>
-              <span>{entry.time}</span> <code>await {entry.call}</code>
+        <section data-testid="log-panel">
+          <h2 className="cs-heading">
+            log of calls
+            <button type="button" className="secondary" onClick={() => setLog([])} data-testid="button-clear-log">
+              clear
+            </button>
+          </h2>
+          {log.map((entry, i) => (
+            <div key={`${entry.time}-${i}`} className="cs-log-entry" data-testid="log-entry">
+              <div>
+                <span>{entry.time}</span> <code>await {entry.call}</code>
+              </div>
+              {entry.error === undefined ? (
+                <pre>returned: {entry.result === undefined ? "undefined" : json(entry.result)}</pre>
+              ) : (
+                <pre className="cs-no">error: {entry.error}</pre>
+              )}
             </div>
-            {entry.error === undefined ? (
-              <pre>returned: {entry.result === undefined ? "undefined" : json(entry.result)}</pre>
-            ) : (
-              <pre className="cs-no">error: {entry.error}</pre>
-            )}
-          </div>
-        ))}
-      </section>
+          ))}
+        </section>
       </div>
     </div>
   );
@@ -450,7 +454,12 @@ interface SearchFormValues {
  * objects  - searchObjects: key + pattern + field
  */
 const searchForms: { name: SearchFormName; label: string; methods: SearchMethod[]; withField: boolean }[] = [
-  { name: "keyvalue", label: "searchByKey / searchByValue", methods: ["searchByKey", "searchByValue"], withField: false },
+  {
+    name: "keyvalue",
+    label: "searchByKey / searchByValue",
+    methods: ["searchByKey", "searchByValue"],
+    withField: false,
+  },
   { name: "objects", label: "searchObjects", methods: ["searchObjects"], withField: true },
 ];
 
@@ -551,7 +560,7 @@ function buildSearchPreset(): SearchState {
 
 // second tab: searchByKey / searchByValue / searchObjects against preset data + use of found path
 const SearchDemo = () => {
-  const { ready, error, get, set, del, searchByKey, searchByValue, searchObjects, signIn } =
+  const { ready, error, get, set, del, fetchMultiple, searchByKey, searchByValue, searchObjects, signIn } =
     useCustomState<SearchState>({
       section: searchSection,
     });
@@ -581,6 +590,9 @@ const SearchDemo = () => {
   const [selected, setSelected] = useState<string | undefined>(undefined);
 
   const [valueText, setValueText] = useState("");
+
+  // keys of the last fetchMultiple paired with returned values, undefined = nothing fetched yet
+  const [rows, setRows] = useState<FetchRow[] | undefined>(undefined);
 
   const [tree, setTree] = useState<any>(undefined);
 
@@ -630,6 +642,8 @@ const SearchDemo = () => {
     setPaths(undefined);
 
     setSelected(undefined);
+
+    setRows(undefined);
   };
 
   // runs one of the search methods with values of the form it was pressed in
@@ -697,261 +711,440 @@ const SearchDemo = () => {
     <div className="cs-demo cs-columns gcp-css">
       {/* left column: controls */}
       <div className="cs-left">
-      <section data-testid="search-preset-panel">
-        <h2>1. preset data</h2>
-        <div className="cs-buttons">
-          <button type="button" onClick={createPreset} data-testid="button-search-create-preset">
-            create preset data
-          </button>
-          <span>
-            overwrites whole section <code>{searchSection}</code> - always the same data, press again to restore
-          </span>
-        </div>
-      </section>
-
-      <section data-testid="search-panel">
-        <h2>2. search</h2>
-        {/* one sub tab per form (see searchForms), ids and data-testid are suffixed with name of the form */}
-        <Tabs backgroundColor="white">
-        {searchForms.map((f) => {
-          const v = forms[f.name];
-
-          const update = (patch: Partial<SearchFormValues>) =>
-            setForms((all) => ({ ...all, [f.name]: { ...all[f.name], ...patch } }));
-
-          return (
-        <Tab key={f.name} label={<span data-testid={`tab-search-${f.name}`}>{f.label}</span>}>
-        {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
-        <div className="input-wrapper">
-          <input
-            type="text"
-            id={`cs-search-key-${f.name}`}
-            placeholder=" "
-            aria-describedby={`cs-search-key-helper-${f.name}`}
-            value={v.key}
-            onChange={(e) => update({ key: e.target.value })}
-            data-testid={`input-search-key-${f.name}`}
-          />
-          <label htmlFor={`cs-search-key-${f.name}`}>key</label>
-          <div className="helper-text" id={`cs-search-key-helper-${f.name}`}>
-            where to start, everything below it is searched (any depth), empty = whole section
-          </div>
-        </div>
-        {/* fields on the left, examples populating the form on the right */}
-        <div className="cs-pattern-row">
-        <div className="cs-pattern-fields">
-        <div className="input-wrapper">
-          <input
-            type="text"
-            id={`cs-search-pattern-${f.name}`}
-            placeholder=" "
-            aria-describedby={`cs-search-pattern-helper-${f.name}`}
-            value={v.pattern}
-            onChange={(e) => update({ pattern: e.target.value })}
-            data-testid={`input-search-pattern-${f.name}`}
-          />
-          <label htmlFor={`cs-search-pattern-${f.name}`}>pattern</label>
-          <div className="helper-text" id={`cs-search-pattern-helper-${f.name}`}>
-            % = anything: %abc% anywhere, abc% prefix, %abc suffix, abc exact
-          </div>
-        </div>
-        {f.withField && (
-        <div className="input-wrapper">
-          <input
-            type="text"
-            id="cs-search-field"
-            placeholder=" "
-            aria-describedby="cs-search-field-helper"
-            value={v.field}
-            onChange={(e) => update({ field: e.target.value })}
-            data-testid="input-search-field"
-          />
-          <label htmlFor="cs-search-field">field</label>
-          <div className="helper-text" id="cs-search-field-helper">
-            name of the field of the object: name, surname, age, man
-          </div>
-        </div>
-        )}
-        </div>
-        <div className="cs-pattern-examples" data-testid={`search-pattern-examples-${f.name}`}>
-          {patternExamples
-            .filter((example) => Boolean(example.field) === f.withField)
-            .map((example, i) => (
-            <div key={i}>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() =>
-                  update({
-                    key: example.key,
-                    pattern: example.pattern,
-                    field: example.field || "",
-                  })
-                }
-                data-testid={`button-search-pattern-example-${f.name}-${i}`}
-              >
-                {example.pattern}
-              </button>
-              <span>
-                key: {example.key || "(whole section)"}
-                {example.field ? `, field: ${example.field}` : ""} - case sensitive {example.hint}
-              </span>
-            </div>
-          ))}
-        </div>
-        </div>
-        <div className="checkbox-wrapper">
-          <input
-            type="checkbox"
-            id={`cs-search-case-${f.name}`}
-            checked={v.caseSensitive}
-            onChange={(e) => update({ caseSensitive: e.target.checked })}
-            data-testid={`checkbox-search-case-sensitive-${f.name}`}
-          />
-          <label htmlFor={`cs-search-case-${f.name}`}>case sensitive</label>
-        </div>
-        <div className="cs-buttons">
-          {f.methods.map((method) => (
-            <button
-              type="button"
-              key={method}
-              onClick={() => search(method, v)}
-              data-testid={searchMethods[method].testid}
-            >
-              {method}
+        <section data-testid="search-preset-panel">
+          <h2>1. preset data</h2>
+          <div className="cs-buttons">
+            <button type="button" onClick={createPreset} data-testid="button-search-create-preset">
+              create preset data
             </button>
-          ))}
-          {f.withField && (
-          <button
-            type="button"
-            className="secondary"
-            onClick={async () =>
-              setValueText(json(await run("typedSearchExample() /* searchObjects + get */", typedSearchExample)) ?? "")
-            }
-            data-testid="button-search-typed-example"
-          >
-            typed example
-          </button>
-          )}
-        </div>
-        <ul>
-          {f.methods.map((method) => (
-            <li key={method}>
-              {method} - {searchMethods[method].description}
-            </li>
-          ))}
-        </ul>
-        </Tab>
-          );
-        })}
-        </Tabs>
-      </section>
+            <span>
+              overwrites whole section <code>{searchSection}</code> - always the same data, press again to restore
+            </span>
+          </div>
+        </section>
 
-      <section data-testid="search-use-path-panel">
-        <h2>3. use memorised path as key</h2>
-        {selected === undefined ? (
-          <div>nothing memorised yet - search and click one of found paths on the right</div>
-        ) : (
-          <>
-            <div>
-              memorised path: <code data-testid="search-selected-path">{selected || "(root of the section)"}</code>
-            </div>
-            <div className="input-wrapper">
-              <textarea
-                id="cs-search-value"
-                placeholder=" "
-                aria-describedby="cs-search-value-helper"
-                value={valueText}
-                onChange={(e) => setValueText(e.target.value)}
-                rows={6}
-                data-testid="textarea-search-value"
+        <section data-testid="search-panel">
+          <h2>2. search / fetchMultiple</h2>
+          {/* one sub tab per form (see searchForms), ids and data-testid are suffixed with name of the form */}
+          <Tabs backgroundColor="white">
+            {searchForms.map((f) => {
+              const v = forms[f.name];
+
+              const update = (patch: Partial<SearchFormValues>) =>
+                setForms((all) => ({ ...all, [f.name]: { ...all[f.name], ...patch } }));
+
+              return (
+                <Tab key={f.name} label={<span data-testid={`tab-search-${f.name}`}>{f.label}</span>}>
+                  {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
+                  <div className="input-wrapper">
+                    <input
+                      type="text"
+                      id={`cs-search-key-${f.name}`}
+                      placeholder=" "
+                      aria-describedby={`cs-search-key-helper-${f.name}`}
+                      value={v.key}
+                      onChange={(e) => update({ key: e.target.value })}
+                      data-testid={`input-search-key-${f.name}`}
+                    />
+                    <label htmlFor={`cs-search-key-${f.name}`}>key</label>
+                    <div className="helper-text" id={`cs-search-key-helper-${f.name}`}>
+                      where to start, everything below it is searched (any depth), empty = whole section
+                    </div>
+                  </div>
+                  {/* fields on the left, examples populating the form on the right */}
+                  <div className="cs-pattern-row">
+                    <div className="cs-pattern-fields">
+                      <div className="input-wrapper">
+                        <input
+                          type="text"
+                          id={`cs-search-pattern-${f.name}`}
+                          placeholder=" "
+                          aria-describedby={`cs-search-pattern-helper-${f.name}`}
+                          value={v.pattern}
+                          onChange={(e) => update({ pattern: e.target.value })}
+                          data-testid={`input-search-pattern-${f.name}`}
+                        />
+                        <label htmlFor={`cs-search-pattern-${f.name}`}>pattern</label>
+                        <div className="helper-text" id={`cs-search-pattern-helper-${f.name}`}>
+                          % = anything: %abc% anywhere, abc% prefix, %abc suffix, abc exact
+                        </div>
+                      </div>
+                      {f.withField && (
+                        <div className="input-wrapper">
+                          <input
+                            type="text"
+                            id="cs-search-field"
+                            placeholder=" "
+                            aria-describedby="cs-search-field-helper"
+                            value={v.field}
+                            onChange={(e) => update({ field: e.target.value })}
+                            data-testid="input-search-field"
+                          />
+                          <label htmlFor="cs-search-field">field</label>
+                          <div className="helper-text" id="cs-search-field-helper">
+                            name of the field of the object: name, surname, age, man
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    <div className="cs-pattern-examples" data-testid={`search-pattern-examples-${f.name}`}>
+                      {patternExamples
+                        .filter((example) => Boolean(example.field) === f.withField)
+                        .map((example, i) => (
+                          <div key={i}>
+                            <button
+                              type="button"
+                              className="secondary"
+                              onClick={() =>
+                                update({
+                                  key: example.key,
+                                  pattern: example.pattern,
+                                  field: example.field || "",
+                                })
+                              }
+                              data-testid={`button-search-pattern-example-${f.name}-${i}`}
+                            >
+                              {example.pattern}
+                            </button>
+                            <span>
+                              key: {example.key || "(whole section)"}
+                              {example.field ? `, field: ${example.field}` : ""} - case sensitive {example.hint}
+                            </span>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                  <div className="checkbox-wrapper">
+                    <input
+                      type="checkbox"
+                      id={`cs-search-case-${f.name}`}
+                      checked={v.caseSensitive}
+                      onChange={(e) => update({ caseSensitive: e.target.checked })}
+                      data-testid={`checkbox-search-case-sensitive-${f.name}`}
+                    />
+                    <label htmlFor={`cs-search-case-${f.name}`}>case sensitive</label>
+                  </div>
+                  <div className="cs-buttons">
+                    {f.methods.map((method) => (
+                      <button
+                        type="button"
+                        key={method}
+                        onClick={() => search(method, v)}
+                        data-testid={searchMethods[method].testid}
+                      >
+                        {method}
+                      </button>
+                    ))}
+                    {f.withField && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={async () =>
+                          setValueText(
+                            json(await run("typedSearchExample() /* searchObjects + get */", typedSearchExample)) ?? ""
+                          )
+                        }
+                        data-testid="button-search-typed-example"
+                      >
+                        typed example
+                      </button>
+                    )}
+                  </div>
+                  <ul>
+                    {f.methods.map((method) => (
+                      <li key={method}>
+                        {method} - {searchMethods[method].description}
+                      </li>
+                    ))}
+                  </ul>
+                </Tab>
+              );
+            })}
+            <Tab label={<span data-testid="tab-search-fetch-multiple">fetchMultiple</span>}>
+              <FetchMultipleForm
+                fetchMultiple={fetchMultiple}
+                searchObjects={searchObjects}
+                run={run}
+                paths={paths}
+                setRows={setRows}
               />
-              <label htmlFor="cs-search-value">value (json)</label>
-              <div className="helper-text" id="cs-search-value-helper">
-                loaded with get(path), edit it and press set to write it back under the same path
+            </Tab>
+          </Tabs>
+        </section>
+
+        <section data-testid="search-use-path-panel">
+          <h2>3. use memorised path as key</h2>
+          {selected === undefined ? (
+            <div>nothing memorised yet - search and click one of found paths on the right</div>
+          ) : (
+            <>
+              <div>
+                memorised path: <code data-testid="search-selected-path">{selected || "(root of the section)"}</code>
               </div>
-            </div>
-            <div className="cs-buttons">
-              <button type="button" onClick={() => selectPath(selected)} data-testid="button-search-path-get">
-                get
-              </button>
-              <button type="button" onClick={writeSelected} data-testid="button-search-path-set">
-                set
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                onClick={deleteSelected}
-                data-testid="button-search-path-del"
-              >
-                del
-              </button>
-            </div>
-          </>
-        )}
-      </section>
+              <div className="input-wrapper">
+                <textarea
+                  id="cs-search-value"
+                  placeholder=" "
+                  aria-describedby="cs-search-value-helper"
+                  value={valueText}
+                  onChange={(e) => setValueText(e.target.value)}
+                  rows={6}
+                  data-testid="textarea-search-value"
+                />
+                <label htmlFor="cs-search-value">value (json)</label>
+                <div className="helper-text" id="cs-search-value-helper">
+                  loaded with get(path), edit it and press set to write it back under the same path
+                </div>
+              </div>
+              <div className="cs-buttons">
+                <button type="button" onClick={() => selectPath(selected)} data-testid="button-search-path-get">
+                  get
+                </button>
+                <button type="button" onClick={writeSelected} data-testid="button-search-path-set">
+                  set
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={deleteSelected}
+                  data-testid="button-search-path-del"
+                >
+                  del
+                </button>
+              </div>
+            </>
+          )}
+        </section>
       </div>
 
       {/* right column: what there is to show */}
       <div className="cs-right">
-      <section data-testid="search-results-panel">
-        <h2>found paths {paths ? `(${paths.length})` : ""}</h2>
-        <div data-testid="search-results-info">
-          {paths === undefined
-            ? "nothing searched yet"
-            : paths.length
-            ? "click a path to memorise it and load its value"
-            : "nothing found - no key / value matches the pattern (is preset data created? see the tree below)"}
-        </div>
-        <div className="cs-paths">
-          {(paths || []).map((path, i) => (
+        <section data-testid="search-results-panel">
+          <h2>found paths {paths ? `(${paths.length})` : ""}</h2>
+          <div data-testid="search-results-info">
+            {paths === undefined
+              ? "nothing searched yet"
+              : paths.length
+              ? "click a path to memorise it and load its value"
+              : "nothing found - no key / value matches the pattern (is preset data created? see the tree below)"}
+          </div>
+          <div className="cs-paths">
+            {(paths || []).map((path, i) => (
+              <button
+                type="button"
+                className={path === selected ? "secondary cs-selected" : "secondary"}
+                key={path}
+                onClick={() => selectPath(path)}
+                data-testid={`button-search-result-${i}`}
+              >
+                {path || "(root of the section)"}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section data-testid="fetch-result-panel">
+          <h2>fetchMultiple result {rows ? `(${rows.length})` : ""}</h2>
+          {rows === undefined ? (
+            <div>nothing fetched yet - sub tab "fetchMultiple" on the left</div>
+          ) : (
+            <table>
+              <tbody>
+                {rows.map((row, i) => (
+                  <tr key={i} data-testid={`fetch-result-row-${i}`}>
+                    <td>{i}</td>
+                    <td>
+                      <code>{row.key}</code>
+                    </td>
+                    <td>
+                      <pre>{json(row.value)}</pre>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+        <section data-testid="search-last-call-panel">
+          <h2>last call</h2>
+          {last && (
+            <div className="cs-log-entry" data-testid="search-last-call">
+              <div>
+                <code>await {last.call}</code>
+              </div>
+              {last.error === undefined ? (
+                <pre className="cs-scroll">returned: {last.result === undefined ? "undefined" : json(last.result)}</pre>
+              ) : (
+                <pre className="cs-no">error: {last.error}</pre>
+              )}
+            </div>
+          )}
+        </section>
+
+        <section data-testid="search-tree-panel">
+          <h2 className="cs-heading">
+            whole section - get()
             <button
               type="button"
-              className={path === selected ? "secondary cs-selected" : "secondary"}
-              key={path}
-              onClick={() => selectPath(path)}
-              data-testid={`button-search-result-${i}`}
+              className="secondary"
+              onClick={() => run("get()", () => get(), true)}
+              data-testid="button-search-refresh-tree"
             >
-              {path || "(root of the section)"}
+              refresh
             </button>
-          ))}
-        </div>
-      </section>
-
-      <section data-testid="search-last-call-panel">
-        <h2>last call</h2>
-        {last && (
-          <div className="cs-log-entry" data-testid="search-last-call">
-            <div>
-              <code>await {last.call}</code>
-            </div>
-            {last.error === undefined ? (
-              <pre className="cs-scroll">returned: {last.result === undefined ? "undefined" : json(last.result)}</pre>
-            ) : (
-              <pre className="cs-no">error: {last.error}</pre>
-            )}
-          </div>
-        )}
-      </section>
-
-      <section data-testid="search-tree-panel">
-        <h2 className="cs-heading">
-          whole section - get()
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => run("get()", () => get(), true)}
-            data-testid="button-search-refresh-tree"
-          >
-            refresh
-          </button>
-        </h2>
-        <pre className="cs-scroll" data-testid="search-tree">
-          {json(tree)}
-        </pre>
-      </section>
+          </h2>
+          <pre className="cs-scroll" data-testid="search-tree">
+            {json(tree)}
+          </pre>
+        </section>
       </div>
     </div>
+  );
+};
+
+/**
+ * Examples populating list of keys of fetchMultiple, picked against the preset data (buildSearchPreset()).
+ * `search` - keys are not fixed: they are result of that search (shows how search and fetchMultiple work together).
+ */
+const fetchExamples: { label: string; keys?: string[]; search?: { field: "name" | "surname"; pattern: string } }[] = [
+  { label: "two strings", keys: ["strings/focused_turing", "strings/Great_Tesla"] },
+  { label: "object + single fields", keys: ["obj/person_00", "obj/person_16/name", "obj/person_17/age"] },
+  { label: "existing + missing (null)", keys: ["strings/focused_turing", "strings/not_existing", "nothing/here"] },
+  { label: `paths from searchObjects("obj", "name", "qui%")`, search: { field: "name", pattern: "qui%" } },
+];
+
+type SearchApi = UseCustomStateReturn<SearchState>;
+
+// key passed to fetchMultiple paired with the value returned for it
+interface FetchRow {
+  key: string;
+  value: any;
+}
+
+/**
+ * Content of sub tab "fetchMultiple" of tab "search" (only controls - result is rendered by SearchDemo on the right).
+ * Works on the same data and the same instance of useCustomState as the search forms, so everything comes in props:
+ * run     - executes a call and shows it in "last call" of SearchDemo
+ * paths   - result of the last search, can be loaded as keys with one button
+ * setRows - where to put the result
+ */
+const FetchMultipleForm = ({
+  fetchMultiple,
+  searchObjects,
+  run,
+  paths,
+  setRows,
+}: {
+  fetchMultiple: SearchApi["fetchMultiple"];
+  searchObjects: SearchApi["searchObjects"];
+  run: (call: string, fn: () => Promise<any>) => Promise<any>;
+  paths: string[] | undefined;
+  setRows: (rows: FetchRow[] | undefined) => void;
+}) => {
+  /**
+   * Demonstrates typing of fetchMultiple (keys known in compile time) - hover over variables in the editor.
+   * The form below uses keys known only in runtime, so there values are `any`.
+   */
+  const typedFetchExample = async () => {
+    // string | null, Person | null - position in the result = position of the key
+    const [text, person] = await fetchMultiple(["strings/focused_turing", "obj/person_00"]);
+
+    return { text, surname: person?.surname };
+  };
+
+  // one key per line
+  const [keysText, setKeysText] = useState((fetchExamples[0].keys || []).join("\n"));
+
+  const keys = keysText
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const fetch = async () => {
+    const values = await run(`fetchMultiple(${JSON.stringify(keys)})`, () => fetchMultiple(keys));
+
+    setRows(values ? keys.map((key, i) => ({ key, value: values[i] })) : undefined);
+  };
+
+  const applyExample = async (example: (typeof fetchExamples)[number]) => {
+    if (example.search) {
+      const { field, pattern } = example.search;
+
+      const found = await run(`searchObjects("obj", "${field}", "${pattern}")`, () =>
+        searchObjects("obj", field, pattern)
+      );
+
+      setKeysText((found || []).join("\n"));
+    } else {
+      setKeysText((example.keys || []).join("\n"));
+    }
+  };
+
+  return (
+    <>
+      {/* fields on the left, examples populating the form on the right */}
+      <div className="cs-pattern-row">
+        <div className="cs-pattern-fields cs-fetch-keys">
+          {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
+          <div className="input-wrapper">
+            <textarea
+              id="cs-fetch-keys"
+              placeholder=" "
+              aria-describedby="cs-fetch-keys-helper"
+              value={keysText}
+              onChange={(e) => setKeysText(e.target.value)}
+              rows={8}
+              data-testid="textarea-fetch-keys"
+            />
+            <label htmlFor="cs-fetch-keys">keys</label>
+            <div className="helper-text" id="cs-fetch-keys-helper">
+              one key per line, segments separated with "/", empty lines are ignored
+            </div>
+          </div>
+        </div>
+        <div className="cs-pattern-examples" data-testid="fetch-examples">
+          {fetchExamples.map((example, i) => (
+            <div key={i}>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => applyExample(example)}
+                data-testid={`button-fetch-example-${i}`}
+              >
+                {example.label}
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="cs-buttons">
+        <button type="button" onClick={fetch} data-testid="button-fetch-multiple">
+          fetchMultiple ({keys.length})
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!paths?.length}
+          onClick={() => setKeysText((paths || []).join("\n"))}
+          data-testid="button-fetch-use-found-paths"
+        >
+          load found paths ({paths?.length || 0}) as keys
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => run("typedFetchExample() /* fetchMultiple typed by keys */", typedFetchExample)}
+          data-testid="button-fetch-typed-example"
+        >
+          typed example
+        </button>
+      </div>
+      <ul>
+        <li>fetchMultiple - reads all given keys in one call, returns array of values in the same order as keys</li>
+        <li>null in the result - nothing under that key</li>
+      </ul>
+    </>
   );
 };
 
