@@ -155,6 +155,24 @@ export default (setup: Commands, ctx: Ctx): Commands => {
 
     [`purge path`]: {
       command: `
+# history is rewritten below: suggest "backup git" first and wait for a key (Esc / ctrl+c = exit).
+# Skipped with --force or when there is no terminal (nobody to press the key).
+if [[ " \${*} " != *" --force "* && -t 0 ]]; then
+  cat <<EEE
+${YELLOW}${BOLD}
+  ╔══════════════════════════════════════════════════════════════════╗
+  ║  BACKUP FIRST                                                    ║
+  ║                                                                  ║
+  ║  "purge path" rewrites history and it can't be undone.           ║
+  ║  Suggested to stop here (Esc) and run first:                     ║
+  ║                                                                  ║
+  ║      backup git          (ai git -- "backup git")                ║
+  ║                                                                  ║
+  ╚══════════════════════════════════════════════════════════════════╝
+${RESET}
+EEE
+  ${esc}
+fi
 /bin/bash "${dir}/purge_path.sh" "\${@}"
 `,
       description: `DANGER rewrites history: search files / directories ever committed (local branches + tags), pick from list with checkboxes, remove them from ALL commits (git filter-branch), confirm first, nothing pushed, then only PRINTS what to run next (force push, gc prune)  [args: [--force] [search phrase]]`,
