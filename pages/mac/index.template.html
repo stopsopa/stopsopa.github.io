@@ -790,6 +790,23 @@
           <a href="7zip.html">more</a>
           <script type="editor" data-lang="sh">
 
+            // compress with password encrypted
+
+              7z a -t7z -mhe=on -p -m0=lzma2 -mx=9 \
+              ssh-keys-backup.7z \
+              gits_encryption \
+              gits_encryption.pub \
+              stopsopa.pub \
+              godaddy.pub
+  
+              // Test the archive without extracting:
+              7z t ssh-keys-backup.7z
+  
+              // unpack            
+              7zz x ssh-keys-backup.7z
+            
+            // compress with password encrypted
+
 
             wget --help 1> /dev/null 2> /dev/null
             if [ "$?" != "0" ]; then
