@@ -29,6 +29,16 @@
  * When key is not known in compile time (plain `string` variable) types fall back to `any`.
  * Without <MyState> everything is `any`. In *.jsx files describe the type with JSDoc (see pages/portsregistry/portsregistry.entry.jsx).
  *
+ * Search (any depth below the key, pattern in SQL LIKE style where "%" means anything, case insensitive by default):
+ *
+ *   searchByKey("strings", "%turing%")           -> ["strings/happy_turing"]     paths of matching key names
+ *   searchByValue(undefined, "%tesla")           -> ["strings/happy_turing"]     paths of matching primitive values
+ *   searchObjects("obj", "name", "jo%")          -> ["obj/-Nxi98"]               paths of objects with matching field
+ *   searchObjects("obj", "name", "Jo%", { caseSensitive: true })
+ *
+ * Returned paths are relative to the section, so they can be passed as key to get/set/del.
+ * More about patterns: pages/customStateSearch.ts
+ *
  * Example:
  *
  *   interface Todo {
@@ -68,6 +78,14 @@ export interface UseCustomStateOptions {
  * Not specified means the root of the section.
  */
 export type StateKey = string | readonly (string | number)[];
+
+/**
+ * Options of the search methods (searchByKey, searchByValue, searchObjects)
+ */
+export interface SearchOptions {
+  // default false: "ABC" matches "abc"
+  caseSensitive?: boolean;
+}
 
 /**
  * Common payload structure for set/push operations
@@ -113,6 +131,30 @@ export type StateValue<S, K> = [K] extends [undefined]
 export type StateItem<S, K> = NonNullable<StateValue<S, K>> extends Record<string, infer V> ? V : any;
 
 /**
+ * Union of field names of all objects (any depth) in T.
+ * Keys of collections (Record<string, ...>) are skipped - those are ids, not fields.
+ * `any` somewhere in the tree -> string (nothing is known, so everything is allowed).
+ */
+type DeepFieldNames<T> = 0 extends 1 & T
+  ? string
+  : T extends readonly (infer E)[]
+  ? DeepFieldNames<E>
+  : T extends object
+  ? string extends keyof T
+    ? DeepFieldNames<T[keyof T]>
+    : (keyof T & string) | DeepFieldNames<T[keyof T]>
+  : never;
+
+/**
+ * Field names searchObjects() is able to work with below key K in the tree of type S:
+ *
+ *   StateFieldName<{ obj?: Record<string, { name: string; age: number }> }, "obj">   -> "name" | "age"
+ *   StateFieldName<{ strings?: Record<string, string> }, "strings">                  -> never (no objects there, nothing to search)
+ *   key not known in compile time or no <MyState>                                    -> string
+ */
+export type StateFieldName<S, K> = DeepFieldNames<NonNullable<StateValue<S, K>>>;
+
+/**
  * Return type of useCustomState hook - the complete contract every implementation has to fulfil.
  * S is the type of the whole tree stored in the section.
  */
@@ -136,6 +178,24 @@ export interface UseCustomStateReturn<S = any> {
     key?: K;
     data?: StateItem<S, K>;
   }) => Promise<string>;
+  /**
+   * Search methods: look through the whole subtree below the key (any depth, no key = whole section).
+   * pattern: SQL LIKE style, "%" = anything: "%abc%" anywhere, "abc%" prefix, "%abc" suffix, "abc" exact.
+   * Case insensitive unless { caseSensitive: true }.
+   * Return paths relative to the section ("todos/abc/text") - usable as key in get/set/del. Nothing found -> [].
+   */
+  // paths of all nodes whose key name matches the pattern
+  searchByKey: (key: StateKey | undefined, pattern: string, opt?: SearchOptions) => Promise<string[]>;
+  // paths of all primitive values (string, number, boolean - compared as text) matching the pattern
+  searchByValue: (key: StateKey | undefined, pattern: string, opt?: SearchOptions) => Promise<string[]>;
+  // paths of all objects having direct primitive field `field` with value matching the pattern (path of the object, not of the field)
+  // `field` is limited to names of fields really existing in objects below the key (see StateFieldName)
+  searchObjects: <const K extends StateKey | undefined = undefined>(
+    key: K,
+    field: StateFieldName<S, K>,
+    pattern: string,
+    opt?: SearchOptions
+  ) => Promise<string[]>;
   // start authentication again (after signOut or after error), flips ready to true when done
   signIn: () => Promise<void>;
   // destroy the session, flips ready to false
@@ -154,7 +214,7 @@ const implementation: CustomStateImplementation = useFirebase;
  * This represents universal custom state interface which at the moment is based on firebase
  * but it might be based on anything really what is able to store tree like structures
  * as long as it provides basic methods:
- * set, get, del
+ * set, get, del, push, searchByKey, searchByValue, searchObjects
  *
  * S - type of the whole tree stored in the section, every page/service should define and pass its own
  */

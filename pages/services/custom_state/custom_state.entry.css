@@ -1,8 +1,17 @@
 body {
   font-family: "Google Sans", Roboto, Arial, sans-serif;
-  margin: 0 auto;
-  max-width: 900px;
+  /* desktop only tool: full width of the screen */
+  margin: 0;
   padding: 16px;
+}
+
+/* two columns: controls on the left (.cs-left), what there is to show on the right (.cs-right) */
+.cs-columns {
+  align-items: start;
+  display: grid;
+  gap: 16px;
+  /* minmax(0, ...) lets wide <pre> scroll instead of stretching the column */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
 .cs-demo {
@@ -66,6 +75,60 @@ body {
     background: none;
     margin: 0;
     padding: 0;
+  }
+
+  /* long outputs (preset tree, big results) don't push the rest of the page away */
+  .cs-scroll {
+    max-height: 400px;
+  }
+
+  /* pattern field on the left, list of example patterns on the right of it */
+  .cs-pattern-row {
+    align-items: flex-start;
+    display: flex;
+    gap: 16px;
+
+    /* column with the fields: pattern and (searchObjects only) field under it */
+    > .cs-pattern-fields {
+      flex: 0 0 220px;
+    }
+  }
+
+  .cs-pattern-examples {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 16px;
+
+    button {
+      font-family: monospace;
+      margin-right: 8px;
+    }
+
+    span {
+      color: #6b6b6b;
+      font-size: 13px;
+    }
+  }
+
+  /* list of found paths, one clickable path per line */
+  .cs-paths {
+    align-items: flex-start;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 8px;
+    max-height: 300px;
+    overflow: auto;
+
+    button {
+      font-family: monospace;
+    }
+
+    .cs-selected {
+      outline: 2px solid #1a7f37;
+    }
   }
 
   .cs-yes {
