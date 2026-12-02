@@ -29,6 +29,11 @@
  * When key is not known in compile time (plain `string` variable) types fall back to `any`.
  * Without <MyState> everything is `any`. In *.jsx files describe the type with JSDoc (see pages/portsregistry/portsregistry.entry.jsx).
  *
+ * Many keys at once (values in the same order as keys, null where nothing is there):
+ *
+ *   fetchMultiple(["todos/abc", "todos/def"])    -> [Todo | null, Todo | null]
+ *   fetchMultiple(await searchByKey("todos", "-Nxi%"))   -> values of everything what was found
+ *
  * Search (any depth below the key, pattern in SQL LIKE style where "%" means anything, case insensitive by default):
  *
  *   searchByKey("strings", "%turing%")           -> ["strings/happy_turing"]     paths of matching key names
@@ -179,6 +184,14 @@ export interface UseCustomStateReturn<S = any> {
     data?: StateItem<S, K>;
   }) => Promise<string>;
   /**
+   * Read many keys in one call. Returns array of values in the same order as keys (null where nothing is there),
+   * typed per key like get(): fetchMultiple(["todos/abc", "settings"]) -> [Todo | null, Settings | null].
+   * Pairs with search: fetchMultiple(await searchObjects("todos", "text", "%bread%"))
+   */
+  fetchMultiple: <const K extends readonly StateKey[]>(
+    keys: K
+  ) => Promise<{ -readonly [I in keyof K]: StateValue<S, K[I]> | null }>;
+  /**
    * Search methods: look through the whole subtree below the key (any depth, no key = whole section).
    * pattern: SQL LIKE style, "%" = anything: "%abc%" anywhere, "abc%" prefix, "%abc" suffix, "abc" exact.
    * Case insensitive unless { caseSensitive: true }.
@@ -214,7 +227,7 @@ const implementation: CustomStateImplementation = useFirebase;
  * This represents universal custom state interface which at the moment is based on firebase
  * but it might be based on anything really what is able to store tree like structures
  * as long as it provides basic methods:
- * set, get, del, push, searchByKey, searchByValue, searchObjects
+ * set, get, del, push, fetchMultiple, searchByKey, searchByValue, searchObjects
  *
  * S - type of the whole tree stored in the section, every page/service should define and pass its own
  */

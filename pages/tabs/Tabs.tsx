@@ -156,6 +156,106 @@ export type TabsProps = Omit<HTMLAttributes<HTMLDivElement>, "children" | "onCha
   linesColor?: string;
 };
 
+/**
+ * Animated horizontal scroll of the row of buttons. Done here (requestAnimationFrame), not with css
+ * "scroll-behavior: smooth", because browsers silently skip that one depending on their settings.
+ * Duration: css variable --vanilla-tabs-scroll-duration (default 300ms, 0ms = no animation).
+ */
+const scrolls = new WeakMap<Element, { target: number; frame: number }>();
+
+function scrollDuration(row: HTMLElement): number {
+  const raw = getComputedStyle(row).getPropertyValue("--vanilla-tabs-scroll-duration").trim();
+
+  const value = parseFloat(raw);
+
+  if (Number.isNaN(value)) {
+    return 300;
+  }
+
+  return /[\d.]s$/.test(raw) ? value * 1000 : value;
+}
+
+/**
+ * Where the row is (or, during an animation, where it is going to be)
+ */
+function scrollTarget(row: HTMLElement): number {
+  return scrolls.get(row)?.target ?? row.scrollLeft;
+}
+
+function scrollRow(row: HTMLElement, left: number, animate: boolean): void {
+  const target = Math.max(0, Math.min(left, row.scrollWidth - row.clientWidth));
+
+  const running = scrolls.get(row);
+
+  if (running) {
+    cancelAnimationFrame(running.frame);
+
+    scrolls.delete(row);
+  }
+
+  const from = row.scrollLeft;
+
+  const duration = animate && typeof requestAnimationFrame === "function" ? scrollDuration(row) : 0;
+
+  if (!(duration > 0) || Math.abs(target - from) < 1) {
+    row.scrollLeft = target;
+
+    return;
+  }
+
+  let start: number | undefined;
+
+  const step = (now: number) => {
+    if (start === undefined) {
+      start = now;
+    }
+
+    const t = Math.min(1, (now - start) / duration);
+
+    // ease in out
+    const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+    row.scrollLeft = from + (target - from) * eased;
+
+    if (t < 1) {
+      scrolls.set(row, { target, frame: requestAnimationFrame(step) });
+    } else {
+      scrolls.delete(row);
+    }
+  };
+
+  scrolls.set(row, { target, frame: requestAnimationFrame(step) });
+}
+
+/**
+ * Scrolls the row just enough to make given button fully visible
+ */
+function scrollRowToButton(row: HTMLElement, button: Element, animate: boolean): void {
+  const c = row.getBoundingClientRect();
+
+  const b = button.getBoundingClientRect();
+
+  // position of the button in the content of the row: doesn't depend on current scroll position
+  const left = b.left - c.left + row.scrollLeft;
+
+  const right = left + b.width;
+
+  const base = scrollTarget(row);
+
+  if (left < base) {
+    scrollRow(row, left, animate);
+  } else if (right > base + row.clientWidth) {
+    scrollRow(row, right - row.clientWidth, animate);
+  }
+}
+
+/**
+ * prev / next arrows: 70% of the visible part of the row
+ */
+function scrollRowBy(row: HTMLElement, direction: -1 | 1): void {
+  scrollRow(row, scrollTarget(row) + direction * Math.max(row.clientWidth * 0.7, 50), true);
+}
+
 function setRef<T>(ref: Ref<T> | undefined, value: T | null): void {
   if (typeof ref === "function") {
     ref(value);
@@ -216,6 +316,9 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(function Tabs(props, r
   const buttonsRef = useRef<HTMLDivElement | null>(null);
 
   const panelsRef = useRef<HTMLDivElement | null>(null);
+
+  // index of the tab the row of buttons was last scrolled to
+  const scrolledTo = useRef(-1);
 
   const activeKey = tabs[active]?.key ?? null;
 
@@ -341,15 +444,10 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(function Tabs(props, r
       return;
     }
 
-    const c = buttons.getBoundingClientRect();
+    // animated only when another tab was opened - not on mount and not when the arrows show up / go away
+    scrollRowToButton(buttons, button, scrolledTo.current !== -1 && scrolledTo.current !== active);
 
-    const b = button.getBoundingClientRect();
-
-    if (b.left < c.left) {
-      buttons.scrollLeft -= c.left - b.left;
-    } else if (b.right > c.right) {
-      buttons.scrollLeft += b.right - c.right;
-    }
+    scrolledTo.current = active;
   }, [active, overflow]);
 
   function select(i: number): void {
@@ -403,7 +501,8 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(function Tabs(props, r
     const button = buttonsRef.current?.children[target];
 
     if (button instanceof HTMLElement) {
-      button.focus();
+      // preventScroll: the row is on its (animated) way to this button, the browser would jump there
+      button.focus({ preventScroll: true });
     }
   }
 
@@ -411,10 +510,7 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(function Tabs(props, r
     const buttons = buttonsRef.current;
 
     if (buttons) {
-      buttons.scrollBy({
-        left: direction * Math.max(buttons.clientWidth * 0.7, 50),
-        behavior: "smooth",
-      });
+      scrollRowBy(buttons, direction);
     }
   }
 

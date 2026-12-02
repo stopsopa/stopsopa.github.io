@@ -52,6 +52,7 @@ Firebase is only the current implementation (`pages/databases/firebase/useFireba
 | `set`      | write (overwrite) value / subtree                                                           |
 | `push`     | add new child with generated key, returns that key                                          |
 | `del`      | remove value / subtree                                                                      |
+| `fetchMultiple` | read many keys in one call, values in the same order as keys                           |
 | `searchByKey`   | paths of all nodes below the key whose key name matches the pattern                    |
 | `searchByValue` | paths of all primitive values below the key matching the pattern                       |
 | `searchObjects` | paths of all objects below the key having given field matching the pattern             |
@@ -229,6 +230,24 @@ Generic filtering code: `pages/customStateSearch.ts`.
 
 ---
 
+### F. Read many keys (`fetchMultiple`)
+
+Takes array of keys (each `"a/b"` or `["a", "b"]`), returns array of values in the same order, `null` where nothing is there.
+Typed per key like `get`.
+
+```ts
+const [first, second, missing] = await fetchMultiple(["todos/-Nxi98AbCdEf12345", "todos/-Nxi99ZzYyXx67890", "todos/nope"]);
+// first: TodoItem | null, second: TodoItem | null, missing: null
+
+// values of everything what search found
+const paths = await searchObjects("todos", "text", "%bread%");
+const todos = await fetchMultiple(paths);
+```
+
+Firebase implementation: one `get` per key, all in parallel.
+
+---
+
 ## 5. Example
 
 Working todo implementation:
@@ -239,7 +258,7 @@ Working todo implementation:
 ## 6. Canonical playground (keep in sync with the interface)
 
 Main UI of this library - the place to explore the full potential of the api by hand
-(ready, error, username, userId, get, set, push, del, searchByKey, searchByValue, searchObjects, signIn, signOut):
+(ready, error, username, userId, get, set, push, del, fetchMultiple, searchByKey, searchByValue, searchObjects, signIn, signOut):
 
 - HTML entry: [index.html](../../services/custom_state/index.html)
 - React component: [custom_state.entry.tsx](../../services/custom_state/custom_state.entry.tsx)
