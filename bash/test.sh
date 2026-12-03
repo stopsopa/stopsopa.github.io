@@ -24,6 +24,8 @@
 #   /bin/bash bash/node/array_test.sh
 #
 # The argument of "source" ("${0}") is the name of the test script printed in the messages.
+# When it is an absolute path inside of the current directory (pwd at the moment of "source")
+# it is printed relative to it: /home/me/project/tests/007/test.sh -> tests/007/test.sh
 # Exit code of the test script: 0 when everything passed, non zero otherwise.
 #
 # rules:
@@ -61,6 +63,10 @@
 FINAL_EXIT_CODE="0"
 TESTS_EXECUTED="0"
 __SCRIPT="${1:-${0}}"
+
+# absolute path -> relative to the directory the tests were started from (shorter messages),
+# path outside of that directory stays as it is
+__SCRIPT="${__SCRIPT#"${PWD}/"}"
 
 # test <label>
 # RESULT_* are set in subshells on purpose: they come back through "typeset -p" + eval

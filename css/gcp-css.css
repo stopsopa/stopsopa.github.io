@@ -58,6 +58,9 @@
 
      Buttons: <button>, <input type="submit">, <input type="button">, <input type="reset">
        add class="secondary" for the secondary (text only) variant
+     Link that looks like a button: <a href="..." class="gcp-css"> (also with class="gcp-css secondary")
+       the class has to be on the <a> itself - a plain <a> inside a .gcp-css area stays a regular link
+       disabled look: aria-disabled="true" (and remove href)
 
    STATES
      error    - add data-error attribute to the wrapper,
@@ -102,7 +105,51 @@
   The rule below covers both, so in all rules nested in it:
      "&" = element with class .gcp-css or any element inside it
 */
-@scope (.gcp-css) to (.no-gcp-css) {
+/*
+  !!! DO NOT REMOVE - KEEP WHEN UPDATING / REGENERATING / REFACTORING THIS FILE !!!
+  The second selector of the scope limit below ([data-vanilla-tabs] > :not([data-tabs])) and this comment
+  have to survive every future change of this file. Removing it brings the bug described here back.
+
+  COMPATIBILITY WITH vanilla-tabs (https://github.com/stopsopa/tabs, skill "vanilla-tabs",
+  files vanilla-tabs.css + vanilla-tabs.js / vanilla-tabs.esm.js / Tabs.tsx)
+
+  Markup of the tabs (the same in vanilla and React mode):
+
+    <div data-vanilla-tabs>
+      <div data-buttons> <span|button|a>...</span> ... </div>   <- row of tab buttons
+      <div data-tabs> <div>panel</div> ... </div>               <- panels = content of the page
+      <button data-vanilla-tabs-nav="prev">                     <- arrows injected by the library,
+      <button data-vanilla-tabs-nav="next">                        hidden until buttons don't fit
+    </div>
+
+  The issue (tabs placed anywhere inside .gcp-css):
+    - this file styles EVERY <button> in the scope: rule "BUTTONS" below, specificity (0,2,1) or higher
+      (:scope * = 0,1,0  +  :is(input[type="submit"], ..., button) = 0,1,1)
+    - vanilla-tabs.css styles its own elements with lower specificity (0,2,0):
+        [data-vanilla-tabs] > [data-vanilla-tabs-nav]
+        [data-vanilla-tabs] > [data-buttons] > *
+    - (0,2,1) beats (0,2,0) no matter in what order the files are loaded, so:
+        - prev / next arrows: "display: none" loses to "display: inline-flex" -> arrows always visible,
+          blue (background-color, color, border, border-radius, padding, font-size taken over),
+          when disabled also opacity: 0.6 and pointer-events: none
+        - tab buttons written as <button> (vanilla mode) become blue primary buttons too
+          (React Tabs.tsx renders them as <span role="tab">, there only the arrows are affected)
+
+  Why it is solved here, with the scope limit:
+    - raising specificity in vanilla-tabs.css is not enough: it can't reset properties it doesn't declare
+      (opacity, pointer-events, transition, box-shadow on hover) and it would have to follow every change here
+    - @layer / :where() around this file leaks the same undeclared properties and changes how this file
+      wins over css of the pages
+    - "to (...)" of @scope cuts matched elements AND everything inside them out of the scope completely:
+      no rule of this file reaches them, nothing to reset.
+      [data-vanilla-tabs] > :not([data-tabs]) = all direct children of the tabs except the panels container,
+      so: row of buttons + both arrows are out, panels ([data-tabs]) stay in the scope - forms inside tabs
+      are styled as usual. Nothing has to be added in html / jsx of the page.
+
+  Before this fix pages had to put class="no-gcp-css" on [data-vanilla-tabs] and class="gcp-css" on every
+  panel - not needed anymore (harmless when still there).
+*/
+@scope (.gcp-css) to (.no-gcp-css, [data-vanilla-tabs] > :not([data-tabs])) {
   :scope,
   :scope * {
     /* -------------------------------------------------------------
@@ -160,7 +207,11 @@
     /* -------------------------------------------------------------
        BUTTONS
        ------------------------------------------------------------- */
-    &:is(input[type="submit"], input[type="button"], input[type="reset"], button) {
+    /* a.gcp-css is in the same :is() list, so this rule is more specific than &:is(a) above and overrides the link look */
+    &:is(input[type="submit"], input[type="button"], input[type="reset"], button, a.gcp-css) {
+      /* reset for a.gcp-css - no effect on real buttons */
+      text-decoration: none;
+
       font-family: inherit;
       font-size: 14px;
       font-weight: normal;
@@ -193,7 +244,8 @@
       }
 
       /* pointer-events: none - mouse ignores disabled button entirely: no hover styles, regular cursor */
-      &:disabled {
+      /* <a> has no disabled attribute: aria-disabled="true" gives the same look (remove href too, to block the keyboard) */
+      &:is(:disabled, [aria-disabled="true"]) {
         opacity: 0.6;
         pointer-events: none;
         box-shadow: none;
