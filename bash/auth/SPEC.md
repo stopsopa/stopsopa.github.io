@@ -145,7 +145,12 @@ the url is changed with `history.replaceState`.
 | `passwordEnv` | `PASSWORD` | env var for password                           |
 | `fields`      | `[]`       | extra fields: `name:ENV,name:ENV`              |
 
-`:` `,` `/` are not percent encoded in the url, to keep it readable: `?fields=abc:ABC,def:DEF`.
+The mapping (what is stored where, `encode` / `decode` of each parameter) is defined in `auth.html`:
+`createQueryParams({...})` in the module script at the end of `<body>`.
+
+Fix applied to the library (described at the top of `queryParams.ts`): `:` `,` `/` are not percent encoded
+in the url, to keep it readable - `?fields=abc:ABC,def:DEF&project=https://github.com/a/b`.
+It can't be done in the mapping: `encode` only returns a string which the library encodes later.
 
 ### Modules loaded by the generator
 

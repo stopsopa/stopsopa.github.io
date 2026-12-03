@@ -1079,17 +1079,23 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
             password: bool(true),
             usernameEnv: text("USERNAME"),
             passwordEnv: text("PASSWORD"),
-            // extra fields, in the url as json: [["name","ENV"],...]
+            /**
+             * extra fields, in the url as: name:ENV,name:ENV
+             *   [{ name: "abc", env: "ABC" }, { name: "def", env: "DEF" }]  <->  ?fields=abc:ABC,def:DEF
+             * ":" and "," stay readable in the url thanks to the fix described at the top of queryParams.ts
+             * Row not filled in yet (empty name and env) is just ":"
+             */
             fields: {
               default: [],
-              encode: (v) => JSON.stringify(v.map((field) => [field.name, field.env])),
-              decode: (v) => {
-                try {
-                  return JSON.parse(v).map(([name, env]) => ({ name: String(name ?? ""), env: String(env ?? "") }));
-                } catch {
-                  return [];
-                }
-              },
+              encode: (v) => v.map((field) => `${field.name}:${field.env}`).join(","),
+              decode: (v) =>
+                v === ""
+                  ? []
+                  : v.split(",").map((pair) => {
+                      const [name, ...env] = pair.split(":");
+
+                      return { name, env: env.join(":") };
+                    }),
             },
           });
 

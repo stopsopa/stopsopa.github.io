@@ -74,6 +74,26 @@ describe("encodeParams", () => {
     assert.equal(encodeParams(config, { text: "abc", checkbox: true, list: [] }, "?other=1"), "?other=1&text=abc");
   });
 
+  it("FIX: : , / are not percent encoded and are read back correctly", () => {
+    const values = { text: "https://github.com/a/b,c:d", checkbox: true, list: [] };
+
+    const query = encodeParams(config, values);
+
+    assert.equal(query, "?text=https://github.com/a/b,c:d");
+
+    assert.deepEqual(decodeParams(config, query), values);
+  });
+
+  it("FIX: literal %3A typed by the user is not confused with the restored colon", () => {
+    const values = { text: "a%3Ab:c", checkbox: true, list: [] };
+
+    const query = encodeParams(config, values);
+
+    assert.equal(query, "?text=a%253Ab:c");
+
+    assert.deepEqual(decodeParams(config, query), values);
+  });
+
   it("round trip", () => {
     const values = { text: "a&b=c #d", checkbox: false, list: ["x", "y z"] };
 

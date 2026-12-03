@@ -1,4 +1,24 @@
 /**
+ * FIX APPLIED TO THIS LIBRARY (difference to the original idea it is based on - see links below):
+ *   What: encodeParams() restores three characters after URLSearchParams.toString():
+ *           %3A -> :      %2C -> ,      %2F -> /
+ *   Why:  URLSearchParams percent encodes everything except a-z A-Z 0-9 * - . _ - much more than
+ *         a query string needs. The mapping ("encode" of a parameter) can't prevent that: it only returns
+ *         a string which is encoded later, here. Without the fix the urls are unreadable:
+ *           ?fields=abc%3AABC%2Cdef%3ADEF&project=https%3A%2F%2Fgithub.com%2Fa%2Fb
+ *         with it:
+ *           ?fields=abc:ABC,def:DEF&project=https://github.com/a/b
+ *   Safe: these three characters are allowed in a query string as they are (RFC 3986) and reading
+ *         such url back (URLSearchParams in decodeParams()) gives exactly the same values.
+ *   Where: search this file for "FIX" (one line in encodeParams()).
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
  * State of a page kept in the query string of its url - so the url can be bookmarked / shared
  * and it restores the page exactly as it was.
  *
@@ -10,6 +30,8 @@
  * Rules:
  *   - parameter equal to its default is not present in the url (short urls)
  *   - parameters of the url which are not in the config are left untouched
+ *   - values are serialised by URLSearchParams: a-z A-Z 0-9 * - . _ stay as they are (space becomes +),
+ *     also : , / stay as they are (the fix described above), everything else is percent encoded
  *   - the url is changed with history.replaceState (no reload, no new entry in the history), hash stays
  *
  * Used by: auth.html in the root of the project (direct mode - generator), loaded there as transpiled
@@ -99,7 +121,8 @@ export function encodeParams<C extends Config>(config: C, values: Values<C>, sea
     }
   }
 
-  const query = params.toString();
+  // FIX (described at the top of this file): keep : , / readable in the url
+  const query = params.toString().replace(/%3A/g, ":").replace(/%2C/g, ",").replace(/%2F/g, "/");
 
   return query === "" ? "" : `?${query}`;
 }
