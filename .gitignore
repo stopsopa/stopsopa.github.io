@@ -61,6 +61,7 @@ bash/git/addToGitignore.js
 bash/git/submodules/xx.template.js
 bash/hardlink/hardlink.js
 bash/node/is-port-free.js
+bash/node/json/jsonInPlace.js
 bash/node/json/sortObjectNested.js
 bash/node/json/unwrap.js
 bash/node/preamble.js
