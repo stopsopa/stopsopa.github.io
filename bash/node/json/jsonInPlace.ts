@@ -309,7 +309,9 @@ function render(x: unknown, indent = ""): string {
       return "{}";
     }
 
-    return `{\n${keys.map((k) => `${indent}  ${JSON.stringify(k)}: ${render(x[k], indent + "  ")}`).join(",\n")}\n${indent}}`;
+    return `{\n${keys
+      .map((k) => `${indent}  ${JSON.stringify(k)}: ${render(x[k], indent + "  ")}`)
+      .join(",\n")}\n${indent}}`;
   }
 
   return JSON.stringify(x);
@@ -325,9 +327,11 @@ function render(x: unknown, indent = ""): string {
  * Otherwise (inline: [120] or {}): items are added in the same line.
  */
 function insertInto(text: string, container: Node, items: string[], edits: Edit[], eol: string) {
-  const starts = container.type === "object" ? container.members.map((m) => m.start) : container.elements.map((e) => e.start);
+  const starts =
+    container.type === "object" ? container.members.map((m) => m.start) : container.elements.map((e) => e.start);
 
-  const ends = container.type === "object" ? container.members.map((m) => m.value.end) : container.elements.map((e) => e.end);
+  const ends =
+    container.type === "object" ? container.members.map((m) => m.value.end) : container.elements.map((e) => e.end);
 
   const lastStart = starts[starts.length - 1];
 
@@ -358,7 +362,7 @@ function insertInto(text: string, container: Node, items: string[], edits: Edit[
       item
         .split("\n")
         .map((line) => indent + line)
-        .join(eol),
+        .join(eol)
     );
 
     edits.push({ pos: closeLineStart, text: lines.join("," + eol) + eol });
@@ -448,7 +452,9 @@ function patch(text: string, rules: Rule[]) {
 
     const shown = rule.path.length > 0 ? rule.path.join(" > ") : "(root)";
 
-    const what = isElement ? JSON.stringify(rule.element) : `${JSON.stringify(rule.key)}: ${JSON.stringify(rule.value)}`;
+    const what = isElement
+      ? JSON.stringify(rule.element)
+      : `${JSON.stringify(rule.key)}: ${JSON.stringify(rule.value)}`;
 
     const expected = isElement ? "array" : "object";
 
@@ -505,7 +511,8 @@ function patch(text: string, rules: Rule[]) {
         const created = js.length === 0 && rule.create !== undefined;
 
         if (created) {
-          js.push(...rule.create);
+          // "created" already proves rule.create is defined - typescript doesn't narrow through the variable
+          js.push(...(rule.create ?? []));
         }
 
         if (!js.some((e) => same.includes(e))) {
@@ -527,7 +534,7 @@ function patch(text: string, rules: Rule[]) {
     } else if (isElement) {
       // string node keeps decoded value, other nodes raw text (true, 5, null)
       const found = node.elements.some((e) =>
-        same.some((s) => (e.type === "string" ? e.value === s : e.type === "other" && e.value === JSON.stringify(s))),
+        same.some((s) => (e.type === "string" ? e.value === s : e.type === "other" && e.value === JSON.stringify(s)))
       );
 
       const p = pendingFor(node);
@@ -553,7 +560,9 @@ function patch(text: string, rules: Rule[]) {
         const current = found.value.type === "string" ? JSON.stringify(found.value.value) : found.value.value;
 
         if (current !== JSON.stringify(rule.value)) {
-          warnings.push(`${shown} -> ${JSON.stringify(found.key)} is ${current}, not ${JSON.stringify(rule.value)} - left as it is`);
+          warnings.push(
+            `${shown} -> ${JSON.stringify(found.key)} is ${current}, not ${JSON.stringify(rule.value)} - left as it is`
+          );
         }
       }
     }
@@ -563,7 +572,9 @@ function patch(text: string, rules: Rule[]) {
 
   for (const [node, p] of pending) {
     const items =
-      node.type === "object" ? [...p.keys].map(([k, v]) => `${JSON.stringify(k)}: ${render(v)}`) : p.elements.map((e) => render(e));
+      node.type === "object"
+        ? [...p.keys].map(([k, v]) => `${JSON.stringify(k)}: ${render(v)}`)
+        : p.elements.map((e) => render(e));
 
     if (items.length > 0) {
       insertInto(text, node, items, edits, eol);
@@ -587,7 +598,7 @@ const [mode, file, rulesFile] = process.argv.slice(2);
 try {
   if ((mode !== "check" && mode !== "write") || !file || !rulesFile) {
     throw new Error(
-      `usage: node jsonInPlace.ts check|write path/to/file.json path/to/rules.json|- , given mode=>${mode}< file=>${file}< rules=>${rulesFile}<`,
+      `usage: node jsonInPlace.ts check|write path/to/file.json path/to/rules.json|- , given mode=>${mode}< file=>${file}< rules=>${rulesFile}<`
     );
   }
 
@@ -606,7 +617,11 @@ try {
   const isFresh = text.trim() === "";
 
   // fresh file: empty root in two lines, so what is added is formatted like normal multiline json
-  const base = isFresh ? (rules.length > 0 && rules[0].path.length === 0 && "element" in rules[0] ? "[\n]\n" : "{\n}\n") : text;
+  const base = isFresh
+    ? rules.length > 0 && rules[0].path.length === 0 && "element" in rules[0]
+      ? "[\n]\n"
+      : "{\n}\n"
+    : text;
 
   const { result, added, warnings, errors } = patch(base, rules);
 
@@ -630,7 +645,9 @@ try {
       const again = patch(result, rules);
 
       if (again.added.length > 0) {
-        throw new Error(`internal error: result is not correct, nothing written, still missing: ${again.added.join(" | ")}`);
+        throw new Error(
+          `internal error: result is not correct, nothing written, still missing: ${again.added.join(" | ")}`
+        );
       }
 
       fs.mkdirSync(path.dirname(file), { recursive: true });
