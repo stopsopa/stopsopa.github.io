@@ -78,6 +78,12 @@ auth.sh "<suffix>" [--browser <name|path>] [--html] [--json <field> ... | --map 
 6. `state` matches: values printed to stdout, 200, exit 0. Wrong `state`: 403.
 7. the page removes the inputs and calls `onDelivered()` (top of `auth.html`) which closes the tab.
 
+Cancellation (Ctrl+C in the terminal, timeout, kill): the page keeps `GET http://127.0.0.1:<port>/wait?state=<state>`
+open - the listener answers straight away and never finishes the response. When `auth.ts` ends the connection breaks,
+the page removes the inputs and calls `onCancelled()` (top of `auth.html`, by default the same as `onDelivered()`:
+closes the tab). Not treated as cancellation: end of the listener after the values were sent.
+When the browser blocks fetch to 127.0.0.1 nothing is watched and the tab stays open.
+
 Listener: CORS only for the origin of the landing page, answers Private Network Access preflight,
 body limit 64KB, lives as long as the process.
 
