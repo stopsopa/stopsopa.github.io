@@ -119,7 +119,20 @@ describe("snippet", () => {
 
     assert.ok(text.includes('# from here: ${JSON_STDOUT} = {"password":"...","extra_data":"..."}'));
 
-    assert.ok(text.includes("cat <<EEE\n\n  JSON_STDOUT: >${JSON_STDOUT}<\n\nEEE\n"));
+    // one line per field extracting its value from the json
+    assert.ok(
+      text.includes(
+        `PASSWORD="$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0, "utf8")).password)' <<< "\${JSON_STDOUT}")"\n` +
+          `EXTRA_DATA="$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0, "utf8")).extra_data)' <<< "\${JSON_STDOUT}")"\n`
+      )
+    );
+
+    // block printing the json and each extracted value, labels padded to the longest one
+    assert.ok(
+      text.includes(
+        "cat <<EEE\n\n  JSON_STDOUT: >${JSON_STDOUT}<\n\n  PASSWORD:   >${PASSWORD}<\n  EXTRA_DATA: >${EXTRA_DATA}<\n\nEEE\n"
+      )
+    );
 
     assert.ok(!text.includes("IGNORED"));
   });

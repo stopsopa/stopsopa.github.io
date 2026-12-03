@@ -114,7 +114,8 @@ regex:   .*[?&]p=github\.com/stopsopa/stopsopa\.github\.io&s=scripts/secureenv\.
 
 - `project`: schema, trailing slashes and trailing `.git` are removed. `script`: only trimmed.
 - nothing is url encoded: `?` `&` `#` and whitespaces in `project` / `script` are an error.
-- `query` is the first argument of `auth.sh`.
+- `query` is the first argument of `auth.sh`. Convention: use it also as the name of the login item in Bitwarden
+  (the generator labels that field "Name of the login item in Bitwarden").
 - `regex` goes to the field "URI" of the login item, match detection "Regular expression".
 - the regex ignores schema, host and port on purpose (decision: personal tool, the same record
   works on production and on local dev server).
