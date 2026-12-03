@@ -57,35 +57,37 @@ export PROD_PORT="4339"
 
 export NODE_OPTIONS=
 
-source "${_DIR}/auth.sh" "?project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh" "${@}" --html --map username ENV_TARGET_USERNAME password ENV_TARGET_PASSWORD extra_data ENV_TARGET_EXTRA_DATA <<EEE
+export NODE_OPTIONS=
+
+# generated with (open to change it):
+# https://stopsopa.github.io.com:4339/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh&fields=abc:ABC
+# ${_DIR} - directory where auth.sh lives (bash/auth)
+source "${_DIR}/auth.sh" "?p=github.com/stopsopa/stopsopa.github.io&s=scripts/secureenv.sh" --html --map username USERNAME password PASSWORD abc ABC <<EEE
 <script src="https://stopsopa.github.io/alert-webcomponent/alert-box.js"></script>
 <!-- the html is rendered above the form in full width of the page - the width is limited here -->
 <div style="max-width: 1000px; margin: 0 auto">
 <alert-box type="important" alert="Environment variables">
   The values will be exported in the calling shell as
   <ul>
-    <li>ENV_TARGET_USERNAME</li>
-    <li>ENV_TARGET_PASSWORD</li>
-    <li>ENV_TARGET_EXTRA_DATA</li>
+    <li>USERNAME</li>
+    <li>PASSWORD</li>
+    <li>ABC</li>
   </ul>
 </alert-box>
-<h2>Custom html from env_vars.sh</h2>
-<p>
-  This block was passed through <b>stdin</b> of auth.sh by ${0}.
-  <br />
-  Values will be exported as <b>ENV_TARGET_USERNAME</b>, <b>ENV_TARGET_PASSWORD</b> and <b>ENV_TARGET_EXTRA_DATA</b>.
-</p>
 </div>
 EEE
 
-# STEP 5: just print them to prove they arrived - never do that in real script
+# from here exported: ${USERNAME} ${PASSWORD} ${ABC}
+
+# just to prove the values arrived - never do that in real script
 cat <<EEE
 
-  ENV_TARGET_USERNAME:   >${ENV_TARGET_USERNAME}<
-  ENV_TARGET_PASSWORD:   >${ENV_TARGET_PASSWORD}<
-  ENV_TARGET_EXTRA_DATA: >${ENV_TARGET_EXTRA_DATA}<
+  USERNAME: >${USERNAME}<
+  PASSWORD: >${PASSWORD}<
+  ABC:      >${ABC}<
 
 EEE
+
 
 source "${_DIR}/auth.sh" "?test=abc&two=val#some_hash" "${@}" --map password ENV_TARGET_PASSWORD
 

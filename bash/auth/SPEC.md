@@ -123,9 +123,18 @@ Instead of the form it shows the generator:
 3. under the tabs: `<ace-editor>` (read only) with ready to paste snippet
    `source "${_DIR}/auth.sh" "<query>" --html --map ... <<EEE` or `... --json ... <<EEE`, with copy button.
    `"${@}"` is not passed to auth.sh in the snippet: arguments of the calling script are not arguments of auth.sh.
+   The snippet starts with a comment with the current url of the generator (the same as at the top of the page),
+   to come back and change it later. It ends with `cat <<EEE` block printing the delivered values.
 4. validation (the same rules as `auth.ts`): names of fields, names of env vars (tab env vars only), uniqueness,
    at least one of `username` / `password`. Problems are listed above the snippet, the snippet is still generated.
 5. styling: gcp-css (embedded in `auth.html`).
+
+### Link from the form to the generator
+
+The page opened by `auth.sh` shows small link "generator" centered at the bottom of the page (new tab).
+It opens the generator prepopulated with what the form knows: `p` -> `project`, `s` -> `script`,
+fields from the hash -> `username` / `password` checkboxes and extra fields.
+Names of env vars and the mode are not known to the page: defaults are shown (env var = name in upper case, tab env vars).
 
 ### State in the url
 

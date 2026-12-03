@@ -102,6 +102,13 @@ describe("snippet", () => {
 
     assert.ok(text.includes("# from here exported: ${MY_USER} ${PASSWORD} ${EXTRA_DATA}"));
 
+    // block printing the values, labels padded to the longest one
+    assert.ok(
+      text.includes(
+        "cat <<EEE\n\n  MY_USER:    >${MY_USER}<\n  PASSWORD:   >${PASSWORD}<\n  EXTRA_DATA: >${EXTRA_DATA}<\n\nEEE\n"
+      )
+    );
+
     assert.ok(text.startsWith("export NODE_OPTIONS=\n"));
   });
 
@@ -112,7 +119,17 @@ describe("snippet", () => {
 
     assert.ok(text.includes('# from here: ${JSON_STDOUT} = {"password":"...","extra_data":"..."}'));
 
+    assert.ok(text.includes("cat <<EEE\n\n  JSON_STDOUT: >${JSON_STDOUT}<\n\nEEE\n"));
+
     assert.ok(!text.includes("IGNORED"));
+  });
+
+  it("url of the generator is added as a comment, only when given", () => {
+    const url = "https://stopsopa.github.io/auth.html?project=github.com/a/b&fields=abc:ABC";
+
+    assert.ok(snippet({ ...base, url }).includes(`# generated with (open to change it):\n# ${url}\n`));
+
+    assert.ok(!snippet(base).includes("generated with"));
   });
 
   it("query not defined yet: placeholder", () => {

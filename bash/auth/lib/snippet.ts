@@ -51,6 +51,9 @@ export type State = {
   passwordEnv: string;
   // extra fields
   fields: Field[];
+  // optional: url of the generator with its whole state, added to the snippet as a comment
+  // (to come back and change the snippet later)
+  url?: string;
 };
 
 // the same rules as in bash/auth/auth.ts
@@ -112,12 +115,21 @@ export function collect(state: State): { list: Field[]; errors: string[] } {
   return { list, errors };
 }
 
+// comment above the block which prints the delivered values at the end of the snippet
+const PROOF = "# just to prove the values arrived - never do that in real script";
+
 export default function snippet(state: State): string {
   const { list } = collect(state);
 
   const query: string = state.query || "?p=<project>&s=<script>";
 
-  const head: string[] = ["export NODE_OPTIONS=", "", "# ${_DIR} - directory where auth.sh lives (bash/auth)"];
+  const head: string[] = [
+    "export NODE_OPTIONS=",
+    "",
+    // url alone in its line: easy to copy, nothing to cut off
+    ...(state.url ? ["# generated with (open to change it):", `# ${state.url}`] : []),
+    "# ${_DIR} - directory where auth.sh lives (bash/auth)",
+  ];
 
   const htmlHead: string[] = [
     '<script src="https://stopsopa.github.io/alert-webcomponent/alert-box.js"></script>',
@@ -138,10 +150,20 @@ export default function snippet(state: State): string {
       "",
       `# from here: \${JSON_STDOUT} = {${list.map((field) => `"${field.name}":"..."`).join(",")}}`,
       "",
+      PROOF,
+      "cat <<EEE",
+      "",
+      "  JSON_STDOUT: >${JSON_STDOUT}<",
+      "",
+      "EEE",
+      "",
     ].join("\n");
   }
 
   const pairs: string = list.map((field) => `${field.name} ${field.env}`).join(" ");
+
+  // labels padded to the longest one, to have the values in one column
+  const width: number = Math.max(0, ...list.map((field) => field.env.length)) + 1;
 
   return [
     ...head,
@@ -157,6 +179,13 @@ export default function snippet(state: State): string {
     "EEE",
     "",
     `# from here exported: ${list.map((field) => `\${${field.env}}`).join(" ")}`,
+    "",
+    PROOF,
+    "cat <<EEE",
+    "",
+    ...list.map((field) => `  ${`${field.env}:`.padEnd(width)} >\${${field.env}}<`),
+    "",
+    "EEE",
     "",
   ].join("\n");
 }
