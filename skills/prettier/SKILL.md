@@ -44,7 +44,10 @@ Do not install Prettier globally.
 
 ## 2. Choose configuration format
 
-Prefer a JavaScript or TypeScript configuration with an explicit module-system extension.
+**`prettier.config.ts` is the preferred format.** Use it whenever `package.json` has `"type": "module"` and
+TypeScript configuration is supported (see section 3). Do NOT pick `prettier.config.mts` in that case.
+
+The other formats below are only fallbacks for when `prettier.config.ts` can't be used.
 
 Inspect:
 
@@ -54,15 +57,17 @@ Inspect:
 
 Choose one of the following formats.
 
-### Option A: TypeScript + ESM
+### Option A (PREFERRED): TypeScript + ESM
 
-**File: `prettier.config.mts`**
+**File: `prettier.config.ts`**
 
 Use when:
 
-- The project uses TypeScript.
-- You prefer ES module syntax.
+- `package.json` has `"type": "module"`.
 - The project supports the Node.js requirements for TypeScript configuration files.
+
+Fallback **`prettier.config.mts`** (the same content): only when `package.json` is NOT `"type": "module"`
+(no `type` field or `"type": "commonjs"`) and ES module syntax is still wanted.
 
 ```ts
 import type { Config } from "prettier";
@@ -82,7 +87,9 @@ const config: Config = {
 export default config;
 ```
 
-The `.mts` extension explicitly identifies the file as an ES module, regardless of the project's `package.json` type.
+With `"type": "module"` in `package.json` plain `.ts` is already an ES module, so the `.mts` extension is not needed.
+The `.mts` extension explicitly identifies the file as an ES module, regardless of the project's `package.json` type -
+that is why it is the fallback for not ESM projects.
 
 ### Option B: TypeScript + CommonJS
 
@@ -151,20 +158,19 @@ Before Node.js 24.3.0, Node.js requires the `--experimental-strip-types` flag to
 
 If these requirements are not met, choose `prettier.config.mjs` instead.
 
-Do not choose `.mts` or `.cts` just because the project uses TypeScript. The configuration itself does not need to be TypeScript.
-
 ## 4. Configuration selection priority
 
-Use this decision process:
+Use this decision process (first match wins):
 
-1. If TypeScript configuration is preferred and supported:
-   - ESM project: `prettier.config.mts`
-   - CommonJS project: `prettier.config.cts`
-2. Otherwise, use `prettier.config.mjs`.
+1. TypeScript configuration supported and `package.json` has `"type": "module"`: **`prettier.config.ts`** (preferred)
+2. TypeScript configuration supported, `package.json` is not `"type": "module"`:
+   - ES module syntax wanted: `prettier.config.mts`
+   - CommonJS syntax wanted: `prettier.config.cts`
+3. Otherwise (TypeScript configuration not supported), use `prettier.config.mjs`.
 
-The explicit extensions make the configuration independent of `package.json`'s `"type"` field.
+Never create `prettier.config.mts` in a `"type": "module"` project - there it must be `prettier.config.ts`.
 
-Avoid `prettier.config.js` and `prettier.config.mts` when the goal is to create a configuration that works independently of the project's module system.
+Avoid `prettier.config.js`.
 
 ## 5. Existing configuration
 
@@ -193,7 +199,7 @@ If xx.ts is present (see xx skill) then register these commands in it:
     [`style:check`]: {
       command: `
 set -e
-./node_modules/.bin/prettier --config prettier.config.mts --check .
+./node_modules/.bin/prettier --config prettier.config.ts --check .
       `,
       confirm: false,
     },
@@ -203,17 +209,17 @@ set -e
 
 cat <<EEE
 
-./node_modules/.bin/prettier --config prettier.config.mts --write .
+./node_modules/.bin/prettier --config prettier.config.ts --write .
 
 EEE
-./node_modules/.bin/prettier --config prettier.config.mts --write .
+./node_modules/.bin/prettier --config prettier.config.ts --write .
 `,
       confirm: false,
     },
     [`style:list`]: {
       command: `
 set -e
-./node_modules/.bin/prettier --config prettier.config.mts --list-different .
+./node_modules/.bin/prettier --config prettier.config.ts --list-different .
 `,
       confirm: false,
     },
