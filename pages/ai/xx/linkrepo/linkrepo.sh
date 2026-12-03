@@ -11,8 +11,13 @@
 #   1. requires env var WORKSPACE_DIR (e.g. WORKSPACE_DIR=/Users/szdz/Workspace), exit 1 if missing
 #   2. list of directories to choose from is produced by script executed with cwd = WORKSPACE_DIR:
 #        env var WORKSPACE_DIR_LIST (path to custom script) if defined
-#        otherwise pages/ai/xx/linkrepo_find.sh (directories with .git in it, up to 3 levels deep)
+#        otherwise pages/ai/xx/linkrepo/linkrepo_find.sh (directories with .git in it, up to 3 levels deep)
 #      the script prints paths, one per line: absolute or relative to WORKSPACE_DIR
+#   2a. (picker only) OPTIONAL STEP: pages/ai/xx/linkrepo/linkrepo_ide_patch.sh
+#      Presence of that file next to this script is the switch which incorporates it into the flow:
+#        exists  -> executed interactively (terminal attached) before the picker,
+#                   this script waits until it exits and then continues (its exit code is ignored)
+#        missing (renamed, moved, deleted) -> silently skipped, flow continues like nothing happened
 #   3. paths are shortened (bash/file/progressivePaths.ts) and shown in multi select picker
 #      (bash/file/fuzzyMultiple.ts), esc in the picker = exit 1 and nothing is linked.
 #      Ticked in the picker already (--preselect): union of elements of ./__linked.json
@@ -46,11 +51,11 @@
 #
 # Usage:
 #   cd /any/project/directory
-#   /bin/bash /path/to/pages/ai/xx/linkrepo.sh                                 # picker
-#   /bin/bash /path/to/pages/ai/xx/linkrepo.sh restore                         # no picker, selection from ./__linked.json
-#   /bin/bash /path/to/pages/ai/xx/linkrepo.sh restore path/to/__linked.json   # no picker, selection from given file
-#   /bin/bash /path/to/pages/ai/xx/linkrepo.sh < path/to/__linked.json         # no picker, selection from stdin
-#   /bin/bash /path/to/pages/ai/xx/linkrepo.sh --help
+#   /bin/bash /path/to/pages/ai/xx/linkrepo/linkrepo.sh                                 # picker
+#   /bin/bash /path/to/pages/ai/xx/linkrepo/linkrepo.sh restore                         # no picker, selection from ./__linked.json
+#   /bin/bash /path/to/pages/ai/xx/linkrepo/linkrepo.sh restore path/to/__linked.json   # no picker, selection from given file
+#   /bin/bash /path/to/pages/ai/xx/linkrepo/linkrepo.sh < path/to/__linked.json         # no picker, selection from stdin
+#   /bin/bash /path/to/pages/ai/xx/linkrepo/linkrepo.sh --help
 #
 #   ai linkrepo
 #   ai linkrepo restore
@@ -67,6 +72,8 @@
 #   1 - missing WORKSPACE_DIR, empty list, nothing selected, name not found or some link not created
 #
 # Requires: node
+#
+# Design notes (for future work, also about IDE patching): pages/ai/xx/linkrepo/linkrepo.md
 #
 export NODE_OPTIONS=
 
@@ -109,7 +116,7 @@ case ${_SHELL} in
 esac
 _PWD="$(pwd)"
 
-_ROOT="$(cd "${_DIR}/../../.." && pwd)"
+_ROOT="$(cd "${_DIR}/../../../.." && pwd)"
 
 if ! command -v node >/dev/null 2>&1; then
 
@@ -134,7 +141,7 @@ ${BOLD}ai linkrepo${RESET} - link directories from WORKSPACE_DIR in ./__linked (
                   WORKSPACE_DIR_LIST (optional) script executed in WORKSPACE_DIR, prints paths
                                      of directories to choose from, one per line
                                      (absolute or relative to WORKSPACE_DIR)
-                                     default: ${_ROOT}/pages/ai/xx/linkrepo_find.sh
+                                     default: ${_ROOT}/pages/ai/xx/linkrepo/linkrepo_find.sh
 
                 picker: type to filter, Tab toggle, Ctrl+A all, Ctrl+X none, Ctrl+T invert,
                         Enter confirm, Esc cancel
@@ -233,7 +240,7 @@ if [[ ! -d "${WORKSPACE_DIR}" ]]; then
   exit 1
 fi
 
-LIST_SCRIPT="${_ROOT}/pages/ai/xx/linkrepo_find.sh"
+LIST_SCRIPT="${_ROOT}/pages/ai/xx/linkrepo/linkrepo_find.sh"
 
 if [[ -n "${WORKSPACE_DIR_LIST}" ]]; then
 
@@ -417,6 +424,15 @@ case "${MODE}" in
     SELECTED="$(linked_json_to_lines)"
     ;;
   *)
+    # optional interactive step before the picker: presence of the file is the switch.
+    # Missing file (renamed, moved) = silently skipped. Exit code is ignored - we always continue.
+    IDE_PATH_SCRIPT="${_DIR}/linkrepo_ide_patch.sh"
+
+    if [[ -f "${IDE_PATH_SCRIPT}" ]]; then
+
+      /bin/bash "${IDE_PATH_SCRIPT}"
+    fi
+
     # no snapshot yet (fresh start): ask once where to keep it, next runs find it there.
     # No .git directory = no choice, it goes to ./
     HEADER="config: ${JSON_FILE}"
@@ -526,7 +542,7 @@ const header = [
   "// call it:",
   "// ai linkrepo restore " + rel,
   "// to restore",
-  "// see more: https://stopsopa.github.io/viewer.html?file=%2Fpages%2Fai%2Fxx%2Flinkrepo.sh",
+  "// see more: https://stopsopa.github.io/viewer.html?file=%2Fpages%2Fai%2Fxx%2Flinkrepo%2Flinkrepo.sh",
 ].join("\n");
 
 process.stdout.write(header + "\n" + JSON.stringify(lines, null, 2));

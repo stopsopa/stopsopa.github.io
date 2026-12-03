@@ -1,0 +1,20 @@
+[
+  {
+    "path": ["search.exclude"],
+    "key": "**/__linked",
+    "value": true,
+    "aliases": ["__linked", "__linked/", "/__linked", "/__linked/", "**/__linked/", "**/__linked/**"]
+  },
+  {
+    "path": ["files.watcherExclude"],
+    "key": "**/__linked/**",
+    "value": true,
+    "aliases": ["__linked", "__linked/", "/__linked", "/__linked/", "**/__linked", "**/__linked/"]
+  },
+  {
+    "path": ["git.repositoryScanIgnoredFolders"],
+    "element": "__linked",
+    "create": ["node_modules", "__linked"],
+    "aliases": ["__linked/", "/__linked", "/__linked/", "**/__linked", "**/__linked/", "**/__linked/**"]
+  }
+]

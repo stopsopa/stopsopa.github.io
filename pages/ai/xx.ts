@@ -78,16 +78,16 @@ type Ctx = {
  *
  *   # optional, used by: ai linkrepo. Script executed in WORKSPACE_DIR, it prints directories
  *   # to choose from, one per line (absolute, or relative to WORKSPACE_DIR but without ./ at the beginning).
- *   # Not defined = pages/ai/xx/linkrepo_find.sh (direct subdirectories of WORKSPACE_DIR).
+ *   # Not defined = pages/ai/xx/linkrepo/linkrepo_find.sh (direct subdirectories of WORKSPACE_DIR).
  *   # Own script is needed e.g. for layout WORKSPACE_DIR/[group]/[repository]:
  *   #     find "$(pwd)" -mindepth 2 -maxdepth 2 -type d | sort
- *   export WORKSPACE_DIR_LIST="/Users/szdz/Workspace/SPECIAL_web/SPECIAL_web/pages/ai/xx/linkrepo_find.sh"
+ *   export WORKSPACE_DIR_LIST="/Users/szdz/Workspace/SPECIAL_web/SPECIAL_web/pages/ai/xx/linkrepo/linkrepo_find.sh"
  *
  * Usage:
  *   cd /any/project/directory
  *   ai                      # menu
  *   ai report               # pages/ai/xx/report.sh
- *   ai linkrepo             # pages/ai/xx/linkrepo.sh
+ *   ai linkrepo             # pages/ai/xx/linkrepo/linkrepo.sh
  *   ai linkrepo restore
  *   ai linkrepo --help
  *
@@ -111,7 +111,7 @@ xx --config "${dir}/xx/skills/xx.ts" "\${XX_REST[@]}"
     [`linkrepo`]: {
       command: `
 set -e
-/bin/bash "${dir}/xx/linkrepo.sh" "\${@}"
+/bin/bash "${dir}/xx/linkrepo/linkrepo.sh" "\${@}"
 `,
       description: `pick directories from WORKSPACE_DIR and link them in ./__linked. Arguments: restore [path/to/__linked.json] | --help`,
     },

@@ -44,7 +44,7 @@ _PWD="$(pwd)"
 
 export NODE_OPTIONS=
 
-source "${_DIR}/auth.sh" "?project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh" --html --json username password extra_data <<EEE
+source "${_DIR}/auth.sh" "?p=github.com/stopsopa/stopsopa.github.io&s=scripts/secureenv.sh" --html --json username password extra_data <<EEE
 <script src="https://stopsopa.github.io/alert-webcomponent/alert-box.js"></script>
 <!-- the html is rendered above the form in full width of the page - the width is limited here -->
 <div style="max-width: 1000px; margin: 0 auto">

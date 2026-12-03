@@ -1,5 +1,5 @@
 #
-# Default list of directories to choose from for pages/ai/xx/linkrepo.sh (ai linkrepo):
+# Default list of directories to choose from for pages/ai/xx/linkrepo/linkrepo.sh (ai linkrepo):
 # all git repositories (directories with .git directory in it) found in current directory
 # up to 3 levels deep, absolute paths, one per line, sorted.
 #
@@ -17,9 +17,15 @@
 # Copy and change it (e.g. -maxdepth 3 for layout [group]/[repository] only)
 # and point WORKSPACE_DIR_LIST to the copy to get different list.
 #
+# Related: pages/ai/xx/linkrepo/linkrepo_ide_patch.sh - optional interactive step of linkrepo.sh.
+# Presence of that file next to linkrepo.sh is the switch which incorporates it into the flow:
+# exists -> linkrepo.sh runs it before the picker and waits until it exits,
+# missing (renamed, moved, deleted) -> silently skipped, flow continues like nothing happened.
+# It doesn't affect this script: the list is produced the same way in both cases.
+#
 # Usage:
 #   cd "${WORKSPACE_DIR}"
-#   /bin/bash /path/to/pages/ai/xx/linkrepo_find.sh
+#   /bin/bash /path/to/pages/ai/xx/linkrepo/linkrepo_find.sh
 #
 find -P "$(pwd)" -mindepth 2 -maxdepth 4 -type d \( -name node_modules -prune -o -name .git -print -prune \) |
   awk '{sub(/\/\.git$/, ""); print}' |

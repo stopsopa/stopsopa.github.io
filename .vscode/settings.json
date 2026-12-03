@@ -20,7 +20,8 @@
     "noprettier/": true,
     "pages/bash/xx/*.bundled.gitignored.*": true,
 
-    "**/*.rendered.html": true // ignore all *.rendered.html
+    "**/*.rendered.html": true, // ignore all *.rendered.html
+    "**/__linked": true
   },
   "explorer.autoRevealExclude": {
     "**/node_modules": false
@@ -36,9 +37,11 @@
     "/dist/": true,
     "/var/": true,
     "var/": true,
-    "pages/bash/xx/*.bundled.gitignored.*": true
+    "pages/bash/xx/*.bundled.gitignored.*": true,
+    "**/__linked/**": true
   },
   "editor.rulers": [120],
   "prettier.printWidth": 120,
-  "js/ts.tsdk.path": "node_modules/typescript"
+  "js/ts.tsdk.path": "node_modules/typescript",
+  "git.repositoryScanIgnoredFolders": ["node_modules", "__linked"]
 }
