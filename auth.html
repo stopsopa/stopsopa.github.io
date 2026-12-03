@@ -59,6 +59,16 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
 
         window.close();
       }
+
+      /**
+       * EVENT: called once, when auth.sh ended WITHOUT receiving the values: Ctrl+C in the terminal,
+       * timeout, kill (the page watches the listener of auth.sh through GET /wait - see the script
+       * at the end of <body>). At this moment the inputs are already removed from the page.
+       * Place for your own logic. By default it does the same as onDelivered(): closes the tab.
+       */
+      async function onCancelled() {
+        await onDelivered();
+      }
     </script>
     <!-- env vars of this project exposed to the browser by envprocessor: window.process.env -->
     <script src="/public/preprocessed.js"></script>
@@ -999,10 +1009,54 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
          * to regular form POST (top level navigation) - then "close this tab" page of the listener is shown
          * and onDelivered() is not called.
          */
+        /**
+         * true: the values are being sent or were delivered - end of the listener is expected then,
+         * it is not a cancellation (see the watcher below)
+         */
+        let finished = false;
+
+        /**
+         * Watcher of the listener of auth.sh: GET /wait is answered straight away but never finished,
+         * the response stays open as long as auth.sh lives. End of that response (or its error) = auth.sh
+         * is gone. When it happens before the values were sent (Ctrl+C in the terminal, timeout, kill):
+         * remove the inputs and call onCancelled() (top of <head>) which closes the tab.
+         * When the browser blocks fetch to 127.0.0.1 the connection is never established (catch below)
+         * and nothing is watched - the form still works through its fallback.
+         */
+        fetch(`${form.action}wait?state=${match[2]}`)
+          .then(async (res) => {
+            if (res.ok) {
+              const reader = res.body.getReader();
+
+              try {
+                while (!(await reader.read()).done) {}
+              } catch (e) {
+                // broken connection is also "auth.sh is gone"
+              }
+
+              if (!finished) {
+                finished = true;
+
+                fields.replaceChildren();
+
+                submit.hidden = true;
+
+                error.textContent = "auth.sh ended without receiving the values (Ctrl+C or timeout). You can close this tab.";
+
+                error.hidden = false;
+
+                await onCancelled();
+              }
+            }
+          })
+          .catch(() => {});
+
         form.addEventListener("submit", async (e) => {
           e.preventDefault();
 
           submit.disabled = true;
+
+          finished = true;
 
           let res;
 
@@ -1032,6 +1086,9 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
             error.hidden = false;
 
             submit.disabled = false;
+
+            // rejected, the listener still waits: end of it would be a cancellation again
+            finished = false;
           }
         });
 

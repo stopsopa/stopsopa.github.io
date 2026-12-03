@@ -121,6 +121,8 @@ export PROD_PORT="4339"
 #   --browser and --html can be combined with --json or --map (put them before --json / --map).
 #
 #   After the values are delivered the page tries to close its tab (see onDelivered() in auth.html).
+#   The same when this script ends without the values - Ctrl+C in the terminal, timeout
+#   (see onCancelled() in auth.html, the page watches the listener through GET /wait).
 #
 # Exit codes: 0 - values printed/exported, 1 - error or timeout
 #

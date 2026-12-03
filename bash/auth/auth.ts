@@ -19,6 +19,10 @@
  *   6. when state matches: print the values to stdout, respond 200 and exit 0
  *      (then the page runs its onDelivered() which closes the tab)
  *
+ *   Meanwhile the page keeps GET http://127.0.0.1:<port>/wait?state=<state> open. When this process ends
+ *   without receiving the values (Ctrl+C, timeout, kill) that connection breaks and the page
+ *   runs its onCancelled() which closes the tab too.
+ *
  * --html     read html from stdin and show it on the page above the fields.
  *            It is a flag (stdin is not read without it) on purpose: reading stdin always
  *            would hang or steal the input of the calling script when stdin is not a terminal.
@@ -296,6 +300,30 @@ const server = http.createServer((req: IncomingMessage, res: ServerResponse) => 
       });
 
       res.end(html);
+    } else {
+      respond(res, 403, "Wrong state - request rejected");
+    }
+
+    return;
+  }
+
+  /**
+   * GET /wait?state=<state> - the way the page finds out that this process is gone without receiving
+   * the values (Ctrl+C in the terminal, timeout, kill), to close its tab.
+   * The response is started (headers + first bytes) and never finished: it stays open as long as this process
+   * lives. When the process ends - no matter how - the system closes the connection, the page sees the end
+   * of the response and calls its onCancelled(). No signal handlers needed here.
+   */
+  if (req.method === "GET" && reqUrl.pathname === "/wait") {
+    if (reqUrl.searchParams.get("state") === state) {
+      res.writeHead(200, {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Access-Control-Allow-Origin": origin,
+        "Cache-Control": "no-store",
+      });
+
+      // sent straight away, so fetch() in the page resolves and the page knows the connection is established
+      res.write("waiting\n");
     } else {
       respond(res, 403, "Wrong state - request rejected");
     }
