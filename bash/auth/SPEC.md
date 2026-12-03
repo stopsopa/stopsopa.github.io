@@ -78,11 +78,24 @@ auth.sh "<suffix>" [--browser <name|path>] [--html] [--json <field> ... | --map 
 6. `state` matches: values printed to stdout, 200, exit 0. Wrong `state`: 403.
 7. the page removes the inputs and calls `onDelivered()` (top of `auth.html`) which closes the tab.
 
-Cancellation (Ctrl+C in the terminal, timeout, kill): the page keeps `GET http://127.0.0.1:<port>/wait?state=<state>`
-open - the listener answers straight away and never finishes the response. When `auth.ts` ends the connection breaks,
-the page removes the inputs and calls `onCancelled()` (top of `auth.html`, by default the same as `onDelivered()`:
-closes the tab). Not treated as cancellation: end of the listener after the values were sent.
-When the browser blocks fetch to 127.0.0.1 nothing is watched and the tab stays open.
+### Ending without the values
+
+The terminal and the tab watch each other through one connection: the page opens
+`GET http://127.0.0.1:<port>/wait?state=<state>`, the listener answers straight away and never finishes
+the response. The connection lives as long as both sides live, so its end tells each side that the other is gone.
+
+| what happened                                   | who notices | result                                                                    |
+| ----------------------------------------------- | ----------- | ------------------------------------------------------------------------- |
+| Ctrl+C in the terminal, timeout, kill           | the page    | inputs removed, message shown, `onCancelled()` -> the tab is closed       |
+| the tab closed (or reloaded, browser closed)    | `auth.ts`   | `auth.ts error: the tab of the browser was closed ...` on stderr, exit 1  |
+
+- `onCancelled()` is defined at the top of `auth.html`, by default it does the same as `onDelivered()`: closes the tab.
+  Browser might refuse to close the tab (e.g. Firefox) - then it stays with the message.
+- exit 1 of `auth.ts` behaves as every other error of `auth.sh`: in sourced mode the calling script is terminated.
+- not treated as cancellation: end of the listener / closing the tab after correct values were sent.
+- when the browser blocks fetch to 127.0.0.1 the connection is never established: nothing is watched,
+  both sides behave as before (the tab stays open, the terminal waits for the timeout).
+- reload of the page is the same as closing it: after loading the address has no `#<port>.<state>.<fields>` anymore.
 
 Listener: CORS only for the origin of the landing page, answers Private Network Access preflight,
 body limit 64KB, lives as long as the process.

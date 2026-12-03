@@ -22,6 +22,8 @@
  *   Meanwhile the page keeps GET http://127.0.0.1:<port>/wait?state=<state> open. When this process ends
  *   without receiving the values (Ctrl+C, timeout, kill) that connection breaks and the page
  *   runs its onCancelled() which closes the tab too.
+ *   It works also the other way: when the tab is closed (or reloaded) before the values were sent,
+ *   the same connection breaks on this side and this process ends with an error (exit 1).
  *
  * --html     read html from stdin and show it on the page above the fields.
  *            It is a flag (stdin is not read without it) on purpose: reading stdin always
@@ -266,6 +268,9 @@ const timeoutSec: number = parseInt(process.env.AUTH_TIMEOUT || "120", 10);
 // one-time secret: only the page opened by this process knows it
 const state: string = crypto.randomBytes(16).toString("hex");
 
+// true: correct values were received - closing of the tab after that is expected, not an error (see GET /wait)
+let delivered = false;
+
 const server = http.createServer((req: IncomingMessage, res: ServerResponse) => {
   const reqUrl = new URL(req.url || "/", "http://127.0.0.1");
 
@@ -324,6 +329,17 @@ const server = http.createServer((req: IncomingMessage, res: ServerResponse) => 
 
       // sent straight away, so fetch() in the page resolves and the page knows the connection is established
       res.write("waiting\n");
+
+      /**
+       * The same connection in the other direction: this response is never finished by us, so "close" means
+       * that the page is gone - the user closed the tab (or reloaded it, or the browser was closed).
+       * Nobody is going to send the values anymore: end with an error instead of waiting for the timeout.
+       */
+      res.on("close", () => {
+        if (!delivered) {
+          fail("the tab of the browser was closed (or reloaded) before the values were sent");
+        }
+      });
     } else {
       respond(res, 403, "Wrong state - request rejected");
     }
@@ -377,6 +393,8 @@ const server = http.createServer((req: IncomingMessage, res: ServerResponse) => 
      * (when the values were sent with fetch() the body is ignored and auth.html calls onDelivered() itself)
      */
     const deliveredUrl: string = JSON.stringify(`${url.split("#")[0]}#delivered`).replaceAll("<", "\\u003c");
+
+    delivered = true;
 
     respond(
       res,
