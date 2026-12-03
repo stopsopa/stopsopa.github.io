@@ -263,3 +263,18 @@ libraries/tools/test/002/test.sh
 ```
 
 for testing it
+
+# where to import library from
+
+when using [test.sh](test.sh) from this skill always make sure to copy it to target project to location `bash/test.sh`
+
+and from individual test.sh files import it like
+
+```
+source "${DIR}/../../bash/test.sh"
+
+```
+
+if it was copied in the past to the project then move it to that location and import into final test.sh script for individual tests from that location like 
+
+
