@@ -27,6 +27,10 @@
 # the local dev server (CLIAUTH_SCHEMA="https" CLIAUTH_HOSTNAME="stopsopa.github.io.com" CLIAUTH_PORT="4339").
 #   Enter - yes (default): these three are exported (they win also over the ones passed like in the example above)
 #   n     - nothing is changed
+# Then, second question: if CLIAUTH_NO_BROWSER=true should be exported (terminal mode of auth.sh:
+# no browser, the fields are asked in the terminal).
+#   y     - it is exported
+#   Enter - no (default), the browser is opened as usual
 # Not asked when stdin is not a terminal.
 #
 
@@ -85,6 +89,27 @@ EEE
     export CLIAUTH_SCHEMA="https"
     export CLIAUTH_HOSTNAME="stopsopa.github.io.com"
     export CLIAUTH_PORT="4339"
+  fi
+
+  # second question: terminal mode of auth.sh (no listener, no browser - the fields are asked in the terminal)
+  cat <<EEE
+
+Terminal mode (no browser, values typed in the terminal):
+
+  CLIAUTH_NO_BROWSER=true
+
+  y     - yes, export it
+  Enter - no (default), open the browser as usual
+
+EEE
+
+  printf "Terminal mode? [y/N]: "
+
+  read -r _ANSWER
+
+  if [[ "${_ANSWER}" == "y" || "${_ANSWER}" == "Y" ]]; then
+
+    export CLIAUTH_NO_BROWSER="true"
   fi
 fi
 
