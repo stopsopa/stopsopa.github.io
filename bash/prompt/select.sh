@@ -32,7 +32,8 @@
 #     Has to match one of the values exactly, otherwise error (exit code 1).
 #   - arrows up/down (or k/j) move selection, current option is shown in reverse colors
 #     no wrapping around: up on the first and down on the last option does nothing
-#   - home (or g) jumps to the first option, end (or G) to the last one
+#   - arrow left jumps to the first option, arrow right to the last one (mac keyboards have no home / end keys).
+#     The same do: home / end, g / G, and where the terminal passes it: option (or shift) + arrow up / down
 #   - values are rendered in bold as a column: padded to the longest value + 4 spaces, comments start after it
 #     (colon is not rendered)
 #   - comment longer than available width is wrapped (on spaces) and continues under the comment column,
@@ -568,7 +569,7 @@ function draw {
   OUT+="${UNDER}"$'\n'
 
   # controls - always visible, no matter how the list is scrolled
-  OUT+="${GRAY} ↑/↓ move   home/end first/last   space or enter select   esc exit${RESET}"$'\n'
+  OUT+="${GRAY} ↑/↓ move   ←/→ first/last   space or enter select   esc exit${RESET}"$'\n'
 
   printf '%s' "${OUT}" >&3
 
@@ -622,6 +623,13 @@ while true; do
         "[B" | "OB") KEY="down" ;;
         "[H" | "OH" | "[1~" | "[7~") KEY="home" ;;
         "[F" | "OF" | "[4~" | "[8~") KEY="end" ;;
+        # mac keyboards have no home / end keys (and Terminal.app keeps fn + arrows for itself):
+        # arrow left = first, arrow right = last
+        "[D" | "OD") KEY="home" ;;
+        "[C" | "OC") KEY="end" ;;
+        # arrow up / down with modifier (option, shift, ctrl - ESC [ 1 ; 3 A and so on) = first / last
+        "[1;"[0-9]"A") KEY="home" ;;
+        "[1;"[0-9]"B") KEY="end" ;;
       esac
       ;;
     k) KEY="up" ;;
