@@ -1,8 +1,14 @@
 #
-# Interactive single choice menu for shell scripts.
-# Selected value is printed to stdout. List of options is provided with (required):
+# Interactive multiple choice menu (checkboxes) for shell scripts.
+# Sibling of bash/prompt/radio.sh (single choice) - the same list format, look and navigation,
+# but space toggles the option and enter returns all selected values.
 #
-#   --list <file>  - usually with process substitution: --list <(printf 'yes: one\nno: two\n')
+# Selected values are printed to stdout, one per line, in the order of the list.
+# Nothing selected -> nothing printed, exit code 0.
+#
+# List of options is provided with (required):
+#
+#   --list <file>  - usually with process substitution: --list <(printf 'a: one\nb: two\n')
 #                    (bash replaces <(...) with path like /dev/fd/63, so normal file works too).
 #                    No limit of size - the list is streamed.
 #                    NOTICE: <(...) is syntax of bash / zsh, will not work in script executed by plain sh.
@@ -26,26 +32,29 @@
 #   - no options at all                  -> error (exit code 1)
 #
 # Behaviour:
-#   - first option is the default one, unless --preselected <file> is given:
-#     first line of that file (as is, usually --preselected <(echo "no")) is the value of the option
-#     which becomes the default: menu opens with it selected and it is returned when there is nobody to ask.
-#     Has to match one of the values exactly, otherwise error (exit code 1).
-#   - arrows up/down (or k/j) move selection, current option is shown in reverse colors
+#   - nothing is selected at the beginning, unless --preselected <file> is given:
+#     every line of that file (as is, usually --preselected <(printf 'a\nc\n')) is a value of the option
+#     which is selected (checked) when menu opens. These are also returned when there is nobody to ask.
+#     Every line has to match one of the values exactly, otherwise error (exit code 1).
+#   - arrows up/down (or k/j) move the cursor, current option is shown in reverse colors
 #     no wrapping around: up on the first and down on the last option does nothing
 #   - arrow left jumps to the first option, arrow right to the last one (mac keyboards have no home / end keys).
 #     The same do: home / end, g / G, and where the terminal passes it: option (or shift) + arrow up / down
+#   - space toggles current option: [ ] not selected, [x] selected
+#   - t toggles all: selects not selected and unselects selected
+#   - r resets: unselects all
+#   - enter confirms: prints selected values and exits with code 0
+#   - esc cancels: nothing printed to stdout, exit code 1 (reacts after 0.2 sec, time needed to tell esc from arrows)
 #   - values are rendered in bold as a column: padded to the longest value + 4 spaces, comments start after it
 #     (colon is not rendered)
 #   - comment longer than available width is wrapped (on spaces) and continues under the comment column,
 #     never under the column of values
-#   - when the list is higher than the terminal only part of it is shown and it scrolls with the selection,
+#   - when the list is higher than the terminal only part of it is shown and it scrolls with the cursor,
 #     "↑ more" / "↓ more" in the line above / under the list tells there is something hidden
-#   - line with controls (move, first/last, select, exit) is always visible under the list
+#   - stats (how many selected of how many) and controls are always visible under the list
 #   - adapts to the size of the terminal, also when it is resized while menu is open (within 1 sec)
-#   - enter (or space) confirms current option - so just enter straight away returns the default
-#   - esc cancels: nothing printed to stdout, exit code 1 (reacts after 0.2 sec, time needed to tell esc from arrows)
 #   - menu is drawn on /dev/tty and keys are read from /dev/tty, because stdout is usually captured by $(...)
-#   - when there is nobody to ask nothing is shown and the default value is returned immediately.
+#   - when there is nobody to ask nothing is shown and preselected values (or nothing) are returned immediately.
 #     That is when stdin is not a terminal (CI, cron, something piped in, or forced by caller with < /dev/null)
 #   - error messages go to stderr
 #   - --help or -h prints this comment to stdout (exit code 0)
@@ -53,98 +62,77 @@
 #
 # Examples (can be called from any directory, just adjust path to the script):
 #
-#   # --list with heredoc - RESULT will be "yes", "no" or "more"
-#   RESULT="$(/bin/bash bash/prompt/select.sh --list <(cat <<EEE
-#   yes: add this or that....
-#   no: other comment
-#   more: stuff
+#   # --list with heredoc - RESULT will be e.g. "apple\ncherry" (values separated with new line)
+#   RESULT="$(/bin/bash bash/prompt/checkbox.sh --list <(cat <<EEE
+#   apple: red or green
+#   banana: yellow
+#   cherry: small and red
 #   EEE
 #   ))"
 #
-#   # --list with printf
-#   RESULT="$(/bin/bash bash/prompt/select.sh --list <(printf 'yes: add this or that....\nno: other comment\n'))"
-#
-#   # --list with output of any command and custom delimiter
-#   RESULT="$(PROMPT_DELIMITER=";" /bin/bash bash/prompt/select.sh --list <(git branch --format='%(refname:short);%(subject)'))"
-#
-#   # --list with long generated list (100 options) - to see scrolling: arrows up/down, home / end (or g / G)
-#   RESULT="$(/bin/bash bash/prompt/select.sh --list <(for I in {1..100}; do echo "option${I}: description ${I}"; done))"
-#
-#   # --preselected - menu opens with "no" selected, just enter returns "no"
-#   RESULT="$(/bin/bash bash/prompt/select.sh --list <(printf 'yes: one\nno: two\nmore: three\n') --preselected <(echo "no"))"
-#
-#   # --preselected from variable (printf '%s' is safe for any content)
-#   RESULT="$(/bin/bash bash/prompt/select.sh --list <(printf 'yes: one\nno: two\n') --preselected <(printf '%s' "${LAST_CHOICE}"))"
-#
-#   # --preselected and nobody to ask - RESULT will be "no" immediately
-#   RESULT="$(/bin/bash bash/prompt/select.sh --list <(printf 'yes: one\nno: two\n') --preselected <(echo "no") < /dev/null)"
-#
-#   # error: "maybe" is not on the list, exit code 1
-#   /bin/bash bash/prompt/select.sh --list <(printf 'yes: one\nno: two\n') --preselected <(echo "maybe")
-#
-#   # --list with normal file
-#   RESULT="$(/bin/bash bash/prompt/select.sh --list options.txt)"
-#
-#   # --list and stdin not a terminal - no menu, RESULT will be "yes" (default) immediately.
-#   # This is how caller can skip asking on purpose.
-#   RESULT="$(/bin/bash bash/prompt/select.sh --list <(printf 'yes: one\nno: two\n') < /dev/null)"
-#
-#   # using the result
-#   if [[ "${RESULT}" == "yes" ]]; then
-#     echo "confirmed"
+#   # using the result - iterate over selected values
+#   if [[ -n "${RESULT}" ]]; then
+#     while IFS= read -r VALUE; do
+#       echo "selected: >${VALUE}<"
+#     done <<< "${RESULT}"
 #   fi
 #
-#   # one liner with echo and \n - in bash echo needs -e to turn \n into new line
-#   RESULT="$(/bin/bash bash/prompt/select.sh --list <(echo -e "yes: add this or that....\nno: other comment\nmore: stuff"))"
+#   # check exit code: non zero on esc or invalid list of options
+#   if ! RESULT="$(/bin/bash bash/prompt/checkbox.sh --list <(printf 'a:first\nb:second\n'))"; then
+#     echo "${0} error: menu failed"
+#     exit 1
+#   fi
 #
-#   # one liner with printf - more portable than echo -e (works the same in bash, sh, zsh)
-#   RESULT="$(/bin/bash bash/prompt/select.sh --list <(printf 'yes: add this or that....\nno: other comment\nmore: stuff\n'))"
+#   # --list with printf
+#   RESULT="$(/bin/bash bash/prompt/checkbox.sh --list <(printf 'a: first\nb: second\nc: third\n'))"
 #
-#   # printf with one option per argument - format '%s\n' is repeated for every argument,
-#   # safe when options come from variables (no interpretation of \ or % inside them)
-#   RESULT="$(/bin/bash bash/prompt/select.sh --list <(printf '%s\n' "yes: add this or that...." "no: other comment" "more: ${SOME_VAR}"))"
+#   # printf with one option per argument - safe when options come from variables
+#   RESULT="$(/bin/bash bash/prompt/checkbox.sh --list <(printf '%s\n' "a: first" "b: second" "c: ${SOME_VAR}"))"
+#
+#   # --preselected - menu opens with "a" and "c" selected
+#   RESULT="$(/bin/bash bash/prompt/checkbox.sh --list <(printf 'a: first\nb: second\nc: third\n') --preselected <(printf 'a\nc\n'))"
+#
+#   # --preselected with result of previous call - to let user correct previous selection
+#   RESULT="$(/bin/bash bash/prompt/checkbox.sh --list <(printf 'a: first\nb: second\nc: third\n') --preselected <(printf '%s' "${RESULT}"))"
+#
+#   # --preselected and nobody to ask - no menu, RESULT will be "a\nc" immediately
+#   RESULT="$(/bin/bash bash/prompt/checkbox.sh --list <(printf 'a: first\nb: second\nc: third\n') --preselected <(printf 'a\nc\n') < /dev/null)"
+#
+#   # nobody to ask and no --preselected - no menu, RESULT will be empty
+#   RESULT="$(/bin/bash bash/prompt/checkbox.sh --list <(printf 'a: first\nb: second\n') < /dev/null)"
+#
+#   # error: "x" is not on the list, exit code 1
+#   /bin/bash bash/prompt/checkbox.sh --list <(printf 'a: first\nb: second\n') --preselected <(printf 'a\nx\n')
+#
+#   # --list with long generated list (100 options) - to see scrolling, try also t (toggle all) and r (reset)
+#   RESULT="$(/bin/bash bash/prompt/checkbox.sh --list <(for I in {1..100}; do echo "option${I}: description ${I}"; done))"
 #
 #   # very long comments - to see wrapping: comment continues in next lines, but never under column of values
 #   # (make terminal narrower / wider while menu is open to see how it adapts)
-#   RESULT="$(/bin/bash bash/prompt/select.sh --list <(cat <<EEE
+#   RESULT="$(/bin/bash bash/prompt/checkbox.sh --list <(cat <<EEE
 #   yes: Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
 #   no: short comment
 #   longer-value: Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
 #   EEE
 #   ))"
 #
-#   # check exit code: non zero on esc or invalid list of options
-#   if ! RESULT="$(/bin/bash bash/prompt/select.sh --list <(printf 'a:first\nb:second\n'))"; then
-#     echo "${0} error: menu failed"
-#     exit 1
-#   fi
+#   # --list with output of any command and custom delimiter
+#   RESULT="$(PROMPT_DELIMITER=";" /bin/bash bash/prompt/checkbox.sh --list <(git branch --format='%(refname:short);%(subject)'))"
 #
-#   # empty value and empty comment are allowed, RESULT will be "" or "skip"
-#   RESULT="$(/bin/bash bash/prompt/select.sh --list <(printf ':just continue (default)\nskip:\n'))"
+#   # lines without colon - just list of values
+#   RESULT="$(/bin/bash bash/prompt/checkbox.sh --list <(printf 'apple\nbanana\ncherry\n'))"
 #
-#   # only first colon splits, RESULT will be "url"
-#   RESULT="$(/bin/bash bash/prompt/select.sh --list <(printf 'url:http://example.com:8080\nnone:nothing\n'))"
+#   # delimiter switched off - whole lines are values (colons are not special anymore)
+#   RESULT="$(PROMPT_DELIMITER="" /bin/bash bash/prompt/checkbox.sh --list <(printf 'http://a.com:8080\n12:30: lunch\n'))"
 #
-#   # error: duplicated value "yes", exit code 1
-#   /bin/bash bash/prompt/select.sh --list <(printf 'yes:one\nno:two\nyes:three\n')
+#   # --list with normal file
+#   RESULT="$(/bin/bash bash/prompt/checkbox.sh --list options.txt)"
+#
+#   # error: duplicated value "a", exit code 1
+#   /bin/bash bash/prompt/checkbox.sh --list <(printf 'a:one\nb:two\na:three\n')
 #
 #   # error: list piped through stdin is not supported, exit code 1
-#   printf 'yes:one\nno:two\n' | /bin/bash bash/prompt/select.sh
-#
-#   # lines without colon - just list of values, RESULT will be "apple", "banana" or "cherry"
-#   RESULT="$(/bin/bash bash/prompt/select.sh --list <(printf 'apple\nbanana\ncherry\n'))"
-#
-#   # mixed - with and without comment
-#   RESULT="$(/bin/bash bash/prompt/select.sh --list <(printf 'yes: with comment\nno\n'))"
-#
-#   # custom delimiter - RESULT will be "http://a.com" or "http://b.com" (colons are not special anymore)
-#   RESULT="$(PROMPT_DELIMITER=";" /bin/bash bash/prompt/select.sh --list <(printf 'http://a.com;first server\nhttp://b.com;second server\n'))"
-#
-#   # delimiter switched off - whole lines are values, RESULT will be "http://a.com:8080" or "12:30: lunch"
-#   RESULT="$(PROMPT_DELIMITER="" /bin/bash bash/prompt/select.sh --list <(printf 'http://a.com:8080\n12:30: lunch\n'))"
-#
-#   # delimiter longer than 1 character
-#   RESULT="$(PROMPT_DELIMITER=" => " /bin/bash bash/prompt/select.sh --list <(printf 'a:b => first\nc:d => second\n'))"
+#   printf 'a:one\nb:two\n' | /bin/bash bash/prompt/checkbox.sh
 #
 
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
@@ -201,10 +189,8 @@ function usage {
 
 # file with list of options given with --list, usually /dev/fd/63 produced by <(...)
 LIST_FILE=""
-# value (first line of file given with --preselected) of the option which should be the default one
-PRESELECTED=""
-# separate flag because empty PRESELECTED is valid - empty value is allowed
-HAS_PRESELECTED="0"
+# values (lines of file given with --preselected) of options which should be selected from the start
+PRESELECTED=()
 
 while [[ "${#}" -gt 0 ]]; do
   case "${1}" in
@@ -214,7 +200,7 @@ while [[ "${#}" -gt 0 ]]; do
       ;;
     --list)
       if [[ -z "${2}" ]]; then
-        echo "${0} error: --list requires a file, usually: --list <(printf 'yes: one\nno: two\n')" >&2
+        echo "${0} error: --list requires a file, usually: --list <(printf 'a: one\nb: two\n')" >&2
         exit 1
       fi
       LIST_FILE="${2}"
@@ -222,16 +208,17 @@ while [[ "${#}" -gt 0 ]]; do
       ;;
     --preselected)
       if [[ -z "${2}" ]]; then
-        echo "${0} error: --preselected requires a file, usually: --preselected <(echo \"no\")" >&2
+        echo "${0} error: --preselected requires a file, usually: --preselected <(printf 'a\nc\n')" >&2
         exit 1
       fi
       if ! [[ -r "${2}" ]]; then
         echo "${0} error: file given with --preselected doesn't exist or is not readable, file=>${2}<" >&2
         exit 1
       fi
-      # first line of the file, as is (file without new line at the end is fine too)
-      IFS= read -r PRESELECTED < "${2}" || true
-      HAS_PRESELECTED="1"
+      # every line of the file, as is (last line without new line at the end is fine too)
+      while IFS= read -r LINE || [[ -n "${LINE}" ]]; do
+        PRESELECTED+=("${LINE}")
+      done < "${2}"
       shift 2
       ;;
     *)
@@ -244,7 +231,7 @@ done
 # The list is not read from stdin on purpose - stdin is reserved for detecting if there is somebody to ask
 if [[ -z "${LIST_FILE}" ]]; then
   usage >&2
-  echo "${0} error: no list of options, --list is required (list piped through stdin is not supported), usually: --list <(printf 'yes: one\nno: two\n'), see help above" >&2
+  echo "${0} error: no list of options, --list is required (list piped through stdin is not supported), usually: --list <(printf 'a: one\nb: two\n'), see help above" >&2
   exit 1
 fi
 
@@ -270,16 +257,17 @@ DELIMITER="${PROMPT_DELIMITER-:}"
 
 VALUES=()
 COMMENTS=()
+# "1" selected, "0" not selected - for every option
+CHECKED=()
 COUNT=0
+# number of selected options, kept up to date on every change (not counted on every render)
+CHECKED_COUNT=0
 # length of the longest value
 MAXLEN=0
-LINE_NUMBER=0
 
 # read and validate options from fd 4 (--list file)
 # NOTICE: IFS= (not IFS="\n") on purpose - IFS="\n" would strip trailing "n" or "\" from the line
 while IFS= read -r LINE <&4 || [[ -n "${LINE}" ]]; do
-  LINE_NUMBER="$((LINE_NUMBER + 1))"
-
   if [[ -z "${LINE//[[:space:]]/}" ]]; then
     continue
   fi
@@ -294,6 +282,7 @@ while IFS= read -r LINE <&4 || [[ -n "${LINE}" ]]; do
   fi
 
   VALUES+=("${VALUE}")
+  CHECKED+=("0")
   COUNT="$((COUNT + 1))"
 
   if [[ "${#VALUE}" -gt "${MAXLEN}" ]]; then
@@ -329,24 +318,47 @@ EEE
   exit 1
 fi
 
-SEL=0
-
-# --preselected: default is the option with that value instead of the first one
-if [[ "${HAS_PRESELECTED}" == "1" ]]; then
+# --preselected: select options with given values, complain about values which are not on the list
+MISSING=""
+for P in "${PRESELECTED[@]}"; do
   FOUND="0"
   for ((I = 0; I < COUNT; I++)); do
-    if [[ "${VALUES[I]}" == "${PRESELECTED}" ]]; then
-      SEL="${I}"
+    if [[ "${VALUES[I]}" == "${P}" ]]; then
+      if [[ "${CHECKED[I]}" == "0" ]]; then
+        CHECKED[I]="1"
+        CHECKED_COUNT="$((CHECKED_COUNT + 1))"
+      fi
       FOUND="1"
       break
     fi
   done
 
   if [[ "${FOUND}" == "0" ]]; then
-    echo "${0} error: value given with --preselected is not on the list of options, PRESELECTED=>${PRESELECTED}<" >&2
-    exit 1
+    MISSING="${MISSING}  >${P}<"$'\n'
   fi
+done
+
+if [[ -n "${MISSING}" ]]; then
+  cat <<EEE >&2
+${0} error: values given with --preselected which are not on the list of options:
+${MISSING}
+EEE
+  exit 1
 fi
+
+# Prints values of selected options, one per line, in the order of the list
+function print_selected {
+  local I
+
+  for ((I = 0; I < COUNT; I++)); do
+    if [[ "${CHECKED[I]}" == "1" ]]; then
+      printf '%s\n' "${VALUES[I]}"
+    fi
+  done
+}
+
+# index of the option under the cursor
+SEL=0
 
 # Is there a human to ask? stdin has to be a terminal.
 # Also /dev/tty has to be available because the menu is drawn there.
@@ -355,9 +367,9 @@ if [[ -t 0 ]] && (: <>/dev/tty) 2>/dev/null; then
   INTERACTIVE="1"
 fi
 
-# nobody to ask - return default without asking
+# nobody to ask - return preselected (or nothing) without asking
 if [[ "${INTERACTIVE}" == "0" ]]; then
-  printf '%s\n' "${VALUES[SEL]}"
+  print_selected
   exit 0
 fi
 
@@ -383,7 +395,8 @@ ROWS=24
 COLS=80
 
 # The menu is rendered from "display lines": one option takes 1 or more of them (wrapped comment).
-# All are ready to print and padded with spaces to the same width.
+# All are padded with spaces to the same width. They don't contain the checkbox (5 characters on the left) -
+# it is added while rendering, because it changes when option is toggled.
 #   DLINES - display lines
 #   DOPT   - index of the option given display line belongs to
 #   OSTART - index of the first display line of given option
@@ -458,7 +471,7 @@ function wrap {
 }
 
 # Builds display lines (see DLINES above) for current COLS:
-#   " ○ " + bold value padded to the longest value + 4 spaces + comment
+#   bold value padded to the longest value + 4 spaces + comment
 # next lines of wrapped comment are indented to the comment column.
 function layout {
   local I
@@ -467,8 +480,8 @@ function layout {
   local PADDED
   # width of column with values
   local VALW="$((MAXLEN + 4))"
-  # width of column with comments: terminal - " ○ " - values - space at the end - 1 spare column
-  local TEXTW="$((COLS - 3 - VALW - 2))"
+  # width of column with comments: terminal - " [x] " - values - space at the end - 1 spare column
+  local TEXTW="$((COLS - 5 - VALW - 2))"
   local INDENT
 
   # terminal too narrow - lines will be just cut on the right (line wrapping of terminal is off)
@@ -476,7 +489,7 @@ function layout {
     TEXTW=10
   fi
 
-  INDENT="${SPACES:0:$((3 + VALW))}"
+  INDENT="${SPACES:0:${VALW}}"
 
   DLINES=()
   DOPT=()
@@ -493,7 +506,7 @@ function layout {
       PADDED="${CHUNK}${SPACES:0:$((TEXTW - ${#CHUNK}))} "
 
       if [[ "${C}" == "0" ]]; then
-        DLINES+=(" ○ ${BOLD}${VALUES[I]}${BOLD_OFF}${SPACES:0:$((VALW - ${#VALUES[I]}))}${PADDED}")
+        DLINES+=("${BOLD}${VALUES[I]}${BOLD_OFF}${SPACES:0:$((VALW - ${#VALUES[I]}))}${PADDED}")
       else
         DLINES+=("${INDENT}${PADDED}")
       fi
@@ -507,13 +520,15 @@ function layout {
   LAYOUT_COLS="${COLS}"
 }
 
-# Renders the menu for current ROWS, COLS and SEL, painting over the previous render:
+# Renders the menu for current ROWS, COLS, SEL and CHECKED, painting over the previous render:
 #   line above (empty or "↑ more"), visible part of the list (current option in reverse colors),
-#   line under (empty or "↓ more").
+#   line under (empty or "↓ more"), stats, 2 lines of controls.
 # Everything is sent to the terminal in one go to avoid flickering.
 function draw {
   local L
   local H
+  local I
+  local BOX
   local OUT=""
   local ABOVE=""
   local UNDER=""
@@ -522,8 +537,9 @@ function draw {
     layout
   fi
 
-  # height of visible part of the list: terminal - line above - line under - line with controls - line for cursor
-  H="$((ROWS - 4))"
+  # height of visible part of the list:
+  # terminal - line above - line under - stats - 2 lines of controls - line for cursor
+  H="$((ROWS - 6))"
   if [[ "${H}" -lt 1 ]]; then
     H=1
   fi
@@ -543,10 +559,10 @@ function draw {
   fi
 
   if [[ "${TOP}" -gt 0 ]]; then
-    ABOVE="${GRAY}   ↑ more${RESET}"
+    ABOVE="${GRAY}     ↑ more${RESET}"
   fi
   if [[ "$((TOP + H))" -lt "${TOTAL}" ]]; then
-    UNDER="${GRAY}   ↓ more${RESET}"
+    UNDER="${GRAY}     ↓ more${RESET}"
   fi
 
   # go back to the first line of previous render
@@ -558,22 +574,35 @@ function draw {
   OUT+=$'\r\033[J'"${ABOVE}"$'\n'
 
   for ((L = TOP; L < TOP + H; L++)); do
-    if [[ "${DOPT[L]}" == "${SEL}" ]]; then
-      # the same ○ as in other rows on purpose - reverse colors invert it, so it looks filled (checked)
-      OUT+="${REVERSE}${DLINES[L]}${RESET}"$'\n'
+    I="${DOPT[L]}"
+
+    # checkbox only in the first line of the option
+    # [ ] / [x] on purpose, not unicode squares - filled / empty square swap their look in reverse colors
+    if [[ "${L}" != "${OSTART[I]}" ]]; then
+      BOX="     "
+    elif [[ "${CHECKED[I]}" == "1" ]]; then
+      BOX=" [x] "
     else
-      OUT+="${DLINES[L]}"$'\n'
+      BOX=" [ ] "
+    fi
+
+    if [[ "${I}" == "${SEL}" ]]; then
+      OUT+="${REVERSE}${BOX}${DLINES[L]}${RESET}"$'\n'
+    else
+      OUT+="${BOX}${DLINES[L]}"$'\n'
     fi
   done
 
   OUT+="${UNDER}"$'\n'
 
-  # controls - always visible, no matter how the list is scrolled
-  OUT+="${GRAY} ↑/↓ move   ←/→ first/last   space or enter select   esc exit${RESET}"$'\n'
+  # stats and controls - always visible, no matter how the list is scrolled
+  OUT+=" selected: ${BOLD}${CHECKED_COUNT}${RESET} of ${COUNT}"$'\n'
+  OUT+="${GRAY} ↑/↓ move   ←/→ first/last   space toggle   t toggle all   r reset${RESET}"$'\n'
+  OUT+="${GRAY} enter confirm   esc exit${RESET}"$'\n'
 
   printf '%s' "${OUT}" >&3
 
-  DRAWN="$((H + 3))"
+  DRAWN="$((H + 5))"
   LAST_ROWS="${ROWS}"
   LAST_COLS="${COLS}"
 }
@@ -597,10 +626,11 @@ while true; do
   fi
 
   case "${KEY}" in
-    "" | " ")
-      # enter or space - confirm current option
+    "")
+      # enter - confirm selection
       break
       ;;
+    " ") KEY="toggle" ;;
     $'\033')
       # arrows come as ESC [ A / ESC [ B (or ESC O A / ESC O B)
       # home / end as ESC [ H / ESC [ F (or ESC O H / ESC O F, or ESC [ 1 ~ / ESC [ 4 ~, or ESC [ 7 ~ / ESC [ 8 ~)
@@ -636,10 +666,12 @@ while true; do
     j) KEY="down" ;;
     g) KEY="home" ;;
     G) KEY="end" ;;
+    t) KEY="toggleall" ;;
+    r) KEY="reset" ;;
   esac
 
-  # no wrapping around: up on the first and down on the last option does nothing
   case "${KEY}" in
+    # no wrapping around: up on the first and down on the last option does nothing
     up)
       if [[ "${SEL}" -gt 0 ]]; then
         SEL="$((SEL - 1))"
@@ -652,9 +684,37 @@ while true; do
       ;;
     home) SEL=0 ;;
     end) SEL="$((COUNT - 1))" ;;
+    # select / unselect option under the cursor
+    toggle)
+      if [[ "${CHECKED[SEL]}" == "1" ]]; then
+        CHECKED[SEL]="0"
+        CHECKED_COUNT="$((CHECKED_COUNT - 1))"
+      else
+        CHECKED[SEL]="1"
+        CHECKED_COUNT="$((CHECKED_COUNT + 1))"
+      fi
+      ;;
+    # select not selected and unselect selected
+    toggleall)
+      for ((I = 0; I < COUNT; I++)); do
+        if [[ "${CHECKED[I]}" == "1" ]]; then
+          CHECKED[I]="0"
+        else
+          CHECKED[I]="1"
+        fi
+      done
+      CHECKED_COUNT="$((COUNT - CHECKED_COUNT))"
+      ;;
+    # unselect all
+    reset)
+      for ((I = 0; I < COUNT; I++)); do
+        CHECKED[I]="0"
+      done
+      CHECKED_COUNT=0
+      ;;
   esac
 
   draw
 done
 
-printf '%s\n' "${VALUES[SEL]}"
+print_selected
