@@ -113,6 +113,9 @@
 #   EEE
 #   ))"
 #
+#   # long list AND long comments together (50 options, each wrapped to few lines) - scrolling of wrapped options
+#   RESULT="$(/bin/bash bash/prompt/radio.sh --list <(for I in {1..50}; do echo "option${I}: number ${I} - Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris."; done))"
+#
 #   # check exit code: non zero on esc or invalid list of options
 #   if ! RESULT="$(/bin/bash bash/prompt/radio.sh --list <(printf 'a:first\nb:second\n'))"; then
 #     echo "${0} error: menu failed"
