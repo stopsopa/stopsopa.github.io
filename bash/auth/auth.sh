@@ -1,4 +1,5 @@
 
+
 #
 # Opens the browser on given static landing page, lets the user type the password there
 # (or lets password manager extension like Bitwarden autofill it) and prints that password to stdout.

@@ -23,6 +23,12 @@
 #   PROD_SCHEMA="http" PROD_HOSTNAME="localhost" PROD_PORT="<port>" /bin/bash bash/auth/env_vars.sh
 #       landing page from another server instead of the one from .env
 #
+# Interactive: at the start it asks if the server of the landing page should be overridden with
+# the local dev server (PROD_SCHEMA="https" PROD_HOSTNAME="stopsopa.github.io.com" PROD_PORT="4339").
+#   Enter - yes (default): these three are exported (they win also over the ones passed like in the example above)
+#   n     - nothing is changed
+# Not asked when stdin is not a terminal.
+#
 
 # STEP 1: find the directory of this script, to find auth.sh no matter from where this script is called
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
@@ -51,9 +57,36 @@ case ${_SHELL} in
 esac
 _PWD="$(pwd)"
 
-export PROD_SCHEMA="https" 
-export PROD_HOSTNAME="stopsopa.github.io.com" 
-export PROD_PORT="4339" 
+# STEP 2: ask if the landing page (auth.html) should be opened from the local dev server
+# instead of the server defined in .env (auth.sh: variables already exported win over .env).
+# Not asked when stdin is not a terminal (pipe, CI) - then nothing is overridden.
+if [[ -t 0 ]]; then
+
+  cat <<EEE
+
+Override the server of the landing page (auth.html) with:
+
+  PROD_SCHEMA="https"
+  PROD_HOSTNAME="stopsopa.github.io.com"
+  PROD_PORT="4339"
+
+  Enter - yes (default), use the values above
+  n     - no, use what is defined in .env (or already exported)
+
+EEE
+
+  printf "Override? [Y/n]: "
+
+  read -r _ANSWER
+
+  # everything except n / N (also just Enter) means yes
+  if [[ "${_ANSWER}" != "n" && "${_ANSWER}" != "N" ]]; then
+
+    export PROD_SCHEMA="https"
+    export PROD_HOSTNAME="stopsopa.github.io.com"
+    export PROD_PORT="4339"
+  fi
+fi
 
 export NODE_OPTIONS=
 

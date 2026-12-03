@@ -140,6 +140,9 @@ export default function snippet(state: State): string {
   if (state.mode === "json") {
     const names: string = list.map((field) => field.name).join(" ");
 
+    // labels padded to the longest one, to have the values in one column
+    const jsonWidth: number = Math.max(0, ...list.map((field) => field.name.length)) + 1;
+
     return [
       ...head,
       `source "\${_DIR}/auth.sh" "${query}" --html --json ${names} <<EEE`,
@@ -150,10 +153,22 @@ export default function snippet(state: State): string {
       "",
       `# from here: \${JSON_STDOUT} = {${list.map((field) => `"${field.name}":"..."`).join(",")}}`,
       "",
+      "# use the json. Here: each value extracted with node (json goes through stdin, not through arguments,",
+      "# to not expose it in the list of processes)",
+      // bash variable = name of the field in upper case (env vars from the tab "env vars" are not used in this mode)
+      ...list.map(
+        (field) =>
+          `${field.name.toUpperCase()}="$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0, "utf8")).${
+            field.name
+          })' <<< "\${JSON_STDOUT}")"`
+      ),
+      "",
       PROOF,
       "cat <<EEE",
       "",
       "  JSON_STDOUT: >${JSON_STDOUT}<",
+      "",
+      ...list.map((field) => `  ${`${field.name.toUpperCase()}:`.padEnd(jsonWidth)} >\${${field.name.toUpperCase()}}<`),
       "",
       "EEE",
       "",
