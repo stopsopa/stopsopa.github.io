@@ -14,22 +14,22 @@
 #
 # URL of the landing page is built as:
 #
-#   ${PROD_SCHEMA}://${PROD_HOSTNAME}[:${PROD_PORT}]/auth.html<first argument>
+#   ${CLIAUTH_SCHEMA}://${CLIAUTH_HOSTNAME}[:${CLIAUTH_PORT}]/auth.html<first argument>
 #
-#   PROD_SCHEMA, PROD_HOSTNAME, PROD_PORT - read from .env in the root of the project
+#   CLIAUTH_SCHEMA, CLIAUTH_HOSTNAME, CLIAUTH_PORT - read from .env in the root of the project
 #       (through bash/exportsource.sh), e.g.:
-#         PROD_SCHEMA="https"
-#         PROD_HOSTNAME="stopsopa.github.io"
-#         PROD_PORT="443"
+#         CLIAUTH_SCHEMA="https"
+#         CLIAUTH_HOSTNAME="stopsopa.github.io"
+#         CLIAUTH_PORT="443"
 #       gives https://stopsopa.github.io/auth.html...
 #       The port is added to the url only when it is not default for the schema:
-#       not for https + 443, not for http + 80, not when PROD_PORT is empty.
-#       The script fails when .env doesn't exist, PROD_SCHEMA is not "http" or "https",
-#       PROD_HOSTNAME is empty or PROD_PORT is not a number.
+#       not for https + 443, not for http + 80, not when CLIAUTH_PORT is empty.
+#       The script fails when .env doesn't exist, CLIAUTH_SCHEMA is not "http" or "https",
+#       CLIAUTH_HOSTNAME is empty or CLIAUTH_PORT is not a number.
 #       Variables already exported in the environment win over .env, that is the way to run it
 #       against any other server which serves /auth.html and /public/preprocessed.js
 #       (e.g. local dev server of this project):
-#         PROD_SCHEMA="http" PROD_HOSTNAME="localhost" PROD_PORT="<port>" /bin/bash bash/auth/json.sh
+#         CLIAUTH_SCHEMA="http" CLIAUTH_HOSTNAME="localhost" CLIAUTH_PORT="<port>" /bin/bash bash/auth/json.sh
 #   first argument - REQUIRED, everything what should be after /auth.html: query and/or hash in one string.
 #       It has to start with ? or #, e.g. "?test=abc&two=val#some_hash", "?db=prod", "#only_hash"
 #       (when you need nothing pass just "?"). The script fails when it is empty.
@@ -43,6 +43,19 @@
 #     auth.ts: listener on http://127.0.0.1:54321/ closed (exit code 0)
 #   Port: by default the system picks a free port (no collision possible).
 #   AUTH_PORT=4567 forces particular port - when it is taken by another server the script fails with an error.
+#
+# Terminal mode: CLIAUTH_NO_BROWSER=true - for pure terminal environment (ssh, no browser available).
+#   No listener is launched and no browser is opened. Instead (everything on stderr, stdout stays for the values):
+#     1. the url which would be opened in the browser is printed
+#     2. the name of the login item in Bitwarden (the first argument: "?p=...&s=...") is printed,
+#        to find the values in the password manager manually
+#     3. the fields are asked one by one in the terminal (read from /dev/tty, so it works also
+#        inside $(...) and with --html heredoc). Field with "pass", "secret" or "token" in the name is not echoed.
+#   After the last field everything continues as usual: the same output, also in sourced mode.
+#   --html, --browser, AUTH_TIMEOUT and AUTH_PORT are ignored in this mode. Ctrl+C cancels (exit 1).
+#   Only the exact value "true" switches it on.
+#     CLIAUTH_NO_BROWSER=true /bin/bash bash/auth/env_vars.sh
+#     export CLIAUTH_NO_BROWSER=true      # e.g. in the profile of a server without a browser
 #
 # Examples:
 #
@@ -205,17 +218,17 @@ ___auth_main() {
 
   if [[ ! -f "${_ROOT}/.env" ]]; then
 
-    echo "${_SCRIPT} error: file >${_ROOT}/.env< doesn't exist, PROD_SCHEMA, PROD_HOSTNAME and PROD_PORT are expected to be defined there" >&2
+    echo "${_SCRIPT} error: file >${_ROOT}/.env< doesn't exist, CLIAUTH_SCHEMA, CLIAUTH_HOSTNAME and CLIAUTH_PORT are expected to be defined there" >&2
 
     return 1
   fi
 
   # read the variables from .env in a subshell: other variables from .env are not leaked
   # to the calling shell. exportsource.sh without override mode: value already exported in the environment wins
-  # (PROD_SCHEMA, PROD_HOSTNAME, PROD_PORT - one per line, in this order)
+  # (CLIAUTH_SCHEMA, CLIAUTH_HOSTNAME, CLIAUTH_PORT - one per line, in this order)
   _ENV="$(
     eval "$(/bin/bash "${_ROOT}/bash/exportsource.sh" "${_ROOT}/.env")"
-    printf '%s\n%s\n%s\n' "${PROD_SCHEMA}" "${PROD_HOSTNAME}" "${PROD_PORT}"
+    printf '%s\n%s\n%s\n' "${CLIAUTH_SCHEMA}" "${CLIAUTH_HOSTNAME}" "${CLIAUTH_PORT}"
   )"
 
   {
@@ -226,21 +239,21 @@ ___auth_main() {
 
   if [[ "${_SCHEMA}" != "http" && "${_SCHEMA}" != "https" ]]; then
 
-    echo "${_SCRIPT} error: PROD_SCHEMA=>${_SCHEMA}< from >${_ROOT}/.env< should be 'http' or 'https'" >&2
+    echo "${_SCRIPT} error: CLIAUTH_SCHEMA=>${_SCHEMA}< from >${_ROOT}/.env< should be 'http' or 'https'" >&2
 
     return 1
   fi
 
   if [[ -z "${_HOST}" ]]; then
 
-    echo "${_SCRIPT} error: PROD_HOSTNAME is not defined or empty in >${_ROOT}/.env<" >&2
+    echo "${_SCRIPT} error: CLIAUTH_HOSTNAME is not defined or empty in >${_ROOT}/.env<" >&2
 
     return 1
   fi
 
   if [[ ! "${_PORT}" =~ ^[0-9]*$ ]]; then
 
-    echo "${_SCRIPT} error: PROD_PORT=>${_PORT}< from >${_ROOT}/.env< should be a number or empty" >&2
+    echo "${_SCRIPT} error: CLIAUTH_PORT=>${_PORT}< from >${_ROOT}/.env< should be a number or empty" >&2
 
     return 1
   fi

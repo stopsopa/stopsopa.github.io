@@ -11,11 +11,11 @@
 #   /bin/bash bash/auth/json.sh --browser Firefox
 #       particular browser
 #
-#   PROD_SCHEMA="http" PROD_HOSTNAME="localhost" PROD_PORT="<port>" /bin/bash bash/auth/json.sh
+#   CLIAUTH_SCHEMA="http" CLIAUTH_HOSTNAME="localhost" CLIAUTH_PORT="<port>" /bin/bash bash/auth/json.sh
 #       landing page from another server instead of the one from .env
 #
 # Interactive: at the start it asks if the server of the landing page should be overridden with
-# the local dev server (PROD_SCHEMA="https" PROD_HOSTNAME="stopsopa.github.io.com" PROD_PORT="4339").
+# the local dev server (CLIAUTH_SCHEMA="https" CLIAUTH_HOSTNAME="stopsopa.github.io.com" CLIAUTH_PORT="4339").
 #   Enter - yes (default): these three are exported (they win also over the ones passed like in the example above)
 #   n     - nothing is changed
 # Not asked when stdin is not a terminal.
@@ -57,9 +57,9 @@ if [[ -t 0 ]]; then
 
 Override the server of the landing page (auth.html) with:
 
-  PROD_SCHEMA="https"
-  PROD_HOSTNAME="stopsopa.github.io.com"
-  PROD_PORT="4339"
+  CLIAUTH_SCHEMA="https"
+  CLIAUTH_HOSTNAME="stopsopa.github.io.com"
+  CLIAUTH_PORT="4339"
 
   Enter - yes (default), use the values above
   n     - no, use what is defined in .env (or already exported)
@@ -73,9 +73,9 @@ EEE
   # everything except n / N (also just Enter) means yes
   if [[ "${_ANSWER}" != "n" && "${_ANSWER}" != "N" ]]; then
 
-    export PROD_SCHEMA="https"
-    export PROD_HOSTNAME="stopsopa.github.io.com"
-    export PROD_PORT="4339"
+    export CLIAUTH_SCHEMA="https"
+    export CLIAUTH_HOSTNAME="stopsopa.github.io.com"
+    export CLIAUTH_PORT="4339"
   fi
 fi
 

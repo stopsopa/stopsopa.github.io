@@ -1,4 +1,11 @@
-# bash/auth - specification
+# cliauth (bash/auth) - specification
+
+Name of the tool: **cliauth**. Its env vars have the prefix `CLIAUTH_`
+(`CLIAUTH_SCHEMA`, `CLIAUTH_HOSTNAME`, `CLIAUTH_PORT`, `CLIAUTH_NO_BROWSER`).
+Before the rename the first three were `PROD_SCHEMA`, `PROD_HOSTNAME`, `PROD_PORT` - these still exist in `.env`
+for the rest of the project and are still what `auth.html` validates (from `/public/preprocessed.js`),
+`auth.sh` doesn't read them anymore. Not renamed: `AUTH_TIMEOUT`, `AUTH_PORT` (port of the listener,
+`CLIAUTH_PORT` is the port of the landing page), `BROWSER`.
 
 Living document: how the tool works and what was agreed. Update it with every change of behaviour.
 
@@ -36,8 +43,8 @@ auth.sh "<suffix>" [--browser <name|path>] [--html] [--json <field> ... | --map 
 
 - `<suffix>` - required, what goes after `/auth.html`, has to start with `?` or `#`.
   Convention: `?p=<project>&s=<script>` (see "Binding with Bitwarden").
-- url of the page: `${PROD_SCHEMA}://${PROD_HOSTNAME}[:${PROD_PORT}]/auth.html<suffix>`.
-  `PROD_*` come from `.env` of the project (through `bash/exportsource.sh`), variables already exported win.
+- url of the page: `${CLIAUTH_SCHEMA}://${CLIAUTH_HOSTNAME}[:${CLIAUTH_PORT}]/auth.html<suffix>`.
+  `CLIAUTH_*` come from `.env` of the project (through `bash/exportsource.sh`), variables already exported win.
   Port is skipped when empty or default for the schema.
 - `--browser` or env var `BROWSER`: macOS application name or `*.app` path (`open -a`), linux/windows binary.
 - `--html`: html from stdin is shown above the fields, its `<script>` tags are executed.
@@ -77,6 +84,40 @@ auth.sh "<suffix>" [--browser <name|path>] [--html] [--json <field> ... | --map 
    Blocked fetch: fallback to regular form POST, the listener responds with a redirect to `auth.html#delivered`.
 6. `state` matches: values printed to stdout, 200, exit 0. Wrong `state`: 403.
 7. the page removes the inputs and calls `onDelivered()` (top of `auth.html`) which closes the tab.
+
+### Terminal mode: `CLIAUTH_NO_BROWSER=true`
+
+For pure terminal environment (ssh, server without a browser). Only the exact value `true` switches it on.
+
+1. no listener is launched, no browser is opened
+2. printed to stderr (stdout is reserved for the values, it is usually captured by `$(...)`):
+   - the url which would be opened in the browser
+   - the name of the login item in Bitwarden = query string of that url (`?p=...&s=...`),
+     to find the values in the password manager manually
+3. the fields are asked one by one, in the order given to `--json` / `--map` (default mode: `password`).
+   Input is read from `/dev/tty`, not from stdin - so it works inside `$(...)`, in sourced mode and with `--html`
+   heredoc. Field with `pass`, `secret` or `token` in the name is not echoed.
+   Default mode asks again when the password is empty, other modes accept empty values (as in the browser).
+4. after the last field: the same output as usual (plain / json / `ENV='value'` lines), exit 0 -
+   `auth.sh` continues exactly as after the delivery from the browser (also exports in sourced mode).
+
+Ignored in this mode: `--html` (stdin is not read), `--browser`, `AUTH_TIMEOUT` (no timeout), `AUTH_PORT`.
+Ctrl+C or closing the terminal: `auth.ts error: ...` on stderr, exit 1.
+`CLIAUTH_SCHEMA`, `CLIAUTH_HOSTNAME`, `CLIAUTH_PORT` are still required: the url is built and printed.
+
+```
+CLIAUTH_NO_BROWSER=true /bin/bash bash/auth/env_vars.sh
+
+auth.ts: CLIAUTH_NO_BROWSER=true - terminal mode: no listener, no browser
+
+  url (would be opened in the browser):  https://stopsopa.github.io/auth.html?p=github.com/stopsopa/stopsopa.github.io&s=scripts/secureenv.sh
+  name of the login item in Bitwarden:   ?p=github.com/stopsopa/stopsopa.github.io&s=scripts/secureenv.sh
+
+  provide the values (Ctrl+C to cancel):
+
+  username: admin
+  password (not echoed):
+```
 
 ### Ending without the values
 
