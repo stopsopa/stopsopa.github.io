@@ -1,7 +1,3 @@
-export PROD_SCHEMA="https" 
-export PROD_HOSTNAME="stopsopa.github.io.com" 
-export PROD_PORT="4339" 
-
 
 #
 # Opens the browser on given static landing page, lets the user type the password there
