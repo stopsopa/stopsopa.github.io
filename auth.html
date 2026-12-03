@@ -22,8 +22,15 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
   Optional html passed to auth.sh through stdin (--html) is fetched from
   http://127.0.0.1:<port>/html?state=<state> and shown above the fields.
 
+  DIRECT MODE (generator): the page opened without #<port>.<state>.<fields> - by a human, not by auth.sh.
+  Instead of the form it shows the generator: project + script -> regex for Bitwarden, query for auth.sh
+  and ready to paste bash snippet (tabs: --map / --json). State of the generator is kept in the query string.
+  Specification: bash/auth/SPEC.md. Logic: /bash/auth/toBitwarden.js, /bash/auth/lib/queryParams.js,
+  /bash/auth/lib/snippet.js (transpiled from *.ts next to them).
+  Only this mode uses external files: vanilla-tabs (/noprettier/vanilla-tabs.{css,js}) and <ace-editor> (cdn).
+
   Styles: gcp-css (https://stopsopa.github.io/gcp-css/) embedded below on purpose,
-  to keep this page a single self-contained file without external dependencies.
+  to keep the form for auth.sh self-contained: it works also when the external files above fail to load.
 -->
 <html lang="en">
   <head>
@@ -104,6 +111,17 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>auth</title>
+    <!--
+      Both used only in DIRECT MODE (generator):
+        vanilla-tabs - the copy of this project, its js is loaded at the end of <body>
+        <ace-editor> - web component showing the generated snippet (see ace-editor-web-component skill)
+    -->
+    <link rel="stylesheet" href="/noprettier/vanilla-tabs.css" />
+    <script
+      type="module"
+      src="https://stopsopa.github.io/ace-editor-webcomponent/ace-web-component.js"
+      data-main-ace="https://cdnjs.cloudflare.com/ajax/libs/ace/1.43.3/ace.min.js"
+    ></script>
     <style>
       /* gcp-css sets "display" of buttons, which would win with the hidden attribute - keep hidden elements hidden */
       [hidden] {
@@ -124,9 +142,78 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
         align-self: stretch;
       }
 
-      /* direct mode: converter of the url to regex for Bitwarden - wide, urls are long */
+      /* direct mode: the generator is long - no need to push it down */
+      body[data-mode="direct"] {
+        padding-top: 24px;
+      }
+
+      /* direct mode: current url of the page + "Copy" button - whole width of the viewport */
+      .auth_url {
+        align-self: stretch;
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+        margin: 0 16px var(--gcp-css-field-gap);
+
+        /* one line, never wrapped, scrolled horizontally when too long */
+        > pre {
+          flex: 1 1 0;
+          min-width: 0;
+          margin: 0;
+          padding: 7px 11px;
+          box-sizing: border-box;
+          border: 1px solid var(--gcp-css-border);
+          border-radius: 4px;
+          color: var(--gcp-css-text);
+          font-size: 13px;
+          line-height: 16px;
+          white-space: pre;
+          overflow-x: auto;
+        }
+      }
+
+      /* direct mode: generator (regex for Bitwarden, query, snippet) - wide, urls are long */
       .auth_bitwarden {
         width: min(900px, calc(100% - 32px));
+
+        /* readonly input with generated value + its "Copy" button */
+        .auth_copy_row {
+          display: flex;
+          gap: 12px;
+          align-items: flex-start;
+
+          > .input-wrapper {
+            flex: 1 1 0;
+          }
+        }
+
+        /* one field of the generator: [checkbox | name] [env var] [remove] */
+        .auth_row {
+          display: flex;
+          gap: 12px;
+          align-items: flex-start;
+
+          > :is(.input-wrapper, .checkbox-wrapper) {
+            flex: 1 1 0;
+          }
+
+          /* checkbox in the same line as the text of the input next to it */
+          > .checkbox-wrapper {
+            padding-top: 7px;
+          }
+        }
+
+        [data-vanilla-tabs] {
+          margin-bottom: var(--gcp-css-field-gap);
+
+          > [data-tabs] > div {
+            padding: 20px 12px 12px;
+          }
+        }
+
+        .auth_snippet {
+          margin-bottom: 12px;
+        }
       }
 
       .auth_form {
@@ -140,8 +227,8 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
     <style>
       /* =============================================================
          gcp-css - embedded copy of gcp-css.css (GCP-like form styles, no JavaScript needed).
-         Rules are copied without changes. Sections not used on this page are left out:
-         links (a) and checkbox & radio. To use them copy these sections from the original file.
+         Rules are copied without changes. Section not used on this page is left out:
+         links (a). To use it copy this section from the original file.
 
          How to use it (markup rules, states, variables): gcp-css skill / https://stopsopa.github.io/gcp-css/
          Used by: elements inside class="gcp-css" (search this file for "gcp-css", "input-wrapper")
@@ -178,7 +265,12 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
         The rule below covers both, so in all rules nested in it:
            "&" = element with class .gcp-css or any element inside it
       */
-      @scope (.gcp-css) to (.no-gcp-css) {
+      /*
+        !!! DO NOT REMOVE the second selector of the scope limit ([data-vanilla-tabs] > :not([data-tabs])) !!!
+        It keeps gcp-css away from the row of buttons and arrows of vanilla-tabs (panels stay styled).
+        Full explanation: comment in the original gcp-css.css
+      */
+      @scope (.gcp-css) to (.no-gcp-css, [data-vanilla-tabs] > :not([data-tabs])) {
         :scope,
         :scope * {
           /* -------------------------------------------------------------
@@ -444,6 +536,127 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
               }
             }
           }
+
+          /* -------------------------------------------------------------
+             CHECKBOX & RADIO
+             two columns: [input] [label, helper-text, error]
+             so text never goes under the checkbox/radio
+             ------------------------------------------------------------- */
+          &:is(.checkbox-wrapper, .radio-wrapper) {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            column-gap: 12px;
+            row-gap: 4px;
+            margin-bottom: var(--gcp-css-field-gap);
+
+            > :not(input) {
+              grid-column: 2;
+            }
+
+            > .helper-text,
+            > .error {
+              padding-top: 0;
+            }
+
+            label {
+              font-size: var(--gcp-css-font-size);
+              color: var(--gcp-css-text);
+              cursor: pointer;
+            }
+
+            input {
+              appearance: none;
+              box-sizing: border-box;
+              margin: 0;
+              padding: 0;
+              width: 18px;
+              height: 18px;
+              /* "color" is the colour of checked state, tick/dot use it through currentColor */
+              color: var(--gcp-css-primary);
+              background-color: transparent;
+              border: 2px solid var(--gcp-css-gray-text);
+              border-radius: 2px;
+              display: grid;
+              place-content: center;
+              cursor: pointer;
+              position: relative;
+              top: 2px; /* align element slightly down with font baseline */
+              transition: background-color var(--gcp-css-transition), border-color var(--gcp-css-transition);
+
+              &::before {
+                content: "";
+                transition: 120ms transform ease-in-out;
+              }
+
+              &:checked {
+                border-color: currentColor;
+              }
+
+              &:focus-visible {
+                outline: 2px solid var(--gcp-css-primary);
+                outline-offset: 2px;
+              }
+
+              /* next options in the group: more space above */
+              &:not(:first-child),
+              &:not(:first-child) + label {
+                margin-top: 12px;
+              }
+
+              /* only disabled option is dimmed, not the whole group */
+              &:disabled,
+              &:disabled + label,
+              &:disabled + label + .helper-text {
+                opacity: 0.6;
+                cursor: not-allowed;
+              }
+            }
+
+            input[type="checkbox"] {
+              &::before {
+                width: 5px;
+                height: 10px;
+                border-right: 2px solid white;
+                border-bottom: 2px solid white;
+                transform: translateY(-1px) rotate(45deg) scale(0);
+              }
+
+              &:checked {
+                background-color: currentColor;
+
+                &::before {
+                  transform: translateY(-1px) rotate(45deg) scale(1);
+                }
+              }
+            }
+
+            input[type="radio"] {
+              border-radius: 50%;
+
+              &::before {
+                width: 10px;
+                height: 10px;
+                border-radius: 50%;
+                background-color: currentColor;
+                transform: scale(0);
+              }
+
+              &:checked::before {
+                transform: scale(1);
+              }
+            }
+
+            &:is([data-error], :has(:user-invalid)) {
+              label {
+                color: var(--gcp-css-error);
+              }
+
+              input {
+                color: var(--gcp-css-error);
+                border-color: var(--gcp-css-error);
+              }
+            }
+          }
         }
       }
     </style>
@@ -454,6 +667,16 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
       above the form, not limited by its width and not styled by gcp-css
     -->
     <div class="auth_html" data-testid="auth-html"></div>
+
+    <!--
+      DIRECT MODE only (shown by the module script at the end of <body>): current url of this page,
+      it carries the whole state of the generator. Refreshed after every change.
+      Outside of the form of the generator on purpose: it takes whole width of the viewport.
+    -->
+    <div class="gcp-css auth_url" hidden data-testid="generator-url-row">
+      <pre data-testid="generator-url"></pre>
+      <button type="button" data-testid="generator-url-copy">Copy</button>
+    </div>
 
     <form class="gcp-css auth_form" method="POST" data-testid="auth-form">
       <h2>Deliver values to CLI</h2>
@@ -475,48 +698,108 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
     <!--
       DIRECT MODE: shown instead of the form above when the page was opened directly, not by bash/auth/auth.sh
       (detection: the script below, logic: the module script at the end of <body>).
-      Converts pasted url of this page to the regex for Bitwarden using /bash/auth/toBitwarden.js
+      GENERATOR - from top to bottom (specification: bash/auth/SPEC.md):
+        1. project + script                  -> regex for Bitwarden + query for auth.sh (/bash/auth/toBitwarden.js)
+        2. tabs: env vars (--map) / json (--json) - definition of the fields, rendered by the module script
+        3. ready to paste bash snippet in <ace-editor>   (/bash/auth/lib/snippet.js)
+      Everything typed here is kept in the query string of this page (/bash/auth/lib/queryParams.js).
     -->
     <form class="gcp-css auth_bitwarden" hidden data-testid="bitwarden-form">
-      <h2>Bitwarden URI regex</h2>
+      <h2>auth.sh generator</h2>
       <p>
-        This page was opened directly, not by bash/auth/auth.sh. Paste the url auth.sh opens (printed by it in the
-        terminal) to get the regular expression for the field "URI" of the login item in Bitwarden (match detection:
-        "Regular expression"). Only the query string of the url is used.
+        This page was opened directly, not by bash/auth/auth.sh. Define who is asking for the credentials (project and
+        script) and what fields are needed - it generates the regular expression for the login item in Bitwarden and the
+        snippet calling auth.sh. Everything typed here is kept in the url of this page.
       </p>
       <p class="auth_error" hidden data-testid="bitwarden-env-error"></p>
 
-      <div class="input-wrapper" data-testid="bitwarden-url-wrapper">
+      <div class="input-wrapper">
         <input
           type="text"
-          id="bitwarden-url"
+          id="generator-project"
           placeholder=" "
           autocomplete="off"
           spellcheck="false"
-          aria-describedby="bitwarden-url-helper"
-          data-testid="bitwarden-url"
+          aria-describedby="generator-project-helper"
+          data-testid="generator-project"
         />
-        <label for="bitwarden-url">Url of auth.html with query string</label>
-        <div class="error" id="bitwarden-url-error" data-testid="bitwarden-url-error"></div>
-        <div class="helper-text" id="bitwarden-url-helper">
-          e.g.
-          https://stopsopa.github.io/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&amp;script=scripts/secureenv.sh
+        <label for="generator-project">Url of the project</label>
+        <div class="helper-text" id="generator-project-helper">
+          e.g. https://github.com/stopsopa/stopsopa.github.io - schema is removed to keep the query short
         </div>
       </div>
 
       <div class="input-wrapper">
         <input
           type="text"
-          id="bitwarden-regex"
+          id="generator-script"
           placeholder=" "
-          readonly
+          autocomplete="off"
           spellcheck="false"
-          data-testid="bitwarden-regex"
+          aria-describedby="generator-script-helper"
+          data-testid="generator-script"
         />
-        <label for="bitwarden-regex">Regular expression for Bitwarden</label>
+        <label for="generator-script">Path of the script calling auth.sh</label>
+        <div class="helper-text" id="generator-script-helper">e.g. scripts/secureenv.sh - taken as it is</div>
       </div>
 
-      <button type="button" data-testid="bitwarden-copy">Copy regex</button>
+      <div class="auth_copy_row">
+        <div class="input-wrapper">
+          <input
+            type="text"
+            id="generator-regex"
+            placeholder=" "
+            readonly
+            spellcheck="false"
+            aria-describedby="generator-regex-helper"
+            data-testid="generator-regex"
+          />
+          <label for="generator-regex">Regular expression for Bitwarden</label>
+          <div class="helper-text" id="generator-regex-helper">
+            Login item in Bitwarden: field "URI", match detection "Regular expression". Custom fields to create in that
+            item: <b data-testid="generator-custom-fields">none</b>
+          </div>
+        </div>
+        <button type="button" data-testid="generator-regex-copy">Copy</button>
+      </div>
+
+      <div class="auth_copy_row">
+        <div class="input-wrapper">
+          <input
+            type="text"
+            id="generator-query"
+            placeholder=" "
+            readonly
+            spellcheck="false"
+            aria-describedby="generator-query-helper"
+            data-testid="generator-query"
+          />
+          <label for="generator-query">Query for the cli</label>
+          <div class="helper-text" id="generator-query-helper">First argument of bash/auth/auth.sh</div>
+        </div>
+        <button type="button" data-testid="generator-query-copy">Copy</button>
+      </div>
+
+      <!-- content of both panels is rendered by the module script at the end of <body> -->
+      <div data-vanilla-tabs data-testid="generator-tabs">
+        <div data-buttons>
+          <span data-testid="generator-tab-map">env vars (--map)</span>
+          <span data-testid="generator-tab-json">json (--json)</span>
+        </div>
+        <div data-tabs>
+          <div data-testid="generator-panel-map"></div>
+          <div data-testid="generator-panel-json"></div>
+        </div>
+      </div>
+
+      <p class="auth_error" hidden data-testid="generator-error"></p>
+
+      <!-- no-gcp-css: internals of the editor are not a form to style -->
+      <div class="no-gcp-css auth_snippet">
+        <ace-editor id="generator-snippet" lang="sh" readonly data-testid="generator-snippet"></ace-editor>
+      </div>
+
+      <button type="button" data-testid="generator-snippet-copy">Copy snippet</button>
     </form>
     <script>
       const form = document.querySelector('[data-testid="auth-form"]');
@@ -711,41 +994,23 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
         document.body.dataset.mode = "direct";
       }
     </script>
+    <!-- DIRECT MODE only: defines window.vanillaTabs (the copy used by all pages of this project) -->
+    <script src="/noprettier/vanilla-tabs.js"></script>
     <script type="module">
       /**
-       * DIRECT MODE (see the script above): converter of pasted url to the regex for Bitwarden.
-       * The logic of the conversion lives in bash/auth/toBitwarden.ts (tests next to it),
-       * here its transpiled version is loaded as it is.
+       * DIRECT MODE (see the script above): the generator. Specification: bash/auth/SPEC.md
+       * The logic lives in typescript modules (tests next to them), here their transpiled versions are loaded:
+       *   /bash/auth/toBitwarden.js       project + script -> { query, regex }
+       *   /bash/auth/lib/queryParams.js   state of the generator kept in the query string of this page
+       *   /bash/auth/lib/snippet.js       state -> bash snippet, validation of the fields
+       * This script only binds them to the DOM.
        */
       if (document.body.dataset.mode === "direct") {
-        const bitwardenForm = document.querySelector('[data-testid="bitwarden-form"]');
+        const $ = (testid) => document.querySelector(`[data-testid="${testid}"]`);
 
-        const wrapper = document.querySelector('[data-testid="bitwarden-url-wrapper"]');
+        const bitwardenForm = $("bitwarden-form");
 
-        const url = document.querySelector('[data-testid="bitwarden-url"]');
-
-        const urlError = document.querySelector('[data-testid="bitwarden-url-error"]');
-
-        const regex = document.querySelector('[data-testid="bitwarden-regex"]');
-
-        const copy = document.querySelector('[data-testid="bitwarden-copy"]');
-
-        // gcp-css: error state = data-error on the wrapper, the message in .error
-        const setError = (message) => {
-          urlError.textContent = message;
-
-          wrapper.toggleAttribute("data-error", message !== "");
-
-          if (message === "") {
-            url.removeAttribute("aria-invalid");
-
-            url.setAttribute("aria-describedby", "bitwarden-url-helper");
-          } else {
-            url.setAttribute("aria-invalid", "true");
-
-            url.setAttribute("aria-describedby", "bitwarden-url-helper bitwarden-url-error");
-          }
-        };
+        const error = $("generator-error");
 
         bitwardenForm.hidden = false;
 
@@ -760,56 +1025,403 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
 
         bitwardenForm.addEventListener("submit", (e) => e.preventDefault());
 
-        // always prepopulated with the entire url from the address bar, it is just the initial value:
-        // the input stays editable, any other url can be pasted over it.
-        // Done before loading toBitwarden.js on purpose - to not depend on it.
-        url.value = location.href;
-
-        let toBitwarden;
+        let toBitwarden, createQueryParams, buildSnippet, collect;
 
         try {
           toBitwarden = (await import("/bash/auth/toBitwarden.js")).default;
-        } catch (e) {
-          setError(`Can't load /bash/auth/toBitwarden.js (is it transpiled from toBitwarden.ts?): ${e.message}`);
 
-          copy.disabled = true;
+          createQueryParams = (await import("/bash/auth/lib/queryParams.js")).default;
+
+          ({ default: buildSnippet, collect } = await import("/bash/auth/lib/snippet.js"));
+
+          if (!window.vanillaTabs) {
+            throw new Error("/noprettier/vanilla-tabs.js is not loaded");
+          }
+        } catch (e) {
+          error.textContent = `Can't load modules of the generator (are /bash/auth/toBitwarden.ts and /bash/auth/lib/*.ts transpiled?): ${e.message}`;
+
+          error.hidden = false;
         }
 
-        if (toBitwarden) {
+        // error visible = something above failed to load
+        if (error.hidden) {
+          const project = $("generator-project");
+
+          const script = $("generator-script");
+
+          const regex = $("generator-regex");
+
+          const query = $("generator-query");
+
+          const editor = $("generator-snippet");
+
+          // the snippet currently shown in the editor, kept here to not read it back from the web component
+          let snippet = "";
+
+          /**
+           * State of the generator = query string of this page (see /bash/auth/lib/queryParams.ts).
+           * Parameter equal to its default is not present in the url.
+           */
+          const text = (value) => ({ default: value, encode: (v) => v, decode: (v) => v });
+
+          const bool = (value) => ({
+            default: value,
+            encode: (v) => (v ? "true" : "false"),
+            decode: (v) => v === "true",
+          });
+
+          const params = createQueryParams({
+            project: text(""),
+            script: text(""),
+            // active tab: "map" (env vars) or "json"
+            mode: text("map"),
+            username: bool(true),
+            password: bool(true),
+            usernameEnv: text("USERNAME"),
+            passwordEnv: text("PASSWORD"),
+            // extra fields, in the url as json: [["name","ENV"],...]
+            fields: {
+              default: [],
+              encode: (v) => JSON.stringify(v.map((field) => [field.name, field.env])),
+              decode: (v) => {
+                try {
+                  return JSON.parse(v).map(([name, env]) => ({ name: String(name ?? ""), env: String(env ?? "") }));
+                } catch {
+                  return [];
+                }
+              },
+            },
+          });
+
+          const state = params.get();
+
+          /**
+           * Called after every change of the state: saves it in the url and regenerates
+           * everything what is derived from it (regex, query, list of custom fields, errors, snippet).
+           */
           const update = () => {
-            const value = url.value.trim();
+            params.set(state);
 
-            regex.value = "";
+            // the url at the top of the page - always what is in the address bar
+            $("generator-url").textContent = location.href;
 
-            setError("");
+            const messages = [];
 
-            if (value !== "") {
+            let generated = { query: "", regex: "" };
+
+            if (state.project.trim() !== "" || state.script.trim() !== "") {
               try {
-                regex.value = toBitwarden(value);
+                generated = toBitwarden(state.project, state.script);
               } catch (e) {
-                setError(e.message);
+                messages.push(e.message);
               }
             }
 
-            copy.disabled = regex.value === "";
+            regex.value = generated.regex;
+
+            query.value = generated.query;
+
+            $("generator-regex-copy").disabled = generated.regex === "";
+
+            $("generator-query-copy").disabled = generated.query === "";
+
+            const { list, errors } = collect(state);
+
+            messages.push(...errors);
+
+            error.textContent = messages.join(" | ");
+
+            error.hidden = messages.length === 0;
+
+            $("generator-custom-fields").textContent =
+              list
+                .map((field) => field.name)
+                .filter((name) => name !== "username" && name !== "password")
+                .join(", ") || "none";
+
+            snippet = buildSnippet({ ...state, query: generated.query });
+
+            // assigning .value is safe also before the web component is initialized
+            editor.value = snippet;
           };
 
-          url.addEventListener("input", update);
+          /**
+           * gcp-css text field (order of elements matters: input, then label).
+           * id is used also as data-testid.
+           */
+          const input = ({ id, label, value, oninput }) => {
+            const wrapper = document.createElement("div");
+            wrapper.className = "input-wrapper";
 
-          copy.addEventListener("click", async () => {
-            await navigator.clipboard.writeText(regex.value);
+            const element = document.createElement("input");
+            element.type = "text";
+            element.id = id;
+            element.placeholder = " ";
+            element.value = value;
+            element.autocomplete = "off";
+            element.spellcheck = false;
+            element.dataset.testid = id;
+            // second argument: the input itself, for handlers which correct what was typed
+            element.addEventListener("input", () => oninput(element.value, element));
 
-            copy.textContent = "Copied";
+            const labelElement = document.createElement("label");
+            labelElement.htmlFor = id;
+            labelElement.textContent = label;
 
-            setTimeout(() => {
-              copy.textContent = "Copy regex";
-            }, 1500);
+            wrapper.append(element, labelElement);
+
+            return wrapper;
+          };
+
+          // gcp-css checkbox (order of elements matters: input, then label). id is used also as data-testid
+          const checkbox = ({ id, label, checked, onchange }) => {
+            const wrapper = document.createElement("div");
+            wrapper.className = "checkbox-wrapper";
+
+            const element = document.createElement("input");
+            element.type = "checkbox";
+            element.id = id;
+            element.checked = checked;
+            element.dataset.testid = id;
+            element.addEventListener("change", () => onchange(element.checked));
+
+            const labelElement = document.createElement("label");
+            labelElement.htmlFor = id;
+            labelElement.textContent = label;
+
+            wrapper.append(element, labelElement);
+
+            return wrapper;
+          };
+
+          const row = (...children) => {
+            const element = document.createElement("div");
+            element.className = "auth_row";
+            element.append(...children);
+
+            return element;
+          };
+
+          const button = ({ testid, label, onclick }) => {
+            const element = document.createElement("button");
+            element.type = "button";
+            element.className = "secondary";
+            element.textContent = label;
+            element.dataset.testid = testid;
+            element.addEventListener("click", onclick);
+
+            return element;
+          };
+
+          /**
+           * Renders the form of one tab from the state. Both tabs edit the same state:
+           *   map  - [x] username [env var]   [x] password [env var]   extra fields: [name] [env var] [Remove]
+           *   json - [x] username             [x] password             extra fields: [name] [Remove]
+           */
+          const renderPanel = (mode) => {
+            const other = mode === "map" ? "json" : "map";
+
+            // value typed in this tab: rerender only the other tab, to not lose focus in this one
+            const changed = () => {
+              renderPanel(other);
+
+              update();
+            };
+
+            // number of rows changed: rerender both tabs
+            const rebuilt = () => {
+              renderPanel("map");
+
+              renderPanel("json");
+
+              update();
+            };
+
+            const rows = [];
+
+            for (const name of ["username", "password"]) {
+              const cells = [
+                checkbox({
+                  id: `generator-${mode}-${name}`,
+                  label: name,
+                  checked: state[name],
+                  onchange: (value) => {
+                    state[name] = value;
+
+                    changed();
+                  },
+                }),
+              ];
+
+              if (mode === "map") {
+                cells.push(
+                  input({
+                    id: `generator-map-${name}-env`,
+                    label: `Env var for ${name}`,
+                    value: state[`${name}Env`],
+                    oninput: (value) => {
+                      state[`${name}Env`] = value;
+
+                      changed();
+                    },
+                  })
+                );
+              }
+
+              rows.push(row(...cells));
+            }
+
+            state.fields.forEach((field, index) => {
+              const cells = [
+                input({
+                  id: `generator-${mode}-field-${index}`,
+                  label: "Name of the field (id and name of the input)",
+                  value: field.name,
+                  /**
+                   * The name is corrected while typing: whitespaces -> "_", then everything
+                   * what is not a-z A-Z 0-9 _ is removed ("my field-1" -> "my_field1").
+                   * Env var is derived from it immediately (name in upper case) - unless the user
+                   * typed own env var: then it is left alone (own = different than derived from the previous name).
+                   */
+                  oninput: (value, element) => {
+                    const name = value.replace(/\s/g, "_").replace(/[^a-zA-Z0-9_]/g, "");
+
+                    if (name !== value) {
+                      element.value = name;
+                    }
+
+                    if (field.env === "" || field.env === field.name.toUpperCase()) {
+                      field.env = name.toUpperCase();
+
+                      // in the tab "json" there is no such input, it is rendered in the other tab by changed()
+                      const env = document.getElementById(`generator-map-field-${index}-env`);
+
+                      if (mode === "map" && env) {
+                        env.value = field.env;
+                      }
+                    }
+
+                    field.name = name;
+
+                    changed();
+                  },
+                }),
+              ];
+
+              if (mode === "map") {
+                cells.push(
+                  input({
+                    id: `generator-map-field-${index}-env`,
+                    label: "Env var (default: name in upper case)",
+                    value: field.env,
+                    oninput: (value) => {
+                      field.env = value;
+
+                      changed();
+                    },
+                  })
+                );
+              }
+
+              cells.push(
+                button({
+                  testid: `generator-${mode}-field-${index}-remove`,
+                  label: "Remove",
+                  onclick: () => {
+                    state.fields.splice(index, 1);
+
+                    rebuilt();
+                  },
+                })
+              );
+
+              rows.push(row(...cells));
+            });
+
+            rows.push(
+              button({
+                testid: `generator-${mode}-add`,
+                label: "Add field",
+                onclick: () => {
+                  state.fields.push({ name: "", env: "" });
+
+                  rebuilt();
+
+                  document.getElementById(`generator-${mode}-field-${state.fields.length - 1}`).focus();
+                },
+              })
+            );
+
+            $(`generator-panel-${mode}`).replaceChildren(...rows);
+          };
+
+          // changes the label of the button for a moment after copying
+          const bindCopy = (testid, getText) => {
+            const element = $(testid);
+
+            const label = element.textContent;
+
+            element.addEventListener("click", async () => {
+              await navigator.clipboard.writeText(getText());
+
+              element.textContent = "Copied";
+
+              setTimeout(() => {
+                element.textContent = label;
+              }, 1500);
+            });
+          };
+
+          $("generator-url-row").hidden = false;
+
+          bindCopy("generator-url-copy", () => location.href);
+
+          bindCopy("generator-regex-copy", () => regex.value);
+
+          bindCopy("generator-query-copy", () => query.value);
+
+          bindCopy("generator-snippet-copy", () => snippet);
+
+          project.value = state.project;
+
+          script.value = state.script;
+
+          project.addEventListener("input", () => {
+            state.project = project.value;
+
+            update();
           });
 
-          // convert the prepopulated url straight away
+          script.addEventListener("input", () => {
+            state.script = script.value;
+
+            update();
+          });
+
+          renderPanel("map");
+
+          renderPanel("json");
+
+          /**
+           * Tabs: the copy of vanilla-tabs used in this project has no autoenable - manual init.
+           * Initial tab: class "active" on its button. onChange is called once during init and on every click.
+           */
+          $(state.mode === "json" ? "generator-tab-json" : "generator-tab-map").classList.add("active");
+
+          window.vanillaTabs.bind();
+
+          window.vanillaTabs.active({
+            onChange: ({ index }) => {
+              state.mode = index === 1 ? "json" : "map";
+
+              update();
+            },
+          });
+
+          // in case onChange was not called during init
           update();
 
-          url.focus();
+          project.focus();
         }
       }
     </script>

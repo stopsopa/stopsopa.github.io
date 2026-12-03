@@ -42,6 +42,10 @@ case ${_SHELL} in
 esac
 _PWD="$(pwd)"
 
+export PROD_SCHEMA="https" 
+export PROD_HOSTNAME="stopsopa.github.io.com" 
+export PROD_PORT="4339" 
+
 export NODE_OPTIONS=
 
 source "${_DIR}/auth.sh" "?p=github.com/stopsopa/stopsopa.github.io&s=scripts/secureenv.sh" --html --json username password extra_data <<EEE

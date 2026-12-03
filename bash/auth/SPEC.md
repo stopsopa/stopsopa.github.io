@@ -103,16 +103,57 @@ regex:   .*[?&]p=github\.com/stopsopa/stopsopa\.github\.io&s=scripts/secureenv\.
 ## Direct mode of auth.html (generator)
 
 When the page is opened without `#<port>.<state>.<fields>` it is not a call from `auth.sh`.
-Instead of the form it shows the generator (status: **in progress**, agreed design below):
+Instead of the form it shows the generator:
 
-1. inputs: project url, script path -> shows `regex` (for Bitwarden) and `query` (for the cli), with copy buttons
-2. two tabs (vanilla-tabs):
+0. at the very top: current url of the page in one not wrapped line (`<pre>`, scrolled horizontally)
+   with copy button, refreshed after every change - the url carries the whole state of the generator.
+
+1. inputs: project url, script path -> shows `regex` (for Bitwarden) and `query` (for the cli), with copy buttons.
+   Next to the regex: list of custom fields to create in the login item (the extra fields).
+2. two tabs (vanilla-tabs, the copy from `/noprettier`, manual `bind()` + `active({ onChange })`):
    - **env vars** (`--map`, as `env_vars.sh`): checkboxes `username` and `password` (at least one, both allowed),
      each with an input for the name of env var (default `USERNAME`, `PASSWORD`).
      Below: list of extra fields, each row two inputs: name of the field (= `id` and `name` of the input
-     on the page) and name of env var.
+     on the page) and name of env var (empty = name of the field in upper case).
    - **json** (`--json`, as `json.sh`): the same, but one input per extra field (list, not a map).
-3. under the tabs: ace editor (`<ace-editor>`) with ready to paste snippet `source "${_DIR}/auth.sh" "<query>" --html ...`
-   built from everything above.
-4. the whole state of the generator is kept in the url (`bash/auth/lib`), so a link restores it.
-5. styling: gcp-css.
+   - both tabs edit the same state: fields defined in one tab are present in the other.
+   - name of an extra field is corrected while typing: whitespaces -> `_`, then everything what is not
+     `a-z A-Z 0-9 _` is removed. Env var is derived from it immediately (name in upper case),
+     unless the user typed own env var (different than derived from the previous name) - then it is left alone.
+3. under the tabs: `<ace-editor>` (read only) with ready to paste snippet
+   `source "${_DIR}/auth.sh" "<query>" --html --map ... <<EEE` or `... --json ... <<EEE`, with copy button.
+   `"${@}"` is not passed to auth.sh in the snippet: arguments of the calling script are not arguments of auth.sh.
+4. validation (the same rules as `auth.ts`): names of fields, names of env vars (tab env vars only), uniqueness,
+   at least one of `username` / `password`. Problems are listed above the snippet, the snippet is still generated.
+5. styling: gcp-css (embedded in `auth.html`).
+
+### State in the url
+
+`bash/auth/lib/queryParams.ts` - vanilla version of
+https://github.com/stopsopa/select-component/tree/main/vite-project/src/pages/params with the same shape of the config
+(`default`, `encode`, `decode`). Parameter equal to its default is not in the url, unknown parameters survive,
+the url is changed with `history.replaceState`.
+
+| parameter     | default    | meaning                                        |
+| ------------- | ---------- | ---------------------------------------------- |
+| `project`     | `""`       | url of the project, as typed                   |
+| `script`      | `""`       | path of the script, as typed                   |
+| `mode`        | `map`      | active tab: `map` or `json`                    |
+| `username`    | `true`     | checkbox                                       |
+| `password`    | `true`     | checkbox                                       |
+| `usernameEnv` | `USERNAME` | env var for username                           |
+| `passwordEnv` | `PASSWORD` | env var for password                           |
+| `fields`      | `[]`       | extra fields: `name:ENV,name:ENV`              |
+
+`:` `,` `/` are not percent encoded in the url, to keep it readable: `?fields=abc:ABC,def:DEF`.
+
+### Modules loaded by the generator
+
+| file                            | role                                             | tests                             |
+| ------------------------------- | ------------------------------------------------ | --------------------------------- |
+| `bash/auth/toBitwarden.ts`      | project + script -> `{ query, regex }`           | `bash/auth/toBitwarden.test.ts`   |
+| `bash/auth/lib/queryParams.ts`  | state <-> query string                           | `bash/auth/lib/queryParams.test.ts` |
+| `bash/auth/lib/snippet.ts`      | state -> snippet, `collect()` = fields + errors  | `bash/auth/lib/snippet.test.ts`   |
+
+The page loads their `*.js` transpiled next to them (`transpile.sh transpile.ignore`, see TRANSPILATION.md).
+`*.test.ts` are excluded in `transpile.ignore`.

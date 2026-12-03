@@ -44,6 +44,8 @@ pages/services/xor.js
 .github/sha384.browser.js
 .github/sha384.express.js
 bash/auth/auth.js
+bash/auth/lib/queryParams.js
+bash/auth/lib/snippet.js
 bash/auth/server.js
 bash/auth/toBitwarden.js
 bash/env_repack.js
