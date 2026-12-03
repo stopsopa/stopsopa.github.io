@@ -116,6 +116,9 @@
 #   EEE
 #   ))"
 #
+#   # long list AND long comments together (50 options, each wrapped to few lines) - scrolling of wrapped options
+#   RESULT="$(/bin/bash bash/prompt/checkbox.sh --list <(for I in {1..50}; do echo "option${I}: number ${I} - Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris."; done))"
+#
 #   # --list with output of any command and custom delimiter
 #   RESULT="$(PROMPT_DELIMITER=";" /bin/bash bash/prompt/checkbox.sh --list <(git branch --format='%(refname:short);%(subject)'))"
 #
