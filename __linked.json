@@ -1,9 +1,11 @@
 // call it:
 // ai linkrepo restore __linked.json
 // to restore
-// see more: https://stopsopa.github.io/viewer.html?file=%2Fpages%2Fai%2Fxx%2Flinkrepo.sh
+// see more: https://stopsopa.github.io/viewer.html?file=%2Fpages%2Fai%2Fxx%2Flinkrepo%2Flinkrepo.sh
 [
   "STOPSOPA__gcp-css",
+  "STOPSOPA__gits",
+  "STOPSOPA__gitz",
   "STOPSOPA__select-component-sandbox",
   "STOPSOPA__select-component",
   "STOPSOPA__tabs",
