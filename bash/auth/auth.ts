@@ -53,6 +53,16 @@
  *   node auth.ts "http://localhost:8765/auth.html" --browser Firefox --json username password
  *   echo "<h2>Production database</h2>" | node auth.ts "http://localhost:8765/auth.html" --html --json username password
  *
+ * Terminal mode: env var CLIAUTH_NO_BROWSER=true (only the exact value "true") - for pure terminal
+ * environment (ssh, no browser). No listener, no browser:
+ *   1. print the url which would be opened in the browser and the name of the login item in Bitwarden
+ *      (query string of the url) - to stderr, stdout is only for the values
+ *   2. ask for each field in the terminal, one by one (read from /dev/tty: works inside $(...) and
+ *      when stdin is taken by --html). Field with "pass", "secret" or "token" in the name is not echoed.
+ *   3. print the values to stdout in the same format as usual and exit 0
+ * --html, --browser, AUTH_TIMEOUT and AUTH_PORT are ignored in this mode. Ctrl+C: exit 1.
+ *   CLIAUTH_NO_BROWSER=true node auth.ts "http://localhost:8765/auth.html?p=github.com/a/b&s=x.sh" --json username password
+ *
  * Exit codes: 0 - values printed, 1 - error or timeout
  */
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
@@ -60,6 +70,9 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import { spawn } from "node:child_process";
 import type { AddressInfo } from "node:net";
+import tty from "node:tty";
+import readline from "node:readline";
+import { Writable } from "node:stream";
 
 type Mode = "plain" | "json" | "map";
 
@@ -260,8 +273,138 @@ try {
   fail(`invalid url of the landing page >${url}<`);
 }
 
+// terminal mode (see the top comment): no listener, no browser, the values are typed in the terminal
+const noBrowser: boolean = process.env.CLIAUTH_NO_BROWSER === "true";
+
+/**
+ * Terminal mode: prints what the user needs to find the values in the password manager manually,
+ * asks for each field in the terminal and prints the values to stdout in the usual format.
+ * Always ends the process: exit 0 after the last field, exit 1 on Ctrl+C or when the terminal is closed.
+ */
+const terminal = async (): Promise<void> => {
+  const target = url as string;
+
+  /**
+   * Input: the terminal itself (/dev/tty), not stdin - stdin might be the html for --html
+   * or a pipe, and stdout is usually captured by $(...).
+   * Where there is no /dev/tty (windows) stdin is used, if it is a terminal.
+   */
+  const openInput = (): NodeJS.ReadableStream => {
+    try {
+      return new tty.ReadStream(fs.openSync("/dev/tty", "r"));
+    } catch {
+      if (process.stdin.isTTY) {
+        return process.stdin;
+      }
+
+      return fail("CLIAUTH_NO_BROWSER=true needs a terminal to ask for the values: can't open /dev/tty and stdin is not a terminal");
+    }
+  };
+
+  // true: nothing typed is shown (masked fields). Everything visible goes to stderr
+  let muted = false;
+
+  const output = new Writable({
+    write(chunk, _encoding, callback) {
+      if (!muted) {
+        process.stderr.write(chunk);
+      }
+
+      callback();
+    },
+  });
+
+  const rl = readline.createInterface({ input: openInput(), output, terminal: true });
+
+  // true: the process is ending on purpose - "close" of readline is not an error then
+  let finished = false;
+
+  // readline takes over Ctrl+C in the terminal - without this handler it would be ignored
+  rl.on("SIGINT", () => {
+    finished = true;
+
+    // restores the terminal (echo, line mode)
+    rl.close();
+
+    process.stderr.write("\n");
+
+    fail("cancelled with Ctrl+C");
+  });
+
+  rl.on("close", () => {
+    if (!finished) {
+      fail("the terminal was closed before all values were provided");
+    }
+  });
+
+  // one field: prompt on stderr, masked field is not echoed
+  const ask = (field: string): Promise<string> =>
+    new Promise((resolve) => {
+      if (/pass|secret|token/i.test(field)) {
+        process.stderr.write(`  ${field} (not echoed): `);
+
+        muted = true;
+
+        rl.question("", (value: string) => {
+          muted = false;
+
+          process.stderr.write("\n");
+
+          resolve(value);
+        });
+      } else {
+        rl.question(`  ${field}: `, resolve);
+      }
+    });
+
+  // query string exactly as given in the url (not decoded) = name of the login item in Bitwarden
+  const withoutHash: string = target.split("#")[0];
+
+  const queryIndex: number = withoutHash.indexOf("?");
+
+  const item: string = queryIndex === -1 ? "(no query string in the url)" : withoutHash.slice(queryIndex);
+
+  process.stderr.write(
+    [
+      "",
+      "auth.ts: CLIAUTH_NO_BROWSER=true - terminal mode: no listener, no browser",
+      "",
+      `  url (would be opened in the browser):  ${target}`,
+      `  name of the login item in Bitwarden:   ${item}`,
+      "",
+      "  provide the values (Ctrl+C to cancel):",
+      "",
+      "",
+    ].join("\n")
+  );
+
+  const values: string[] = [];
+
+  for (const field of args.fields) {
+    let value: string = await ask(field);
+
+    // the same rule as in the browser: default mode doesn't accept empty password
+    while (args.mode === "plain" && value === "") {
+      log("empty password - try again");
+
+      value = await ask(field);
+    }
+
+    values.push(value);
+  }
+
+  finished = true;
+
+  rl.close();
+
+  process.stderr.write("\n");
+
+  process.stdout.write(`${formatOutput(args, values)}\n`, () => process.exit(0));
+};
+
 // html to show on the page above the fields - the page fetches it from the listener (GET /html)
-const html: string = args.html ? fs.readFileSync(0, "utf8") : "";
+// (not read in terminal mode: there is no page to show it on)
+const html: string = args.html && !noBrowser ? fs.readFileSync(0, "utf8") : "";
 
 const timeoutSec: number = parseInt(process.env.AUTH_TIMEOUT || "120", 10);
 
@@ -424,7 +567,8 @@ if (Number.isNaN(listenPort) || listenPort < 0 || listenPort > 65535) {
   fail(`invalid port in env var AUTH_PORT=>${process.env.AUTH_PORT}<`);
 }
 
-server.listen(listenPort, "127.0.0.1", () => {
+// called when the listener is bound to its port: builds the final url and opens the browser
+const onListening = (): void => {
   const { port } = server.address() as AddressInfo;
 
   /**
@@ -449,6 +593,13 @@ server.listen(listenPort, "127.0.0.1", () => {
   log(`opening ${target}`);
 
   openBrowser(target, browser);
-});
+};
 
-setTimeout(() => fail(`timeout: no values received in ${timeoutSec} sec`), timeoutSec * 1000);
+if (noBrowser) {
+  // terminal mode: the listener is never started, no timeout - the user types as long as needed
+  terminal();
+} else {
+  server.listen(listenPort, "127.0.0.1", onListening);
+
+  setTimeout(() => fail(`timeout: no values received in ${timeoutSec} sec`), timeoutSec * 1000);
+}
