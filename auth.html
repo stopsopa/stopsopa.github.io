@@ -216,6 +216,16 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
         }
       }
 
+      /* small link to the generator, centered at the bottom of the page opened by auth.sh */
+      .auth_generator_link {
+        position: fixed;
+        left: 50%;
+        transform: translateX(-50%);
+        bottom: 8px;
+        font-size: 12px;
+        color: var(--gcp-css-gray-text);
+      }
+
       .auth_form {
         width: 320px;
 
@@ -696,6 +706,14 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
     </form>
 
     <!--
+      Shown only when the page was opened by auth.sh: link to the generator (DIRECT MODE of this page),
+      prepopulated with what is known here - see the script below. Opens in new tab: this one waits for the values.
+    -->
+    <a class="auth_generator_link" hidden target="_blank" rel="noopener" data-testid="auth-generator-link">
+      generator
+    </a>
+
+    <!--
       DIRECT MODE: shown instead of the form above when the page was opened directly, not by bash/auth/auth.sh
       (detection: the script below, logic: the module script at the end of <body>).
       GENERATOR - from top to bottom (specification: bash/auth/SPEC.md):
@@ -898,6 +916,50 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
         fields.append(...match[3].split(",").map(buildField));
 
         fields.querySelector("input").focus();
+
+        /**
+         * Link to the generator: the same page without the hash (= DIRECT MODE), with its state
+         * (parameters of /bash/auth/lib/queryParams.js defined in the module script below) built from
+         * what this page knows:
+         *   ?p=...&s=...                 ->  project, script
+         *   fields from the hash         ->  username / password checkboxes + extra fields (name:ENV,name:ENV)
+         * Names of env vars and the mode (--map / --json) are not known here: the generator shows defaults
+         * (env var = name in upper case, tab "env vars").
+         */
+        {
+          const current = new URLSearchParams(location.search);
+
+          const names = match[3].split(",");
+
+          const generator = new URLSearchParams();
+
+          if (current.get("p")) {
+            generator.set("project", current.get("p"));
+          }
+
+          if (current.get("s")) {
+            generator.set("script", current.get("s"));
+          }
+
+          // both are checked by default in the generator, only "not requested" has to be passed
+          for (const name of ["username", "password"]) {
+            if (!names.includes(name)) {
+              generator.set(name, "false");
+            }
+          }
+
+          const extra = names.filter((name) => name !== "username" && name !== "password");
+
+          if (extra.length > 0) {
+            generator.set("fields", extra.map((name) => `${name}:${name.toUpperCase()}`).join(","));
+          }
+
+          const link = document.querySelector('[data-testid="auth-generator-link"]');
+
+          link.href = `${location.pathname}?${generator}`;
+
+          link.hidden = false;
+        }
 
         /**
          * Optional html from stdin of auth.sh (--html).
@@ -1145,7 +1207,8 @@ This file belongs to formation of scripts in bash/auth/ directory of this projec
                 .filter((name) => name !== "username" && name !== "password")
                 .join(", ") || "none";
 
-            snippet = buildSnippet({ ...state, query: generated.query });
+            // url: the same as at the top of the page - as a comment in the snippet, to come back here later
+            snippet = buildSnippet({ ...state, query: generated.query, url: location.href });
 
             // assigning .value is safe also before the web component is initialized
             editor.value = snippet;
