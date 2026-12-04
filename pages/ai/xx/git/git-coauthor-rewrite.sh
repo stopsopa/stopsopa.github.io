@@ -293,11 +293,13 @@ if [[ "${#APPENDS[@]}" == "0" ]]; then
     fail "node is required to run >${FUZZY}<"
   fi
 
-  echo "${BOLD}Pick templates to append${RESET} (type to filter, Tab to tick more than one, enter to confirm, esc to abort)"
+  echo "${BOLD}Pick templates to append${RESET} (type to search, Tab to tick one or more, enter to confirm, esc to abort)"
 
   # paths relative to the directory of templates, hidden files skipped.
-  # One or more lines come back (nothing ticked + enter = the current row), nothing when aborted.
-  TEMPLATES="$(cd "${TEMPLATES_DIR}" && find . -type f ! -name '.*' | sed 's#^\./##' | sort | NODE_OPTIONS= node "${FUZZY}")"
+  # Ticked lines come back, nothing when nothing was ticked or when aborted.
+  # --list <(...): the list is not accepted through stdin, stdin of the picker has to stay a terminal.
+  # PROMPT_DELIMITER="": whole line is the value (no "value:comment" splitting)
+  TEMPLATES="$(PROMPT_DELIMITER="" NODE_OPTIONS= node "${FUZZY}" --list <(cd "${TEMPLATES_DIR}" && find . -type f ! -name '.*' | sed 's#^\./##' | sort))"
 
   if [[ -z "${TEMPLATES}" ]]; then
     echo "stopped, no template picked, nothing changed"

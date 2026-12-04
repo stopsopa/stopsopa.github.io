@@ -860,15 +860,17 @@ export async function cli(config: Config): Promise<void> {
     let startIndex = 0;
 
     if (preselectedFile !== "") {
-      let lines = read("--preselected", preselectedFile).split("\n");
+      const text = read("--preselected", preselectedFile);
+      // empty file = no lines (nothing preselected), not one empty line
+      let lines = text === "" ? [] : text.split("\n");
 
       // new line at the end of the file doesn't start another (empty) line
       if (lines.length > 1 && lines[lines.length - 1] === "") {
         lines.pop();
       }
-      // single choice: only the first line counts
+      // single choice: only the first line counts (empty file = empty value, the same as in radio.sh)
       if (!config.multiple) {
-        lines = lines.slice(0, 1);
+        lines = [lines[0] ?? ""];
       }
 
       const byValue = new Map(options.map((option) => [option.value, option.index]));

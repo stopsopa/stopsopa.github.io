@@ -28,6 +28,34 @@ GREEN=$'\033[32m'
 YELLOW=$'\033[33m'
 RESET=$'\033[0m'
 
+_SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
+_SHELL="$(basename ${_SHELL//-/})"
+case ${_SHELL} in
+  zsh)
+    _DIR="$( cd "$( dirname "${(%):-%x}" )" && pwd -P )"
+    _0="$( basename "${(%):-%N}" )"
+    _SCRIPT="${(%):-%N}"
+    _BINARY="/bin/zsh"
+    ;;
+  sh)
+    # be carefull this will not work when sourcing this file in sh shell
+    # will though work when called /bin/sh my_script.sh from any shell
+    _DIR="$( cd "$( dirname "${0}" )" && pwd -P )"
+    _0="$( basename "${0}" )"
+    _SCRIPT="${0}"
+    _BINARY="/bin/sh"
+    ;;
+  *)
+    _DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+    _0="$( basename "${BASH_SOURCE[0]}" )"
+    _SCRIPT="${BASH_SOURCE[0]}"
+    _BINARY="/bin/bash"
+    ;;
+esac
+
+# needed only to reach the menu: bash/prompt/radio.sh
+_ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
+
 _PWD="$(pwd)"
 
 NAME="__linked"
@@ -61,11 +89,12 @@ to add to ${GITIGNORE}:
 ${RESET}
 EEE
 
-printf '%s' "apply? [y/N] "
+echo "apply?"
 
-read -r ANSWER
+# menu (bash/prompt/radio.sh): "no" is first = default, esc = nothing returned = no
+ANSWER="$(/bin/bash "${_ROOT}/bash/prompt/radio.sh" --list <(printf '%s\n' "no: ${GITIGNORE} will not be modified" "yes: add ${RULE} to it"))"
 
-if [[ "${ANSWER}" != "y" && "${ANSWER}" != "Y" ]]; then
+if [[ "${ANSWER}" != "yes" ]]; then
 
   echo "${0} error: rejected - ${GITIGNORE} is not modified"
 

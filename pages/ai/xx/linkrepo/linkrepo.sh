@@ -447,29 +447,19 @@ case "${MODE}" in
 
 no __linked.json yet in ${_PWD}
 where to keep it?
-
-  1) ./__linked.json      in the repository, can be committed
-  2) .git/__linked.json   private, never committed
-
 EEE
 
-        printf '%s' "[1/2] "
+        # menu (bash/prompt/radio.sh): value is the location relative to current directory, esc = nothing returned
+        ANSWER="$(/bin/bash "${_ROOT}/bash/prompt/radio.sh" --list <(printf '%s\n' "__linked.json: in the repository, can be committed" ".git/__linked.json: private, never committed"))"
 
-        read -r ANSWER
+        if [[ -z "${ANSWER}" ]]; then
 
-        case "${ANSWER}" in
-          1)
-            JSON_REL="__linked.json"
-            ;;
-          2)
-            JSON_REL=".git/__linked.json"
-            ;;
-          *)
-            echo "${0} error: expected 1 or 2, given >${ANSWER}< - nothing changed"
+          echo "${0} error: location of __linked.json not selected - nothing changed"
 
-            exit 1
-            ;;
-        esac
+          exit 1
+        fi
+
+        JSON_REL="${ANSWER}"
       fi
 
       JSON_FILE="${_PWD}/${JSON_REL}"
@@ -615,11 +605,12 @@ OUTER
     QUESTION="nothing is ticked: ${RED}remove${RESET} links listed above, directory __linked and file __linked.json?"
   fi
 
-  printf '%s' "${QUESTION} [y/N] "
+  echo "${QUESTION}"
 
-  read -r ANSWER
+  # menu (bash/prompt/radio.sh): "no" is first = default, esc = nothing returned = no
+  ANSWER="$(/bin/bash "${_ROOT}/bash/prompt/radio.sh" --list <(printf '%s\n' "no: nothing will be changed" "yes: do all of the above"))"
 
-  if [[ "${ANSWER}" != "y" && "${ANSWER}" != "Y" ]]; then
+  if [[ "${ANSWER}" != "yes" ]]; then
 
     echo "${0} error: rejected - nothing changed"
 
