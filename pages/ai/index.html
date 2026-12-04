@@ -432,7 +432,17 @@ EEE
             render();
           })();
         </script>
-        <script type="editor" data-lang="sh">
+        <!-- styled with gcp-css (/css/gcp-css.css loaded in <head>), button has to stay right before the editor -->
+        <button
+          type="button"
+          class="gcp-css"
+          id="skills-toggle-global"
+          data-testid="skills-toggle-global"
+          style="margin-top: 15px"
+        >
+          toggle global
+        </button>
+        <script type="editor" data-lang="sh" style="margin-top: 10px">
 
           https://www.skills.sh/
 
@@ -457,6 +467,16 @@ EEE
             # my list of skills
               npm install -g skills          
               https://github.com/stopsopa/skills#all-skills-present
+              
+              npx skills add stopsopa/gcp-css -a claude-code universal -y
+              npx skills add stopsopa/tabs -a claude-code universal -y
+              npx skills add stopsopa/ace-editor-webcomponent -a claude-code universal -y
+              npx skills add stopsopa/xx -a claude-code universal -y
+              npx skills add stopsopa/envprocessor -a claude-code universal -y
+              npx skills add stopsopa/alert-webcomponent -a claude-code universal -y
+              npx skills add stopsopa/monaco-editor-webcomponent -a claude-code universal -y
+              npx skills add stopsopa/gits -a claude-code universal -y
+              npx skills add stopsopa/queryParams -a claude-code universal -y
 
           # remove
             npx skills remove PARTICULAR_SKILL -y
@@ -505,6 +525,64 @@ EEE
 
           Matt Pocock's Claude Code Skills Beat Superpowers Now
             https://youtu.be/8D8ewFBJfFM?t=126
+        </script>
+        <script>
+          /**
+           * "toggle global" button: adds " -g" to the end of every install line
+           *   npx skills add ... -y      ->  npx skills add ... -y -g
+           * and removes it when pressed again.
+           *
+           * Only lines starting with "npx skills add" and ending with "-y" / "-y -g" are touched,
+           * so "npx skills add . --list" and commented examples stay as they are.
+           *
+           * Direction is decided by the first matching line: has " -g" -> remove from all, otherwise add to all.
+           *
+           * Editor is right after the button. Before github.js replaces it with ACE it is still <script type="editor">,
+           * after that it is div[data-ace] wrapper with .ace_editor inside - both cases handled.
+           */
+          (function () {
+            const button = document.querySelector('[data-testid="skills-toggle-global"]');
+
+            const lineRegex = /^(\s*npx skills add .* -y)( -g)?$/;
+
+            function toggle(text) {
+              const lines = text.split("\n");
+
+              const first = lines.find((line) => lineRegex.test(line));
+
+              if (!first) {
+                return text;
+              }
+
+              const isGlobal = lineRegex.exec(first)[2] !== undefined;
+
+              return lines
+                .map((line) => {
+                  const match = lineRegex.exec(line);
+
+                  if (match) {
+                    return isGlobal ? match[1] : match[1] + " -g";
+                  }
+
+                  return line;
+                })
+                .join("\n");
+            }
+
+            button.addEventListener("click", () => {
+              const next = button.nextElementSibling;
+
+              if (next.matches('script[type="editor"]')) {
+                next.textContent = toggle(next.textContent);
+
+                return;
+              }
+
+              const editor = window.ace.edit(next.querySelector(".ace_editor"));
+
+              editor.setValue(toggle(editor.getValue()), -1);
+            });
+          })();
         </script>
         <h2>Certificates</h2>
         <script type="editor" data-lang="sh">

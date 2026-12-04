@@ -99,20 +99,19 @@ export default (setup: Commands, ctx: Ctx): Commands => {
 cat <<'EEE'
 
 # update all skills (global)
-
   NODE_OPTIONS= npx -y skills@1.9.0 update -p -y -g
 
 # list skills locally (skills from ./skills/ are skipped)
-
   NODE_OPTIONS= npx skills ls --json | jq --arg pwd "$PWD" '[.[] | select(.path | startswith($pwd + "/skills/") | not)]'
 
 # the same, but plain text instead of json: name <tab> path
-
   NODE_OPTIONS= npx skills ls --json | jq -r --arg pwd "$PWD" '.[] | select(.path | startswith($pwd + "/skills/") | not) | [.name, .path] | @tsv'
 
 # list skills globally
-
   NODE_OPTIONS= npx skills ls -g --json
+
+# list of all skills in given repository
+  npx skills add stopsopa/skills --list
 
 # links
 
