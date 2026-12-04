@@ -14,7 +14,9 @@ npm install -g skills
 
 [here]
 
+
     npx skills add stopsopa/skills --all -a claude-code universal
+        npx skills add stopsopa/skills --list
 
     npx skills add stopsopa/gcp-css -a claude-code universal -y -g
     npx skills add stopsopa/tabs -a claude-code universal -y -g
