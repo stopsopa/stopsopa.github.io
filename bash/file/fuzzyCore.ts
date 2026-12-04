@@ -529,9 +529,7 @@ function picker(
 
       const lines: string[] = [];
 
-      lines.push(
-        ` search: ${query}${REVERSE} ${REVERSE_OFF}${GRAY}   (${filtered.length}/${options.length})${RESET}`
-      );
+      lines.push(` search: ${query}${REVERSE} ${REVERSE_OFF}${GRAY}   (${filtered.length}/${options.length})${RESET}`);
       lines.push(top > 0 ? `${GRAY}${" ".repeat(boxWidth)}↑ more${RESET}` : "");
 
       for (let line = top; line < top + height; line++) {

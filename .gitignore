@@ -52,6 +52,7 @@ bash/env_repack.js
 bash/env_repack.unit.parallel.test.js
 bash/exportsource.js
 bash/file/fuzzy.js
+bash/file/fuzzyCore.js
 bash/file/fuzzyMultiple.js
 bash/file/progressivePaths.js
 bash/fs/sync_via_ssh/filter-gitignored.js
