@@ -20,7 +20,7 @@
 #        missing (renamed, moved, deleted) -> silently skipped, flow continues like nothing happened
 #   3. paths are shortened (bash/file/progressivePaths.ts) and shown in multi select picker
 #      (bash/file/fuzzyMultiple.ts), esc in the picker = exit 1 and nothing is linked.
-#      Ticked in the picker already (--preselect): union of elements of ./__linked.json
+#      Ticked in the picker already (--preselected): union of elements of ./__linked.json
 #      and symlinks found in ./__linked pointing to a directory from the list.
 #      Links are recognised by their target, not by name: also those created by hand
 #      or named differently (xx -> ../../../STOPSOPA__xx/STOPSOPA__xx ticks STOPSOPA__xx)
@@ -143,8 +143,8 @@ ${BOLD}ai linkrepo${RESET} - link directories from WORKSPACE_DIR in ./__linked (
                                      (absolute or relative to WORKSPACE_DIR)
                                      default: ${_ROOT}/pages/ai/xx/linkrepo/linkrepo_find.sh
 
-                picker: type to filter, Tab toggle, Ctrl+A all, Ctrl+X none, Ctrl+T invert,
-                        Enter confirm, Esc cancel
+                picker: type to search, Tab toggle, Ctrl+T toggle all (matching the search),
+                        Ctrl+R reset (untick all), Enter confirm, Esc cancel
                         elements of ./__linked.json and existing links are ticked already
 
                 __linked.json lives in ./ or in .git/ (private): found in one = used and updated there,
@@ -500,9 +500,19 @@ EEE
     # printed just above the picker: which config we are working with
     echo "${GRAY}${HEADER}${RESET}"
 
-    # <(...) instead of temporary file: stdin of the picker is taken by the list
-    # --allow-empty: unticking everything is valid answer here (= remove all links), esc is still exit 1
-    SELECTED="$(printf '%s\n' "${PAIRS}" | cut -f2 | node "${_ROOT}/bash/file/fuzzyMultiple.ts" --allow-empty --preselect <(printf '%s\n' "${PRESELECT}"))"
+    # shortened paths - what is presented in the picker
+    CHOICES="$(printf '%s\n' "${PAIRS}" | cut -f2)"
+
+    # the picker fails on preselected value which is not on the list, so only those which are on it stay:
+    # names from old __linked.json which don't exist anymore and empty lines are dropped here
+    PRESELECT="$(printf '%s\n' "${PRESELECT}" | grep -Fx -f <(printf '%s\n' "${CHOICES}"))"
+
+    # --list and --preselected with <(...): stdin of the picker has to stay a terminal (that's how it knows
+    # there is somebody to ask), the list is not accepted through stdin.
+    # PROMPT_DELIMITER="": lines are just values (paths), no "value:comment" splitting.
+    # Unticking everything is valid answer here (= remove all links): exit 0 and nothing printed, esc is exit 1.
+    # printf '%s' (no new line): empty PRESELECT has to give empty file, not one empty line
+    SELECTED="$(PROMPT_DELIMITER="" node "${_ROOT}/bash/file/fuzzyMultiple.ts" --list <(printf '%s\n' "${CHOICES}") --preselected <(printf '%s' "${PRESELECT}"))"
     ;;
 esac
 

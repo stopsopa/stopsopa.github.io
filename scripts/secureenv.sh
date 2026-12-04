@@ -25,7 +25,7 @@ if [ "${1}" != "encode" ] && [ "${1}" != "decode" ]; then
     exit 1;
 fi
 
-source "bash/auth/auth.sh" "?project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh" --html --map password PASSWORD <<EEE
+source "bash/auth/auth.sh" "?p=github.com/stopsopa/stopsopa.github.io&s=scripts/secureenv.sh" --html --map password PASSWORD <<EEE
 <script src="https://stopsopa.github.io/alert-webcomponent/alert-box.js"></script>
 
 <div style="max-width: 1000px; margin: 0 auto">
