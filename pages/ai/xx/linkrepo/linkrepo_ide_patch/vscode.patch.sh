@@ -128,11 +128,12 @@ ${PLAN}
 ${RESET}
 EEE
 
-printf '%s' "apply? [y/N] "
+echo "apply?"
 
-read -r ANSWER
+# menu (bash/prompt/radio.sh): "no" is first = default, esc = nothing returned = no
+ANSWER="$(/bin/bash "${_ROOT}/bash/prompt/radio.sh" --list <(printf '%s\n' "no: ${SETTINGS} will not be modified" "yes: add what is listed above"))"
 
-if [[ "${ANSWER}" != "y" && "${ANSWER}" != "Y" ]]; then
+if [[ "${ANSWER}" != "yes" ]]; then
 
   echo "${0} error: rejected - ${SETTINGS} is not modified"
 

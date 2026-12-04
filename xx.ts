@@ -122,11 +122,12 @@ decode:    .env.enc -> .env
 EEE
 
 # interactive menu (bash/file/fuzzy.ts) - selected line is the command to execute
-SELECTED="$(cat <<EEE | NODE_OPTIONS= node bash/file/fuzzy.ts
+# PROMPT_DELIMITER="": whole line is the value (no "value:comment" splitting)
+SELECTED="$(PROMPT_DELIMITER="" NODE_OPTIONS= node bash/file/fuzzy.ts --list <(cat <<EEE
 /bin/bash scripts/secureenv.sh encode
 /bin/bash scripts/secureenv.sh decode
 EEE
-)"
+))"
 
 if [[ -z "\${SELECTED}" ]]; then
   echo "xx secureenv error: nothing selected"
