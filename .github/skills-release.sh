@@ -66,13 +66,12 @@ RESET=$'\033[0m'
 
 IGNORE_FILE="${_ROOT}/.github/skills-release.gitignore"
 GITIGNORE_JS="${_ROOT}/gitignore.js"
-# template of README.md generated in the target repository, README_PLACEHOLDER in it is replaced
-# with list of "npx skills add ..." commands, one for each released skill
-README_TEMPLATE="${_DIR}/skills-release.README.md"
-README_PLACEHOLDER="[here]"
-# second placeholder in the same template, replaced with markdown list of links to the directory of each skill
-# in THIS (source) repository (GITHUB_SOURCES_PREFIX from .env), one for each released skill
-README_LINKS_PLACEHOLDER="[links]"
+# Content of this directory is copied as is (hidden files too) to the root of the target repository (step 8).
+# That is the way to control the target repository: its README.md, its github actions (.github/workflows/)
+# and its github pages (index.html reading SKILLS_JSON). Full spec of that system: .github/skills-release.README.md
+RELEASE_DIR="${_DIR}/skills-release"
+# generated in the root of the target repository (step 6), data for index.html from RELEASE_DIR
+SKILLS_JSON="skills.json"
 TARGET_BRANCH="main"
 # branch of THIS (source) repository used in links to the original location of each skill (see step 6)
 SOURCE_BRANCH="master"
@@ -107,8 +106,11 @@ Credentials - SKILLS_TOKEN (GITHUB_TOKEN of the workflow can't push to another r
    5. field "Expiration": up to you (after it expires this script will fail on clone/push - generate new one)
    6. section "Repository access": choose "Only select repositories", select stopsopa/skills
    7. section "Permissions", tab "Repositories": click button "Add permissions"
-   8. in the dropdown tick "Contents", close the dropdown
-   9. row "Contents" appeared with access "Read-only": change it in the select on the right to "Read and write"
+   8. in the dropdown tick "Contents" and "Workflows", close the dropdown
+      ("Workflows" is required because .github/skills-release/.github/workflows/* is pushed too -
+      without it github rejects the push with "refusing to allow a Personal Access Token to create or update workflow")
+   9. rows "Contents" and "Workflows" appeared with access "Read-only": change both in the select on the right
+      to "Read and write"
       (row "Metadata: Read-only" is added automatically - leave it, tab "Account" - leave empty)
   10. click button "Generate token" at the bottom of the form
   11. copy the token (github_pat_...), it is shown only once
@@ -157,16 +159,17 @@ Steps:
      and it is skipped when searching for SKILL.md.
      In CI the content of ${TARGET_NAME} is listed in the log just before exit and a note with link
      to the target repository is added to the job summary of the workflow run (GITHUB_STEP_SUMMARY).
-  6. (part of step 5, after copying, before commit) generate README.md in ${TARGET_NAME} from template
-     .github/skills-release.README.md: placeholder ${README_PLACEHOLDER} is replaced with list of
-     "npx skills add ${REPO_SLUG} -s <name> ..." commands, one per SKILL.md found in ${TARGET_NAME}
-     (name taken from its frontmatter).
-     Second placeholder ${README_LINKS_PLACEHOLDER} is replaced with markdown list of links, one per SKILL.md,
-     to the directory of that skill in THIS (source) repository (not in the target one),
-     built from GITHUB_SOURCES_PREFIX from .env, like:
-       - [\\[docker-coding-style\\]&nbsp;&nbsp;-&nbsp;&nbsp;.agents/skills/docker-coding-style](https://github.com/stopsopa/stopsopa.github.io/tree/${SOURCE_BRANCH}/.agents/skills/docker-coding-style)
+  6. (part of step 5, after copying, before commit) generate ${SKILLS_JSON} in the root of ${TARGET_NAME}:
+     one entry per SKILL.md found in ${TARGET_NAME} with name (from its frontmatter), its directory in the target
+     repository, its directory in THIS (source) repository and link to it (built from GITHUB_SOURCES_PREFIX
+     from .env) plus list of "npx skills add ${REPO_SLUG} -s <name> ..." commands.
+     It is the data for the github page of the target repository (index.html, see step 8).
      Script fails (in every mode) when GITHUB_SOURCES_PREFIX can't be loaded from .env.
-  7. (right after 6) generate ls.txt in ${TARGET_NAME}: list of all released files (without .git and ls.txt itself,
+  7. (after 6) copy whole content of .github/skills-release/ (hidden files too) to the root of ${TARGET_NAME}:
+     README.md, index.html (github page), .github/workflows/* (github actions of the target repository).
+     That directory is the only way to control what is in the root of the target repository.
+     Spec of the whole system: .github/skills-release.README.md
+  8. (after 7) generate ls.txt in ${TARGET_NAME}: list of all released files (without .git and ls.txt itself,
      sorted) in format: permissions, human readable size, path. Committed together with the files.
      The list is there twice, each under own header: sorted alphabetically and sorted by size (biggest first).
 
@@ -269,6 +272,7 @@ EEE
 - branch: [${TARGET_BRANCH}](${REPO_URL}/tree/${TARGET_BRANCH})
 - commit: [${COMMIT}](${REPO_URL}/commit/${COMMIT})
 - list of files: [ls.txt](${REPO_URL}/blob/${TARGET_BRANCH}/ls.txt)
+- github page (deployed by github actions of ${REPO_SLUG}): [https://${REPO_SLUG%%/*}.github.io/${REPO_SLUG#*/}/](https://${REPO_SLUG%%/*}.github.io/${REPO_SLUG#*/}/)
 - released files: ${COUNT}
 EEE
     else
@@ -349,33 +353,18 @@ if [[ ! "${GITHUB_SOURCES_PREFIX}" =~ ^https://github\.com/[^/]+/[^/]+$ ]]; then
   exit 1
 fi
 
-if [[ ! -f "${README_TEMPLATE}" || "$(cat "${README_TEMPLATE}")" != *"${README_PLACEHOLDER}"* || "$(cat "${README_TEMPLATE}")" != *"${README_LINKS_PLACEHOLDER}"* ]]; then
-  cat <<EEE
-
-${0} error: template README_TEMPLATE=>${README_TEMPLATE}< doesn't exist or doesn't contain placeholder ${README_PLACEHOLDER} or placeholder ${README_LINKS_PLACEHOLDER}
-
-It is the template of README.md for ${REPO_SLUG}: any text with two placeholders:
-  ${README_PLACEHOLDER} - will be replaced with list of "npx skills add ..." commands
-  ${README_LINKS_PLACEHOLDER} - will be replaced with markdown list of links to skills in ${GITHUB_SOURCES_PREFIX}
-Create it with basic structure like:
-
-# all skills present
-
-\`\`\`sh
-
-npm install -g skills
-
-${README_PLACEHOLDER}
-
-\`\`\`
-
-# paths
-
-${README_LINKS_PLACEHOLDER}
-
-EEE
+if [[ ! -f "${RELEASE_DIR}/index.html" ]]; then
+  echo "${0} error: RELEASE_DIR=>${RELEASE_DIR}< doesn't exist or has no index.html (github page of ${REPO_SLUG}), see .github/skills-release.README.md"
   exit 1
 fi
+
+# files generated by this script in the root of the target repository - RELEASE_DIR can't overwrite them
+for GENERATED in "${SKILLS_JSON}" "ls.txt"; do
+  if [[ -e "${RELEASE_DIR}/${GENERATED}" ]]; then
+    echo "${0} error: RELEASE_DIR=>${RELEASE_DIR}< contains GENERATED=>${GENERATED}< - that file is generated by this script, remove it from there"
+    exit 1
+  fi
+done
 
 if [[ ! -f "${IGNORE_FILE}" ]]; then
   echo "${0} error: ignore file IGNORE_FILE=>${IGNORE_FILE}< doesn't exist"
@@ -469,18 +458,26 @@ while IFS= read -r FILE; do
   cp "${FILE}" "${TARGET}/${DEST}"
 done <<< "${LIST}"
 
-# step 6: generate README.md of the target repository from README_TEMPLATE.
+# step 6: generate SKILLS_JSON (data for index.html - github page of the target repository).
 # Looks into every SKILL.md which landed in the working directory, extracts "name:" from its frontmatter
 # and builds one install command per skill (always by name, no url to the directory):
 #   npx skills add stopsopa/skills -s <name> ...
-# Second placeholder README_LINKS_PLACEHOLDER is replaced with markdown list of links, one per SKILL.md,
-# to the directory of the skill in THIS (source) repository:
-#   - [\[docker-coding-style\]&nbsp;&nbsp;-&nbsp;&nbsp;.agents/skills/docker-coding-style](https://github.com/stopsopa/stopsopa.github.io/tree/master/.agents/skills/docker-coding-style)
+# and link to the directory of the skill in THIS (source) repository:
+#   https://github.com/stopsopa/stopsopa.github.io/tree/master/.agents/skills/docker-coding-style
 # NOTICE: that link points to GITHUB_SOURCES_PREFIX (stopsopa.github.io), not to the target repository (skills).
+# Shape of the file:
+#   {
+#     "repo": "stopsopa/skills",
+#     "branch": "main",
+#     "install": ["npx skills add stopsopa/skills -s bash-scripting -a claude-code universal -y", ...],
+#     "skills": [{ "name": "hardlink", "dir": "_bash/hardlink", "sourceDir": "bash/hardlink", "sourceLink": "https://..." }, ...]
+#   }
+# NOTICE: no commit sha or date in it on purpose - otherwise there would be a commit on every run (like ls.txt).
 SKILL_FILES="$(cd "${TARGET}" && find . -type f -name SKILL.md -not -path './.git/*' | sort)"
 
 INSTALL=""
-LINKS=""
+# one row per skill: name<TAB>dir<TAB>sourceDir<TAB>sourceLink - converted to json by node below
+ROWS=""
 while IFS= read -r SKILL_FILE; do
   NAME="$(sed -n '/^name:/{s/^name:[[:space:]]*//p;q;}' "${TARGET}/${SKILL_FILE}" | tr -d "\"'\r" | sed 's/[[:space:]]*$//')"
   if [[ -z "${NAME}" ]]; then
@@ -498,39 +495,50 @@ while IFS= read -r SKILL_FILE; do
     SOURCE_LINK="${GITHUB_SOURCES_PREFIX}/tree/${SOURCE_BRANCH}/${SOURCE_DIR}"
   fi
   INSTALL="${INSTALL}${LINE}"$'\n'
-  # markdown list item, text of the link: name of the skill in square brackets and then its path
-  # in the source repository. Those brackets are escaped (\[ \]) to not collide with brackets of the link itself.
-  # Name and path are separated with dash surrounded by double &nbsp; (regular spaces would collapse to one).
-  LINKS="${LINKS}- [\\[${NAME}\\]&nbsp;&nbsp;-&nbsp;&nbsp;${SOURCE_DIR}](${SOURCE_LINK})"$'\n'
+  ROWS="${ROWS}${NAME}"$'\t'"${SKILL_DIR}"$'\t'"${SOURCE_DIR}"$'\t'"${SOURCE_LINK}"$'\n'
 done <<< "${SKILL_FILES}"
 
-# sort -u: the same skill present in few standard directories gives identical line
+# sort -u: the same skill present in few directories gives identical line
 INSTALL="$(printf '%s' "${INSTALL}" | sort -u)"
 
-# no sort needed: SKILL_FILES is sorted and each directory is unique, only trailing new line is cut off
-LINKS="$(printf '%s' "${LINKS}")"
-
-# replace (first) README_PLACEHOLDER: everything before it + list of commands + everything after it,
-# then the same way (first) README_LINKS_PLACEHOLDER with list of links
-README_CONTENT="$(cat "${README_TEMPLATE}")"
-README_BEFORE="${README_CONTENT%%"${README_PLACEHOLDER}"*}"
-README_AFTER="${README_CONTENT#*"${README_PLACEHOLDER}"}"
-README_CONTENT="${README_BEFORE}${INSTALL}${README_AFTER}"
-README_BEFORE="${README_CONTENT%%"${README_LINKS_PLACEHOLDER}"*}"
-README_AFTER="${README_CONTENT#*"${README_LINKS_PLACEHOLDER}"}"
-printf '%s\n' "${README_BEFORE}${LINKS}${README_AFTER}" > "${TARGET}/README.md"
+# json built by node (proper escaping), rows come through stdin, the rest as arguments
+# no sort needed for ROWS: SKILL_FILES is sorted and each directory is unique
+{
+  printf '%s\n' "${INSTALL}"
+  printf '%s\n' "---"
+  printf '%s' "${ROWS}"
+} | node -e '
+  const [repo, branch] = process.argv.slice(1);
+  const [install, rows] = require("fs").readFileSync(0, "utf8").split("\n---\n");
+  const skills = rows.split("\n").filter(Boolean).map((row) => {
+    const [name, dir, sourceDir, sourceLink] = row.split("\t");
+    return { name, dir, sourceDir, sourceLink };
+  });
+  const data = { repo, branch, install: install.split("\n").filter(Boolean), skills };
+  process.stdout.write(JSON.stringify(data, null, 2) + "\n");
+' "${REPO_SLUG}" "${TARGET_BRANCH}" > "${TARGET}/${SKILLS_JSON}"
 
 cat <<EEE
 
-${0}: README.md generated from ${README_TEMPLATE} with:
+${0}: ${SKILLS_JSON} generated:
 
-${INSTALL}
-
-${LINKS}
+$(cat "${TARGET}/${SKILLS_JSON}")
 
 EEE
 
-# step 7: ls.txt - list of all files of the release (README.md included), committed too.
+# step 7: copy content of RELEASE_DIR (hidden files too - "/." at the end) to the root of the target repository.
+# Done after all generated files except ls.txt, so ls.txt lists these files too.
+cp -R "${RELEASE_DIR}/." "${TARGET}/"
+
+cat <<EEE
+
+${0}: content of RELEASE_DIR=>${RELEASE_DIR}< copied to the root of ${TARGET_NAME}:
+
+$(cd "${RELEASE_DIR}" && find . -type f | sort)
+
+EEE
+
+# step 8: ls.txt - list of all files of the release (README.md included), committed too.
 # Format like 'ls -la' reduced to stable columns: permissions, human readable size, path, e.g.:
 #   -rw-r--r--   4.2K ./bash/hardlink/SKILL.md
 # Skipped on purpose, because they would make ls.txt different on every run (= commit on every run):
