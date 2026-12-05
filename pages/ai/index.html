@@ -279,8 +279,8 @@
               <input
                 type="text"
                 id="skill-generator-dir"
-                value=".agents/skills"
-                placeholder=".agents/skills"
+                value="skills_search_other_too"
+                placeholder="skills_search_other_too"
                 data-testid="skill-generator-dir"
                 spellcheck="false"
               />
@@ -410,7 +410,7 @@ EEE
               const name = input.value.trim() || "mysuperskill";
 
               // trailing slashes removed, so "skills/" and "skills" give the same paths
-              const dir = dirInput.value.trim().replace(/\/+$/, "") || ".agents/skills";
+              const dir = dirInput.value.trim().replace(/\/+$/, "") || "skills_search_other_too";
 
               const website = websiteInput.value.trim() || "https://github.com/stopsopa/stopsopa.github.io";
 
