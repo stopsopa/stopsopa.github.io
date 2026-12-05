@@ -381,7 +381,7 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(function Tabs(props, r
 
       setRef(ref, element);
     },
-    [ref],
+    [ref]
   );
 
   // the same logic as updateOverflow() in vanilla-tabs.ts

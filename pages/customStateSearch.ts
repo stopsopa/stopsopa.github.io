@@ -141,7 +141,7 @@ export function searchTreeObjects(
 
   const found: string[] = [];
 
-  const check =(node: any, path: string[]) => {
+  const check = (node: any, path: string[]) => {
     if (isObject(node) && Object.hasOwn(node, field) && isPrimitive(node[field]) && reg.test(String(node[field]))) {
       found.push(path.join("/"));
     }
