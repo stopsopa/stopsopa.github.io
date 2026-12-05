@@ -27,6 +27,7 @@ npm install -g skills
     npx skills add stopsopa/monaco-editor-webcomponent -a claude-code universal -y -g
     npx skills add stopsopa/gits -a claude-code universal -y -g
     npx skills add stopsopa/queryParams -a claude-code universal -y -g
+    npx skills add stopsopa/popover -a claude-code universal -y -g
 
 # remove
   npx skills remove PARTICULAR_SKILL -y
