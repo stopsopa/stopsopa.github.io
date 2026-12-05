@@ -81,7 +81,55 @@ Plain html, no build. Loads `./skills.json` and:
 - stopsopa/skills: Settings -> Pages -> Build and deployment -> Source: **GitHub Actions**
 - secret `SKILLS_TOKEN` in this repository: fine-grained token with **Contents: Read and write** and
   **Workflows: Read and write** for stopsopa/skills (Workflows is needed to push `.github/workflows/*`).
-  Full procedure: `/bin/bash .github/skills-release.sh --help`
+  Procedure below (the same is printed by `/bin/bash .github/skills-release.sh --help`).
+
+### `SKILLS_TOKEN` - create the token
+
+`GITHUB_TOKEN` of the workflow can't push to another repository, so a personal token is needed.
+
+1. open https://github.com/settings/personal-access-tokens/new (form "New fine-grained personal access token")
+2. "Token name": anything, e.g. `skills-release`
+3. "Description" (optional):
+   `Used by .github/skills-release.sh in stopsopa/stopsopa.github.io pipeline to push skills to stopsopa/skills. Stored there as secret SKILLS_TOKEN.`
+4. "Resource owner": `stopsopa`
+5. "Expiration": up to you (after it expires the release fails on clone/push - generate new one)
+6. "Repository access": "Only select repositories" -> select `stopsopa/skills`
+7. "Permissions", tab "Repositories": click "Add permissions", tick **Contents** and **Workflows**, close the dropdown
+8. change both rows from "Read-only" to **Read and write**
+   ("Metadata: Read-only" is added automatically - leave it, tab "Account" - leave empty)
+9. click "Generate token" at the bottom
+10. copy the token (`github_pat_...`) - it is shown only once
+
+Without **Workflows** the push fails with:
+
+```
+! [remote rejected] HEAD -> main (refusing to allow a Personal Access Token to create or update workflow `.github/workflows/pages.yml` without `workflow` scope)
+```
+
+Existing token missing it: https://github.com/settings/personal-access-tokens -> click the token -> "Edit" ->
+add **Workflows: Read and write** -> "Update". The token value should stay the same (nothing to change in the secret),
+if the push still fails generate new token and update the secret (below).
+
+### `SKILLS_TOKEN` - set it as secret
+
+1. open https://github.com/stopsopa/stopsopa.github.io/settings/secrets/actions/new
+   (form "New secret" of stopsopa/stopsopa.github.io)
+2. "Name": `SKILLS_TOKEN`
+3. "Secret": paste the token
+4. click "Add secret"
+
+Nothing more for the pipeline: `.github/workflows/pipeline.yml` passes it to the script as env var `SKILLS_TOKEN`.
+To replace an expired token: same page list -> `SKILLS_TOKEN` -> "Update" -> paste new value.
+
+Locally the token is needed only for real release (`--run`):
+
+```sh
+
+SKILLS_TOKEN="github_pat_..." /bin/bash .github/skills-release.sh --run
+
+```
+
+List mode and `--dry-run` don't push, so they work without it.
 
 ## dev note
 
