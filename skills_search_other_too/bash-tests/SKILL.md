@@ -7,6 +7,7 @@ metadata:
   version: "1.0.0"
   website: https://github.com/stopsopa/bash-tests
   created: "2026-11-29 18:30:14"
+  skill-builder: test.sh
 ---
 
 # General layout
@@ -58,7 +59,7 @@ Rules:
 
 - The file always goes to `bash/test.sh` (relative to the project root) and only there. Never save it under a different name or in a different directory.
 - If `bash/test.sh` already exists, don't overwrite it without asking the user.
-- Don't modify the copied file - it is a copy of the one shipped with this skill. To update it, copy it again (the same `cp` without the `if`).
+- Don't modify the copied file - it is a copy of the one shipped with this skill. The only exception: the log comment at its top (see the `skill-builder` key in the metadata at the top of this document). To update the file, copy it again (the same `cp` without the `if`) and put the log comment back.
 - If `cp` fails, stop and report it. Don't create the file by hand.
 - Commit the copied file to the project, so the project doesn't depend on this skill being installed.
 
@@ -276,5 +277,3 @@ source "${DIR}/../../bash/test.sh"
 ```
 
 if it was copied in the past to the project then move it to that location and import into final test.sh script for individual tests from that location like 
-
-

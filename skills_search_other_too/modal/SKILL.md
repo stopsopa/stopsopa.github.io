@@ -6,6 +6,7 @@ metadata:
   author: stopsopa
   version: "1.0"
   website: https://github.com/stopsopa/skill-modal
+  skill-builder: assets/Modal.tsx
 ---
 
 <about>

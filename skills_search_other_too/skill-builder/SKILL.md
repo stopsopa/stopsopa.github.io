@@ -1,6 +1,6 @@
 ---
 name: skill-builder
-description: Use (1) every time a skill is created or tweaked - it adds the "# skill-builder" section to that skill's SKILL.md when the skill ships asset files, and (2) every time a skill you are using has a "# skill-builder" section in its SKILL.md - this skill says what that section means - the file linked there is where the log of usage of that skill is kept in the project the files are copied to.
+description: Use when creating a new skill, when updating an existing skill, and in any project where other skills are used - it manages the "skill-builder" key in the metadata of a skill's SKILL.md, which names the file where a project keeps the log of usage of that skill's files.
 license: GPL-2.0-only
 metadata:
   author: stopsopa
@@ -9,61 +9,130 @@ metadata:
   created: "2026-12-05 16:03:51"
 ---
 
-# What this skill is about
+# The idea
 
-One thing only: a skill which ships asset files (css, js, ts, scripts, templates ... anything next to its
-`SKILL.md` which a project copies or loads) makes every project using it keep a **log of usage** in the
-project's copy of one of those files.
+Some skills come with files (css, js, scripts ...) which get copied into a project. Such a skill has one more
+key in the metadata of its `SKILL.md`, `skill-builder`. It names one of its files: the **log file**.
 
-- Creating or tweaking a skill: [mark]
-- Using a skill which has a `# skill-builder` section: [log]
+In every project which uses the skill, the top of the copy of that file holds a comment listing where the
+files of the skill are copied and loaded. That comment is **the log**.
 
-A skill which has only `SKILL.md` and not a single asset file: nothing here applies to it. Do not add the
-section, do not mention the log, ignore this skill.
+# Which situation are you in?
 
-# [mark] Creating or tweaking a skill
+| You are ...                              | Do                     |
+| ---------------------------------------- | ---------------------- |
+| creating a new skill                     | [A](#a-new-skill)      |
+| updating a skill which already exists    | [B](#b-existing-skill) |
+| working in a project, using other skills | [C](#c-in-a-project)   |
 
-Every time, also when the tweak is about something else:
+Not sure? You are editing a `SKILL.md` or the files next to it: A or B. Otherwise: C.
 
-1. List the files of the skill's directory, `SKILL.md` aside. None: stop here (remove a `# skill-builder`
-   section if the skill has one).
-2. At least one: make sure its `SKILL.md` has exactly this section (add it, or correct it), with one of the
-   asset files designated:
+---
 
-   ```md
-   # skill-builder
+# A. New skill
 
-   Log file: [popover.css](popover.css)
+1. Look at the files of the new skill, other than `SKILL.md`.
+2. **No such file: you are done.** Do not add the key, do not mention the log.
+3. Otherwise pick the log file ([how](#picking-the-log-file)) and add [the key](#the-key) to the metadata of
+   the new `SKILL.md`.
+4. [Only one log rule](#only-one-log-rule): the key is the only thing about the log in the new skill.
 
-   This section is explained by the `skill-builder` skill: read it before copying or loading any file of
-   this skill.
-   ```
+# B. Existing skill
 
-3. Which file to designate, in this order: the one every use of the skill needs (always copied); not generated
-   from another file; a format which has comments (not `.json`, not binary). Keep the file an existing section
-   already designates, unless it is gone.
+Do this every time you change a skill, whatever the change is about.
 
-Write nothing else about the log in that skill: the rules are here, in [log].
+1. Look at the files of the skill, other than `SKILL.md`.
+2. **No such file: ignore the skill.** If its metadata has the `skill-builder` key (the skill had files in the
+   past and has none now), remove the key.
+3. It has files and **no** `skill-builder` key: pick the log file ([how](#picking-the-log-file)) and add
+   [the key](#the-key).
+4. It has files **and** the key: check that the file it names still exists and still is a good choice.
+   Fix the key only when it is not.
+5. The skill says somewhere "do not modify the copied file": add the exception "except the log comment at
+   its top".
+6. [Only one log rule](#only-one-log-rule): remove every other instruction about such a log from the skill.
 
-# [log] Using a skill which has a `# skill-builder` section
+# C. In a project
 
-The file linked in that section ("Log file") is the designated log file of that skill. In the project you are
-working on:
+Every skill you load in this project: look for the `skill-builder` key in the metadata of its `SKILL.md`.
+The metadata is the block between the `---` lines at the top of the file. When a skill is loaded you may be
+shown only the text below it: **open the `SKILL.md` file itself and read its top.**
 
-1. Before copying a file of that skill, search the project for it (skip `node_modules` and other dependency
-   directories). If it is there, use that copy and read the log: never copy or load a file twice.
-2. The log is one comment at the very top of the project's copy of the designated file, in the comment syntax of
-   that file. It covers ALL files of that skill in the project.
-3. Create it with the first copy. **Update it in the same change** every time a file of that skill is copied,
-   loaded in a new place, or no longer loaded somewhere.
-4. When the copy is replaced with a newer version from the skill, keep the comment.
+- **No key: nothing to do** for that skill.
+- **Has the key:** the file it names is the log file. Keep [the log](#the-log) at the top of the
+  project's copy of that file:
+  1. Before copying a file of that skill, search the project for it (skip `node_modules` and the like).
+     Already there: use that copy, read its log. Never copy or load a file twice.
+  2. First copy: create the log.
+  3. Every time a file of that skill is copied, loaded in a new place, or no longer loaded somewhere:
+     update the log **in the same change**.
+  4. The copy is replaced with a newer version of the skill: keep the log.
+
+To make sure this happens in a project, put this in its `AGENTS.md` / `CLAUDE.md`:
+
+```md
+Always follow the `skill-builder` skill (part C): for every skill which has the `skill-builder` key in the
+metadata of its SKILL.md, keep the log of its usage in the file that key names.
+```
+
+---
+
+# The key
+
+One line in the `metadata` of the frontmatter, the path of the log file relative to `SKILL.md`:
+
+```yaml
+metadata:
+  author: stopsopa
+  version: "1.0.0"
+  skill-builder: popover.css
+```
+
+# Only one log rule
+
+The `skill-builder` key is the only place where a skill says anything about the log. The rules live here, in
+this skill. So in the `SKILL.md` you create or update, remove every other instruction to keep such a log,
+whatever its form:
+
+- a `# skill-builder` section in the body (the older form of this rule): move the file it names to the key;
+- the skill's own rule of that kind, for example "write a comment at the top of the copy with: where it is
+  imported, how to use it in this project, how to find the places that use it";
+- an example of such a comment, and references to it from other parts of the skill.
+
+Keep what is not about the log: where to copy the files, how to load them, "do not copy it twice".
+**Reuse the file the old instructions used.** Before removing them, read where they told to keep the log
+(for example "at the top of the copy of gcp-css.css"). If that file still exists and a comment can be written
+at its top, name that same file in the key, even when another file would be a slightly better choice: projects
+which use the skill already have their logs there. Pick another file ([how](#picking-the-log-file)) only when
+the old one is gone or can not hold a comment.
+
+# Picking the log file
+
+One file of the skill. Take the first which fits:
+
+1. it is copied to a project in every use of the skill;
+2. a comment can be written at its top (css, js, ts, sh, html ... not json, not an image);
+3. it is not generated from another file of the skill.
+
+Two special cases:
+
+- A project copies one of two versions of the file (`x.ts`, or `x.js` generated from it): name both,
+  separated with `|`. The log goes to the one the project has.
+  `skill-builder: "x.ts | x.js"`
+- No file can hold a comment: no key. Treat the skill as one without files.
+
+# The log
+
+One comment at the very top of the project's copy of the log file, in the comment syntax of that file.
+It covers **all** files of that skill in the project. One line per place, paths from the root of the project.
 
 ```css
 /* -------------------------------------------------------------
    Copy of popover.css from https://github.com/stopsopa/popover (skill "popover").
 
    Files of the skill in this project:
-     css/popover/popover.css   css/popover/popover.js
+     css/popover/popover.css
+     css/popover/popover.js
 
    Loaded in:
      pages/orders/index.html   <link rel="stylesheet" href="/css/popover/popover.css" />
@@ -71,10 +140,8 @@ working on:
      src/main.tsx              import "./popover/popover.css";
 
    How to use it in this project:
-     - (how this project loads such files, its conventions, what must not be done: a few lines)
+     - (how this project loads such files, what must not be done: a few lines)
 
    Where it is used, search for:  data-popover  popovertarget
    ------------------------------------------------------------- */
 ```
-
-One line per place and file, paths relative to the root of the project.
