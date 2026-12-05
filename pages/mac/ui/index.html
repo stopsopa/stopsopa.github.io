@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"
+    />
+    <title>stopsopa.github.io</title>
+    <link rel="stylesheet" href="popover.css" />
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body class="layout bg" toc wide>
+    <!--
+      macOS UI elements - interactive pictures (see SPEC.md in this directory).
+      Each picture: svg (viewBox 0 0 1600 1000) + <button class="hs" data-k="KEY"> hotspots over it.
+      Popovers, names and links come from ELEMENTS in ui.js (KEY = data-k).
+    -->
+
+    <!-- shared defs: gradients, shadow, app icons, right side of the menu bar -->
+    <svg class="mac-ui-defs" aria-hidden="true">
+      <defs>
+        <linearGradient id="mac-ui-wp1" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#1e3c9a" />
+          <stop offset="0.45" stop-color="#6a5acd" />
+          <stop offset="0.75" stop-color="#f08a5d" />
+          <stop offset="1" stop-color="#f9c784" />
+        </linearGradient>
+        <linearGradient id="mac-ui-wp2" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#0f766e" />
+          <stop offset="0.5" stop-color="#3b82f6" />
+          <stop offset="1" stop-color="#a855f7" />
+        </linearGradient>
+        <filter id="mac-ui-shadow" x="-20%" y="-20%" width="140%" height="160%">
+          <feDropShadow dx="0" dy="10" stdDeviation="12" flood-opacity="0.35" />
+        </filter>
+
+        <symbol id="mac-ui-i-finder" viewBox="0 0 60 60">
+          <rect width="60" height="60" rx="13" fill="#e9f2fc" />
+          <path d="M13 0 H32 C27 18 27 40 32 60 H13 A13 13 0 0 1 0 47 V13 A13 13 0 0 1 13 0 Z" fill="#2d8ff0" />
+          <path d="M18 20 v8 M42 20 v8" stroke="#111" stroke-width="3" stroke-linecap="round" />
+          <path d="M14 40 Q30 50 46 40" stroke="#111" stroke-width="3" fill="none" stroke-linecap="round" />
+        </symbol>
+        <symbol id="mac-ui-i-safari" viewBox="0 0 60 60">
+          <rect width="60" height="60" rx="13" fill="#fff" />
+          <circle cx="30" cy="30" r="24" fill="#1a8cff" />
+          <circle cx="30" cy="30" r="20" fill="none" stroke="#fff" stroke-dasharray="1 3" />
+          <path d="M27 27 L44 16 L33 33 Z" fill="#ff3b30" />
+          <path d="M27 27 L16 44 L33 33 Z" fill="#fff" />
+        </symbol>
+        <symbol id="mac-ui-i-mail" viewBox="0 0 60 60">
+          <rect width="60" height="60" rx="13" fill="#1f8bff" />
+          <rect x="12" y="18" width="36" height="24" rx="3" fill="#fff" />
+          <path d="M12 20 L30 33 L48 20" stroke="#1f8bff" stroke-width="2" fill="none" />
+        </symbol>
+        <symbol id="mac-ui-i-messages" viewBox="0 0 60 60">
+          <rect width="60" height="60" rx="13" fill="#34c759" />
+          <ellipse cx="30" cy="28" rx="18" ry="14" fill="#fff" />
+          <path d="M18 36 L14 46 L26 40 Z" fill="#fff" />
+        </symbol>
+        <symbol id="mac-ui-i-calendar" viewBox="0 0 60 60">
+          <rect width="60" height="60" rx="13" fill="#fff" stroke="#ddd" />
+          <text x="30" y="19" font-size="11" font-weight="700" fill="#ff3b30" text-anchor="middle">DEC</text>
+          <text x="30" y="49" font-size="28" fill="#111" text-anchor="middle">5</text>
+        </symbol>
+        <symbol id="mac-ui-i-notes" viewBox="0 0 60 60">
+          <rect width="60" height="60" rx="13" fill="#fff" stroke="#ddd" />
+          <path d="M13 0 H47 A13 13 0 0 1 60 13 V16 H0 V13 A13 13 0 0 1 13 0 Z" fill="#ffd60a" />
+          <path d="M10 28 H50 M10 36 H50 M10 44 H40" stroke="#ccc" stroke-width="2" />
+        </symbol>
+        <symbol id="mac-ui-i-terminal" viewBox="0 0 60 60">
+          <rect width="60" height="60" rx="13" fill="#1c1c1e" stroke="#555" />
+          <text x="10" y="38" font-size="20" fill="#fff" font-family="Menlo, monospace">&gt;_</text>
+        </symbol>
+        <symbol id="mac-ui-i-settings" viewBox="0 0 60 60">
+          <rect width="60" height="60" rx="13" fill="#8e8e93" />
+          <circle cx="30" cy="30" r="18" fill="none" stroke="#d1d1d6" stroke-width="8" stroke-dasharray="5 4" />
+          <circle cx="30" cy="30" r="12" fill="#d1d1d6" />
+          <circle cx="30" cy="30" r="5" fill="#8e8e93" />
+        </symbol>
+        <symbol id="mac-ui-i-folder" viewBox="0 0 60 60">
+          <path
+            d="M4 14 A4 4 0 0 1 8 10 H24 L29 16 H52 A4 4 0 0 1 56 20 V48 A4 4 0 0 1 52 52 H8 A4 4 0 0 1 4 48 Z"
+            fill="#4fb3e8"
+          />
+          <rect x="4" y="21" width="52" height="31" rx="4" fill="#74cdf7" />
+        </symbol>
+        <symbol id="mac-ui-i-trash" viewBox="0 0 60 60">
+          <rect x="16" y="14" width="28" height="40" rx="4" fill="#e5e5ea" stroke="#aeaeb2" />
+          <rect x="12" y="9" width="36" height="5" rx="2" fill="#c7c7cc" />
+          <path d="M24 20 V48 M30 20 V48 M36 20 V48" stroke="#aeaeb2" stroke-width="1.5" />
+        </symbol>
+
+        <!-- Apple logo + right side of the menu bar (Wi-Fi, Spotlight, Control Centre, clock), viewBox of the scene width -->
+        <symbol id="mac-ui-mbr" viewBox="0 0 1600 30">
+          <path
+            d="M24 9 c-1.5 0 -3 1 -4 1 s-2.5 -1 -4 -1 c-3 0 -5 3 -5 6.5 c0 4 3 9 5.5 9 c1.2 0 2 -0.8 3.5 -0.8 s2.3 0.8 3.5 0.8 c2.5 0 5.5 -5 5.5 -9 c0 -3.5 -2 -6.5 -5 -6.5 z M20.5 8 c0 -2 1.5 -3.5 3 -3.5 c0 2 -1.5 3.5 -3 3.5 z"
+            fill="#111"
+          />
+          <g fill="none" stroke="#111" stroke-width="2" stroke-linecap="round">
+            <path d="M1310.8 12.8 A13 13 0 0 1 1329.2 12.8" />
+            <path d="M1314.3 16.3 A8 8 0 0 1 1325.7 16.3" />
+            <circle cx="1360" cy="13" r="6" />
+            <path d="M1364.5 17.5 L1370 23" />
+            <rect x="1392" y="7" width="20" height="7" rx="3.5" />
+            <rect x="1392" y="16" width="20" height="7" rx="3.5" />
+          </g>
+          <circle cx="1320" cy="21" r="2" fill="#111" />
+          <circle cx="1396" cy="10.5" r="2" fill="#111" />
+          <circle cx="1408" cy="19.5" r="2" fill="#111" />
+          <text x="1440" y="21" font-size="15" fill="#111">Sat 5 Dec 09:41</text>
+
+          <!-- third-party menu bar extras: Docker, Amphetamine, TG Pro, Dropbox -->
+          <g fill="#111">
+            <path d="M1127 14 H1152 C1152 21 1146 25 1138 25 C1131 25 1127 20 1127 14 Z" />
+            <rect x="1131" y="10" width="3.4" height="3.4" />
+            <rect x="1135" y="10" width="3.4" height="3.4" />
+            <rect x="1139" y="10" width="3.4" height="3.4" />
+            <rect x="1143" y="10" width="3.4" height="3.4" />
+            <rect x="1135" y="6" width="3.4" height="3.4" />
+            <rect x="1139" y="6" width="3.4" height="3.4" />
+          </g>
+          <g transform="rotate(-35 1177 15.5)" fill="none" stroke="#111" stroke-width="2">
+            <rect x="1168" y="11" width="18" height="9" rx="4.5" />
+            <path d="M1177 11 V20" />
+          </g>
+          <rect x="1204" y="6" width="4" height="12" rx="2" fill="none" stroke="#111" stroke-width="1.5" />
+          <circle cx="1206" cy="21" r="3.5" fill="#111" />
+          <text x="1213" y="21" font-size="14" fill="#111">52°</text>
+          <g fill="#111">
+            <path d="M1252 9 l5 -3 l5 3 l-5 3 z" />
+            <path d="M1262 9 l5 -3 l5 3 l-5 3 z" />
+            <path d="M1252 15 l5 -3 l5 3 l-5 3 z" />
+            <path d="M1262 15 l5 -3 l5 3 l-5 3 z" />
+            <path d="M1257 20 l5 3 l5 -3 l-5 -3 z" />
+          </g>
+        </symbol>
+      </defs>
+    </svg>
+
+    <div class="body">
+      <div class="inside">
+        <div class="card mac-ui">
+          <p>
+            Hover (or Tab to focus) any part of a picture to see the name of that macOS UI element, alternative names
+            and official Apple links. Click to keep it open. Badge <b>on the list</b> = one of the elements this page
+            was made for, <b>extra</b> = other parts visible in the pictures.
+          </p>
+          <label class="mac-ui-toolbar">
+            <input type="checkbox" id="mac-ui-show-names" data-testid="mac-ui-show-names" />
+            show all names
+          </label>
+
+          <h2>Desktop, menu bar, Finder window, Dock</h2>
+          <div class="mac-ui-picture" id="mac-ui-desktop" data-title="Desktop" data-testid="mac-ui-picture-desktop">
+            <p class="mac-ui-hint">
+              Finder, Menu, Dialog, Sheet, Tooltip, Badge, Cursor, Wallpaper, Widget (+ icons of Spotlight, Control
+              Centre, Notification Centre). Demo: sheet, tooltip and dialog are shown at once.
+            </p>
+            <div class="mac-scene">
+              <svg viewBox="0 0 1600 1000" role="img" aria-label="macOS desktop">
+                <!-- wallpaper -->
+                <rect width="1600" height="1000" fill="url(#mac-ui-wp1)" />
+                <path d="M0 760 C420 600 820 940 1600 640 V1000 H0 Z" fill="#fff" opacity="0.12" />
+                <path d="M0 330 C500 220 900 520 1600 270 V430 C900 680 500 360 0 500 Z" fill="#fff" opacity="0.08" />
+
+                <!-- menu bar -->
+                <rect width="1600" height="30" fill="#fff" opacity="0.65" />
+                <use href="#mac-ui-mbr" width="1600" height="30" />
+                <g font-size="15" fill="#111">
+                  <text x="48" y="21" font-weight="700">Finder</text>
+                  <rect x="104" y="3" width="44" height="24" rx="5" fill="#2f6fe4" />
+                  <text x="112" y="21" fill="#fff">File</text>
+                  <text x="160" y="21">Edit</text>
+                  <text x="205" y="21">View</text>
+                  <text x="252" y="21">Go</text>
+                  <text x="285" y="21">Window</text>
+                  <text x="352" y="21">Help</text>
+                </g>
+
+                <!-- widgets on the desktop -->
+                <rect x="40" y="300" width="170" height="170" rx="22" fill="#fff" opacity="0.92" />
+                <text x="60" y="335" font-size="14" font-weight="700" fill="#ff3b30">SATURDAY</text>
+                <text x="60" y="410" font-size="64" fill="#111">5</text>
+                <text x="60" y="450" font-size="13" fill="#666">No events today</text>
+                <rect x="40" y="490" width="170" height="170" rx="22" fill="#3b82c4" />
+                <text x="60" y="525" font-size="16" fill="#fff">Cupertino</text>
+                <text x="60" y="585" font-size="48" fill="#fff">18°</text>
+                <text x="60" y="640" font-size="14" fill="#fff">☀ Sunny</text>
+
+                <!-- Finder window -->
+                <rect x="420" y="160" width="780" height="480" rx="12" fill="#fff" filter="url(#mac-ui-shadow)" />
+                <rect x="420" y="160" width="180" height="480" rx="12" fill="#e8e8ec" />
+                <rect x="560" y="160" width="40" height="480" fill="#e8e8ec" />
+                <circle cx="442" cy="183" r="6" fill="#ff5f57" />
+                <circle cx="462" cy="183" r="6" fill="#febc2e" />
+                <circle cx="482" cy="183" r="6" fill="#28c840" />
+                <g font-size="13" fill="#333">
+                  <text x="440" y="224" font-size="11" font-weight="700" fill="#888">Favourites</text>
+                  <text x="444" y="250">AirDrop</text>
+                  <text x="444" y="276">Recents</text>
+                  <text x="444" y="302">Applications</text>
+                  <text x="444" y="328">Desktop</text>
+                  <rect x="430" y="338" width="160" height="24" rx="6" fill="#d1d1d8" />
+                  <text x="444" y="354">Documents</text>
+                  <text x="444" y="380">Downloads</text>
+                  <text x="440" y="420" font-size="11" font-weight="700" fill="#888">Locations</text>
+                  <text x="444" y="446">Macintosh HD</text>
+                  <text x="440" y="486" font-size="11" font-weight="700" fill="#888">Tags</text>
+                  <circle cx="448" cy="508" r="5" fill="#ff3b30" />
+                  <text x="460" y="512">Red</text>
+                  <circle cx="448" cy="534" r="5" fill="#2f6fe4" />
+                  <text x="460" y="538">Blue</text>
+                </g>
+                <!-- toolbar -->
+                <text x="620" y="199" font-size="26" fill="#999">‹</text>
+                <text x="648" y="199" font-size="26" fill="#ccc">›</text>
+                <text x="680" y="196" font-size="16" font-weight="700" fill="#222">Documents</text>
+                <g fill="#555">
+                  <rect x="944" y="180" width="9" height="9" rx="1" />
+                  <rect x="956" y="180" width="9" height="9" rx="1" />
+                  <rect x="944" y="192" width="9" height="9" rx="1" />
+                  <rect x="956" y="192" width="9" height="9" rx="1" />
+                </g>
+                <rect x="1024" y="172" width="32" height="32" rx="6" fill="#e4e4e8" />
+                <g fill="none" stroke="#555" stroke-width="1.8" stroke-linecap="round">
+                  <rect x="1032" y="186" width="16" height="13" rx="2" />
+                  <path d="M1040 176 V192 M1035 181 L1040 176 L1045 181" />
+                  <path d="M1082 180 h12 l7 8 l-7 8 h-12 z" />
+                  <circle cx="1150" cy="186" r="6" />
+                  <path d="M1154.5 190.5 L1160 196" />
+                </g>
+                <line x1="600" y1="215" x2="1200" y2="215" stroke="#ddd" />
+                <!-- content: folders -->
+                <g font-size="12" fill="#333" text-anchor="middle">
+                  <use href="#mac-ui-i-folder" x="640" y="235" width="64" height="64" />
+                  <use href="#mac-ui-i-folder" x="770" y="235" width="64" height="64" />
+                  <use href="#mac-ui-i-folder" x="900" y="235" width="64" height="64" />
+                  <use href="#mac-ui-i-folder" x="1030" y="235" width="64" height="64" />
+                  <text x="1062" y="319">Music</text>
+                  <use href="#mac-ui-i-folder" x="640" y="365" width="64" height="64" />
+                  <use href="#mac-ui-i-folder" x="770" y="365" width="64" height="64" />
+                  <use href="#mac-ui-i-folder" x="900" y="365" width="64" height="64" />
+                  <use href="#mac-ui-i-folder" x="1030" y="365" width="64" height="64" />
+                  <text x="672" y="449">Scans</text>
+                  <text x="802" y="449">Backups</text>
+                  <text x="932" y="449">Archive</text>
+                  <text x="1062" y="449">Travel</text>
+                  <use href="#mac-ui-i-folder" x="640" y="495" width="64" height="64" />
+                  <use href="#mac-ui-i-folder" x="770" y="495" width="64" height="64" />
+                  <use href="#mac-ui-i-folder" x="900" y="495" width="64" height="64" />
+                  <use href="#mac-ui-i-folder" x="1030" y="495" width="64" height="64" />
+                  <text x="672" y="579">Taxes</text>
+                  <text x="802" y="579">Recipes</text>
+                  <text x="932" y="579">Notes</text>
+                  <text x="1062" y="579">Work</text>
+                </g>
+                <!-- sheet attached to the Finder window -->
+                <path
+                  d="M640 215 H1000 V383 A12 12 0 0 1 988 395 H652 A12 12 0 0 1 640 383 Z"
+                  fill="#f2f2f5"
+                  stroke="#b5b5bb"
+                  filter="url(#mac-ui-shadow)"
+                />
+                <g font-size="14" fill="#111">
+                  <text x="665" y="258">Save As:</text>
+                  <rect x="740" y="240" width="235" height="26" rx="5" fill="#fff" stroke="#bbb" />
+                  <text x="750" y="258">Untitled</text>
+                  <text x="665" y="303">Where:</text>
+                  <rect x="740" y="285" width="235" height="26" rx="5" fill="#fff" stroke="#bbb" />
+                  <text x="750" y="303">📁 Documents</text>
+                  <rect x="800" y="345" width="80" height="28" rx="6" fill="#fff" stroke="#bbb" />
+                  <text x="840" y="364" text-anchor="middle">Cancel</text>
+                  <rect x="890" y="345" width="85" height="28" rx="6" fill="#2f6fe4" />
+                  <text x="932" y="364" text-anchor="middle" fill="#fff">Save</text>
+                </g>
+                <!-- tooltip of the Share button -->
+                <rect x="1012" y="210" width="58" height="24" rx="4" fill="#f7f7f7" stroke="#a0a0a5" />
+                <text x="1041" y="227" font-size="13" text-anchor="middle" fill="#111">Share</text>
+
+                <!-- menu (File menu opened from the menu bar) -->
+                <rect
+                  x="104"
+                  y="30"
+                  width="250"
+                  height="232"
+                  rx="8"
+                  fill="#f4f4f6"
+                  stroke="#c9c9cf"
+                  filter="url(#mac-ui-shadow)"
+                />
+                <g font-size="14" fill="#111">
+                  <text x="120" y="54">New Finder Window</text>
+                  <text x="340" y="54" text-anchor="end" fill="#666">⌘N</text>
+                  <rect x="110" y="64" width="238" height="24" rx="5" fill="#2f6fe4" />
+                  <text x="120" y="81" fill="#fff">New Folder</text>
+                  <text x="340" y="81" text-anchor="end" fill="#fff">⇧⌘N</text>
+                  <text x="120" y="108">New Smart Folder</text>
+                  <text x="340" y="108" text-anchor="end" fill="#666">⌥⌘N</text>
+                  <line x1="114" y1="120" x2="344" y2="120" stroke="#d0d0d5" />
+                  <text x="120" y="142">Open</text>
+                  <text x="340" y="142" text-anchor="end" fill="#666">⌘O</text>
+                  <text x="120" y="168">Close Window</text>
+                  <text x="340" y="168" text-anchor="end" fill="#666">⌘W</text>
+                  <text x="120" y="194">Get Info</text>
+                  <text x="340" y="194" text-anchor="end" fill="#666">⌘I</text>
+                  <line x1="114" y1="206" x2="344" y2="206" stroke="#d0d0d5" />
+                  <text x="120" y="228">Rename…</text>
+                  <text x="120" y="252">Compress “Projects”</text>
+                </g>
+
+                <!-- dialog (alert) -->
+                <rect x="1240" y="360" width="300" height="230" rx="14" fill="#f4f4f6" filter="url(#mac-ui-shadow)" />
+                <use href="#mac-ui-i-trash" x="1360" y="378" width="60" height="60" />
+                <text x="1390" y="468" font-size="16" font-weight="700" text-anchor="middle" fill="#111">
+                  Empty the Trash?
+                </text>
+                <text x="1390" y="492" font-size="13" text-anchor="middle" fill="#444">You can’t undo this action.</text>
+                <rect x="1260" y="510" width="260" height="30" rx="7" fill="#2f6fe4" />
+                <text x="1390" y="530" font-size="14" text-anchor="middle" fill="#fff">Empty Trash</text>
+                <rect x="1260" y="548" width="260" height="30" rx="7" fill="#e1e1e6" />
+                <text x="1390" y="568" font-size="14" text-anchor="middle" fill="#111">Cancel</text>
+
+                <!-- Dock -->
+                <rect x="430" y="896" width="800" height="92" rx="24" fill="#fff" opacity="0.35" stroke="#fff" />
+                <use href="#mac-ui-i-finder" x="446" y="910" width="64" height="64" />
+                <use href="#mac-ui-i-safari" x="520" y="910" width="64" height="64" />
+                <use href="#mac-ui-i-mail" x="594" y="910" width="64" height="64" />
+                <use href="#mac-ui-i-messages" x="668" y="910" width="64" height="64" />
+                <use href="#mac-ui-i-calendar" x="742" y="910" width="64" height="64" />
+                <use href="#mac-ui-i-notes" x="816" y="910" width="64" height="64" />
+                <use href="#mac-ui-i-terminal" x="890" y="910" width="64" height="64" />
+                <use href="#mac-ui-i-settings" x="964" y="910" width="64" height="64" />
+                <line x1="1046" y1="914" x2="1046" y2="970" stroke="#fff" stroke-width="2" opacity="0.7" />
+                <use href="#mac-ui-i-folder" x="1060" y="910" width="64" height="64" />
+                <use href="#mac-ui-i-trash" x="1134" y="910" width="64" height="64" />
+                <circle cx="478" cy="982" r="2.5" fill="#222" />
+                <circle cx="552" cy="982" r="2.5" fill="#222" />
+                <circle cx="626" cy="982" r="2.5" fill="#222" />
+                <!-- badge on Mail -->
+                <circle cx="652" cy="914" r="13" fill="#ff3b30" />
+                <text x="652" y="920" font-size="16" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+
+                <!-- pointer resting on the Share button -->
+                <path
+                  transform="translate(1044 190) scale(1.4)"
+                  d="M0 0 V20 L5 15.5 L8.5 23 L11.5 21.6 L8.2 14.4 L14.5 14.4 Z"
+                  fill="#000"
+                  stroke="#fff"
+                  stroke-width="1.2"
+                  stroke-linejoin="round"
+                />
+              </svg>
+
+              <button class="hs" data-k="wallpaper" data-testid="mac-ui-desktop-wallpaper-1" style="--x: 40; --y: 680; --w: 360; --h: 200"></button>
+              <button class="hs" data-k="wallpaper" data-testid="mac-ui-desktop-wallpaper-2" style="--x: 1240; --y: 620; --w: 340; --h: 250"></button>
+              <button class="hs" data-k="menubar" data-testid="mac-ui-desktop-menubar" style="--x: 0; --y: 0; --w: 1600; --h: 30"></button>
+              <button class="hs" data-k="applemenu" data-testid="mac-ui-desktop-applemenu" style="--x: 6; --y: 2; --w: 32; --h: 26"></button>
+              <button class="hs" data-k="appmenu" data-testid="mac-ui-desktop-appmenu" style="--x: 44; --y: 2; --w: 56; --h: 26"></button>
+              <button class="hs" data-k="menu" data-testid="mac-ui-desktop-menu-title" style="--x: 104; --y: 2; --w: 44; --h: 26"></button>
+              <button class="hs" data-k="menuextras" data-testid="mac-ui-desktop-menuextras" style="--x: 1118; --y: 0; --w: 222; --h: 30"></button>
+              <button class="hs" data-k="docker" data-testid="mac-ui-desktop-docker" style="--x: 1126; --y: 3; --w: 28; --h: 24"></button>
+              <button class="hs" data-k="amphetamine" data-testid="mac-ui-desktop-amphetamine" style="--x: 1164; --y: 3; --w: 26; --h: 24"></button>
+              <button class="hs" data-k="tgpro" data-testid="mac-ui-desktop-tgpro" style="--x: 1200; --y: 3; --w: 40; --h: 24"></button>
+              <button class="hs" data-k="dropbox" data-testid="mac-ui-desktop-dropbox" style="--x: 1249; --y: 3; --w: 26; --h: 24"></button>
+              <button class="hs" data-k="spotlight" data-testid="mac-ui-desktop-spotlight-icon" style="--x: 1348; --y: 2; --w: 28; --h: 26"></button>
+              <button class="hs" data-k="controlcentre" data-testid="mac-ui-desktop-controlcentre-icon" style="--x: 1386; --y: 2; --w: 32; --h: 26"></button>
+              <button class="hs" data-k="notificationcentre" data-testid="mac-ui-desktop-clock" style="--x: 1432; --y: 2; --w: 140; --h: 26"></button>
+              <button class="hs" data-k="menu" data-testid="mac-ui-desktop-menu" style="--x: 104; --y: 30; --w: 250; --h: 232"></button>
+              <button class="hs" data-k="widget" data-testid="mac-ui-desktop-widget-calendar" style="--x: 40; --y: 300; --w: 170; --h: 170"></button>
+              <button class="hs" data-k="widget" data-testid="mac-ui-desktop-widget-weather" style="--x: 40; --y: 490; --w: 170; --h: 170"></button>
+              <button class="hs" data-k="finder" data-testid="mac-ui-desktop-finder-window" style="--x: 420; --y: 160; --w: 780; --h: 480"></button>
+              <button class="hs" data-k="toolbar" data-testid="mac-ui-desktop-toolbar" style="--x: 600; --y: 160; --w: 600; --h: 55"></button>
+              <button class="hs" data-k="sidebar" data-testid="mac-ui-desktop-sidebar" style="--x: 420; --y: 215; --w: 180; --h: 425"></button>
+              <button class="hs" data-k="windowcontrols" data-testid="mac-ui-desktop-windowcontrols" style="--x: 432; --y: 172; --w: 60; --h: 22"></button>
+              <button class="hs" data-k="sheet" data-testid="mac-ui-desktop-sheet" style="--x: 640; --y: 215; --w: 360; --h: 180"></button>
+              <button class="hs" data-k="tooltip" data-testid="mac-ui-desktop-tooltip" style="--x: 1010; --y: 208; --w: 62; --h: 28"></button>
+              <button class="hs" data-k="dialog" data-testid="mac-ui-desktop-dialog" style="--x: 1240; --y: 360; --w: 300; --h: 230"></button>
+              <button class="hs" data-k="cursor" data-testid="mac-ui-desktop-cursor" style="--x: 1042; --y: 188; --w: 24; --h: 36"></button>
+              <button class="hs" data-k="dock" data-testid="mac-ui-desktop-dock" style="--x: 430; --y: 896; --w: 800; --h: 92"></button>
+              <button class="hs" data-k="finder" data-testid="mac-ui-desktop-finder-icon" style="--x: 446; --y: 910; --w: 64; --h: 64"></button>
+              <button class="hs" data-k="settings" data-testid="mac-ui-desktop-settings-icon" style="--x: 964; --y: 910; --w: 64; --h: 64"></button>
+              <button class="hs" data-k="badge" data-testid="mac-ui-desktop-badge" style="--x: 638; --y: 900; --w: 28; --h: 28"></button>
+            </div>
+          </div>
+
+          <h2>Spotlight, Control Centre, Notification Centre</h2>
+          <div class="mac-ui-picture" id="mac-ui-overlays" data-title="Spotlight / Control Centre / Notification Centre" data-testid="mac-ui-picture-overlays">
+            <p class="mac-ui-hint">
+              Spotlight, Control Centre, Notification Centre, Widget. Demo: in macOS only one of them is open at a time.
+            </p>
+            <div class="mac-scene">
+              <svg viewBox="0 0 1600 1000" role="img" aria-label="Spotlight, Control Centre and Notification Centre">
+                <rect width="1600" height="1000" fill="url(#mac-ui-wp2)" />
+                <path d="M0 700 C400 560 900 900 1600 620 V1000 H0 Z" fill="#fff" opacity="0.1" />
+
+                <!-- menu bar, Control Centre icon pressed -->
+                <rect width="1600" height="30" fill="#fff" opacity="0.65" />
+                <rect x="1388" y="3" width="28" height="24" rx="5" fill="#fff" opacity="0.9" />
+                <use href="#mac-ui-mbr" width="1600" height="30" />
+                <g font-size="15" fill="#111">
+                  <text x="48" y="21" font-weight="700">Finder</text>
+                  <text x="112" y="21">File</text>
+                  <text x="160" y="21">Edit</text>
+                  <text x="205" y="21">View</text>
+                  <text x="252" y="21">Go</text>
+                  <text x="285" y="21">Window</text>
+                  <text x="352" y="21">Help</text>
+                </g>
+
+                <!-- Spotlight -->
+                <rect x="470" y="250" width="620" height="64" rx="20" fill="#f5f5f7" opacity="0.97" filter="url(#mac-ui-shadow)" />
+                <circle cx="505" cy="278" r="10" fill="none" stroke="#666" stroke-width="2.5" />
+                <path d="M512 285 L520 293" stroke="#666" stroke-width="2.5" stroke-linecap="round" />
+                <text x="535" y="292" font-size="26" fill="#111">Terminal</text>
+                <rect x="470" y="322" width="620" height="210" rx="16" fill="#f5f5f7" opacity="0.97" filter="url(#mac-ui-shadow)" />
+                <rect x="480" y="332" width="600" height="44" rx="10" fill="#2f6fe4" />
+                <g font-size="17">
+                  <use href="#mac-ui-i-terminal" x="490" y="338" width="32" height="32" />
+                  <text x="535" y="360" fill="#fff">Terminal</text>
+                  <text x="1065" y="360" font-size="14" text-anchor="end" fill="#dce6ff">Application</text>
+                  <use href="#mac-ui-i-folder" x="490" y="384" width="32" height="32" />
+                  <text x="535" y="406" fill="#111">terminal-notes.md</text>
+                  <text x="1065" y="406" font-size="14" text-anchor="end" fill="#888">Documents</text>
+                  <use href="#mac-ui-i-settings" x="490" y="430" width="32" height="32" />
+                  <text x="535" y="452" fill="#111">Keyboard Shortcuts</text>
+                  <text x="1065" y="452" font-size="14" text-anchor="end" fill="#888">System Settings</text>
+                  <use href="#mac-ui-i-safari" x="490" y="476" width="32" height="32" />
+                  <text x="535" y="498" fill="#111">terminal — Search the Web</text>
+                  <text x="1065" y="498" font-size="14" text-anchor="end" fill="#888">Safari</text>
+                </g>
+
+                <!-- Control Centre -->
+                <rect x="1240" y="40" width="340" height="380" rx="20" fill="#ececf0" opacity="0.97" filter="url(#mac-ui-shadow)" />
+                <g font-size="14" fill="#111">
+                  <rect x="1255" y="55" width="150" height="150" rx="16" fill="#fff" />
+                  <circle cx="1280" cy="88" r="15" fill="#2f6fe4" />
+                  <circle cx="1280" cy="130" r="15" fill="#2f6fe4" />
+                  <circle cx="1280" cy="172" r="15" fill="#2f6fe4" />
+                  <text x="1303" y="93">Wi-Fi</text>
+                  <text x="1303" y="135">Bluetooth</text>
+                  <text x="1303" y="177">AirDrop</text>
+                  <rect x="1415" y="55" width="150" height="70" rx="16" fill="#fff" />
+                  <circle cx="1440" cy="90" r="15" fill="#5e5ce6" />
+                  <text x="1463" y="95">Focus</text>
+                  <!-- Stage Manager tile -->
+                  <rect x="1415" y="135" width="70" height="70" rx="16" fill="#fff" />
+                  <rect x="1430" y="155" width="8" height="30" rx="2" fill="#555" />
+                  <rect x="1443" y="150" width="28" height="40" rx="3" fill="none" stroke="#555" stroke-width="2" />
+                  <!-- Screen Mirroring tile -->
+                  <rect x="1495" y="135" width="70" height="70" rx="16" fill="#fff" />
+                  <rect x="1508" y="152" width="30" height="22" rx="3" fill="none" stroke="#555" stroke-width="2" />
+                  <rect x="1520" y="162" width="30" height="22" rx="3" fill="#fff" stroke="#555" stroke-width="2" />
+                  <rect x="1255" y="215" width="310" height="62" rx="16" fill="#fff" />
+                  <text x="1270" y="238" font-size="13" font-weight="700">Display</text>
+                  <rect x="1270" y="250" width="280" height="16" rx="8" fill="#d4d4d8" />
+                  <rect x="1270" y="250" width="190" height="16" rx="8" fill="#8e8e93" />
+                  <rect x="1255" y="287" width="310" height="62" rx="16" fill="#fff" />
+                  <text x="1270" y="310" font-size="13" font-weight="700">Sound</text>
+                  <rect x="1270" y="322" width="280" height="16" rx="8" fill="#d4d4d8" />
+                  <rect x="1270" y="322" width="120" height="16" rx="8" fill="#8e8e93" />
+                  <rect x="1255" y="359" width="310" height="48" rx="16" fill="#fff" />
+                  <text x="1275" y="389">♫ Not Playing</text>
+                </g>
+
+                <!-- Notification Centre: notifications + widgets -->
+                <rect x="1240" y="440" width="340" height="540" rx="20" fill="#fff" opacity="0.12" />
+                <g font-size="13" fill="#111">
+                  <rect x="1250" y="455" width="320" height="78" rx="16" fill="#f5f5f7" opacity="0.97" />
+                  <use href="#mac-ui-i-mail" x="1262" y="467" width="38" height="38" />
+                  <text x="1310" y="476" font-size="14" font-weight="700">Mail</text>
+                  <text x="1558" y="476" font-size="12" text-anchor="end" fill="#888">now</text>
+                  <text x="1310" y="498">New message: Lunch tomorrow?</text>
+                  <text x="1310" y="518" fill="#666">See you at 12:30</text>
+                  <rect x="1250" y="545" width="320" height="78" rx="16" fill="#f5f5f7" opacity="0.97" />
+                  <use href="#mac-ui-i-calendar" x="1262" y="557" width="38" height="38" />
+                  <text x="1310" y="566" font-size="14" font-weight="700">Calendar</text>
+                  <text x="1558" y="566" font-size="12" text-anchor="end" fill="#888">9:40</text>
+                  <text x="1310" y="588">Team meeting in 10 minutes</text>
+                  <text x="1310" y="608" fill="#666">Room 2, 10:00</text>
+
+                  <rect x="1250" y="640" width="155" height="155" rx="20" fill="#fff" />
+                  <text x="1268" y="668" font-size="12" font-weight="700" fill="#ff3b30">SATURDAY</text>
+                  <text x="1268" y="728" font-size="54">5</text>
+                  <text x="1268" y="775" font-size="12" fill="#888">No events</text>
+                  <rect x="1415" y="640" width="155" height="155" rx="20" fill="#3b82c4" />
+                  <text x="1432" y="668" fill="#fff">Cupertino</text>
+                  <text x="1432" y="722" font-size="44" fill="#fff">18°</text>
+                  <text x="1432" y="775" fill="#fff">☀ Sunny</text>
+                  <rect x="1250" y="805" width="320" height="150" rx="20" fill="#fff" />
+                  <text x="1268" y="835" font-size="14" font-weight="700" fill="#ff9500">Reminders</text>
+                  <text x="1268" y="868">○ Buy milk</text>
+                  <text x="1268" y="896">○ Call the dentist</text>
+                  <text x="1268" y="924">○ Back up the Mac</text>
+                </g>
+
+                <text x="40" y="975" font-size="18" fill="#fff">Demo: macOS shows only one of these at a time</text>
+              </svg>
+
+              <button class="hs" data-k="wallpaper" data-testid="mac-ui-overlays-wallpaper" style="--x: 40; --y: 600; --w: 400; --h: 300"></button>
+              <button class="hs" data-k="menubar" data-testid="mac-ui-overlays-menubar" style="--x: 0; --y: 0; --w: 1600; --h: 30"></button>
+              <button class="hs" data-k="applemenu" data-testid="mac-ui-overlays-applemenu" style="--x: 6; --y: 2; --w: 32; --h: 26"></button>
+              <button class="hs" data-k="appmenu" data-testid="mac-ui-overlays-appmenu" style="--x: 44; --y: 2; --w: 56; --h: 26"></button>
+              <button class="hs" data-k="menuextras" data-testid="mac-ui-overlays-menuextras" style="--x: 1118; --y: 0; --w: 222; --h: 30"></button>
+              <button class="hs" data-k="docker" data-testid="mac-ui-overlays-docker" style="--x: 1126; --y: 3; --w: 28; --h: 24"></button>
+              <button class="hs" data-k="amphetamine" data-testid="mac-ui-overlays-amphetamine" style="--x: 1164; --y: 3; --w: 26; --h: 24"></button>
+              <button class="hs" data-k="tgpro" data-testid="mac-ui-overlays-tgpro" style="--x: 1200; --y: 3; --w: 40; --h: 24"></button>
+              <button class="hs" data-k="dropbox" data-testid="mac-ui-overlays-dropbox" style="--x: 1249; --y: 3; --w: 26; --h: 24"></button>
+              <button class="hs" data-k="spotlight" data-testid="mac-ui-overlays-spotlight-icon" style="--x: 1348; --y: 2; --w: 28; --h: 26"></button>
+              <button class="hs" data-k="controlcentre" data-testid="mac-ui-overlays-controlcentre-icon" style="--x: 1386; --y: 2; --w: 32; --h: 26"></button>
+              <button class="hs" data-k="notificationcentre" data-testid="mac-ui-overlays-clock" style="--x: 1432; --y: 2; --w: 140; --h: 26"></button>
+              <button class="hs" data-k="spotlight" data-testid="mac-ui-overlays-spotlight" style="--x: 470; --y: 250; --w: 620; --h: 282"></button>
+              <button class="hs" data-k="controlcentre" data-testid="mac-ui-overlays-controlcentre" style="--x: 1240; --y: 40; --w: 340; --h: 380"></button>
+              <button class="hs" data-k="stagemanager" data-testid="mac-ui-overlays-stagemanager-tile" style="--x: 1415; --y: 135; --w: 70; --h: 70"></button>
+              <button class="hs" data-k="notificationcentre" data-testid="mac-ui-overlays-notificationcentre" style="--x: 1240; --y: 440; --w: 340; --h: 540"></button>
+              <button class="hs" data-k="notification" data-testid="mac-ui-overlays-notification-1" style="--x: 1250; --y: 455; --w: 320; --h: 78"></button>
+              <button class="hs" data-k="notification" data-testid="mac-ui-overlays-notification-2" style="--x: 1250; --y: 545; --w: 320; --h: 78"></button>
+              <button class="hs" data-k="widget" data-testid="mac-ui-overlays-widget-calendar" style="--x: 1250; --y: 640; --w: 155; --h: 155"></button>
+              <button class="hs" data-k="widget" data-testid="mac-ui-overlays-widget-weather" style="--x: 1415; --y: 640; --w: 155; --h: 155"></button>
+              <button class="hs" data-k="widget" data-testid="mac-ui-overlays-widget-reminders" style="--x: 1250; --y: 805; --w: 320; --h: 150"></button>
+            </div>
+          </div>
+
+          <h2>Mission Control and Spaces</h2>
+          <div class="mac-ui-picture" id="mac-ui-mission" data-title="Mission Control / Spaces" data-testid="mac-ui-picture-mission">
+            <p class="mac-ui-hint">Mission Control, Spaces (+ full-screen app Space).</p>
+            <div class="mac-scene">
+              <svg viewBox="0 0 1600 1000" role="img" aria-label="Mission Control with Spaces bar">
+                <rect width="1600" height="1000" fill="url(#mac-ui-wp1)" />
+                <rect width="1600" height="1000" fill="#000" opacity="0.45" />
+
+                <!-- Spaces bar -->
+                <rect width="1600" height="130" fill="#000" opacity="0.35" />
+                <rect x="600" y="12" width="144" height="90" rx="6" fill="url(#mac-ui-wp1)" stroke="#fff" stroke-width="3" />
+                <rect x="622" y="34" width="60" height="40" rx="3" fill="#fff" opacity="0.85" />
+                <rect x="690" y="44" width="40" height="34" rx="3" fill="#fff" opacity="0.6" />
+                <rect x="780" y="12" width="144" height="90" rx="6" fill="url(#mac-ui-wp2)" />
+                <rect x="810" y="30" width="80" height="50" rx="3" fill="#1e1e1e" opacity="0.9" />
+                <rect x="960" y="12" width="144" height="90" rx="6" fill="#fff" />
+                <rect x="960" y="12" width="144" height="14" rx="6" fill="#e5e5ea" />
+                <rect x="972" y="36" width="120" height="26" rx="3" fill="#1d1d1f" />
+                <rect x="972" y="68" width="56" height="26" rx="3" fill="#e5e5ea" />
+                <rect x="1036" y="68" width="56" height="26" rx="3" fill="#e5e5ea" />
+                <g font-size="14" fill="#fff" text-anchor="middle">
+                  <text x="672" y="122">Desktop 1</text>
+                  <text x="852" y="122">Desktop 2</text>
+                  <text x="1032" y="122">Safari</text>
+                </g>
+                <rect x="1500" y="30" width="60" height="50" rx="10" fill="#fff" opacity="0.2" />
+                <text x="1530" y="67" font-size="34" fill="#fff" text-anchor="middle">+</text>
+
+                <!-- windows spread out -->
+                <rect x="150" y="190" width="520" height="320" rx="12" fill="#fff" filter="url(#mac-ui-shadow)" />
+                <rect x="150" y="190" width="120" height="320" rx="12" fill="#e8e8ec" />
+                <rect x="250" y="190" width="20" height="320" fill="#e8e8ec" />
+                <circle cx="168" cy="208" r="5" fill="#ff5f57" />
+                <circle cx="184" cy="208" r="5" fill="#febc2e" />
+                <circle cx="200" cy="208" r="5" fill="#28c840" />
+                <use href="#mac-ui-i-folder" x="300" y="250" width="64" height="64" />
+                <use href="#mac-ui-i-folder" x="400" y="250" width="64" height="64" />
+                <use href="#mac-ui-i-folder" x="500" y="250" width="64" height="64" />
+                <use href="#mac-ui-i-folder" x="300" y="360" width="64" height="64" />
+
+                <rect x="780" y="170" width="620" height="360" rx="12" fill="#fff" filter="url(#mac-ui-shadow)" />
+                <rect x="780" y="170" width="620" height="46" rx="12" fill="#f0f0f2" />
+                <rect x="780" y="196" width="620" height="20" fill="#f0f0f2" />
+                <circle cx="800" cy="193" r="5" fill="#ff5f57" />
+                <circle cx="816" cy="193" r="5" fill="#febc2e" />
+                <circle cx="832" cy="193" r="5" fill="#28c840" />
+                <rect x="960" y="181" width="260" height="24" rx="6" fill="#fff" stroke="#ddd" />
+                <text x="1090" y="198" font-size="13" text-anchor="middle" fill="#888">apple.com</text>
+                <rect x="810" y="240" width="560" height="140" rx="8" fill="#1d1d1f" />
+                <rect x="810" y="395" width="270" height="110" rx="8" fill="#e5e5ea" />
+                <rect x="1100" y="395" width="270" height="110" rx="8" fill="#e5e5ea" />
+
+                <rect x="200" y="630" width="480" height="260" rx="10" fill="#1e1e1e" filter="url(#mac-ui-shadow)" />
+                <rect x="200" y="630" width="480" height="28" rx="10" fill="#3a3a3c" />
+                <rect x="200" y="648" width="480" height="10" fill="#3a3a3c" />
+                <circle cx="216" cy="644" r="5" fill="#ff5f57" />
+                <circle cx="232" cy="644" r="5" fill="#febc2e" />
+                <circle cx="248" cy="644" r="5" fill="#28c840" />
+                <g font-size="15" font-family="Menlo, monospace">
+                  <text x="218" y="690" fill="#32d74b">$ ls -la</text>
+                  <text x="218" y="715" fill="#32d74b">$ git status</text>
+                  <text x="218" y="740" fill="#ddd">On branch master</text>
+                  <text x="218" y="765" fill="#32d74b">$ _</text>
+                </g>
+
+                <rect x="820" y="640" width="500" height="250" rx="10" fill="#fff" filter="url(#mac-ui-shadow)" />
+                <rect x="820" y="640" width="140" height="250" rx="10" fill="#f5f0d8" />
+                <rect x="950" y="640" width="10" height="250" fill="#f5f0d8" />
+                <text x="985" y="690" font-size="18" font-weight="700" fill="#111">Shopping</text>
+                <path d="M985 715 H1280 M985 740 H1250 M985 765 H1200" stroke="#ccc" stroke-width="6" stroke-linecap="round" />
+
+                <g font-size="16" fill="#fff" text-anchor="middle">
+                  <text x="410" y="545">Finder</text>
+                  <text x="1090" y="565">Safari</text>
+                  <text x="440" y="925">Terminal</text>
+                  <text x="1070" y="925">Notes</text>
+                </g>
+              </svg>
+
+              <button class="hs" data-k="missioncontrol" data-testid="mac-ui-mission-missioncontrol" style="--x: 0; --y: 130; --w: 1600; --h: 870"></button>
+              <button class="hs" data-k="spaces" data-testid="mac-ui-mission-spaces-bar" style="--x: 0; --y: 0; --w: 1600; --h: 130"></button>
+              <button class="hs" data-k="spaces" data-testid="mac-ui-mission-desktop-1" style="--x: 600; --y: 12; --w: 144; --h: 90"></button>
+              <button class="hs" data-k="spaces" data-testid="mac-ui-mission-desktop-2" style="--x: 780; --y: 12; --w: 144; --h: 90"></button>
+              <button class="hs" data-k="fullscreen" data-testid="mac-ui-mission-fullscreen" style="--x: 960; --y: 12; --w: 144; --h: 90"></button>
+              <button class="hs" data-k="spaces" data-testid="mac-ui-mission-add-space" style="--x: 1500; --y: 30; --w: 60; --h: 50"></button>
+              <button class="hs" data-k="finder" data-testid="mac-ui-mission-finder-window" style="--x: 150; --y: 190; --w: 520; --h: 320"></button>
+            </div>
+          </div>
+
+          <h2>Stage Manager</h2>
+          <div class="mac-ui-picture" id="mac-ui-stage" data-title="Stage Manager" data-testid="mac-ui-picture-stage">
+            <p class="mac-ui-hint">Stage Manager: recent apps strip on the left, current window on the stage.</p>
+            <div class="mac-scene">
+              <svg viewBox="0 0 1600 1000" role="img" aria-label="Stage Manager">
+                <rect width="1600" height="1000" fill="url(#mac-ui-wp2)" />
+                <path d="M0 640 C400 520 900 860 1600 580 V1000 H0 Z" fill="#fff" opacity="0.1" />
+
+                <!-- menu bar of Safari -->
+                <rect width="1600" height="30" fill="#fff" opacity="0.65" />
+                <use href="#mac-ui-mbr" width="1600" height="30" />
+                <g font-size="15" fill="#111">
+                  <text x="48" y="21" font-weight="700">Safari</text>
+                  <text x="112" y="21">File</text>
+                  <text x="152" y="21">Edit</text>
+                  <text x="195" y="21">View</text>
+                  <text x="240" y="21">History</text>
+                  <text x="300" y="21">Bookmarks</text>
+                  <text x="390" y="21">Window</text>
+                  <text x="455" y="21">Help</text>
+                </g>
+
+                <!-- strip: recent apps -->
+                <polygon points="50,150 220,170 220,265 50,280" fill="#e8e8ec" opacity="0.9" />
+                <polygon points="40,165 210,185 210,280 40,295" fill="#fff" />
+                <use href="#mac-ui-i-finder" x="26" y="262" width="44" height="44" />
+                <polygon points="50,400 220,420 220,515 50,530" fill="#3a3a3c" opacity="0.9" />
+                <polygon points="40,415 210,435 210,530 40,545" fill="#1e1e1e" />
+                <use href="#mac-ui-i-terminal" x="26" y="512" width="44" height="44" />
+                <polygon points="50,650 220,670 220,765 50,780" fill="#f2e9b8" opacity="0.9" />
+                <polygon points="40,665 210,685 210,780 40,795" fill="#fffbe6" />
+                <use href="#mac-ui-i-notes" x="26" y="762" width="44" height="44" />
+
+                <!-- stage: current window -->
+                <rect x="380" y="80" width="1040" height="780" rx="14" fill="#fff" filter="url(#mac-ui-shadow)" />
+                <rect x="380" y="80" width="1040" height="52" rx="14" fill="#f0f0f2" />
+                <rect x="380" y="110" width="1040" height="22" fill="#f0f0f2" />
+                <circle cx="402" cy="106" r="6" fill="#ff5f57" />
+                <circle cx="422" cy="106" r="6" fill="#febc2e" />
+                <circle cx="442" cy="106" r="6" fill="#28c840" />
+                <rect x="760" y="93" width="280" height="26" rx="7" fill="#fff" stroke="#ddd" />
+                <text x="900" y="111" font-size="13" text-anchor="middle" fill="#888">apple.com/macos</text>
+                <rect x="420" y="170" width="960" height="300" rx="12" fill="#1d1d1f" />
+                <text x="900" y="340" font-size="64" font-weight="700" text-anchor="middle" fill="#fff">macOS</text>
+                <rect x="420" y="500" width="300" height="200" rx="12" fill="#e5e5ea" />
+                <rect x="750" y="500" width="300" height="200" rx="12" fill="#e5e5ea" />
+                <rect x="1080" y="500" width="300" height="200" rx="12" fill="#e5e5ea" />
+
+                <!-- Dock -->
+                <rect x="560" y="896" width="480" height="92" rx="24" fill="#fff" opacity="0.35" stroke="#fff" />
+                <use href="#mac-ui-i-finder" x="578" y="910" width="64" height="64" />
+                <use href="#mac-ui-i-safari" x="654" y="910" width="64" height="64" />
+                <use href="#mac-ui-i-mail" x="730" y="910" width="64" height="64" />
+                <use href="#mac-ui-i-terminal" x="806" y="910" width="64" height="64" />
+                <use href="#mac-ui-i-notes" x="882" y="910" width="64" height="64" />
+                <use href="#mac-ui-i-settings" x="958" y="910" width="64" height="64" />
+              </svg>
+
+              <button class="hs" data-k="wallpaper" data-testid="mac-ui-stage-wallpaper" style="--x: 1430; --y: 140; --w: 160; --h: 700"></button>
+              <button class="hs" data-k="menubar" data-testid="mac-ui-stage-menubar" style="--x: 0; --y: 0; --w: 1600; --h: 30"></button>
+              <button class="hs" data-k="applemenu" data-testid="mac-ui-stage-applemenu" style="--x: 6; --y: 2; --w: 32; --h: 26"></button>
+              <button class="hs" data-k="appmenu" data-testid="mac-ui-stage-appmenu" style="--x: 44; --y: 2; --w: 56; --h: 26"></button>
+              <button class="hs" data-k="menuextras" data-testid="mac-ui-stage-menuextras" style="--x: 1118; --y: 0; --w: 222; --h: 30"></button>
+              <button class="hs" data-k="docker" data-testid="mac-ui-stage-docker" style="--x: 1126; --y: 3; --w: 28; --h: 24"></button>
+              <button class="hs" data-k="amphetamine" data-testid="mac-ui-stage-amphetamine" style="--x: 1164; --y: 3; --w: 26; --h: 24"></button>
+              <button class="hs" data-k="tgpro" data-testid="mac-ui-stage-tgpro" style="--x: 1200; --y: 3; --w: 40; --h: 24"></button>
+              <button class="hs" data-k="dropbox" data-testid="mac-ui-stage-dropbox" style="--x: 1249; --y: 3; --w: 26; --h: 24"></button>
+              <button class="hs" data-k="stagestrip" data-testid="mac-ui-stage-strip" style="--x: 20; --y: 140; --w: 220; --h: 680"></button>
+              <button class="hs" data-k="stagemanager" data-testid="mac-ui-stage-stage" style="--x: 380; --y: 80; --w: 1040; --h: 780"></button>
+              <button class="hs" data-k="windowcontrols" data-testid="mac-ui-stage-windowcontrols" style="--x: 392; --y: 95; --w: 60; --h: 22"></button>
+              <button class="hs" data-k="dock" data-testid="mac-ui-stage-dock" style="--x: 560; --y: 896; --w: 480; --h: 92"></button>
+            </div>
+          </div>
+
+          <h2>Glossary</h2>
+          <p>Click a name to jump to it in the pictures.</p>
+          <table id="mac-ui-glossary" class="mac-ui-glossary" data-testid="mac-ui-glossary">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>On the list</th>
+                <th>Also called</th>
+                <th>Where</th>
+                <th>Official</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+
+          <!-- popovers generated by ui.js -->
+          <div id="mac-ui-popovers"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ui.js has to run before the interestfor polyfill (it sets interestfor attributes), module scripts run in document order -->
+    <script type="module" src="ui.js"></script>
+    <script type="module" src="https://cdn.jsdelivr.net/npm/interestfor/src/interestfor.min.js"></script>
+    <script type="module" src="/js/github.js"></script>
+  </body>
+</html>
