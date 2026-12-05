@@ -157,7 +157,8 @@ List mode and `--dry-run` don't push, so they work without it.
 
 ## dev note
 
-Test locally (no push, pauses to inspect `__skills/`):
+Test locally (no push; launches preview server of `__skills/` - http://localhost:8899/index.html,
+port from env var `SKILLS_PREVIEW_PORT`; CTRL+C stops it and removes `__skills/`):
 
 ```sh
 
