@@ -62,6 +62,13 @@
       background: rgb(255 214 10 / 0.18);
     }
 
+    /* hotspot whose popover is locked (clicked) */
+    &.hs-locked {
+      outline: 3px solid #2f6fe4;
+      outline-offset: -3px;
+      background: rgb(47 111 228 / 0.22);
+    }
+
     &.flash {
       animation: mac-ui-flash 0.35s 2;
     }
@@ -151,6 +158,27 @@ body:has(#mac-ui-show-names:checked) .mac-ui-picture .hs {
   .unverified {
     color: #999;
     font-size: 11px;
+  }
+
+  .lock-note {
+    display: none;
+    margin: -10px -14px 8px;
+    padding: 4px 14px;
+    border-radius: 8px 8px 0 0;
+    background: #2f6fe4;
+    color: #fff;
+    font-size: 11px;
+  }
+
+  /* lock mode (hotspot clicked): darker background, blue frame, "Locked" strip on top */
+  &.locked {
+    border: 2px solid #2f6fe4;
+    background: #e8ecf4;
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+
+    .lock-note {
+      display: block;
+    }
   }
 }
 

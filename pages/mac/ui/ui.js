@@ -8,8 +8,14 @@
  * Steps:
  *  1. ELEMENTS - single source of truth, one entry per UI element (key = data-k of hotspots)
  *  2. one popover per entry is created in #mac-ui-popovers
- *  3. every hotspot <button class="hs" data-k="..."> gets interestfor + popovertarget pointing to that popover
- *     (must happen before the interestfor polyfill loads - this module is placed before it in index.html)
+ *  3. every hotspot <button class="hs" data-k="..."> gets name label + hover / lock behaviour
+ *     (popovers are popover="manual", showing / hiding is fully controlled here, no interestfor):
+ *     - hover mode: pointer over a hotspot (or keyboard focus) shows its popover, leaving hotspot
+ *       and popover hides it, moving to another hotspot switches to its popover immediately
+ *     - click (Enter / Space) on a hotspot locks its popover: it stays, hover is ignored,
+ *       click on another hotspot locks that one instead
+ *     - pointer down outside the picture of the locked hotspot (and outside the popover) or Esc
+ *       hides it and hover mode returns
  *  4. glossary table (#mac-ui-glossary) is generated from ELEMENTS + hotspots found in pictures
  *
  * Adding new element:
@@ -370,9 +376,12 @@ const host = document.getElementById("mac-ui-popovers");
 Object.entries(ELEMENTS).forEach(([key, el]) => {
   const pop = h("div", "mac-ui-pop bottom");
   pop.id = popId(key);
-  pop.setAttribute("popover", "auto");
+  pop.setAttribute("popover", "manual");
   pop.setAttribute("data-popover", "");
   pop.setAttribute("data-testid", popId(key));
+
+  // visible only in lock mode (class "locked")
+  pop.appendChild(h("div", "lock-note", "📌 Locked - click outside the picture or press Esc to release"));
 
   const title = h("div", "t", el.name);
   title.appendChild(el.list ? h("span", "tag", "on the list") : h("span", "tag extra", "extra"));
@@ -405,15 +414,110 @@ Object.entries(ELEMENTS).forEach(([key, el]) => {
   host.appendChild(pop);
 });
 
-// 3. wire hotspots to popovers (hover/focus = interestfor, click = popovertarget "show")
-document.querySelectorAll(".mac-ui-picture .hs").forEach((hs) => {
+// 3. hover / lock behaviour (see top comment)
+const SHOW_DELAY = 250;
+const HIDE_DELAY = 300;
+let current = null; // { hs, pop } - popover shown now
+let locked = false;
+let showTimer;
+let hideTimer;
+
+// shows popover of the hotspot anchored to it (each hotspot has own anchor-name, set below)
+function show(hs) {
+  if (current && current.hs === hs) {
+    return;
+  }
+  hideNow();
+  const pop = document.getElementById(popId(hs.dataset.k));
+  pop.style.positionAnchor = hs.style.anchorName;
+  pop.showPopover();
+  current = { hs, pop };
+}
+
+// hides current popover and leaves lock mode
+function hideNow() {
+  clearTimeout(showTimer);
+  clearTimeout(hideTimer);
+  if (current) {
+    if (current.pop.matches(":popover-open")) {
+      current.pop.hidePopover();
+    }
+    current.pop.classList.remove("locked");
+    current.hs.classList.remove("hs-locked");
+  }
+  current = null;
+  locked = false;
+}
+
+function scheduleShow(hs) {
+  if (locked) {
+    return;
+  }
+  clearTimeout(showTimer);
+  clearTimeout(hideTimer);
+  if (current) {
+    // already in hover mode: switch without delay
+    show(hs);
+  } else {
+    showTimer = setTimeout(() => show(hs), SHOW_DELAY);
+  }
+}
+
+function scheduleHide() {
+  clearTimeout(showTimer);
+  if (locked) {
+    return;
+  }
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(hideNow, HIDE_DELAY);
+}
+
+function lock(hs) {
+  show(hs);
+  clearTimeout(showTimer);
+  clearTimeout(hideTimer);
+  locked = true;
+  current.pop.classList.add("locked");
+  current.hs.classList.add("hs-locked");
+}
+
+// pointer moved from hotspot onto its popover (to click a link): keep it open
+document.querySelectorAll(".mac-ui-pop").forEach((pop) => {
+  pop.addEventListener("pointerenter", () => clearTimeout(hideTimer));
+  pop.addEventListener("pointerleave", scheduleHide);
+});
+
+// release lock: pointer down outside the picture of the locked hotspot and outside the popover
+document.addEventListener("pointerdown", (e) => {
+  if (!locked) {
+    return;
+  }
+  if (e.target.closest(".mac-ui-pop")) {
+    return;
+  }
+  if (e.target.closest(".mac-scene") === current.hs.closest(".mac-scene")) {
+    return;
+  }
+  hideNow();
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && current) {
+    hideNow();
+  }
+});
+
+document.querySelectorAll(".mac-ui-picture .hs").forEach((hs, i) => {
   const key = hs.dataset.k;
   const el = ELEMENTS[key];
   hs.type = "button";
   if (el) {
-    hs.setAttribute("interestfor", popId(key));
-    hs.setAttribute("popovertarget", popId(key));
-    hs.setAttribute("popovertargetaction", "show");
+    hs.style.anchorName = "--mac-ui-hs-" + i;
+    hs.addEventListener("pointerenter", () => scheduleShow(hs));
+    hs.addEventListener("pointerleave", scheduleHide);
+    hs.addEventListener("focus", () => scheduleShow(hs));
+    hs.addEventListener("blur", scheduleHide);
+    hs.addEventListener("click", () => lock(hs));
     hs.setAttribute("aria-label", el.name);
     hs.dataset.name = el.name;
 
