@@ -15,5 +15,5 @@ Arrows (spaces around the arrow are required):
 - directories have to end with / in SOURCE
 
 <!-- prettier-ignore-start -->
-[bash/test.sh](bash/test.sh) -> skills/bash-tests/test.sh
+[bash/test.sh](bash/test.sh) -> skills_search_other_too/bash-tests/test.sh
 <!-- prettier-ignore-end -->
