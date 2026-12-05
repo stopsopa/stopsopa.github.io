@@ -1,0 +1,45 @@
+# Deploys whole repository https://github.com/stopsopa/skills to github pages: https://stopsopa.github.io/skills/
+#
+# NOTICE: don't edit this file in stopsopa/skills - it is overwritten on every release.
+# Source of truth: https://github.com/stopsopa/stopsopa.github.io/tree/master/.github/skills-release
+# (copied to the root of stopsopa/skills by .github/skills-release.sh, spec: .github/skills-release.README.md)
+#
+# One time setup in stopsopa/skills: Settings -> Pages -> Build and deployment -> Source: "GitHub Actions"
+name: Pages
+on:
+  push:
+    branches:
+      - main
+  # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# only one deployment at a time, newer release wins
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # whole repository as is (.git and .github are excluded by the action),
+      # no jekyll - that is why directories starting with "_" (_bash/, _.agents/ ...) are served too
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: .
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5.0.0
