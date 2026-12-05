@@ -299,23 +299,15 @@ export default function EventList({
             className="atp-info-btn"
             data-testid="atp-anchor-info-btn"
             aria-label="How start and end anchors work"
-            popoverTarget="atp-anchor-popover"
-            onMouseEnter={() => {
-              const el = document.getElementById("atp-anchor-popover");
-              if (el && typeof (el as any).showPopover === "function") {
-                try {
-                  (el as any).showPopover();
-                } catch {}
-              }
-            }}
-            onMouseLeave={() => {
-              const el = document.getElementById("atp-anchor-popover");
-              if (el && typeof (el as any).hidePopover === "function") {
-                try {
-                  (el as any).hidePopover();
-                } catch {}
-              }
-            }}
+            /*
+              declarative only (popover skill): press opens ("show", so press after hover does not close it),
+              hover / focus opens through interestfor (polyfill loaded in index.html).
+              Lowercase attribute names: React 18 passes them to the DOM as they are (types in popover-attributes.d.ts).
+              No showPopover() from JS here - without { source } popover.css has no anchor and places it wrong.
+            */
+            popovertarget="atp-anchor-popover"
+            popovertargetaction="show"
+            interestfor="atp-anchor-popover"
           >
             ⓘ
           </button>
@@ -324,7 +316,7 @@ export default function EventList({
         {/* Native popover element using popover-api skill styles */}
         <div
           id="atp-anchor-popover"
-          popover=""
+          popover="auto"
           data-popover=""
           className="bottom-left atp-info-popover"
           data-testid="atp-anchor-popover"

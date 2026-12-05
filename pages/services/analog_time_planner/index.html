@@ -13,6 +13,8 @@
   <body>
     <div id="root"></div>
     <script src="/public/preprocessed.js"></script>
+    <!-- interestfor polyfill (hover / focus opens popovers), does nothing where native (Chrome / Edge 142+) -->
+    <script type="module" src="https://cdn.jsdelivr.net/npm/interestfor/src/interestfor.min.js"></script>
     <script type="module" src="/dist/analog_time_planner.entry.bundle.js"></script>
   </body>
 </html>
