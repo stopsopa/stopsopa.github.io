@@ -14,10 +14,10 @@ metadata:
 
 This skill directory has the library in two versions. Copy one pair to the project, both files next to each other:
 
-| project                                            | copy                                 |
-| -------------------------------------------------- | ------------------------------------ |
-| has TypeScript / bundler (vite, esbuild, tsc...)   | `textareaResize.ts` + `addCss.ts`    |
-| plain html / js, no build step                     | `textareaResize.js` + `addCss.js`    |
+| project                                          | copy                              |
+| ------------------------------------------------ | --------------------------------- |
+| has TypeScript / bundler (vite, esbuild, tsc...) | `textareaResize.ts` + `addCss.ts` |
+| plain html / js, no build step                   | `textareaResize.js` + `addCss.js` |
 
 **Prefer the `*.ts` pair whenever the project can handle it** - `*.js` files are generated from them (transpiled, not
 bundled), use them only when there is no build step.

@@ -297,7 +297,9 @@ const terminal = async (): Promise<void> => {
         return process.stdin;
       }
 
-      return fail("CLIAUTH_NO_BROWSER=true needs a terminal to ask for the values: can't open /dev/tty and stdin is not a terminal");
+      return fail(
+        "CLIAUTH_NO_BROWSER=true needs a terminal to ask for the values: can't open /dev/tty and stdin is not a terminal"
+      );
     }
   };
 

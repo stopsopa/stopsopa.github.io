@@ -35,11 +35,11 @@ Details and usage: `/bin/bash .github/skills-release.sh --help`
 Whatever is in `.github/skills-release/` lands as is in the root of https://github.com/stopsopa/skills.
 Everything else there is wiped on every release, so this directory is the only place to change:
 
-| file                                                  | role in stopsopa/skills                                               |
-| ----------------------------------------------------- | --------------------------------------------------------------------- |
-| `.github/skills-release/README.md`                    | README.md of the repository (static, points to the github page)       |
-| `.github/skills-release/index.html`                   | github page https://stopsopa.github.io/skills/                        |
-| `.github/skills-release/.github/workflows/pages.yml`  | github actions of the repository - deploys the whole repo to pages    |
+| file                                                 | role in stopsopa/skills                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------ |
+| `.github/skills-release/README.md`                   | README.md of the repository (static, points to the github page)    |
+| `.github/skills-release/index.html`                  | github page https://stopsopa.github.io/skills/                     |
+| `.github/skills-release/.github/workflows/pages.yml` | github actions of the repository - deploys the whole repo to pages |
 
 Add a new workflow there and it becomes a github action of stopsopa/skills after next release.
 `skills.json` and `ls.txt` can't exist in that directory - they are generated (script fails then).

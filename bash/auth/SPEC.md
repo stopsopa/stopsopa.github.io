@@ -23,17 +23,17 @@ Contract with the user:
 
 ## Files
 
-| file                                    | role                                                                   |
-| --------------------------------------- | ---------------------------------------------------------------------- |
-| `bash/auth/auth.sh`                     | entry point, builds the url, adds sourced mode                         |
-| `bash/auth/auth.ts`                     | listener on 127.0.0.1, opens the browser, output formats               |
-| `auth.html` (root of the project)       | static landing page: form for the values / generator in direct mode    |
-| `bash/auth/toBitwarden.ts`              | `project` + `script` -> query for the cli and regex for Bitwarden      |
-| `bash/auth/toBitwarden.test.ts`         | tests: `node --test bash/auth/toBitwarden.test.ts`                     |
-| `bash/auth/lib/`                        | state of the generator kept in the url (query params serialiser)       |
-| `bash/auth/env_vars.sh`                 | baseline example: sourced `--map`                                      |
-| `bash/auth/json.sh`                     | baseline example: sourced `--json`                                     |
-| `scripts/secureenv.sh` (`xx secureenv`) | real usage: password for `securenv encrypt/decrypt`                    |
+| file                                    | role                                                                |
+| --------------------------------------- | ------------------------------------------------------------------- |
+| `bash/auth/auth.sh`                     | entry point, builds the url, adds sourced mode                      |
+| `bash/auth/auth.ts`                     | listener on 127.0.0.1, opens the browser, output formats            |
+| `auth.html` (root of the project)       | static landing page: form for the values / generator in direct mode |
+| `bash/auth/toBitwarden.ts`              | `project` + `script` -> query for the cli and regex for Bitwarden   |
+| `bash/auth/toBitwarden.test.ts`         | tests: `node --test bash/auth/toBitwarden.test.ts`                  |
+| `bash/auth/lib/`                        | state of the generator kept in the url (query params serialiser)    |
+| `bash/auth/env_vars.sh`                 | baseline example: sourced `--map`                                   |
+| `bash/auth/json.sh`                     | baseline example: sourced `--json`                                  |
+| `scripts/secureenv.sh` (`xx secureenv`) | real usage: password for `securenv encrypt/decrypt`                 |
 
 ## Call
 
@@ -54,11 +54,11 @@ auth.sh "<suffix>" [--browser <name|path>] [--html] [--json <field> ... | --map 
 
 ### Output modes
 
-| arguments                   | executed (`/bin/bash auth.sh`)        | sourced (`source auth.sh`)                           |
-| --------------------------- | ------------------------------------- | ---------------------------------------------------- |
-| none                        | one field `password`, printed as is   | the same                                             |
-| `--json <field> ...`        | one line: `{"field":"value",...}`     | assigned to `${JSON_STDOUT}` (not exported)          |
-| `--map <field> <ENV> ...`   | lines `ENV='value'` (safe to source)  | exported to the calling shell, existing are replaced |
+| arguments                 | executed (`/bin/bash auth.sh`)       | sourced (`source auth.sh`)                           |
+| ------------------------- | ------------------------------------ | ---------------------------------------------------- |
+| none                      | one field `password`, printed as is  | the same                                             |
+| `--json <field> ...`      | one line: `{"field":"value",...}`    | assigned to `${JSON_STDOUT}` (not exported)          |
+| `--map <field> <ENV> ...` | lines `ENV='value'` (safe to source) | exported to the calling shell, existing are replaced |
 
 - sourced + error: message to stderr and `exit 1` of the calling script (`return 1` in interactive terminal).
 - sourced `--map` internally: output of auth.ts -> mktemp file -> `bash/exportsource.sh <file> true` -> `eval`.
@@ -125,10 +125,10 @@ The terminal and the tab watch each other through one connection: the page opens
 `GET http://127.0.0.1:<port>/wait?state=<state>`, the listener answers straight away and never finishes
 the response. The connection lives as long as both sides live, so its end tells each side that the other is gone.
 
-| what happened                                   | who notices | result                                                                    |
-| ----------------------------------------------- | ----------- | ------------------------------------------------------------------------- |
-| Ctrl+C in the terminal, timeout, kill           | the page    | inputs removed, message shown, `onCancelled()` -> the tab is closed       |
-| the tab closed (or reloaded, browser closed)    | `auth.ts`   | `auth.ts error: the tab of the browser was closed ...` on stderr, exit 1  |
+| what happened                                | who notices | result                                                                   |
+| -------------------------------------------- | ----------- | ------------------------------------------------------------------------ |
+| Ctrl+C in the terminal, timeout, kill        | the page    | inputs removed, message shown, `onCancelled()` -> the tab is closed      |
+| the tab closed (or reloaded, browser closed) | `auth.ts`   | `auth.ts error: the tab of the browser was closed ...` on stderr, exit 1 |
 
 - `onCancelled()` is defined at the top of `auth.html`, by default it does the same as `onDelivered()`: closes the tab.
   Browser might refuse to close the tab (e.g. Firefox) - then it stays with the message.
@@ -204,16 +204,16 @@ https://github.com/stopsopa/select-component/tree/main/vite-project/src/pages/pa
 (`default`, `encode`, `decode`). Parameter equal to its default is not in the url, unknown parameters survive,
 the url is changed with `history.replaceState`.
 
-| parameter     | default    | meaning                                        |
-| ------------- | ---------- | ---------------------------------------------- |
-| `project`     | `""`       | url of the project, as typed                   |
-| `script`      | `""`       | path of the script, as typed                   |
-| `mode`        | `map`      | active tab: `map` or `json`                    |
-| `username`    | `true`     | checkbox                                       |
-| `password`    | `true`     | checkbox                                       |
-| `usernameEnv` | `USERNAME` | env var for username                           |
-| `passwordEnv` | `PASSWORD` | env var for password                           |
-| `fields`      | `[]`       | extra fields: `name:ENV,name:ENV`              |
+| parameter     | default    | meaning                           |
+| ------------- | ---------- | --------------------------------- |
+| `project`     | `""`       | url of the project, as typed      |
+| `script`      | `""`       | path of the script, as typed      |
+| `mode`        | `map`      | active tab: `map` or `json`       |
+| `username`    | `true`     | checkbox                          |
+| `password`    | `true`     | checkbox                          |
+| `usernameEnv` | `USERNAME` | env var for username              |
+| `passwordEnv` | `PASSWORD` | env var for password              |
+| `fields`      | `[]`       | extra fields: `name:ENV,name:ENV` |
 
 The mapping (what is stored where, `encode` / `decode` of each parameter) is defined in `auth.html`:
 `createQueryParams({...})` in the module script at the end of `<body>`.
@@ -224,11 +224,11 @@ It can't be done in the mapping: `encode` only returns a string which the librar
 
 ### Modules loaded by the generator
 
-| file                            | role                                             | tests                             |
-| ------------------------------- | ------------------------------------------------ | --------------------------------- |
-| `bash/auth/toBitwarden.ts`      | project + script -> `{ query, regex }`           | `bash/auth/toBitwarden.test.ts`   |
-| `bash/auth/lib/queryParams.ts`  | state <-> query string                           | `bash/auth/lib/queryParams.test.ts` |
-| `bash/auth/lib/snippet.ts`      | state -> snippet, `collect()` = fields + errors  | `bash/auth/lib/snippet.test.ts`   |
+| file                           | role                                            | tests                               |
+| ------------------------------ | ----------------------------------------------- | ----------------------------------- |
+| `bash/auth/toBitwarden.ts`     | project + script -> `{ query, regex }`          | `bash/auth/toBitwarden.test.ts`     |
+| `bash/auth/lib/queryParams.ts` | state <-> query string                          | `bash/auth/lib/queryParams.test.ts` |
+| `bash/auth/lib/snippet.ts`     | state -> snippet, `collect()` = fields + errors | `bash/auth/lib/snippet.test.ts`     |
 
 The page loads their `*.js` transpiled next to them (`transpile.sh transpile.ignore`, see TRANSPILATION.md).
 `*.test.ts` are excluded in `transpile.ignore`.

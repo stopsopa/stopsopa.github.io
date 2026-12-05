@@ -64,13 +64,22 @@ describe("collect", () => {
   });
 
   it("error: invalid and reserved names of the fields", () => {
-    assert.match(collect({ ...base, fields: [{ name: "a-b", env: "X" }] }).errors.join("|"), /invalid name of the field >a-b</);
+    assert.match(
+      collect({ ...base, fields: [{ name: "a-b", env: "X" }] }).errors.join("|"),
+      /invalid name of the field >a-b</
+    );
 
-    assert.match(collect({ ...base, fields: [{ name: "state", env: "X" }] }).errors.join("|"), /invalid name of the field >state</);
+    assert.match(
+      collect({ ...base, fields: [{ name: "state", env: "X" }] }).errors.join("|"),
+      /invalid name of the field >state</
+    );
   });
 
   it("error: duplicated names of the fields", () => {
-    assert.match(collect({ ...base, fields: [{ name: "password", env: "X" }] }).errors.join("|"), /fields have to be unique/);
+    assert.match(
+      collect({ ...base, fields: [{ name: "password", env: "X" }] }).errors.join("|"),
+      /fields have to be unique/
+    );
   });
 
   it("env vars are validated only in mode map", () => {

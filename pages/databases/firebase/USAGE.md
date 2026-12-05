@@ -42,22 +42,22 @@ That is the complete interface (contract: `UseCustomStateReturn` in `pages/useCu
 Firebase is only the current implementation (`pages/databases/firebase/useFirebase.ts`) and can be swapped in
 `pages/useCustomState.ts` without touching components. Don't import `useFirebase.ts` in components.
 
-| field      | meaning                                                                                     |
-| ---------- | ------------------------------------------------------------------------------------------- |
-| `ready`    | `false` during authentication, `true` when all methods are ready to use                     |
-| `error`    | `false` or error object                                                                     |
-| `username` | human readable user name (Firebase: email `john.doe@gmail.com`), `undefined` when not ready |
-| `userId`   | stable unique user id (Firebase: `john,doe@gmail,com`), `undefined` when not ready          |
-| `get`      | read value / subtree                                                                        |
-| `set`      | write (overwrite) value / subtree                                                           |
-| `push`     | add new child with generated key, returns that key                                          |
-| `del`      | remove value / subtree                                                                      |
-| `fetchMultiple` | read many keys in one call, values in the same order as keys                           |
-| `searchByKey`   | paths of all nodes below the key whose key name matches the pattern                    |
-| `searchByValue` | paths of all primitive values below the key matching the pattern                       |
-| `searchObjects` | paths of all objects below the key having given field matching the pattern             |
-| `signOut`  | destroy the session, `ready` goes back to `false`                                           |
-| `signIn`   | authenticate again (after `signOut` or error), `ready` goes to `true` when done             |
+| field           | meaning                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------- |
+| `ready`         | `false` during authentication, `true` when all methods are ready to use                     |
+| `error`         | `false` or error object                                                                     |
+| `username`      | human readable user name (Firebase: email `john.doe@gmail.com`), `undefined` when not ready |
+| `userId`        | stable unique user id (Firebase: `john,doe@gmail,com`), `undefined` when not ready          |
+| `get`           | read value / subtree                                                                        |
+| `set`           | write (overwrite) value / subtree                                                           |
+| `push`          | add new child with generated key, returns that key                                          |
+| `del`           | remove value / subtree                                                                      |
+| `fetchMultiple` | read many keys in one call, values in the same order as keys                                |
+| `searchByKey`   | paths of all nodes below the key whose key name matches the pattern                         |
+| `searchByValue` | paths of all primitive values below the key matching the pattern                            |
+| `searchObjects` | paths of all objects below the key having given field matching the pattern                  |
+| `signOut`       | destroy the session, `ready` goes back to `false`                                           |
+| `signIn`        | authenticate again (after `signOut` or error), `ready` goes to `true` when done             |
 
 Authentication (popup with choice of google account, tokens, re-authentication) happens behind the scene
 when the hook is mounted. Component only watches `ready`.
@@ -236,7 +236,11 @@ Takes array of keys (each `"a/b"` or `["a", "b"]`), returns array of values in t
 Typed per key like `get`.
 
 ```ts
-const [first, second, missing] = await fetchMultiple(["todos/-Nxi98AbCdEf12345", "todos/-Nxi99ZzYyXx67890", "todos/nope"]);
+const [first, second, missing] = await fetchMultiple([
+  "todos/-Nxi98AbCdEf12345",
+  "todos/-Nxi99ZzYyXx67890",
+  "todos/nope",
+]);
 // first: TodoItem | null, second: TodoItem | null, missing: null
 
 // values of everything what search found
