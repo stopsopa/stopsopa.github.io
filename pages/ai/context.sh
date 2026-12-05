@@ -9,15 +9,18 @@
 # Works in the directory it was called from (pwd), takes no arguments.
 # No dependencies (no yaml parser): names.yaml is processed line by line and only lines with keys are replaced.
 #
+# Every change is confirmed first (yes / no menu from bash/prompt/radio.sh). Refusing rename skips that file, refusing anything else ends the script.
+#
 # Steps:
-#   1. ./ai.md missing -> create it with section "# context directory"
-#        (directory "context" by default, when that name is taken user is asked for another one)
+#   1. ./ai.md missing -> ask to create it, ask for name of the context directory (Enter = "context"),
+#        create ai.md with section "# context directory"
 #   2. find section "# context directory" in ./ai.md and the path under it (error when missing or ambiguous)
-#   3. [context]/names.yaml missing -> create it (and the directory) and exit
+#   3. context directory missing -> ask and create it
+#      [context]/names.yaml missing -> ask, create it and exit
 #   4. for each main key in names.yaml:
 #        key == filename             -> "settled"
 #        file [context]/key missing  -> "skipped"
-#        otherwise                   -> rename file to 'filename' and replace the key with it
+#        otherwise                   -> ask, rename file to 'filename' and replace the key with it
 #
 # Usage:
 #   cd /any/project/directory
@@ -44,7 +47,36 @@ SECTION="context directory"
 DEFAULT_CONTEXT="context"
 NAMES_FILE="names.yaml"
 
+_SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
+_SHELL="$(basename ${_SHELL//-/})"
+case ${_SHELL} in
+  zsh)
+    _DIR="$( cd "$( dirname "${(%):-%x}" )" && pwd -P )"
+    _0="$( basename "${(%):-%N}" )"
+    _SCRIPT="${(%):-%N}"
+    _BINARY="/bin/zsh"
+    ;;
+  sh)
+    # be carefull this will not work when sourcing this file in sh shell
+    # will though work when called /bin/sh my_script.sh from any shell
+    _DIR="$( cd "$( dirname "${0}" )" && pwd -P )"
+    _0="$( basename "${0}" )"
+    _SCRIPT="${0}"
+    _BINARY="/bin/sh"
+    ;;
+  *)
+    _DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+    _0="$( basename "${BASH_SOURCE[0]}" )"
+    _SCRIPT="${BASH_SOURCE[0]}"
+    _BINARY="/bin/bash"
+    ;;
+esac
 _PWD="$(pwd)"
+
+_ROOT="$(cd "${_DIR}/../.." && pwd)"
+
+# interactive single choice menu used for all yes / no questions
+RADIO="${_ROOT}/bash/prompt/radio.sh"
 
 AI_PATH="${_PWD}/${AI_FILE}"
 
@@ -73,26 +105,74 @@ function strip_quotes {
 }
 
 #
+# Ask yes/no question with menu from bash/prompt/radio.sh (arrows + enter, "yes" is the default).
+# Every change this script does (creating file / directory, renaming) is confirmed through it.
+#   if confirm "Create file?"; then ... fi
+#
+# esc in the menu ends the whole script.
+# NOTICE: when there is nobody to ask (stdin is not a terminal) radio.sh returns "yes" without asking.
+#
+function confirm {
+  local ANSWER=""
+
+  echo ""
+  echo "${1}"
+
+  if ! ANSWER="$(/bin/bash "${RADIO}" --list <(printf 'yes\nno\n'))"; then
+    fail "question not answered: ${1}"
+  fi
+
+  echo "answer   : ${ANSWER}"
+
+  [[ "${ANSWER}" == "yes" ]]
+}
+
+# end of the script when user refused change without which there is no point to continue
+function stopped {
+  echo "stopped  : ${1}"
+  exit 0
+}
+
+#
 # step 1: create ai.md if missing
-# default directory is "context", user is asked for the name only if "context" (file or directory) exists
+# first question: create ai.md at all?
+# then name of the context directory: Enter accepts default "context", anything typed replaces it.
+# Name of existing file is rejected, existing directory has to be confirmed.
 #
 if [[ -f "${AI_PATH}" ]]; then
   echo "found    : ${AI_PATH}"
 else
-  CONTEXT_NAME="${DEFAULT_CONTEXT}"
-
-  if [[ -e "${_PWD}/${DEFAULT_CONTEXT}" ]]; then
+  if confirm "${AI_PATH} not found. Create it?"; then
     CONTEXT_NAME=""
-
-    echo "'${DEFAULT_CONTEXT}' already exists in >${_PWD}<"
-
-    # repeat the question until something is typed
-    while [[ -z "${CONTEXT_NAME// /}" ]]; do
-      if ! read -r -p "Name of the context directory to use: " CONTEXT_NAME; then
-        fail "no name of the context directory given, ${AI_PATH} not created"
-      fi
-    done
+  else
+    stopped "${AI_PATH} not created"
   fi
+
+  while [[ -z "${CONTEXT_NAME}" ]]; do
+    if ! read -r -p "Name of the context directory [${DEFAULT_CONTEXT}]: " CONTEXT_NAME; then
+      fail "no name of the context directory given, ${AI_PATH} not created"
+    fi
+
+    # Enter (or only spaces) = default name
+    if [[ -z "${CONTEXT_NAME// /}" ]]; then
+      CONTEXT_NAME="${DEFAULT_CONTEXT}"
+    fi
+
+    if [[ "${CONTEXT_NAME}" == /* ]]; then
+      CONTEXT_CHECK="${CONTEXT_NAME}"
+    else
+      CONTEXT_CHECK="${_PWD}/${CONTEXT_NAME#./}"
+    fi
+
+    if [[ -d "${CONTEXT_CHECK}" ]]; then
+      if ! confirm "Directory ${CONTEXT_CHECK} already exists. Use it as context directory?"; then
+        CONTEXT_NAME=""
+      fi
+    elif [[ -e "${CONTEXT_CHECK}" ]]; then
+      echo "${CONTEXT_CHECK} exists and it is not a directory, choose another name"
+      CONTEXT_NAME=""
+    fi
+  done
 
   if [[ "${CONTEXT_NAME}" == /* ]]; then
     CONTEXT_LINK="${CONTEXT_NAME}"
@@ -176,22 +256,34 @@ if [[ -e "${CONTEXT_DIR}" && ! -d "${CONTEXT_DIR}" ]]; then
 fi
 
 #
-# step 3: create names.yaml if missing and end
+# step 3: create context directory if missing, then names.yaml if missing (and end) - each after confirmation
 #
 NAMES_PATH="${CONTEXT_DIR}/${NAMES_FILE}"
 
+if [[ ! -d "${CONTEXT_DIR}" ]]; then
+  if confirm "Create context directory ${CONTEXT_DIR}?"; then
+    if ! mkdir -p "${CONTEXT_DIR}"; then
+      fail "can't create directory >${CONTEXT_DIR}<"
+    fi
+
+    echo "created  : ${CONTEXT_DIR}"
+  else
+    stopped "directory ${CONTEXT_DIR} not created"
+  fi
+fi
+
 if [[ ! -f "${NAMES_PATH}" ]]; then
-  if ! mkdir -p "${CONTEXT_DIR}"; then
-    fail "can't create directory >${CONTEXT_DIR}<"
+  if confirm "Create ${NAMES_PATH}?"; then
+    if ! touch "${NAMES_PATH}"; then
+      fail "can't create file >${NAMES_PATH}<"
+    fi
+
+    echo "created  : ${NAMES_PATH}, nothing to process"
+
+    exit 0
+  else
+    stopped "${NAMES_PATH} not created"
   fi
-
-  if ! touch "${NAMES_PATH}"; then
-    fail "can't create file >${NAMES_PATH}<"
-  fi
-
-  echo "created  : ${NAMES_PATH}, nothing to process"
-
-  exit 0
 fi
 
 #
@@ -270,6 +362,11 @@ for ((I = 0; I < COUNT; I++)); do
 
   if [[ "${TAKEN}" == "1" ]]; then
     echo "skipped  : ${KEY} - target '${FILENAME}' already exists"
+    continue
+  fi
+
+  if ! confirm "Rename ${KEY} -> ${FILENAME}?"; then
+    echo "skipped  : ${KEY} - refused by user"
     continue
   fi
 
