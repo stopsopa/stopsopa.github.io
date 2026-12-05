@@ -191,10 +191,11 @@
 
           # find all lts versions:
           curl -s https://nodejs.org/dist/index.json | jq -r '
-          map(select(.lts != false))
-          | group_by(.version | capture("v(?<major>\\d+)").major | tonumber)
-          | map(max_by(.version))
-          | .[].version'
+            map(select(.lts != false))
+            | group_by(.version | capture("v(?<major>\\d+)").major | tonumber)
+            | map(.[0])
+            | .[] | "\(.version) \(.lts)"'
+          
         </script>
 
         <h2>delay setTimeout using promises</h2>
