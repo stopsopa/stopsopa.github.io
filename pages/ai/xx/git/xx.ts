@@ -52,6 +52,26 @@ type Command = {
 
 type Commands = Record<string, Command>;
 
+/**
+ * Generates bash which presents the final command (gray, on stderr - stdout stays clean for pipes) and then executes it.
+ * The command is declared once: kept in variable XX_CMD, printed from it and executed from it with eval.
+ * eval runs in the same shell, so "\${@}" works as before.
+ * Only in the presented line (XX_SHOW) "\${@}" is replaced with the real arguments,
+ * or removed when no arguments were given - so it shows exactly what is called.
+ *
+ *   command: `
+ * ${run(`/bin/bash "${dir}/squash.sh" "\${@}"`)}
+ * `,
+ */
+const run = (cmd: string) => `XX_CMD='${cmd.replace(/'/g, `'\\''`)}'
+XX_SHOW=\${XX_CMD}
+XX_PAT=' "\${@}"'
+XX_ARGS=""
+if [[ \${#} -gt 0 ]]; then XX_ARGS="$(printf ' %q' "\${@}")"; fi
+XX_SHOW=\${XX_SHOW//"\${XX_PAT}"/"\${XX_ARGS}"}
+printf '%s\\n' "${GRAY}\${XX_SHOW}${RESET}" >&2
+eval "\${XX_CMD}"`;
+
 type Ctx = {
   // arguments given after the name of the command: xx <name> [args]
   args: string[];
@@ -71,7 +91,7 @@ export default (setup: Commands, ctx: Ctx): Commands => {
   return {
     [`squash`]: {
       command: `
-/bin/bash "${dir}/squash.sh" "\${@}"
+${run(`/bin/bash "${dir}/squash.sh" "\${@}"`)}
 `,
       description: `squash range of commits (between two hashes, any order) into one, message picked from the range + edited  [args: [--force] [hash hash], message can come from stdin]`,
       confirm: false,
@@ -79,76 +99,76 @@ export default (setup: Commands, ctx: Ctx): Commands => {
 
     [`reword`]: {
       command: `
-/bin/bash "${dir}/reword.sh" "\${@}"
+${run(`/bin/bash "${dir}/reword.sh" "\${@}"`)}
 `,
       description: `change message of any commit in the editor: commit given as argument, pasted hash or picked from the list of N latest (asked, default 50), later commits are kept (new hashes), no conflicts possible  [args: [commit hash]]`,
     },
 
     [`fixup`]: {
       command: `
-/bin/bash "${dir}/fixup.sh"
+${run(`/bin/bash "${dir}/fixup.sh"`)}
 `,
       description: `move staged changes (git add first) into an older commit picked from the last 50, conflicts possible`,
     },
 
     [`reset`]: {
       command: `
-/bin/bash "${dir}/reset.sh"
+${run(`/bin/bash "${dir}/reset.sh"`)}
 `,
       description: `reset current branch to a commit picked from the last 50, soft or hard picked interactively`,
     },
 
     [`who`]: {
       command: `
-/bin/bash "${dir}/who.sh" "\${@}"
+${run(`/bin/bash "${dir}/who.sh" "\${@}"`)}
 `,
       description: `read only: commits which touched a file or range of lines, enter shows the diff  [args: [file] [first line] [last line]]`,
     },
 
     [`stash staged`]: {
       command: `
-/bin/bash "${dir}/stash_staged.sh" "\${@}"
+${run(`/bin/bash "${dir}/stash_staged.sh" "\${@}"`)}
 `,
       description: `stash only staged changes (they disappear from working tree), not staged + untracked stay  [args: [stash message], asked when not given]`,
     },
 
     [`coauthor rewrite`]: {
       command: `
-/bin/bash "${dir}/git-coauthor-rewrite.sh" "\${@}"
+${run(`/bin/bash "${dir}/git-coauthor-rewrite.sh" "\${@}"`)}
 `,
       description: `DANGER rewrites history: append string (e.g. Co-Authored-By) to commit messages of current branch, one or more strings picked from templates, range picked interactively (two hashes / range from list / checkboxes / all), list of commits + confirm first, nothing pushed  [args: [--force] [hash hash], string can come from stdin]`,
     },
     [`gpgsign status`]: {
       command: `
-/bin/bash "${dir}/gpgsign.sh"
+${run(`/bin/bash "${dir}/gpgsign.sh"`)}
 `,
       description: `check if gpgsign is configured`,
     },
 
     [`gpgsign commits`]: {
       command: `
-/bin/bash "${dir}/gpgsign_commits.sh" "\${@}"
+${run(`/bin/bash "${dir}/gpgsign_commits.sh" "\${@}"`)}
 `,
       description: `DANGER rewrites history: sign not signed commits of current branch, commits picked interactively (two hashes / range from list / checkboxes / all), list of commits + confirm first, nothing pushed  [args: [--force] [hash hash]]`,
     },
 
     [`repo size`]: {
       command: `
-/bin/bash "${dir}/repo_size.sh" "\${@}"
+${run(`/bin/bash "${dir}/repo_size.sh" "\${@}"`)}
 `,
       description: `read only: size of a GitHub repository (reported by GitHub), this repository or any link, asked interactively  [args: [this | link | owner/repo]]`,
     },
 
     [`config table`]: {
       command: `
-/bin/bash "${dir}/config_table.sh" "\${@}"
+${run(`/bin/bash "${dir}/config_table.sh" "\${@}"`)}
 `,
       description: `read only: remotes + report of git settings, for each setting: default / global / local, plain text or json  [args: [--json] [filters of names: part (gpg), exact (tag.sort), quoted pattern ('user.*') ...]]`,
     },
 
     [`gc prune`]: {
       command: `
-/bin/bash "${dir}/gc_prune.sh" "\${@}"
+${run(`/bin/bash "${dir}/gc_prune.sh" "\${@}"`)}
 `,
       description: `DANGER can't be undone: shrink local repository (git reflog expire + git gc --prune=now --aggressive), size before / after, biggest files in history, then only PRINTS what to run next (push / force push, GitHub side)  [args: [--force]]`,
     },
@@ -173,21 +193,21 @@ ${RESET}
 EEE
   ${esc}
 fi
-/bin/bash "${dir}/purge_path.sh" "\${@}"
+${run(`/bin/bash "${dir}/purge_path.sh" "\${@}"`)}
 `,
       description: `DANGER rewrites history: search files / directories ever committed (local branches + tags), pick from list with checkboxes, remove them from ALL commits (git filter-branch), confirm first, nothing pushed, then only PRINTS what to run next (force push, gc prune)  [args: [--force] [search phrase]]`,
     },
 
     [`purge biggest`]: {
       command: `
-/bin/bash "${dir}/purge_biggest.sh" "\${@}"
+${run(`/bin/bash "${dir}/purge_biggest.sh" "\${@}"`)}
 `,
       description: `DANGER rewrites history: find N biggest files ever committed (local branches + tags, default 100), pick from list with checkboxes (size | path, from the biggest), remove them from ALL commits (git filter-branch), confirm first, nothing pushed, then only PRINTS what to run next (force push, gc prune)  [args: [--force] [number of files]]`,
     },
 
     [`backup git`]: {
       command: `
-/bin/bash "${dir}/backup_git.sh" "\${@}"
+${run(`/bin/bash "${dir}/backup_git.sh" "\${@}"`)}
 `,
       description: `copy of the whole .git directory: tar -zcvf <target>/.git.[YYYY-MM-DD_HH-MM-SS]_[custom_name_part].tar.gz .git/, target is ../ when name of the directory = name of the parent directory, otherwise ./ (decision printed), custom_name_part asked interactively, prints how to restore  [args: [custom_name_part], asked when not given]`,
     },
