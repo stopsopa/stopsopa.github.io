@@ -58,10 +58,24 @@ Purpose (user's words): "to not have any doubts how each element is called in th
   in ui.css. The scene has `aspect-ratio: 16 / 10` so % match the svg exactly.
 - Later hotspots in the DOM are on top: order = big areas first, small details last.
 - **Single source of truth `ELEMENTS` in ui.js**: popovers and glossary table are generated from it.
-  ui.js also sets `interestfor`, `popovertarget`, `popovertargetaction="show"` on hotspots from `data-k` -
-  it is loaded before the interestfor polyfill (module scripts execute in document order).
-- One popover per element (`#mac-ui-pop-KEY`), shared by all hotspots of that element (skill rule: several invokers
-  may point to one popover). `popover="auto"` + `interestfor` (hover/focus) + click = show (pinned until click outside).
+- One popover per element (`#mac-ui-pop-KEY`), shared by all hotspots of that element.
+- **Hover / lock behaviour (3rd request, replaced the first version)**:
+  - First version: `popover="auto"` + `interestfor` (+ polyfill) + `popovertarget` show. User's complaint: popover
+    stayed after hover out and disappeared on hovering another element; no way to pin one on purpose.
+  - Now required and implemented (all in ui.js, `popover="manual"`, no `interestfor`, polyfill removed):
+    - hover mode: hover (or keyboard focus) shows (250ms delay, no delay when switching between hotspots),
+      leaving hotspot + popover hides (300ms, so the pointer can move onto the popover to click links)
+    - click / Enter / Space on a hotspot = **lock**: popover stays, hover is ignored; click on another hotspot locks
+      that one instead
+    - release: pointer down outside the picture (`.mac-scene`) of the locked hotspot and outside the popover, or Esc;
+      then hover mode returns. Clicks inside the same picture (not on a hotspot) keep the lock.
+    - lock indication: popover gets class `locked` - darker background (#e8ecf4), 2px blue frame, stronger shadow,
+      blue strip on top "📌 Locked - click outside the picture or press Esc to release"; locked hotspot gets
+      `hs-locked` (solid blue outline + blue tint) so it is visible which element the popover belongs to.
+  - Anchoring: every hotspot gets unique `anchor-name: --mac-ui-hs-N`, popover gets inline `position-anchor` before
+    `showPopover()` (inline style overrides `position-anchor: auto` of popover.css; works without
+    `showPopover({ source })`).
+  - Glossary click: pointer down releases the old lock, then `hs.click()` locks the new one.
 - Extra elements (not on the list, but visible and named in Apple's screenshots): Menu bar, Apple menu, App menu,
   Menu bar extras, Dock, System Settings, Window controls, Toolbar, Sidebar, Notification, Full-screen app,
   Stage Manager strip. Marked "extra" in popovers, the list ones "on the list".
@@ -95,7 +109,7 @@ Purpose (user's words): "to not have any doubts how each element is called in th
   checkbox `mac-ui-show-names`).
 - popover.css copied verbatim from the popover skill into this directory (changes must be reported upstream,
   see the skill's [report-tweaks]).
-- interestfor polyfill loaded from CDN (always newest, skill rule). Native in Chrome/Edge 142+.
+- interestfor polyfill no longer used (behaviour is custom, see "Hover / lock behaviour").
 - No headings inside popovers (github.js would give them anchors / TOC entries).
 
 ## Research and Sources

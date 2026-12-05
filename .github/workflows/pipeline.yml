@@ -25,13 +25,15 @@ jobs:
       # DEBUG_MODE: "on"
     timeout-minutes: 4
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      # action versions running on node24 runtime (node20 runtime is deprecated on github runners)
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v6
         with:
           version: 9
-      - uses: actions/setup-node@v4
+      # node version taken from .tool-versions - the same file asdf uses locally (keep .nvmrc in sync)
+      - uses: actions/setup-node@v6
         with:
-          node-version-file: ".nvmrc"
+          node-version-file: ".tool-versions"
           cache: "pnpm"
 
       - name: hardlink.ts
