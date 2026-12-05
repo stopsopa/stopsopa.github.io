@@ -73,9 +73,6 @@ README_PLACEHOLDER="[here]"
 # second placeholder in the same template, replaced with markdown list of links to the directory of each skill
 # in THIS (source) repository (GITHUB_SOURCES_PREFIX from .env), one for each released skill
 README_LINKS_PLACEHOLDER="[links]"
-# Directories (relative to root of repository) where "npx skills add owner/repo -s name" finds skills by name.
-# For skill living anywhere else (e.g. bash/hardlink) direct url to its directory has to be used instead.
-STANDARD_SKILLS_DIR_REGEX='^(skills|\.agents/skills|\.claude/skills)/[^/]+$'
 TARGET_BRANCH="main"
 # branch of THIS (source) repository used in links to the original location of each skill (see step 6)
 SOURCE_BRANCH="master"
@@ -151,7 +148,8 @@ Steps:
   4. list mode (default locally): print the final list and stop
   5. real run (CI env var or --run): clone target repository to directory ${TARGET_NAME} in the root of this project,
      remove everything from it except .git, copy files from the list under the same paths as they have in this
-     project, commit and push to branch ${TARGET_BRANCH}. When nothing changed there is no commit.
+     project but with "_" added to the beginning of the top directory (.agents/def/SKILL.md -> _.agents/def/SKILL.md),
+     commit and push to branch ${TARGET_BRANCH}. When nothing changed there is no commit.
      ${TARGET_NAME} is removed at the end no matter what (shell trap on EXIT, also on error).
      With --dry-run everything from this step is done except the push, then the script pauses and waits
      for ENTER (window to inspect ${TARGET_NAME}), after ENTER ${TARGET_NAME} is removed like in normal mode.
@@ -161,9 +159,8 @@ Steps:
      to the target repository is added to the job summary of the workflow run (GITHUB_STEP_SUMMARY).
   6. (part of step 5, after copying, before commit) generate README.md in ${TARGET_NAME} from template
      .github/skills-release.README.md: placeholder ${README_PLACEHOLDER} is replaced with list of
-     "npx skills add ..." commands, one per SKILL.md found in ${TARGET_NAME} (name taken from its frontmatter).
-     Skills outside of standard directories (skills/, .agents/skills/, .claude/skills/) get direct url
-     to their directory instead of "-s name", because 'skills' cli doesn't find them by name.
+     "npx skills add ${REPO_SLUG} -s <name> ..." commands, one per SKILL.md found in ${TARGET_NAME}
+     (name taken from its frontmatter).
      Second placeholder ${README_LINKS_PLACEHOLDER} is replaced with markdown list of links, one per SKILL.md,
      to the directory of that skill in THIS (source) repository (not in the target one),
      built from GITHUB_SOURCES_PREFIX from .env, like:
@@ -458,18 +455,24 @@ git -C "${TARGET}" checkout -B "${TARGET_BRANCH}"
 # remove everything except .git - whatever was there doesn't matter, the list is the new state
 find "${TARGET}" -mindepth 1 -maxdepth 1 -not -name .git -exec rm -rf {} +
 
-# copy each file under the same path as it has in this project
+# copy each file under the same path as it has in this project, but with "_" added to the beginning
+# of the first (top) directory, e.g.:
+#   ./.agents/skills/def/SKILL.md -> ./_.agents/skills/def/SKILL.md
+#   ./bash/hardlink/SKILL.md      -> ./_bash/hardlink/SKILL.md
+# file living directly in the root of the project (no directory) is copied as is
 while IFS= read -r FILE; do
-  mkdir -p "${TARGET}/$(dirname "${FILE}")"
-  cp "${FILE}" "${TARGET}/${FILE}"
+  DEST="${FILE#./}"
+  if [[ "${DEST}" == */* ]]; then
+    DEST="_${DEST}"
+  fi
+  mkdir -p "${TARGET}/$(dirname "${DEST}")"
+  cp "${FILE}" "${TARGET}/${DEST}"
 done <<< "${LIST}"
 
 # step 6: generate README.md of the target repository from README_TEMPLATE.
 # Looks into every SKILL.md which landed in the working directory, extracts "name:" from its frontmatter
-# and builds one install command per skill:
-#   skill in standard directory -> npx skills add stopsopa/skills -s <name> ...
-#   skill anywhere else         -> npx skills add https://github.com/stopsopa/skills/tree/main/<dir> ...
-#                                  (there 'skills' cli doesn't find it by name)
+# and builds one install command per skill (always by name, no url to the directory):
+#   npx skills add stopsopa/skills -s <name> ...
 # Second placeholder README_LINKS_PLACEHOLDER is replaced with markdown list of links, one per SKILL.md,
 # to the directory of the skill in THIS (source) repository:
 #   - [\[docker-coding-style\]&nbsp;&nbsp;-&nbsp;&nbsp;.agents/skills/docker-coding-style](https://github.com/stopsopa/stopsopa.github.io/tree/master/.agents/skills/docker-coding-style)
@@ -486,21 +489,19 @@ while IFS= read -r SKILL_FILE; do
   fi
   SKILL_DIR="$(dirname "${SKILL_FILE}")"
   SKILL_DIR="${SKILL_DIR#./}"
-  if [[ "${SKILL_DIR}" == "." || "${SKILL_DIR}" =~ ${STANDARD_SKILLS_DIR_REGEX} ]]; then
-    LINE="npx skills add ${REPO_SLUG} -s ${NAME} -a claude-code universal -y"
-  else
-    LINE="npx skills add https://github.com/${REPO_SLUG}/tree/${TARGET_BRANCH}/${SKILL_DIR} -a claude-code universal -y"
-  fi
+  LINE="npx skills add ${REPO_SLUG} -s ${NAME} -a claude-code universal -y"
+  # path of the skill in THIS (source) repository: "_" added to the top directory during copying is cut off
+  SOURCE_DIR="${SKILL_DIR#_}"
   if [[ "${SKILL_DIR}" == "." ]]; then
     SOURCE_LINK="${GITHUB_SOURCES_PREFIX}/tree/${SOURCE_BRANCH}"
   else
-    SOURCE_LINK="${GITHUB_SOURCES_PREFIX}/tree/${SOURCE_BRANCH}/${SKILL_DIR}"
+    SOURCE_LINK="${GITHUB_SOURCES_PREFIX}/tree/${SOURCE_BRANCH}/${SOURCE_DIR}"
   fi
   INSTALL="${INSTALL}${LINE}"$'\n'
   # markdown list item, text of the link: name of the skill in square brackets and then its path
   # in the source repository. Those brackets are escaped (\[ \]) to not collide with brackets of the link itself.
   # Name and path are separated with dash surrounded by double &nbsp; (regular spaces would collapse to one).
-  LINKS="${LINKS}- [\\[${NAME}\\]&nbsp;&nbsp;-&nbsp;&nbsp;${SKILL_DIR}](${SOURCE_LINK})"$'\n'
+  LINKS="${LINKS}- [\\[${NAME}\\]&nbsp;&nbsp;-&nbsp;&nbsp;${SOURCE_DIR}](${SOURCE_LINK})"$'\n'
 done <<< "${SKILL_FILES}"
 
 # sort -u: the same skill present in few standard directories gives identical line
