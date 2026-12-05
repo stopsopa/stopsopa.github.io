@@ -32,6 +32,8 @@ pages/coverage
 /test-results/.last-run.json
 *.jasmine-esbuild.js
 /.playwright-mcp/
+# downloaded fresh from https://github.com/stopsopa/gcp-css by .github/skills-release.sh (--dry-run, --run, CI)
+/.github/skills-release/gcp-css.css
 
 # es_ts vvv
 es.mjs

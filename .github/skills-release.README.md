@@ -39,7 +39,11 @@ Everything else there is wiped on every release, so this directory is the only p
 | ---------------------------------------------------- | ------------------------------------------------------------------ |
 | `.github/skills-release/README.md`                   | README.md of the repository (static, points to the github page)    |
 | `.github/skills-release/index.html`                  | github page https://stopsopa.github.io/skills/                     |
+| `.github/skills-release/gcp-css.css`                 | styles of the github page - gitignored, see below                  |
 | `.github/skills-release/.github/workflows/pages.yml` | github actions of the repository - deploys the whole repo to pages |
+
+`gcp-css.css` is not committed: `--dry-run`, `--run` and CI download it fresh from https://github.com/stopsopa/gcp-css
+(env var `GCP_CSS_URL`) before copying this directory.
 
 Add a new workflow there and it becomes a github action of stopsopa/skills after next release.
 `skills.json` and `ls.txt` can't exist in that directory - they are generated (script fails then).
