@@ -262,7 +262,21 @@
         dedent(document.getElementById("commands-template").textContent.replace(/^\n/, "")).trimEnd() + "\n";
 
       // content of the editor without "-g" handling, [here] replaced when skills.json is loaded
-      let base = template.replace("[here]", "# loading skills.json ...");
+      let base = fill("# loading skills.json ...");
+
+      /**
+       * Replaces [here] in the template with given (multiline) text.
+       * Every line of the text gets the indentation [here] has in the template - otherwise only the first
+       * line would inherit it (padding on the left of the first "npx skills add ..." only).
+       */
+      function fill(text) {
+        return template.replace(/^([ \t]*)\[here\]/m, (_, indent) =>
+          text
+            .split("\n")
+            .map((line) => indent + line)
+            .join("\n"),
+        );
+      }
 
       /**
        * Adds (global = true) or removes (global = false) standalone "-g" to every "npx skills add ..." line.
@@ -322,11 +336,11 @@
 
         const data = await res.json();
 
-        base = template.replace("[here]", data.install.join("\n"));
+        base = fill(data.install.join("\n"));
 
         renderLinks(data);
       } catch (e) {
-        base = template.replace("[here]", "# failed to load skills.json");
+        base = fill("# failed to load skills.json");
 
         error.textContent = `Failed to load skills.json: ${e.message}`;
       }
