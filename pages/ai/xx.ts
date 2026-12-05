@@ -90,6 +90,7 @@ type Ctx = {
  *   ai linkrepo             # pages/ai/xx/linkrepo/linkrepo.sh
  *   ai linkrepo restore
  *   ai linkrepo --help
+ *   ai context              # pages/ai/context.sh
  *
  * New tool: create script in pages/ai/xx/ and register it below as next command.
  * Scripts are found through ctx.configPath (path of this file), never through the current directory.
@@ -122,6 +123,13 @@ shopt -s expand_aliases && source ~/.bashrc
 xx --config "${dir}/xx/git/xx.ts" "\${XX_REST[@]}"
 `,
       description: `group of git commands (pages/ai/xx/git/xx.ts): squash, reword, config table... Direct call: ai git -- [name of command from the group] [its args]`,
+    },
+    [`context`]: {
+      command: `
+set -e
+/bin/bash "${dir}/context.sh" "\${@}"
+`,
+      description: `CONTEXT skill: find context directory through ./ai.md (created if missing) and rename memory files listed in [context]/names.yaml from random names to their suggested 'filename' (pages/ai/context.sh)`,
     },
     ...setup,
   };
