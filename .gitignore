@@ -120,6 +120,8 @@ pages/typescript/node/transform-types.js
 pages/typescript/node/tstest.js
 pages/useCustomState.js
 root.js
+skills_search_other_too/textarea-resize/addCss.js
+skills_search_other_too/textarea-resize/textareaResize.js
 skills/textarea-resize/addCss.js
 skills/textarea-resize/textareaResize.js
 tests/url/001_url.unit.js

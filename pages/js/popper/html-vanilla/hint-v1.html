@@ -70,6 +70,14 @@
       [popover="auto"] {
         inset: unset;
         position: absolute;
+        /*
+         * position-anchor: auto — required since Chrome 151 (https://chromestatus.com/feature/5351959625334784).
+         * Chrome 151 changed the initial value of position-anchor from auto to normal.
+         * "normal" only resolves the implicit anchor (popovertarget / showPopover({ source })) when position-area
+         * is also set; since we use anchor() functions directly (not position-area), without this explicit "auto"
+         * the browser finds no anchor and the popover falls back to top-left of the viewport.
+         */
+        position-anchor: auto;
         bottom: calc(anchor(top) + 20px);
         justify-self: anchor-center;
         margin: 0;
@@ -109,6 +117,8 @@
       [popover="hint"] {
         inset: unset;
         position: absolute;
+        /* position-anchor: auto — required since Chrome 151, see comment in [popover="auto"] above */
+        position-anchor: auto;
         top: calc(anchor(bottom) + 5px);
         justify-self: anchor-center;
         margin: 0;
