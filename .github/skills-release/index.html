@@ -238,8 +238,21 @@ npm install -g skills
       const error = document.getElementById("error");
       const links = document.getElementById("links");
 
-      // template with [here], without first empty line and trailing whitespace
-      const template = document.getElementById("commands-template").textContent.replace(/^\n/, "").trimEnd() + "\n";
+      /**
+       * Removes indentation common to all non empty lines.
+       * Needed because prettier (build of stopsopa.github.io) indents content of <script type="text/plain">
+       * to the level of the html around it - without it [here] lines would be the only ones without that padding.
+       */
+      function dedent(text) {
+        const lines = text.split("\n");
+        const indents = lines.filter((line) => line.trim()).map((line) => line.match(/^[ \t]*/)[0].length);
+        const common = Math.min(...indents);
+        return lines.map((line) => line.slice(common)).join("\n");
+      }
+
+      // template with [here], dedented, without first empty line and trailing whitespace
+      const template =
+        dedent(document.getElementById("commands-template").textContent.replace(/^\n/, "")).trimEnd() + "\n";
 
       // content of the editor without "-g" handling, [here] replaced when skills.json is loaded
       let base = template.replace("[here]", "# loading skills.json ...");
