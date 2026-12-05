@@ -15,7 +15,8 @@
 #       list mode - prints list of files which would be released, SKILLS_TOKEN not needed
 #
 #   /bin/bash .github/skills-release.sh --dry-run
-#       everything except the push, pauses for inspection of __skills/, SKILLS_TOKEN not needed
+#       everything except the push, launches preview server of __skills/ (http://localhost:8899/index.html),
+#       CTRL+C stops it and removes __skills/, SKILLS_TOKEN not needed
 #
 #   SKILLS_TOKEN="github_pat_..." /bin/bash .github/skills-release.sh --run
 #       real release
@@ -153,8 +154,10 @@ Steps:
      project but with "_" added to the beginning of the top directory (.agents/def/SKILL.md -> _.agents/def/SKILL.md),
      commit and push to branch ${TARGET_BRANCH}. When nothing changed there is no commit.
      ${TARGET_NAME} is removed at the end no matter what (shell trap on EXIT, also on error).
-     With --dry-run everything from this step is done except the push, then the script pauses and waits
-     for ENTER (window to inspect ${TARGET_NAME}), after ENTER ${TARGET_NAME} is removed like in normal mode.
+     With --dry-run everything from this step is done except the push, then the script launches static http
+     server of ${TARGET_NAME} (preview of the github page: http://localhost:8899/index.html, port from
+     env var SKILLS_PREVIEW_PORT) and waits (window to inspect ${TARGET_NAME}), after CTRL+C the server stops
+     and ${TARGET_NAME} is removed like in normal mode.
      ${TARGET_NAME} left from previous run is removed at the very beginning of every run (also in list mode)
      and it is skipped when searching for SKILL.md.
      In CI the content of ${TARGET_NAME} is listed in the log just before exit and a note with link
@@ -189,9 +192,13 @@ Usage (can be called from any directory):
 
   /bin/bash .github/skills-release.sh --dry-run
       SKILLS_TOKEN not needed.
-      clone, wipe, copy and commit but NO push. Then pauses with directory ${TARGET_NAME} in the root of this project
-      (clone of the target repository with the new commit on top) so it can be inspected locally.
-      Press ENTER and the script removes that directory and exits.
+      clone, wipe, copy and commit but NO push. Then launches http server of directory ${TARGET_NAME} in the root
+      of this project (clone of the target repository with the new commit on top) so it can be inspected locally
+      and the github page can be previewed: http://localhost:8899/index.html
+      Press CTRL+C and the script stops the server, removes that directory and exits.
+
+  SKILLS_PREVIEW_PORT=9000 /bin/bash .github/skills-release.sh --dry-run
+      the same with preview server on another port
       Wins over --run and over CI env var.
 
   SKILLS_TOKEN="github_pat_..." /bin/bash .github/skills-release.sh --run
@@ -205,18 +212,35 @@ $(print_credentials)
 EEE
 }
 
-# --dry-run only: stops the script and waits for ENTER, that is the window to inspect working directory.
-# After ENTER script exits and EXIT trap removes the directory.
+# --dry-run only: launches static http server serving working directory (preview of the github page
+# of the target repository: index.html + skills.json) and waits until it is stopped with CTRL+C,
+# that is the window to inspect working directory. After that script exits and EXIT trap removes the directory.
+# Port: env var SKILLS_PREVIEW_PORT (default 8899), e.g.:
+#   SKILLS_PREVIEW_PORT=9000 /bin/bash .github/skills-release.sh --dry-run
+# Without terminal on stdin (e.g. CI) server is not launched - script goes straight to cleanup.
 function pause_for_inspection {
+  local PORT="${SKILLS_PREVIEW_PORT:-8899}"
   # banner: message with one line of spaces of the same length above and below (all on green background)
-  local BANNER=" Press ENTER when done - then I will clean up (remove ${TARGET_NAME}/) and exit. "
+  local BANNER=" Server is running - press CTRL+C when done - then I will clean up (remove ${TARGET_NAME}/) and exit. "
   local BANNER_PAD
   BANNER_PAD="$(printf '%*s' "${#BANNER}" '')"
+
+  if [[ ! -t 0 ]]; then
+    echo "${0}: --dry-run - ${1} No terminal on stdin - no preview server, cleaning up."
+    return 0
+  fi
+
   cat <<EEE
 
 ${0}: --dry-run - ${1}
 
-This is your window to inspect the result (from another terminal):
+This is your window to inspect the result.
+
+Github page preview (served from ${TARGET_NAME}/):
+
+  http://localhost:${PORT}/index.html
+
+From another terminal:
 
   cd "${TARGET}"
   git status
@@ -227,8 +251,53 @@ ${BG_GREEN}${WHITE}${BOLD}${BANNER}${RESET}
 ${BG_GREEN}${WHITE}${BOLD}${BANNER_PAD}${RESET}
 
 EEE
-  # || true: no stdin (e.g. CI) - don't fail, just go on with cleanup
-  read -r _ || true
+
+  # CTRL+C has to stop only the server, not this script (cleanup has to happen after it):
+  # trap with a command makes bash survive SIGINT, the server (child) still gets default SIGINT and stops
+  trap 'echo ""' INT
+
+  # minimal static server (only node built-ins, no dependencies), serves files of TARGET,
+  # "/" -> index.html, unknown extensions as text/plain (to read .md, .sh, .ts in the browser)
+  node -e '
+    const http = require("http");
+    const fs = require("fs");
+    const path = require("path");
+    const [root, port] = process.argv.slice(1);
+    const types = {
+      ".html": "text/html; charset=utf-8",
+      ".json": "application/json; charset=utf-8",
+      ".js": "text/javascript; charset=utf-8",
+      ".css": "text/css; charset=utf-8",
+      ".svg": "image/svg+xml",
+      ".png": "image/png",
+    };
+    http
+      .createServer((req, res) => {
+        let p = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+        if (p.endsWith("/")) {
+          p += "index.html";
+        }
+        const file = path.join(root, p);
+        // path.join resolves "..", whatever ends up outside of root is refused
+        if (!file.startsWith(root)) {
+          res.writeHead(403, { "content-type": "text/plain" });
+          res.end("403");
+          return;
+        }
+        fs.readFile(file, (err, data) => {
+          if (err) {
+            res.writeHead(404, { "content-type": "text/plain" });
+            res.end("404 " + p);
+            return;
+          }
+          res.writeHead(200, { "content-type": types[path.extname(file)] || "text/plain; charset=utf-8" });
+          res.end(data);
+        });
+      })
+      .listen(Number(port), () => console.log("server listening on http://localhost:" + port + "/index.html"));
+  ' "${TARGET}" "${PORT}" || true
+
+  trap - INT
 }
 
 # Only in CI (github actions): prints content of working directory just before exit,
