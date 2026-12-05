@@ -170,6 +170,8 @@
       <!-- [here] is replaced with list of "npx skills add ..." from skills.json -->
       <script type="text/plain" id="commands-template">
         npm install -g skills
+        npx skills add . --list
+        NODE_OPTIONS= npx -y skills@1.9.0 update -p -y -g
 
         [here]
 
