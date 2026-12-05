@@ -17,6 +17,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>stopsopa/skills</title>
+    <!--
+      styles of links, h2, p and the checkbox - skill "gcp-css", switched on by class "gcp-css" on <main>,
+      <ace-editor> elements excluded with class "no-gcp-css".
+      gcp-css.css is gitignored in stopsopa.github.io - .github/skills-release.sh downloads it fresh
+      from https://github.com/stopsopa/gcp-css (--dry-run, --run, CI)
+    -->
+    <link rel="stylesheet" href="./gcp-css.css" />
     <script
       type="module"
       src="https://stopsopa.github.io/ace-editor-webcomponent/ace-web-component.js"
@@ -44,10 +51,6 @@
           margin: 0 auto;
         }
 
-        a {
-          color: #0969da;
-        }
-
         /* svg icons in front of links (same size as emoji next to them) */
         .icon {
           width: 1em;
@@ -59,15 +62,6 @@
           background: #eee;
           padding: 1px 4px;
           border-radius: 3px;
-        }
-
-        .toggle {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          margin-bottom: 10px;
-          cursor: pointer;
-          user-select: none;
         }
 
         .error {
@@ -85,7 +79,7 @@
     <github-ribbon link="https://github.com/stopsopa/skills" type="right" color="#679d2c" data-testid="github-ribbon"
       >Fork me on GitHub</github-ribbon
     >
-    <main>
+    <main class="gcp-css">
       <h1>stopsopa/skills</h1>
 
       <h2>TLDR</h2>
@@ -161,14 +155,17 @@
 
       <h2>all skills present</h2>
 
-      <label class="toggle">
+      <!-- gcp-css: flat structure, label directly after the input -->
+      <div class="checkbox-wrapper">
         <input type="checkbox" id="global-toggle" data-testid="global-toggle" />
-        add <code>-g</code> (install globally) to every <code>npx skills add ...</code>
-      </label>
+        <label for="global-toggle"
+          >add <code>-g</code> (install globally) to every <code>npx skills add ...</code></label
+        >
+      </div>
 
       <div class="error" id="error" data-testid="error"></div>
 
-      <ace-editor id="commands" lang="sh" readonly data-testid="commands"></ace-editor>
+      <ace-editor id="commands" class="no-gcp-css" lang="sh" readonly data-testid="commands"></ace-editor>
 
       <!-- [here] is replaced with list of "npx skills add ..." from skills.json -->
       <script type="text/plain" id="commands-template">
@@ -195,7 +192,7 @@
           npx skills remove PARTICULAR_SKILL -y -g
       </script>
 
-      <h3>other repositories with skills</h3>
+      <h2>other repositories with skills</h2>
       <ul>
         <li><a href="https://github.com/stopsopa/xx/tree/main/xx">stopsopa/xx</a></li>
         <li><a href="https://github.com/stopsopa/gcp-css/tree/main/gcp-css">stopsopa/gcp-css</a></li>
@@ -232,8 +229,9 @@
 
       <p>run in <a href="https://github.com/stopsopa/stopsopa.github.io">stopsopa/stopsopa.github.io</a></p>
 
-      <ace-editor lang="sh" readonly>
+      <ace-editor class="no-gcp-css" lang="sh" readonly>
         <script type="ace">
+
           /bin/bash .github/skills-release.sh --dry-run
         </script>
       </ace-editor>
@@ -274,7 +272,7 @@
           text
             .split("\n")
             .map((line) => indent + line)
-            .join("\n"),
+            .join("\n")
         );
       }
 
