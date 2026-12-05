@@ -268,7 +268,8 @@ EEE
 ### Skills release
 
 - result: **${1}**
-- repository: [${REPO_SLUG}](${REPO_URL})
+- repository: [${REPO_URL}](${REPO_URL})
+- github actions of ${REPO_SLUG} (deployment of the github page): [${REPO_URL}/actions](${REPO_URL}/actions)
 - branch: [${TARGET_BRANCH}](${REPO_URL}/tree/${TARGET_BRANCH})
 - commit: [${COMMIT}](${REPO_URL}/commit/${COMMIT})
 - list of files: [ls.txt](${REPO_URL}/blob/${TARGET_BRANCH}/ls.txt)
