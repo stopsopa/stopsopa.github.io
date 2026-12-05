@@ -52,6 +52,31 @@ type Command = {
 
 type Commands = Record<string, Command>;
 
+/**
+ * Generates bash which presents the final command (gray, on stderr - stdout stays clean for pipes) and then executes it.
+ * The command is declared once: kept in variable XX_CMD, printed from it and executed from it with eval.
+ * eval runs in the same shell, so "\${@}", "\${XX_REST[@]}" and aliases (xx) work as before
+ * Only in the presented line (XX_SHOW) "\${@}" and "\${XX_REST[@]}" are replaced with the real arguments,
+ * or removed when no arguments were given - so it shows exactly what is called.
+ *
+ *   command: `
+ * set -e
+ * ${run(`/bin/bash "${dir}/context.sh" "\${@}"`)}
+ * `,
+ */
+const run = (cmd: string) => `XX_CMD='${cmd.replace(/'/g, `'\\''`)}'
+XX_SHOW=\${XX_CMD}
+XX_PAT=' "\${@}"'
+XX_ARGS=""
+if [[ \${#} -gt 0 ]]; then XX_ARGS="$(printf ' %q' "\${@}")"; fi
+XX_SHOW=\${XX_SHOW//"\${XX_PAT}"/"\${XX_ARGS}"}
+XX_PAT=' "\${XX_REST[@]}"'
+XX_ARGS=""
+if [[ \${#XX_REST[@]} -gt 0 ]]; then XX_ARGS="$(printf ' %q' "\${XX_REST[@]}")"; fi
+XX_SHOW=\${XX_SHOW//"\${XX_PAT}"/"\${XX_ARGS}"}
+printf '%s\\n' "${GRAY}\${XX_SHOW}${RESET}" >&2
+eval "\${XX_CMD}"`;
+
 type Ctx = {
   // arguments given after the name of the command: xx <name> [args]
   args: string[];
@@ -105,14 +130,14 @@ export default (setup: Commands, ctx: Ctx): Commands => {
       command: `
 set -e
 shopt -s expand_aliases && source ~/.bashrc
-xx --config "${dir}/xx/skills/xx.ts" "\${XX_REST[@]}"
+${run(`xx --config "${dir}/xx/skills/xx.ts" "\${XX_REST[@]}"`)}
 `,
       description: `group of commands for skills (pages/ai/xx/skills/xx.ts): report (table of skills + validation of AGENTS.md / CLAUDE.md), fix claude links. Direct call: ai skills -- [name of command from the group] [its args]`,
     },
     [`linkrepo`]: {
       command: `
 set -e
-/bin/bash "${dir}/xx/linkrepo/linkrepo.sh" "\${@}"
+${run(`/bin/bash "${dir}/xx/linkrepo/linkrepo.sh" "\${@}"`)}
 `,
       description: `pick directories from WORKSPACE_DIR and link them in ./__linked. Arguments: restore [path/to/__linked.json] | --help`,
     },
@@ -120,14 +145,14 @@ set -e
       command: `
 set -e
 shopt -s expand_aliases && source ~/.bashrc
-xx --config "${dir}/xx/git/xx.ts" "\${XX_REST[@]}"
+${run(`xx --config "${dir}/xx/git/xx.ts" "\${XX_REST[@]}"`)}
 `,
       description: `group of git commands (pages/ai/xx/git/xx.ts): squash, reword, config table... Direct call: ai git -- [name of command from the group] [its args]`,
     },
     [`context`]: {
       command: `
 set -e
-/bin/bash "${dir}/context.sh" "\${@}"
+${run(`/bin/bash "${dir}/context.sh" "\${@}"`)}
 `,
       description: `CONTEXT skill: find context directory through ./ai.md (created if missing) and rename memory files listed in [context]/names.yaml from random names to their suggested 'filename' (pages/ai/context.sh)`,
     },
