@@ -79,9 +79,33 @@ Plain html, no build. Loads `./skills.json` and:
 ## One time setup
 
 - stopsopa/skills: Settings -> Pages -> Build and deployment -> Source: **GitHub Actions**
+  (procedure below)
 - secret `SKILLS_TOKEN` in this repository: fine-grained token with **Contents: Read and write** and
   **Workflows: Read and write** for stopsopa/skills (Workflows is needed to push `.github/workflows/*`).
   Procedure below (the same is printed by `/bin/bash .github/skills-release.sh --help`).
+
+### github pages of stopsopa/skills - enable
+
+Has to be done by hand once - the workflow token (`GITHUB_TOKEN`) is not allowed to enable pages.
+
+1. open https://github.com/stopsopa/skills/settings/pages
+2. "Build and deployment" -> "Source": choose **GitHub Actions** (nothing else to save)
+3. open https://github.com/stopsopa/skills/actions -> workflow "Pages" -> last (failed) run -> **Re-run jobs**
+   (or "Run workflow" - it has `workflow_dispatch`)
+4. when green: url is shown under the job `deploy` and in Settings -> Pages ("Your site is live at ...")
+   -> https://stopsopa.github.io/skills/
+
+Without it job `deploy` (step "Deploy to GitHub Pages") fails with:
+
+```
+Error: Creating Pages deployment failed
+Error: HttpError: Not Found
+...
+Error: Error: Failed to create deployment (status: 404) with build version ... Ensure GitHub Pages has been enabled: https://github.com/stopsopa/skills/settings/pages
+```
+
+and https://stopsopa.github.io/skills/ shows github 404 "File not found" (address is then served by
+the user site stopsopa.github.io, which has no `skills/`).
 
 ### `SKILLS_TOKEN` - create the token
 
