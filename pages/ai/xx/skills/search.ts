@@ -226,8 +226,7 @@ function search(skills: Skill[], phrase: string): Found[] {
   }
 
   return list.sort(
-    (a, b) =>
-      Number(b.both) - Number(a.both) || b.count - a.count || a.skill.name.localeCompare(b.skill.name) || 0,
+    (a, b) => Number(b.both) - Number(a.both) || b.count - a.count || a.skill.name.localeCompare(b.skill.name) || 0
   );
 }
 

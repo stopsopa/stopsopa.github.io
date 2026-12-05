@@ -68,11 +68,7 @@
 [data-vanilla-tabs] > [data-buttons] > * {
   flex: 0 0 auto;
   box-sizing: border-box;
-  font-family:
-    Arial,
-    Helvetica Neue,
-    Helvetica,
-    sans-serif;
+  font-family: Arial, Helvetica Neue, Helvetica, sans-serif;
   font-size: 15px;
   cursor: pointer;
   color: var(--_vanilla-tabs-lines);
@@ -130,11 +126,7 @@
   margin: 0;
   padding: 0 0 2px 0;
   min-width: 38px;
-  font-family:
-    Arial,
-    Helvetica Neue,
-    Helvetica,
-    sans-serif;
+  font-family: Arial, Helvetica Neue, Helvetica, sans-serif;
   font-size: 26px;
   font-weight: bold;
   line-height: 1;

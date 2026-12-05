@@ -1,4 +1,3 @@
-
 # list skills locally
 
 ```
@@ -42,7 +41,7 @@ sconnect...
   }
 ]
 Waiting for the debugger to disconnect...
-~/Workspace/SPECIAL_web/SPECIAL_web szdz √ 
+~/Workspace/SPECIAL_web/SPECIAL_web szdz √
 
 ```
 
@@ -304,15 +303,13 @@ Waiting for the debugger to disconnect...
     ]
   }
 ]
-~/Workspace/SPECIAL_web/SPECIAL_web szdz √ 
+~/Workspace/SPECIAL_web/SPECIAL_web szdz √
 
 ```
 
-
-# delete skill locally or globally 
+# delete skill locally or globally
 
 with -g is globally
-
 
 ```
 

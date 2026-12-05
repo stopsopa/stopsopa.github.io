@@ -29,12 +29,12 @@ function resizeTextarea(target, mode) {
     }
     if (mode === "update") {
       addCss(`textarea[data-textareaautoresize="${id}"]{opacity: 0;height: auto;}`, {
-        id
+        id,
       });
       requestAnimationFrame(() => {
         const height = target.scrollHeight;
         addCss(`textarea[data-textareaautoresize="${id}"]{overflow-y: hidden;resize: none;height:${height}px;}`, {
-          id
+          id,
         });
       });
       return;
@@ -81,7 +81,11 @@ function initListener() {
       mutations.forEach((mutation) => {
         mutation.addedNodes.forEach(handleAddedNode);
         mutation.removedNodes.forEach(handleRemovedNode);
-        if (mutation.type === "attributes" && mutation.attributeName === "width" && mutation.target instanceof HTMLTextAreaElement) {
+        if (
+          mutation.type === "attributes" &&
+          mutation.attributeName === "width" &&
+          mutation.target instanceof HTMLTextAreaElement
+        ) {
           resizeTextarea(mutation.target, "update");
         }
       });
@@ -90,7 +94,7 @@ function initListener() {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["width"]
+      attributeFilter: ["width"],
     });
     resizeObserver = new ResizeObserver((entries) => {
       entries.forEach((entry) => {
@@ -115,7 +119,7 @@ function initListener() {
         set(value) {
           originalSet.call(this, value);
           resizeTextarea(this, "update");
-        }
+        },
       });
     }
   }
@@ -153,10 +157,10 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
 }
 var textareaResize_default = {
   initTextareaAutoResize: initListener,
-  tearDownTextareaAutoResize: tearDownListener
+  tearDownTextareaAutoResize: tearDownListener,
 };
 export {
   textareaResize_default as default,
   initListener as initTextareaAutoResize,
-  tearDownListener as tearDownTextareaAutoResize
+  tearDownListener as tearDownTextareaAutoResize,
 };

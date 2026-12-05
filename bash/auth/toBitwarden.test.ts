@@ -32,7 +32,10 @@ describe("toBitwarden - query and regex from project and script", () => {
   });
 
   it("script is taken as it is, only trimmed", () => {
-    assert.equal(toBitwarden(PROJECT, "  ./Dir/My_Script.sh \n").query, "?p=github.com/stopsopa/stopsopa.github.io&s=./Dir/My_Script.sh");
+    assert.equal(
+      toBitwarden(PROJECT, "  ./Dir/My_Script.sh \n").query,
+      "?p=github.com/stopsopa/stopsopa.github.io&s=./Dir/My_Script.sh"
+    );
   });
 
   it("regex is built from the query", () => {
@@ -80,7 +83,10 @@ describe("toBitwarden - errors", () => {
 
 describe("shrinkProject", () => {
   it("schema is removed", () => {
-    assert.equal(shrinkProject("https://github.com/stopsopa/stopsopa.github.io"), "github.com/stopsopa/stopsopa.github.io");
+    assert.equal(
+      shrinkProject("https://github.com/stopsopa/stopsopa.github.io"),
+      "github.com/stopsopa/stopsopa.github.io"
+    );
 
     assert.equal(shrinkProject("http://github.com/stopsopa/xx"), "github.com/stopsopa/xx");
 
@@ -232,7 +238,9 @@ describe("toBitwarden - generated regex matches urls", () => {
 
   it("not: escaped dot doesn't match any character", () => {
     assert.equal(
-      regex.test("https://stopsopa.github.io/auth.html?p=githubXcom/stopsopa/stopsopa.github.io&s=scripts/secureenv.sh"),
+      regex.test(
+        "https://stopsopa.github.io/auth.html?p=githubXcom/stopsopa/stopsopa.github.io&s=scripts/secureenv.sh"
+      ),
       false
     );
   });

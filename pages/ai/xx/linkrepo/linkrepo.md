@@ -12,18 +12,18 @@ Reason: to show AI agent working in one repository things from other projects (e
 
 ## Files (all in pages/ai/xx/linkrepo/)
 
-| file                                           | role                                                                 |
-| ---------------------------------------------- | -------------------------------------------------------------------- |
-| `linkrepo.sh`                                  | main script, registered in `pages/ai/xx.ts` as command `linkrepo`    |
-| `linkrepo_find.sh`                             | default list of directories to choose from (`WORKSPACE_DIR_LIST`)    |
-| `linkrepo_ide_patch.sh`                        | optional step before the picker: IDE detector + dispatcher           |
+| file                                           | role                                                                                                |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `linkrepo.sh`                                  | main script, registered in `pages/ai/xx.ts` as command `linkrepo`                                   |
+| `linkrepo_find.sh`                             | default list of directories to choose from (`WORKSPACE_DIR_LIST`)                                   |
+| `linkrepo_ide_patch.sh`                        | optional step before the picker: IDE detector + dispatcher                                          |
 | `linkrepo_ide_patch/[ide].patch.sh`            | patch for one IDE, name of the file = name of detected IDE (forks of vscode are mapped to `vscode`) |
-| `linkrepo_ide_patch/vscode.patch.sh`           | patch for vscode: `.vscode/settings.json` of current directory       |
-| `linkrepo_ide_patch/vscode.patch.rules.json`   | what `vscode.patch.sh` adds to settings.json (rules for `jsonInPlace.ts`) |
-| `linkrepo_ide_patch/add_to_gitignore.sh`       | shared step of all IDE patches: `__linked` ignored by git            |
-| `bash/node/json/jsonInPlace.ts` (project root) | universal tool: adds keys / elements to json in place, keeps comments |
-| `env/`                                         | dumps of env vars (vscode terminal, iTerm, diff) used to design detection |
-| `linkrepo.md`                                  | this file                                                            |
+| `linkrepo_ide_patch/vscode.patch.sh`           | patch for vscode: `.vscode/settings.json` of current directory                                      |
+| `linkrepo_ide_patch/vscode.patch.rules.json`   | what `vscode.patch.sh` adds to settings.json (rules for `jsonInPlace.ts`)                           |
+| `linkrepo_ide_patch/add_to_gitignore.sh`       | shared step of all IDE patches: `__linked` ignored by git                                           |
+| `bash/node/json/jsonInPlace.ts` (project root) | universal tool: adds keys / elements to json in place, keeps comments                               |
+| `env/`                                         | dumps of env vars (vscode terminal, iTerm, diff) used to design detection                           |
+| `linkrepo.md`                                  | this file                                                                                           |
 
 `pages/ai/xx.ts` is not used directly, it is behind alias `ai='xx --config ".../pages/ai/xx.ts"'`,
 so scripts run in the directory where `ai` was typed. Scripts find each other through own location (`_DIR`),
@@ -66,13 +66,13 @@ Called from iTerm = "not recognised", even when the project is opened in vscode 
 
 First match wins:
 
-| env                                              | detected as                                          |
-| ------------------------------------------------ | ---------------------------------------------------- |
-| `LINKREPO_IDE=[name]`                            | `[name]` - manual override (testing, not detected IDE) |
-| `TERMINAL_EMULATOR=JetBrains-JediTerm`           | `jetbrains`                                          |
-| `ZED_TERM` defined or `TERM_PROGRAM=zed`         | `zed`                                                |
-| `TERM_PROGRAM=vscode`                            | `vscode` or its fork, see below                      |
-| nothing of above                                 | not recognised                                       |
+| env                                      | detected as                                            |
+| ---------------------------------------- | ------------------------------------------------------ |
+| `LINKREPO_IDE=[name]`                    | `[name]` - manual override (testing, not detected IDE) |
+| `TERMINAL_EMULATOR=JetBrains-JediTerm`   | `jetbrains`                                            |
+| `ZED_TERM` defined or `TERM_PROGRAM=zed` | `zed`                                                  |
+| `TERM_PROGRAM=vscode`                    | `vscode` or its fork, see below                        |
+| nothing of above                         | not recognised                                         |
 
 Forks of vscode set `TERM_PROGRAM=vscode` too. They are told apart by `__CFBundleIdentifier` (macOS only, lowercased):
 `com.microsoft.vscode*` -> `vscode`, `*cursor*` / `com.todesktop.230313mzl4w4u92` / env `CURSOR_TRACE_ID` -> `cursor`,
@@ -106,11 +106,11 @@ Consequence of this placement: IDE not recognised / no script = `.gitignore` is 
 
 Target: `.vscode/settings.json` of current directory (workspace settings).
 
-| setting                              | added                           | effect                                             |
-| ------------------------------------ | ------------------------------- | -------------------------------------------------- |
-| `search.exclude`                     | `"**/__linked": true`           | search and quick open (Cmd+P) don't go there       |
-| `files.watcherExclude`               | `"**/__linked/**": true`        | no file watchers                                   |
-| `git.repositoryScanIgnoredFolders`   | `["node_modules", "__linked"]`  | linked repositories don't show up in Source Control |
+| setting                            | added                          | effect                                              |
+| ---------------------------------- | ------------------------------ | --------------------------------------------------- |
+| `search.exclude`                   | `"**/__linked": true`          | search and quick open (Cmd+P) don't go there        |
+| `files.watcherExclude`             | `"**/__linked/**": true`       | no file watchers                                    |
+| `git.repositoryScanIgnoredFolders` | `["node_modules", "__linked"]` | linked repositories don't show up in Source Control |
 
 `files.exclude` is NOT used on purpose - it would hide the directory in explorer.
 
