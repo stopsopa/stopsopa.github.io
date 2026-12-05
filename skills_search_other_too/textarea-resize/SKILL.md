@@ -7,6 +7,7 @@ metadata:
   version: "1.0.0"
   website: https://github.com/stopsopa/stopsopa.github.io
   created: "2026-12-01 03:11:08"
+  skill-builder: "textareaResize.ts | textareaResize.js"
 ---
 
 # Files
