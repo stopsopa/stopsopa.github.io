@@ -20,7 +20,17 @@
 #   4. for each main key in names.yaml:
 #        key == filename             -> "settled"
 #        file [context]/key missing  -> "skipped"
-#        otherwise                   -> ask, rename file to 'filename' and replace the key with it
+#        otherwise                   -> ask, rename file to 'filename', replace the key with it
+#                                       and add front matter at the top of the renamed file
+#
+# Front matter added to the renamed file ('filename' and 'description' as they are in names.yaml,
+# 'date' = moment of the rename). Renaming the same file again replaces that block, doesn't stack another one:
+#   ---
+#   filename: conversation_about_ui_popover_element.md
+#   description: >
+#     Discussion about UI popover components.
+#   date: "2026-12-05 18:40:55"
+#   ---
 #
 # Usage:
 #   cd /any/project/directory
@@ -89,10 +99,57 @@ KEY_RE='^([^[:space:]#][^:]*):[[:space:]]*$'
 FILENAME_RE='^[[:space:]]+filename[[:space:]]*:[[:space:]]*(.*[^[:space:]])[[:space:]]*$'
 QUOTED_RE='^"(.*)"$|^'"'"'(.*)'"'"'$'
 
+# colors only when printing to the terminal (no escape codes in pipes and files)
+GRAY=""
+RED=""
+GREEN=""
+YELLOW=""
+CYAN=""
+RESET=""
+
+if [[ -t 1 ]]; then
+  GRAY=$'\033[38;5;244m'
+  RED=$'\033[31m'
+  GREEN=$'\033[32m'
+  YELLOW=$'\033[33m'
+  CYAN=$'\033[36m'
+  RESET=$'\033[0m'
+fi
+
 # stop the script with clear message what is missing
 function fail {
-  echo "${0} error: ${1}"
+  echo "${RED}${0} error: ${1}${RESET}"
   exit 1
+}
+
+#
+# Prints one line of the report: name of the state in color (padded to the same width) and the message.
+#   state "renamed" "a.md -> b.md"      # renamed  : a.md -> b.md
+#
+# green  : something was changed  (renamed, described, created)
+# gray   : nothing to do          (settled, found)
+# yellow : not done               (skipped, stopped)
+# cyan   : choice of the user     (answer)
+#
+function state {
+  local COLOR="${RESET}"
+
+  case "${1}" in
+    renamed|described|created)
+      COLOR="${GREEN}"
+      ;;
+    settled|found)
+      COLOR="${GRAY}"
+      ;;
+    skipped|stopped)
+      COLOR="${YELLOW}"
+      ;;
+    answer)
+      COLOR="${CYAN}"
+      ;;
+  esac
+
+  printf '%s%-9s%s: %s\n' "${COLOR}" "${1}" "${RESET}" "${2}"
 }
 
 # prints given value without surrounding quotes: "abc" -> abc, 'abc' -> abc
@@ -122,14 +179,14 @@ function confirm {
     fail "question not answered: ${1}"
   fi
 
-  echo "answer   : ${ANSWER}"
+  state "answer" "${ANSWER}"
 
   [[ "${ANSWER}" == "yes" ]]
 }
 
 # end of the script when user refused change without which there is no point to continue
 function stopped {
-  echo "stopped  : ${1}"
+  state "stopped" "${1}"
   exit 0
 }
 
@@ -140,7 +197,7 @@ function stopped {
 # Name of existing file is rejected, existing directory has to be confirmed.
 #
 if [[ -f "${AI_PATH}" ]]; then
-  echo "found    : ${AI_PATH}"
+  state "found" "${AI_PATH}"
 else
   if confirm "${AI_PATH} not found. Create it?"; then
     CONTEXT_NAME=""
@@ -186,7 +243,7 @@ else
 - [${CONTEXT_LINK}](${CONTEXT_LINK})
 EEE
 
-  echo "created  : ${AI_PATH} with context directory '${CONTEXT_LINK}'"
+  state "created" "${AI_PATH} with context directory '${CONTEXT_LINK}'"
 fi
 
 #
@@ -266,7 +323,7 @@ if [[ ! -d "${CONTEXT_DIR}" ]]; then
       fail "can't create directory >${CONTEXT_DIR}<"
     fi
 
-    echo "created  : ${CONTEXT_DIR}"
+    state "created" "${CONTEXT_DIR}"
   else
     stopped "directory ${CONTEXT_DIR} not created"
   fi
@@ -278,7 +335,7 @@ if [[ ! -f "${NAMES_PATH}" ]]; then
       fail "can't create file >${NAMES_PATH}<"
     fi
 
-    echo "created  : ${NAMES_PATH}, nothing to process"
+    state "created" "${NAMES_PATH}, nothing to process"
 
     exit 0
   else
@@ -328,22 +385,22 @@ for ((I = 0; I < COUNT; I++)); do
   FILENAME="${FILENAMES[I]}"
 
   if [[ -z "${FILENAME}" ]]; then
-    echo "skipped  : ${KEY} - field 'filename' is missing"
+    state "skipped" "${KEY} - field 'filename' is missing"
     continue
   fi
 
   if [[ "${KEY}" == "${FILENAME}" ]]; then
-    echo "settled  : ${KEY}"
+    state "settled" "${KEY}"
     continue
   fi
 
   if [[ "${FILENAME}" == */* ]]; then
-    echo "skipped  : ${KEY} - filename '${FILENAME}' must not contain directory"
+    state "skipped" "${KEY} - filename '${FILENAME}' must not contain directory"
     continue
   fi
 
   if [[ ! -e "${CONTEXT_DIR}/${KEY}" ]]; then
-    echo "skipped  : ${KEY} - file doesn't exist"
+    state "skipped" "${KEY} - file doesn't exist"
     continue
   fi
 
@@ -361,12 +418,12 @@ for ((I = 0; I < COUNT; I++)); do
   done
 
   if [[ "${TAKEN}" == "1" ]]; then
-    echo "skipped  : ${KEY} - target '${FILENAME}' already exists"
+    state "skipped" "${KEY} - target '${FILENAME}' already exists"
     continue
   fi
 
   if ! confirm "Rename ${KEY} -> ${FILENAME}?"; then
-    echo "skipped  : ${KEY} - refused by user"
+    state "skipped" "${KEY} - refused by user"
     continue
   fi
 
@@ -386,5 +443,85 @@ for ((I = 0; I < COUNT; I++)); do
 
   KEYS[I]="${FILENAME}"
 
-  echo "renamed  : ${KEY} -> ${FILENAME}"
+  state "renamed" "${KEY} -> ${FILENAME}"
+
+  TARGET="${CONTEXT_DIR}/${FILENAME}"
+
+  #
+  # field 'description' of this entry copied from names.yaml as it is (single line or block like "description: >"
+  # with its indented lines), only indentation of the field is removed. Empty when the entry has no description.
+  # Line numbers in names.yaml are still valid - above only content of the line with the key was replaced.
+  #
+  DESCRIPTION="$(awk -v N="${KEY_LINES[I]}" '
+    NR <= N { next }
+    # next main key = end of this entry
+    /^[^[:space:]#]/ { exit }
+    FOUND != 1 {
+      if ($0 ~ /^[[:space:]]+description[[:space:]]*:/) {
+        match($0, /^[[:space:]]+/)
+        INDENT = RLENGTH
+        print substr($0, INDENT + 1)
+        FOUND = 1
+      }
+      next
+    }
+    # empty lines are printed only when more lines of the description follow
+    /^[[:space:]]*$/ { BLANK = BLANK "\n"; next }
+    {
+      match($0, /^[[:space:]]*/)
+      # line indented the same or less than "description:" = next field
+      if (RLENGTH <= INDENT) { exit }
+      printf "%s%s\n", BLANK, substr($0, INDENT + 1)
+      BLANK = ""
+    }
+  ' "${NAMES_PATH}")"
+
+  NOW="$(date "+%Y-%m-%d %H:%M:%S")"
+
+  #
+  # add front matter (filename, description, date) at the very top of the renamed file.
+  # awk prints the content of the file without front matter added by previous rename
+  # (leading "---" block with field 'filename'), any other leading "---" block is left in place.
+  #
+  if ! {
+    cat <<EEE
+---
+filename: ${FILENAME}
+EEE
+
+    if [[ -n "${DESCRIPTION}" ]]; then
+      echo "${DESCRIPTION}"
+    fi
+
+    cat <<EEE
+date: "${NOW}"
+---
+
+EEE
+
+    awk '
+      NR == 1 && $0 == "---" { HEAD = 1; BUF = $0; next }
+      HEAD == 1 {
+        BUF = BUF "\n" $0
+        if ($0 ~ /^filename:/) { OURS = 1 }
+        if ($0 == "---") {
+          HEAD = 0
+          if (OURS == 1) { SKIP_BLANK = 1 } else { print BUF }
+        }
+        next
+      }
+      SKIP_BLANK == 1 { SKIP_BLANK = 0; if ($0 == "") { next } }
+      { print }
+      # "---" block never closed = not a front matter, keep it
+      END { if (HEAD == 1) { print BUF } }
+    ' "${TARGET}"
+  } > "${TARGET}.tmp"; then
+    fail "can't generate >${TARGET}.tmp<"
+  fi
+
+  if ! mv "${TARGET}.tmp" "${TARGET}"; then
+    fail "can't add front matter to >${TARGET}<"
+  fi
+
+  state "described" "${FILENAME} - front matter added (date ${NOW})"
 done

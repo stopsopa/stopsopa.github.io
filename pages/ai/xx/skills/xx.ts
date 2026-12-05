@@ -52,6 +52,27 @@ type Command = {
 
 type Commands = Record<string, Command>;
 
+/**
+ * Generates bash which presents the final command (gray, on stderr - stdout stays clean for pipes) and then executes it.
+ * The command is declared once: kept in variable XX_CMD, printed from it and executed from it with eval.
+ * eval runs in the same shell, so "\${@}" works as before.
+ * Only in the presented line (XX_SHOW) "\${@}" is replaced with the real arguments,
+ * or removed when no arguments were given - so it shows exactly what is called.
+ *
+ *   command: `
+ * set -e
+ * ${run(`/bin/bash "${dir}/skills.sh" "\${@}"`)}
+ * `,
+ */
+const run = (cmd: string) => `XX_CMD='${cmd.replace(/'/g, `'\\''`)}'
+XX_SHOW=\${XX_CMD}
+XX_PAT=' "\${@}"'
+XX_ARGS=""
+if [[ \${#} -gt 0 ]]; then XX_ARGS="$(printf ' %q' "\${@}")"; fi
+XX_SHOW=\${XX_SHOW//"\${XX_PAT}"/"\${XX_ARGS}"}
+printf '%s\\n' "${GRAY}\${XX_SHOW}${RESET}" >&2
+eval "\${XX_CMD}"`;
+
 type Ctx = {
   // arguments given after the name of the command: xx <name> [args]
   args: string[];
@@ -126,7 +147,7 @@ EEE
     [`report`]: {
       command: `
 set -e
-/bin/bash "${dir}/skills.sh" "\${@}"
+${run(`/bin/bash "${dir}/skills.sh" "\${@}"`)}
 `,
       description: `table of skills (global and local) + validation of AGENTS.md / CLAUDE.md in home and in current directory`,
     },
@@ -134,7 +155,7 @@ set -e
     [`manage`]: {
       command: `
 set -e
-/bin/bash "${dir}/manage.sh" "\${@}"
+${run(`/bin/bash "${dir}/manage.sh" "\${@}"`)}
 `,
       description: `interactive list of skills with two checkboxes per skill (global / local): untick to remove, tick to install from the other copy, duplicated are red, commands shown + confirm first`,
     },
@@ -142,7 +163,7 @@ set -e
     [`update`]: {
       command: `
 set -e
-/bin/bash "${dir}/update.sh" "\${@}"
+${run(`/bin/bash "${dir}/update.sh" "\${@}"`)}
 `,
       description: `update installed skills (npx skills update -p -y [-g]): local, global or both - asked interactively  [args: [local | global | both]]`,
     },
@@ -150,7 +171,7 @@ set -e
     [`install`]: {
       command: `
 set -e
-/bin/bash "${dir}/install.sh" "\${@}"
+${run(`/bin/bash "${dir}/install.sh" "\${@}"`)}
 `,
       description: `install all skills from skills-lock.json of current directory (npx skills experimental_install --frozen-lockfile), error when the file is missing`,
     },
@@ -158,7 +179,7 @@ set -e
     [`auto_reconcile`]: {
       command: `
 set -e
-/bin/bash "${dir}/reconcile_skill.sh" "\${@}"
+${run(`/bin/bash "${dir}/reconcile_skill.sh" "\${@}"`)}
 `,
       description: `remove from current directory every installed skill which is also installed globally (skills in ./skills are never touched), then print commands reinstalling all global skills  [args: [--dry-run]]`,
     },
@@ -166,7 +187,7 @@ set -e
     [`fix claude links`]: {
       command: `
 set -e
-/bin/bash "${dir}/fix-claude-links.sh" "\${@}"
+${run(`/bin/bash "${dir}/fix-claude-links.sh" "\${@}"`)}
 `,
       description: `recreate links .claude/skills/<name> -> ../../.agents/skills/<name> for every skill in .agents/skills of current directory, removes dead ones`,
     },
@@ -174,7 +195,7 @@ set -e
     [`find SKILL.md`]: {
       command: `
 set -e
-/bin/bash "${dir}/find-skill-md.sh" "\${@}"
+${run(`/bin/bash "${dir}/find-skill-md.sh" "\${@}"`)}
 `,
       description: `list all SKILL.md files in current directory (recursively), skips node_modules, .git and __linked directories`,
     },
@@ -182,7 +203,7 @@ set -e
     [`search`]: {
       command: `
 set -e
-/bin/bash "${dir}/search.sh" "\${@}"
+${run(`/bin/bash "${dir}/search.sh" "\${@}"`)}
 `,
       description: `search as you type through installed skills (global and local) by name and description, up/down to move, Enter prints path to SKILL.md  [args: [initial phrase]]`,
     },
