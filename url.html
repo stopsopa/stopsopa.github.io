@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>url shortener</title>
+    <link rel="stylesheet" href="/css/gcp-css.css" />
+    <link rel="stylesheet" href="/dist/url.entry.bundle.css" />
+    <script src="https://stopsopa.github.io/alert-webcomponent/alert-box.js"></script>
+    <script
+      type="module"
+      src="https://stopsopa.github.io/ace-editor-webcomponent/ace-web-component.js"
+      data-main-ace="https://cdnjs.cloudflare.com/ajax/libs/ace/1.43.3/ace.min.js"
+    ></script>
+  </head>
+  <body class="layout bg" wide>
+    <!--
+      url shortener without server code: pages/services/url/url.entry.tsx (plan: pages/services/url/PLAN.md)
+        /url.html?u=56   show url stored under id 56
+        /url.html?r=56   redirect to url stored under id 56
+        /url.html        search / save urls
+      "wide" attribute on body: layout of github.js spans full width (.inside max-width 90%)
+    -->
+    <div class="body">
+      <div class="inside">
+        <!-- .cards: white padded box like on other pages, so content doesn't sit on the dotted background -->
+        <div class="cards">
+          <div id="root"></div>
+
+          <hr />
+          <div class="gcp-css">
+            <a href="/viewer.html?file=%2Fpages%2Fdatabases%2Ffirebase%2FUSAGE.md" data-testid="link-usage">USAGE.md</a>
+          </div>
+          <div class="gcp-css">
+            <a href="https://console.firebase.google.com/" data-testid="link-firebase-dashboard"
+              >https://console.firebase.google.com/</a
+            >
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="/public/preprocessed.js?url"></script>
+    <script type="module" src="/dist/firebase.core.entry.bundle.js"></script>
+    <script type="module" src="/dist/url.entry.bundle.js"></script>
+    <script type="module" src="/js/github.js"></script>
+  </body>
+</html>

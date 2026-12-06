@@ -1,0 +1,108 @@
+/* styles of pages/services/url/url.entry.tsx (page /url.html, layout and width come from github.js + body[wide]) */
+
+/**
+ * Width: body[wide] in url.html gives .inside max-width 90% (css/main.css).
+ * Vertical position: div.body is flex and .inside has auto margins, so a short page lands in the middle of the
+ * screen - pinned under the header here. Selector heavy enough to win with main.css loaded later by github.js.
+ */
+body.layout > div.body > div.inside {
+  margin-top: 20px;
+  margin-bottom: auto;
+}
+.url-app {
+  textarea {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* url field takes all the space, save button on the right of it */
+  .url-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+
+    .input-wrapper {
+      flex: 1;
+      min-width: 0;
+    }
+
+    button {
+      flex: none;
+      margin-top: 1px;
+    }
+  }
+
+  /**
+   * radio u= / r= in one line (gcp-css stacks options one under another by default).
+   * gcp-css shifts inputs (top: 2px) and adds margin-top: 12px to the second option + its label - for one line
+   * that breaks vertical alignment, so it is reset here. Extra .url-form only to beat specificity of gcp-css rules
+   * (they are inside @scope, on a tie the scoped rule wins).
+   */
+  .url-form .url-mode.radio-wrapper {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+
+    input {
+      top: 0;
+      margin-top: 0;
+    }
+
+    label {
+      margin-top: 0;
+      margin-right: 24px;
+    }
+  }
+
+  .url-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0;
+  }
+
+  .url-info {
+    color: #5f6368;
+    margin: 8px 0;
+  }
+
+  .url-results {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 12px;
+
+    th,
+    td {
+      text-align: left;
+      vertical-align: middle;
+      padding: 4px 8px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    td:nth-child(2),
+    td:nth-child(3) {
+      word-break: break-all;
+    }
+
+    input {
+      font: inherit;
+      padding: 2px 4px;
+    }
+
+    /* row with the url exactly equal to the typed one */
+    tr.url-exact {
+      background: #fef7e0;
+    }
+  }
+
+  .url-big-link {
+    font-size: 20px;
+    word-break: break-all;
+  }
+
+  .url-all {
+    margin-top: 32px;
+  }
+}
