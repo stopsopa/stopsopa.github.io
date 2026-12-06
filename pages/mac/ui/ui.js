@@ -53,7 +53,12 @@ const ELEMENTS = {
   spotlight: {
     name: "Spotlight",
     list: true,
-    alt: ["Spotlight search", "Spotlight bar / search field", "magnifier icon in the menu bar", "Start menu search (Windows equivalent)"],
+    alt: [
+      "Spotlight search",
+      "Spotlight bar / search field",
+      "magnifier icon in the menu bar",
+      "Start menu search (Windows equivalent)",
+    ],
     desc: "System-wide search: apps, files, settings, calculations, definitions, web suggestions. Floating bar in the middle of the screen.",
     open: "⌘Space, or the magnifier icon in the menu bar.",
     links: [{ t: "Mac User Guide: Find what you need with Spotlight", u: SUPPORT + "mchlp1008/mac", v: true }],
@@ -74,7 +79,11 @@ const ELEMENTS = {
   notificationcentre: {
     name: "Notification Centre",
     list: true,
-    alt: ["Notification Center (US spelling, used by Apple)", "Today view (older macOS)", "notification panel / sidebar"],
+    alt: [
+      "Notification Center (US spelling, used by Apple)",
+      "Today view (older macOS)",
+      "notification panel / sidebar",
+    ],
     desc: "Column at the right edge of the screen: notifications at the top, widgets below them.",
     open: "Click the date & time in the menu bar, or swipe left with two fingers from the right edge of the trackpad.",
     links: [
@@ -260,7 +269,11 @@ const ELEMENTS = {
     open: "On/off per app: System Settings → Notifications → app → Badge application icon.",
     links: [
       { t: "HIG: Notifications", u: HIG + "notifications", v: true },
-      { t: "AppKit: NSDockTile.badgeLabel", u: "https://developer.apple.com/documentation/appkit/nsdocktile/badgelabel", v: false },
+      {
+        t: "AppKit: NSDockTile.badgeLabel",
+        u: "https://developer.apple.com/documentation/appkit/nsdocktile/badgelabel",
+        v: false,
+      },
     ],
   },
   cursor: {
@@ -565,7 +578,7 @@ Object.entries(ELEMENTS)
     // pictures in which this element has a hotspot
     const tdWhere = h("td");
     const pictures = new Set(
-      [...document.querySelectorAll(`.mac-ui-picture .hs[data-k="${key}"]`)].map((hs) => hs.closest(".mac-ui-picture")),
+      [...document.querySelectorAll(`.mac-ui-picture .hs[data-k="${key}"]`)].map((hs) => hs.closest(".mac-ui-picture"))
     );
     pictures.forEach((p) => {
       const a = h("a", "", p.dataset.title);
