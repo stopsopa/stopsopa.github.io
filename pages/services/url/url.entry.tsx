@@ -1,0 +1,566 @@
+/**
+ * URL shortener without any server code: static page /url.html + custom state library (pages/useCustomState.ts).
+ * Plan and decisions: pages/services/url/PLAN.md
+ *
+ * Modes (GET param of /url.html):
+ *   /url.html?u=56   show url stored under id 56, ready to click
+ *   /url.html?r=56   redirect straight to url stored under id 56
+ *   /url.html        editor: type url -> existing urls starting with it (throttled 1s) -> save new one
+ *                    typing "u=56", "r=56" or pasting own short link looks up that id instead
+ *
+ * Data in section "url_shortener":
+ *   { lastId: 3, urls: { "1": "https://...", "2": "https://...", "3": "https://..." } }
+ * lastId is kept next to the dictionary because push() generates firebase keys, not sequential numbers.
+ *
+ * NOTICE: data lives per user (users/<email>/url_shortener), so ?u= and ?r= links work only after sign in of the owner.
+ */
+import React, { useEffect, useRef, useState } from "react";
+import type { DetailedHTMLProps, HTMLAttributes } from "react";
+import { createRoot } from "react-dom/client";
+import useCustomState from "../../useCustomState";
+import type { UseCustomStateReturn } from "../../useCustomState";
+import CustomStateGate from "../../CustomStateGate";
+import { show } from "./toast";
+import "./textareaResize";
+import "./toast.css";
+import "./url.entry.css";
+
+/**
+ * Web components loaded by url.html from CDN:
+ *   <alert-box>  - alert-webcomponent skill
+ *   <ace-editor> - ace-editor-web-component skill
+ */
+type WebComponentProps = DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement>;
+
+declare module "react" {
+  namespace JSX {
+    interface IntrinsicElements {
+      "alert-box": WebComponentProps & { type?: string; alert?: string; "data-oneline"?: string };
+      "ace-editor": WebComponentProps & { lang?: string; value?: string; readonly?: string };
+    }
+  }
+}
+
+/**
+ * Type of the whole tree stored in the section
+ */
+interface UrlState {
+  // highest id used so far
+  lastId?: number;
+  // id -> url
+  urls?: Record<string, string>;
+}
+
+type Api = UseCustomStateReturn<UrlState>;
+
+// format of generated short links: u= show the url, r= redirect
+type Mode = "u" | "r";
+
+interface Row {
+  id: string;
+  url: string;
+}
+
+const section = "url_shortener";
+
+const THROTTLE_MS = 1000;
+
+const modeStorageKey = "url_shortener_mode";
+
+const idPattern = /^\d+$/;
+
+/**
+ * Id from text typed into the url field, undefined when it is not a reference to an id:
+ *   "u=56" / "r=56"                       -> "56"
+ *   "https://host/url.html?u=56" (own)    -> "56"
+ *   "https://other.com/?r=56"             -> undefined (regular url, can be saved)
+ */
+const extractId = (text: string): string | undefined => {
+  const own = `${location.origin}${location.pathname}?`;
+
+  const rest = text.startsWith(own) ? text.slice(own.length) : text;
+
+  return rest.match(/^[ur]=(\d+)$/)?.[1];
+};
+
+const isHttpUrl = (text: string) => {
+  try {
+    const url = new URL(text);
+
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch (e) {
+    return false;
+  }
+};
+
+const shortLink = (mode: Mode, id: string) => `${location.origin}${location.pathname}?${mode}=${id}`;
+
+const errorText = (e: any) => String(e?.message || e);
+
+const copy = async (text: string) => {
+  try {
+    await navigator.clipboard.writeText(text);
+
+    show({ message: `copied: ${text}`, intent: "success", timeout: 2000 });
+  } catch (e) {
+    show({ message: `copy failed: ${errorText(e)}`, intent: "danger" });
+  }
+};
+
+/**
+ * ?u=<id> and ?r=<id>: looks up the id, then shows the url (u) or redirects to it (r)
+ */
+const Lookup = ({ api, id, redirect }: { api: Api; id: string; redirect: boolean }) => {
+  // undefined - loading, null - nothing under that id
+  const [url, setUrl] = useState<string | null | undefined>(undefined);
+
+  const [failure, setFailure] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (idPattern.test(id)) {
+      api
+        .get(`urls/${id}`)
+        .then((found) => {
+          const value = typeof found === "string" ? found : null;
+
+          setUrl(value);
+
+          if (value && redirect) {
+            location.replace(value);
+          }
+        })
+        .catch((e) => setFailure(errorText(e)));
+    } else {
+      setUrl(null);
+    }
+  }, [id]);
+
+  const editorLink = (
+    <a href={location.pathname} data-testid="link-editor">
+      go to url shortener
+    </a>
+  );
+
+  if (failure) {
+    return (
+      <>
+        <alert-box type="caution" alert="Lookup failed" data-testid="alert-failure">
+          {failure}
+        </alert-box>
+        {editorLink}
+      </>
+    );
+  }
+
+  if (url === undefined) {
+    return <p data-testid="lookup-loading">looking up id {id}...</p>;
+  }
+
+  if (url === null) {
+    return (
+      <>
+        <alert-box type="caution" data-oneline="" data-testid="alert-not-found">
+          Nothing stored under id "{id}"
+        </alert-box>
+        {editorLink}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <h2>{redirect ? "redirecting to" : `short link ${id}`}</h2>
+      <p>
+        <a className="url-big-link" href={url} data-testid="lookup-link">
+          {url}
+        </a>
+      </p>
+      <div className="url-buttons">
+        <a className="gcp-css" href={url} data-testid="lookup-open">
+          open
+        </a>
+        <button type="button" className="secondary" onClick={() => copy(url)} data-testid="lookup-copy">
+          copy url
+        </button>
+      </div>
+      {editorLink}
+    </>
+  );
+};
+
+/**
+ * Main UI: url field + mode radio + save, list of existing urls starting with typed text, dump of the whole section
+ */
+const Editor = ({ api }: { api: Api }) => {
+  const { get, set, searchByValue, fetchMultiple } = api;
+
+  const [text, setText] = useState("");
+
+  const [mode, setMode] = useState<Mode>(() => (localStorage.getItem(modeStorageKey) === "r" ? "r" : "u"));
+
+  // result of the last search, undefined - nothing to search
+  const [rows, setRows] = useState<Row[] | undefined>(undefined);
+
+  // query the rows were found for - when different from current query the rows are stale
+  const [rowsFor, setRowsFor] = useState<string | undefined>(undefined);
+
+  const [failure, setFailure] = useState<string | undefined>(undefined);
+
+  const [saving, setSaving] = useState(false);
+
+  // whole section for the ace dump at the bottom, undefined - not loaded yet
+  const [all, setAll] = useState<UrlState | null | undefined>(undefined);
+
+  // throttle state: time of the last search and scheduled trailing call
+  const lastRunRef = useRef(0);
+
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  // only response of the latest request is applied
+  const requestRef = useRef(0);
+
+  const query = text.trim();
+
+  const changeMode = (next: Mode) => {
+    localStorage.setItem(modeStorageKey, next);
+
+    setMode(next);
+  };
+
+  /**
+   * Rows matching the query:
+   * - id reference (u=56, r=56, own short link) -> single get("urls/56")
+   * - otherwise urls starting with the query: searchByValue + fetchMultiple, then startsWith again because
+   *   "%" and "_" which can be part of url work as wildcards in the pattern. Newest id first.
+   */
+  const find = async (q: string): Promise<Row[]> => {
+    const id = extractId(q);
+
+    if (id === undefined) {
+      const paths = await searchByValue("urls", `${q}%`);
+
+      const values = await fetchMultiple(paths);
+
+      const lower = q.toLowerCase();
+
+      return paths
+        .map((path, i) => ({ id: path.split("/").pop() || "", url: values[i] }))
+        .filter((row): row is Row => typeof row.url === "string" && row.url.toLowerCase().startsWith(lower))
+        .sort((a, b) => Number(b.id) - Number(a.id));
+    }
+
+    const url = await get(`urls/${id}`);
+
+    return typeof url === "string" ? [{ id, url }] : [];
+  };
+
+  const runSearch = async (q: string) => {
+    lastRunRef.current = Date.now();
+
+    const request = ++requestRef.current;
+
+    try {
+      const found = q ? await find(q) : undefined;
+
+      if (request === requestRef.current) {
+        setRows(found);
+
+        setRowsFor(q);
+
+        setFailure(undefined);
+      }
+    } catch (e) {
+      if (request === requestRef.current) {
+        setFailure(errorText(e));
+      }
+    }
+  };
+
+  const loadAll = async () => {
+    try {
+      setAll(await get());
+    } catch (e) {
+      setFailure(errorText(e));
+    }
+  };
+
+  /**
+   * Throttle 1s: first change searches immediately, next ones at most once per second,
+   * always with a trailing call so the last typed text is searched too
+   */
+  useEffect(() => {
+    clearTimeout(timerRef.current);
+
+    const wait = Math.max(0, THROTTLE_MS - (Date.now() - lastRunRef.current));
+
+    timerRef.current = setTimeout(() => runSearch(query), wait);
+
+    return () => clearTimeout(timerRef.current);
+  }, [query]);
+
+  useEffect(() => {
+    loadAll();
+  }, []);
+
+  const idLookup = extractId(query);
+
+  const valid = isHttpUrl(query);
+
+  const upToDate = rowsFor === query;
+
+  const exact = upToDate ? (rows || []).find((row) => row.url === query) : undefined;
+
+  const invalid = query !== "" && idLookup === undefined && !valid;
+
+  const canSave = valid && idLookup === undefined && upToDate && !exact && !saving;
+
+  /**
+   * Saves the url under lastId + 1 (exact match checked once more right before writing)
+   */
+  const save = async () => {
+    setSaving(true);
+
+    try {
+      const existing = (await find(query)).find((row) => row.url === query);
+
+      if (existing) {
+        show({ message: `already stored under id ${existing.id}`, intent: "warning" });
+      } else {
+        const id = ((await get("lastId")) || 0) + 1;
+
+        await set({ key: ["urls", String(id)], data: query });
+
+        await set({ key: "lastId", data: id });
+
+        const link = shortLink(mode, String(id));
+
+        show({
+          message: `saved under id ${id}: ${link}`,
+          intent: "success",
+          action: { text: "copy", onClick: () => copy(link) },
+        });
+      }
+
+      await runSearch(query);
+
+      await loadAll();
+    } catch (e) {
+      show({ message: `save failed: ${errorText(e)}`, intent: "danger", timeout: 0 });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (canSave) {
+      save();
+    }
+  };
+
+  // Enter submits, Shift + Enter is a new line (url never needs one though)
+  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+
+      e.currentTarget.form?.requestSubmit();
+    }
+  };
+
+  let info = "";
+
+  if (query === "") {
+    info = "type url to see existing ones starting with it, or u=<id> / r=<id> to look up an id";
+  } else if (!upToDate) {
+    info = "searching...";
+  } else if (rows && rows.length === 0) {
+    info = idLookup === undefined ? "nothing stored starts with that url" : "";
+  } else if (rows) {
+    info = `found ${rows.length}`;
+  }
+
+  return (
+    <>
+      <form className="url-form" onSubmit={onSubmit} data-testid="url-form">
+        {/* url field + save button in one row (layout in url.entry.css: .url-row) */}
+        <div className="url-row">
+        {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
+        <div className="input-wrapper" data-error={invalid ? "" : undefined}>
+          <textarea
+            id="url-input"
+            placeholder=" "
+            rows={1}
+            data-textareaautoresize="url-input"
+            aria-describedby={invalid ? "url-input-helper url-input-error" : "url-input-helper"}
+            aria-invalid={invalid ? "true" : undefined}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKeyDown}
+            autoFocus
+            data-testid="url-input"
+          />
+          <label htmlFor="url-input">url</label>
+          <div className="error" id="url-input-error">
+            not a valid http(s) url
+          </div>
+          <div className="helper-text" id="url-input-helper">
+            full url to shorten, or u=56 / r=56 / short link to look up an id
+          </div>
+        </div>
+          <button type="submit" disabled={!canSave} data-testid="button-save">
+            {saving ? "saving..." : "save"}
+          </button>
+        </div>
+
+        {/* both options in one line under the url field (layout in url.entry.css: .url-mode) */}
+        <div className="radio-wrapper url-mode">
+          <input
+            type="radio"
+            id="url-mode-u"
+            name="url-mode"
+            checked={mode === "u"}
+            onChange={() => changeMode("u")}
+            data-testid="radio-mode-u"
+          />
+          <label htmlFor="url-mode-u">u= links - page with the url ready to click</label>
+
+          <input
+            type="radio"
+            id="url-mode-r"
+            name="url-mode"
+            checked={mode === "r"}
+            onChange={() => changeMode("r")}
+            data-testid="radio-mode-r"
+          />
+          <label htmlFor="url-mode-r">r= links - immediate redirect</label>
+        </div>
+      </form>
+
+      {exact && (
+        <alert-box type="warning" data-oneline="" data-testid="alert-exact">
+          This url is already stored under id {exact.id} - save is disabled
+        </alert-box>
+      )}
+
+      {upToDate && idLookup !== undefined && rows?.length === 0 && (
+        <alert-box type="caution" data-oneline="" data-testid="alert-not-found">
+          Nothing stored under id "{idLookup}"
+        </alert-box>
+      )}
+
+      {failure && (
+        <alert-box type="caution" alert="Error" data-testid="alert-failure">
+          {failure}
+        </alert-box>
+      )}
+
+      <div className="url-info" data-testid="results-info">
+        {info}
+      </div>
+
+      {rows && rows.length > 0 && (
+        <table className="url-results" data-testid="results-table">
+          <thead>
+            <tr>
+              <th>short</th>
+              <th>link</th>
+              <th>url</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const code = `${mode}=${row.id}`;
+
+              const link = shortLink(mode, row.id);
+
+              return (
+                <tr key={row.id} className={row.url === query ? "url-exact" : ""} data-testid={`result-row-${row.id}`}>
+                  <td>
+                    <input
+                      type="text"
+                      readOnly
+                      value={code}
+                      size={code.length + 1}
+                      onFocus={(e) => e.target.select()}
+                      data-testid={`result-code-${row.id}`}
+                    />
+                  </td>
+                  <td>
+                    <a href={link} target="_blank" rel="noreferrer" data-testid={`result-link-${row.id}`}>
+                      {link}
+                    </a>{" "}
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => copy(link)}
+                      data-testid={`result-copy-${row.id}`}
+                    >
+                      copy
+                    </button>
+                  </td>
+                  <td>
+                    <a href={row.url} target="_blank" rel="noreferrer" data-testid={`result-url-${row.id}`}>
+                      {row.url}
+                    </a>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+
+      <section className="url-all">
+        <h2>
+          whole section - get(){" "}
+          <button type="button" className="secondary" onClick={loadAll} data-testid="button-refresh-all">
+            refresh
+          </button>
+        </h2>
+        <ace-editor
+          lang="json"
+          readonly=""
+          value={all === undefined ? "loading..." : JSON.stringify(all, null, 2)}
+          data-testid="ace-all"
+        ></ace-editor>
+      </section>
+    </>
+  );
+};
+
+/**
+ * Picks the mode by GET param, one useCustomState instance for the whole page
+ */
+const Main = () => {
+  const api = useCustomState<UrlState>({ section });
+
+  const { ready, error, signIn } = api;
+
+  const params = new URLSearchParams(location.search);
+
+  const redirectId = params.get("r");
+
+  const viewId = params.get("u");
+
+  let content: React.ReactNode;
+
+  if (error || !ready) {
+    content = <CustomStateGate ready={ready} error={error} signIn={signIn} />;
+  } else if (redirectId !== null) {
+    content = <Lookup api={api} id={redirectId} redirect />;
+  } else if (viewId !== null) {
+    content = <Lookup api={api} id={viewId} redirect={false} />;
+  } else {
+    content = <Editor api={api} />;
+  }
+
+  return (
+    <div className="url-app gcp-css" data-testid="url-app">
+      <h1>url shortener</h1>
+      {content}
+    </div>
+  );
+};
+
+createRoot(document.getElementById("root") as HTMLElement).render(<Main />);

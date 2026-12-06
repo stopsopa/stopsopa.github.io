@@ -1,0 +1,56 @@
+# URL shortener - plan
+
+Static page, no server code. Storage: custom state library (`pages/useCustomState.ts`, see
+`pages/databases/firebase/USAGE.md`). Services mode: imports (`url.entry.tsx` -> `/dist/url.entry.bundle.js` + `.css`).
+
+## Files
+
+- `url.html` (project root) - html shell, loads gcp-css, alert-box, ace-editor loader, firebase core, bundle
+- `pages/services/url/url.entry.tsx` - React app
+- `pages/services/url/url.entry.css` - local styles
+- `pages/services/url/toast.ts` + `toast.css` - copy from popover skill (toasts: saved / copied / errors)
+- `pages/services/url/textareaResize.ts` + `addCss.ts` - copy from textarea-resize skill (url field grows)
+- `/css/gcp-css.css` - already in the project, linked from `url.html`
+
+## Data (section `url_shortener`)
+
+```json
+{
+  "lastId": 3,
+  "urls": {
+    "1": "https://...",
+    "2": "https://...",
+    "3": "https://..."
+  }
+}
+```
+
+- `push()` gives firebase keys, not numbers, so `lastId` is stored next to the dictionary.
+- save: `get("lastId")` -> `id = lastId + 1` -> `set urls/<id>` -> `set lastId`.
+  No transaction: two tabs saving at the same moment could get the same id (accepted, single user tool).
+- Firebase turns objects with sequential numeric keys into arrays - code never relies on `get("urls")` shape,
+  it reads single ids or search paths (`urls/<id>`).
+
+## Modes (GET params)
+
+1. `?r=56` - `get("urls/56")` -> `location.replace(url)`. Not found -> alert-box caution.
+2. `?u=56` - `get("urls/56")` -> big clickable link + open / copy buttons. Not found -> alert-box caution.
+3. no param - editor:
+   - textarea `url` (gcp-css floating label, autoresize), Enter submits
+   - radio `u=` / `r=` under it (remembered in localStorage) - decides format of the short links in the table
+   - search on typing, throttled 1s (leading + trailing call), stale responses ignored:
+     - text is `u=56`, `r=56` or our own full short link -> extract id -> `get("urls/56")`
+     - otherwise `searchByValue("urls", "<typed>%")` -> `fetchMultiple(paths)` -> filter again with
+       `startsWith` (`%` / `_` inside url act as wildcards in the pattern), newest id first
+   - table: `[u|r]=<id>` (readonly input) | full short link (+ copy) | stored url
+   - `save` disabled when: not valid http(s) url, id lookup, search result not yet for current text,
+     exact match found (alert-box warning), saving in progress. Save re-checks exact match before writing.
+   - bottom: readonly `<ace-editor lang="json">` with the whole section + refresh
+4. Auth: hook needs sign-in (data under `users/<email>/url_shortener`), so `?u` / `?r` links work only for the owner.
+   `CustomStateGate` shown until ready.
+
+## data-testid
+
+`url-input`, `radio-mode-u`, `radio-mode-r`, `button-save`, `results-table`, `result-row-<id>`, `result-code-<id>`,
+`result-link-<id>`, `result-copy-<id>`, `result-url-<id>`, `alert-exact`, `alert-not-found`, `lookup-link`,
+`lookup-open`, `lookup-copy`, `ace-all`, `button-refresh-all`.

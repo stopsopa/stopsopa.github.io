@@ -1,0 +1,299 @@
+/*
+  toast.css - look of toast.ts (toast.js) and ToasterContextProvider.tsx: the snackbar of the Google Cloud
+  console (Google Sans, blue text buttons). Light by default, other themes below (dark, auto, tinted,
+  accent, brand), switched with the option theme; single colors with the option colors.
+
+  Copy from the popover skill, imported in pages/services/url/url.entry.tsx (lands in /dist/url.entry.bundle.css).
+*/
+popover-toaster {
+  --toast-edge: 24px; /* distance from the edges of the window */
+  --toast-gap: 8px; /* between toasts */
+  --toast-min-width: 344px;
+  --toast-max-width: 568px;
+  --toast-radius: 4px;
+  --toast-font:
+    400 14px/20px "Google Sans Text", "Google Sans", Roboto, Arial, sans-serif;
+  --toast-duration: 0.2s;
+}
+
+/*
+  Themes: data-theme on every toast, from the option theme (show(), the toaster, the provider, defaults).
+  Each one only sets these custom properties; the option colors sets the same ones inline (wins over the
+  theme). Your own theme: .toast[data-theme="mine"] { --toast-background: ...; } and theme: "mine".
+*/
+.toast,
+.toast[data-theme="light"] {
+  --toast-background: #fff;
+  --toast-color: #3c4043;
+  --toast-border: #dadce0;
+  --toast-action: #1a73e8;
+  --toast-hover: rgb(26 115 232 / 0.08);
+  --toast-primary: #1a73e8;
+  --toast-success: #1e8e3e;
+  --toast-warning: #e37400;
+  --toast-danger: #d93025;
+}
+.toast[data-theme="dark"] {
+  --toast-background: #202124;
+  --toast-color: #e8eaed;
+  --toast-border: transparent;
+  --toast-action: #8ab4f8;
+  --toast-hover: rgb(138 180 248 / 0.12);
+  --toast-primary: #8ab4f8;
+  --toast-success: #81c995;
+  --toast-warning: #fdd663;
+  --toast-danger: #f28b82;
+}
+/* auto: light or dark, as the system of the user */
+@media (prefers-color-scheme: dark) {
+  .toast[data-theme="auto"] {
+    --toast-background: #202124;
+    --toast-color: #e8eaed;
+    --toast-border: transparent;
+    --toast-action: #8ab4f8;
+    --toast-hover: rgb(138 180 248 / 0.12);
+    --toast-primary: #8ab4f8;
+    --toast-success: #81c995;
+    --toast-warning: #fdd663;
+    --toast-danger: #f28b82;
+  }
+}
+/* tinted: the background in the color of the intent (Google Cloud console banners) */
+.toast[data-theme="tinted"] {
+  --toast-background: #f1f3f4;
+  --toast-border: transparent;
+  --toast-color: #202124;
+}
+.toast[data-theme="tinted"].toast-primary {
+  --toast-background: #e8f0fe;
+  --toast-color: #174ea6;
+  --toast-action: #174ea6;
+}
+.toast[data-theme="tinted"].toast-success {
+  --toast-background: #e6f4ea;
+  --toast-color: #0d652d;
+  --toast-action: #0d652d;
+}
+.toast[data-theme="tinted"].toast-warning {
+  --toast-background: #fef7e0;
+  --toast-color: #7a4b00;
+  --toast-action: #7a4b00;
+}
+.toast[data-theme="tinted"].toast-danger {
+  --toast-background: #fce8e6;
+  --toast-color: #a50e0e;
+  --toast-action: #a50e0e;
+}
+/* accent: light, with a stripe in the color of the intent on the left */
+.toast[data-theme="accent"] {
+  --toast-accent: #5f6368;
+  border-left: 4px solid var(--toast-accent);
+  padding-left: 13px;
+}
+.toast[data-theme="accent"].toast-primary {
+  --toast-accent: var(--toast-primary);
+}
+.toast[data-theme="accent"].toast-success {
+  --toast-accent: var(--toast-success);
+}
+.toast[data-theme="accent"].toast-warning {
+  --toast-accent: var(--toast-warning);
+}
+.toast[data-theme="accent"].toast-danger {
+  --toast-accent: var(--toast-danger);
+}
+/* brand: filled with the blue of Google Cloud, everything white */
+.toast[data-theme="brand"] {
+  --toast-background: #1a73e8;
+  --toast-color: #fff;
+  --toast-border: transparent;
+  --toast-action: #fff;
+  --toast-hover: rgb(255 255 255 / 0.16);
+  --toast-primary: #fff;
+  --toast-success: #fff;
+  --toast-warning: #fff;
+  --toast-danger: #fff;
+}
+
+/* the toaster: an invisible layer over the whole window in the top layer, clicks go through */
+popover-toaster[popover] {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+  pointer-events: none;
+  /* lets height: auto be animated to 0 when a toast goes away (ignored by browsers without it) */
+  interpolate-size: allow-keywords;
+}
+/* display only when open: "display: block" directly on [popover] would make it visible always */
+popover-toaster[popover]:popover-open {
+  display: block;
+}
+
+/* one stack per position */
+.toast-stack {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: var(--toast-gap);
+  max-width: calc(100vw - 2 * var(--toast-edge));
+}
+.toast-stack[data-position^="top"] {
+  top: var(--toast-edge);
+  /* the newest toast at the edge of the window */
+  flex-direction: column-reverse;
+}
+.toast-stack[data-position^="bottom"] {
+  bottom: var(--toast-edge);
+}
+.toast-stack[data-position$="left"] {
+  left: var(--toast-edge);
+  align-items: flex-start;
+}
+.toast-stack[data-position$="right"] {
+  right: var(--toast-edge);
+  align-items: flex-end;
+}
+.toast-stack:is([data-position="top"], [data-position="bottom"]) {
+  left: 50%;
+  translate: -50% 0;
+  align-items: center;
+}
+
+.toast {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: min(var(--toast-min-width), calc(100vw - 2 * var(--toast-edge)));
+  max-width: var(--toast-max-width);
+  min-height: 48px;
+  padding: 6px 8px 6px 16px;
+  border: 1px solid var(--toast-border);
+  border-radius: var(--toast-radius);
+  background: var(--toast-background);
+  color: var(--toast-color);
+  font: var(--toast-font);
+  letter-spacing: 0.2px;
+  box-shadow:
+    0 3px 5px -1px rgb(0 0 0 / 0.2),
+    0 6px 10px 0 rgb(0 0 0 / 0.14),
+    0 1px 18px 0 rgb(0 0 0 / 0.12);
+  pointer-events: auto;
+  overflow: hidden;
+  transition:
+    opacity var(--toast-duration),
+    scale var(--toast-duration),
+    height var(--toast-duration),
+    min-height var(--toast-duration),
+    padding var(--toast-duration),
+    margin var(--toast-duration);
+}
+/* enter: the state the transition starts from when the toast is added */
+@starting-style {
+  .toast {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+/* exit: class added by dismiss(), the element is removed when the transition ends */
+.toast.toast-closing {
+  opacity: 0;
+  height: 0;
+  min-height: 0;
+  padding-block: 0;
+  margin-block: calc(-0.5 * var(--toast-gap));
+}
+
+.toast-icon {
+  display: flex;
+  flex: none;
+  color: var(--toast-icon-color, currentColor);
+}
+.toast-primary {
+  --toast-icon-color: var(--toast-primary);
+}
+.toast-success {
+  --toast-icon-color: var(--toast-success);
+}
+.toast-warning {
+  --toast-icon-color: var(--toast-warning);
+}
+.toast-danger {
+  --toast-icon-color: var(--toast-danger);
+}
+
+.toast-message {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.toast-message a {
+  color: var(--toast-action);
+}
+/* buttons of a message given as HTML / a node get the look of the actions, unless they have a class */
+.toast-message button:not([class]),
+.toast-action {
+  flex: none;
+  margin: 0;
+  padding: 0 8px;
+  min-height: 36px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--toast-action);
+  font:
+    500 14px/36px "Google Sans",
+    Roboto,
+    Arial,
+    sans-serif;
+  letter-spacing: 0.25px;
+  cursor: pointer;
+}
+.toast-message button:not([class]):hover,
+.toast-action:hover {
+  background: var(--toast-hover);
+}
+.toast-message button:not([class]):focus-visible,
+.toast-action:focus-visible,
+.toast-close:focus-visible {
+  outline: 2px solid var(--toast-action);
+  outline-offset: -2px;
+}
+.toast-close {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--toast-color);
+  cursor: pointer;
+  opacity: 0.8;
+}
+.toast-close:hover {
+  background: var(--toast-hover);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition: none;
+  }
+}
+
+/* React content of a toast (ToasterContextProvider.tsx): only a mount point */
+.toast-react {
+  display: contents;
+}
