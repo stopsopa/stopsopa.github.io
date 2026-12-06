@@ -1,0 +1,15 @@
+# Configuration of tools of the "ai" alias (scripts living under pages/ai, see pages/ai/PROMPT.md).
+# Every top level key belongs to one tool: the comment above the key says which script reads it, how and why.
+# Keys are deliberately long and unique in the whole project - search the project for a key to find its readers.
+
+# Read by: pages/ai/xx/skills/search.sh  ("ai skills search" - search as you type through installed skills)
+# What:    directories with GLOBALLY installed skills (local ones are found by find-skill-md.sh in $(pwd)).
+#          Each entry is a directory whose direct subdirectories are skills: <entry>/<skill name>/SKILL.md
+#          (one level deep, not recursive). Leading ~ means home directory. Missing directory is skipped.
+# Why:     replaces "npx skills ls -g --json" which took ~3s - only folders registered here are looked into.
+# Order:   the same skill (by name) is usually present in many of these dirs (agent dirs are symlinks to
+#          the canonical ~/.agents/skills) - it is shown once, the first entry wins.
+# Format:  plain yaml list of strings, one per line ("- path"), parsed with awk - keep it this simple.
+ai_skills_search__global_skills_dirs:
+  - ~/.agents/skills
+  - ~/.claude/skills
