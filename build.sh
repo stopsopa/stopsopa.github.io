@@ -165,6 +165,11 @@ _timing_mark "es.sh"
 /bin/bash node_modules/.bin/markdown-toc -i README.md
 _timing_mark "markdown-toc README.md"
 
+# generated files committed to git (e.g. skills_search_other_too/textarea-resize/*.js) -> .prettierignore
+# must run after transpile.sh and es.sh (they update .gitignore), see top comment of the script
+time /bin/bash scripts/prettierignore-generated.sh
+_timing_mark "scripts/prettierignore-generated.sh"
+
 # '!**/__linked' - prettier 2 follows symlinks and .prettierignore doesn't stop directory traversal,
 # so without it prettier walks into repositories symlinked in /__linked and never finishes
 # --cache: skip files not changed since last run, cache file kept in var/ (gitignored)
