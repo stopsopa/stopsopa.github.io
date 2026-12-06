@@ -5,6 +5,7 @@
 #
 # /bin/bash .github/urlwizzard.sh
 #   above will run only in dry-run mode
+#   (exits early after validating PROD_* env vars, files are not even scanned)
 #
 # to run it for real:
 #   CI=true /bin/bash .github/urlwizzard.sh
@@ -86,6 +87,18 @@ PROD_HOSTNAME_ESCAPED="$(/bin/bash "bash/preg_quote.sh" "${PROD_HOSTNAME}")"
 
 PROD_PORT_NEGOTIATED="$(/bin/bash "bash/negotiatePort.sh" "${PROD_SCHEMA}" "${PROD_PORT}" ":")"
 PROD_HOST_ESCAPED="${PROD_HOSTNAME_ESCAPED}${PROD_PORT_NEGOTIATED}"
+
+# no CI env var and no --run: nothing would be changed, so exit early without scanning files
+if [[ "${CI}" = "" && "${1}" != "--run" ]]; then
+    cat <<EEE
+
+    WARNING:
+
+    ${0}: skipped - CI env var is not present nor --run argumet was passed
+
+EEE
+    exit 0
+fi
 
 # set -e
 # cat <<EEE

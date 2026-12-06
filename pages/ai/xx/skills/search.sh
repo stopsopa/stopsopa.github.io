@@ -4,6 +4,7 @@
 # Steps:
 #   1. list local skills:  npx skills ls --json      (way described in skills/CRUD.md)
 #   2. list global skills: npx skills ls -g --json
+#      (1 and 2 in parallel, without npx - see "Speed" comment below)
 #   3. hand both jsons (in memory, through env vars, no temporary files) to search.ts living next to this script
 #   4. search.ts reads name + description of every skill and shows interactive list:
 #        - type to filter (case insensitive fuzzy search in name and description), matching letters are in REVERSE
@@ -59,10 +60,44 @@ done
 
 echo "listing skills (local and global) ..." >&2
 
+#
+# Speed (measured): "npx skills ..." spends ~1-1.7s per call only on resolving the package (npx itself),
+# while the cli does the job in ~0.1s (local) / ~0.7s (global). So:
+#   - call cli.mjs of the newest "skills" from the npx cache directly with node (no npx)
+#     falls back to npx when the cache has no "skills" yet (first run on the machine)
+#     SKILLS_CLI=/abs/path/to/cli.mjs overrides the lookup
+#   - local and global listing run in parallel
+# NOTICE: the cache is not refreshed by this script - "npx skills@latest ls" once in a while updates it.
+#
+if [[ "${SKILLS_CLI}" == "" ]]; then
+  _NPX_CACHE="${npm_config_cache:-${HOME}/.npm}/_npx"
+
+  # every cached copy as "version path", the highest version wins
+  SKILLS_CLI="$(
+    for _CLI in "${_NPX_CACHE}"/*/node_modules/skills/bin/cli.mjs; do
+      if [[ -f "${_CLI}" ]]; then
+        _VER="$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "${_CLI%/bin/cli.mjs}/package.json")"
+        echo "${_VER} ${_CLI}"
+      fi
+    done | sort -V | tail -n 1 | cut -d' ' -f2-
+  )"
+fi
+
 # NODE_OPTIONS= : don't let node options of the current project (like --inspect) pollute the output
+function skills_ls() {
+  if [[ -f "${SKILLS_CLI}" ]]; then
+    NODE_OPTIONS= node "${SKILLS_CLI}" ls "${@}" --json 2>/dev/null
+  else
+    NODE_OPTIONS= npx skills ls "${@}" --json 2>/dev/null
+  fi
+}
+
+# global listing runs in the background (process substitution) while local runs in the foreground
 # on failure fall back to empty list - directory without skills is not an error
-SKILLS_LOCAL_JSON="$(NODE_OPTIONS= npx skills ls --json 2>/dev/null)" || SKILLS_LOCAL_JSON="[]"
-SKILLS_GLOBAL_JSON="$(NODE_OPTIONS= npx skills ls -g --json 2>/dev/null)" || SKILLS_GLOBAL_JSON="[]"
+exec 3< <(skills_ls -g || echo "[]")
+SKILLS_LOCAL_JSON="$(skills_ls)" || SKILLS_LOCAL_JSON="[]"
+SKILLS_GLOBAL_JSON="$(cat <&3)"
+exec 3<&-
 
 export SKILLS_LOCAL_JSON
 export SKILLS_GLOBAL_JSON

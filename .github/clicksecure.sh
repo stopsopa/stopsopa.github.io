@@ -3,6 +3,7 @@
 #
 # /bin/bash .github/clicksecure.sh
 #   above will run only in dry-run mode
+#   (exits early, files are not even scanned)
 #
 # to run it for real:
 #   CI=true /bin/bash .github/clicksecure.sh
@@ -40,6 +41,18 @@ ROOT="$(pwd)"
 # but for local machine node part will not be called normally, unless forced. 
 # I don't necessarily care about forced cases locally
 # export NODE_OPTIONS="" 
+
+# no CI env var and no --run: nothing would be changed, so exit early without scanning files
+if [[ "${CI}" = "" && "${1}" != "--run" ]]; then
+    cat <<EEE
+
+    WARNING:
+
+    ${0}: skipped - CI env var is not present nor --run argumet was passed
+
+EEE
+    exit 0
+fi
 
 set -e
 

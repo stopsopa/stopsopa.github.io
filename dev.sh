@@ -7,6 +7,23 @@
 # /bin/bash dev.sh launch_ide
 #   will open browser and ide
 #
+# Timing report of "xx dev" startup (local run 2026-12-06, macOS, node v26.14.0)
+# printed before log tail and saved to var/timing-dev.log (see bash/timing.sh)
+# background watchers (bundle.sh, transpile.sh, injector.sh, chokidar) run in parallel and are not measured separately
+#
+# (before speedups: 2.634s TOTAL, scripts/template.sh in foreground with tsc type-check 1.7s)
+#      0.092s    4.9%  hardlink.ts
+#      0.045s    2.4%  cert/cert-info.sh
+#      0.017s    0.9%  yarn (only if node_modules missing)
+#      0.266s   14.2%  env loading (exportsource.ts, .env.sh)
+#      0.075s    4.0%  envprocessor
+#      0.021s    1.1%  start background: bundle.sh, transpile.sh, injector.sh
+#      0.060s    3.2%  start background: scripts/template.sh (all templates once)
+#      1.179s   62.9%  waiting for esbuild 'exbuilddone2' (1s polling)
+#      0.018s    1.0%  waiting for scripts/template.sh
+#      0.101s    5.4%  start server.js + pid-is-running.sh checks
+#      1.874s  100.0%  TOTAL
+#
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
 _SHELL="$(basename ${_SHELL//-/})"
 case ${_SHELL} in
@@ -23,7 +40,11 @@ esac
 
 cd "${_DIR}"
 
+# measure duration of each startup step (until server is ready), report printed before log tail and saved to var/timing-dev.log
+source "${_DIR}/bash/timing.sh"
+
 NODE_OPTIONS= node bash/hardlink/hardlink.ts hardlink.md --gitignore .gitignore
+_timing_mark "hardlink.ts"
 
 OPENBROWSER="0"
 OPENIDE="0"
@@ -67,11 +88,13 @@ ${0} error: TLS cert expires in =>${_CERT_DAYS}<= days (30-day minimum required)
 EEE
   exit 1
 fi
+_timing_mark "cert/cert-info.sh"
 
 if [ ! -d "${_DIR}/node_modules" ]; then
 
   yarn
 fi
+_timing_mark "yarn (only if node_modules missing)"
 
 mkdir -p public
 cp node_modules/envprocessor/dist/esm/env.js public/env.js
@@ -106,6 +129,7 @@ fi
 eval "$(node bash/exportsource.ts "${ENV}")"
 
 source ".env.sh"
+_timing_mark "env loading (exportsource.ts, .env.sh)"
 
 __HOST="0.0.0.0"
 
@@ -147,6 +171,7 @@ EEE
 trap _kill EXIT;
 
 node node_modules/envprocessor/dist/esm/cli.js --maskEnv EXPOSE_EXTRA_ENV_VARIABLES --verbose --debug build/preprocessed.js public/preprocessed.js
+_timing_mark "envprocessor"
 
 
 
@@ -159,8 +184,13 @@ PID3="${!}"
 
 /bin/bash .github/injector.sh watch "${FLAG}__injector.js" 1> >(/bin/bash bash/dlogger.sh " " esbuild >> "${LOGFILE}") 2> >(/bin/bash bash/dlogger.sh e esbuild >> "${LOGFILE}") &
 PID4="${!}"
+_timing_mark "start background: bundle.sh, transpile.sh, injector.sh"
 
-/bin/bash scripts/template.sh # just call it once to process all - and btw I've removed --initial from below chokidar call
+# just call it once to process all - and btw I've removed --initial from below chokidar call
+# runs in background in parallel with esbuild, its exit code is checked below (before server starts)
+/bin/bash scripts/template.sh &
+PID_TEMPLATE="${!}"
+_timing_mark "start background: scripts/template.sh (all templates once)"
 # --ignore as regex (chokidar-cli: /.../ form): matches the directory itself, so chokidar doesn't even enter
 # node_modules, __linked (symlinks to other projects - huge trees), .git and generated reports
 /bin/bash node_modules/.bin/chokidar '**/*.template.html' \
@@ -190,6 +220,15 @@ do
 
   echo "================================ waiting for esbuild to finish build ================================" 1> >(/bin/bash bash/dlogger.sh " " server >> "${LOGFILE}") 
 done
+_timing_mark "waiting for esbuild '${WAITINGMESSAGE}' (1s polling)"
+
+# stop everything (trap _kill) when initial rendering of templates failed
+wait "${PID_TEMPLATE}" || {
+  _TEMPLATE_CODE="${?}"
+  { red "${0} error: initial /bin/bash scripts/template.sh failed with exit code >${_TEMPLATE_CODE}< - see its output above"; } 2>&3
+  exit 1
+}
+_timing_mark "waiting for scripts/template.sh"
 
 # /bin/bash "${_DIR}/bash/proc/run-with-flag-and-kill.sh" "2_${FLAG}" \
 # node server.js --flag "3_${FLAG}" 2>&1 >> "${LOGFILE}" &
@@ -219,6 +258,9 @@ set -e
 
 # no typechecking when running dev server
 # /bin/bash bash/proc/pid-is-running.sh ${PID7} "typescript process" 
+_timing_mark "start server.js + pid-is-running.sh checks"
+
+_timing_report var/timing-dev.log
 
 # tail -n 10000 -f "${LOGFILE}"
 
