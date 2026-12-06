@@ -146,6 +146,11 @@ body {
     font-weight: bold;
   }
 
+  /* code snippet (<ace-editor>) under every part of the demo */
+  .cs-snippet {
+    margin: 8px 0 4px;
+  }
+
   .cs-log-entry {
     border-top: 1px solid #e0e0e0;
     padding: 6px 0;

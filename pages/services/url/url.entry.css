@@ -33,12 +33,13 @@ body.layout > div.body > div.inside {
   }
 
   /**
-   * radio u= / r= in one line (gcp-css stacks options one under another by default).
+   * radio groups in one line: u= / r= under the url field, rows per page + order in tab "all urls"
+   * (gcp-css stacks options one under another by default).
    * gcp-css shifts inputs (top: 2px) and adds margin-top: 12px to the second option + its label - for one line
-   * that breaks vertical alignment, so it is reset here. Extra .url-form only to beat specificity of gcp-css rules
-   * (they are inside @scope, on a tie the scoped rule wins).
+   * that breaks vertical alignment, so it is reset here. &.gcp-css (.url-app has it) only to beat specificity of
+   * gcp-css rules (they are inside @scope, on a tie the scoped rule wins).
    */
-  .url-form .url-mode.radio-wrapper {
+  &.gcp-css .url-mode.radio-wrapper {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -102,7 +103,8 @@ body.layout > div.body > div.inside {
     word-break: break-all;
   }
 
-  .url-all {
+  /* tabs "whole section - get()" / "all urls" under the search results */
+  .url-tabs {
     margin-top: 32px;
   }
 }

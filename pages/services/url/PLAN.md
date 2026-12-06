@@ -34,7 +34,8 @@ Static page, no server code. Storage: custom state library (`pages/useCustomStat
 ## Modes (GET params)
 
 1. `?r=56` - `get("urls/56")` -> `location.replace(url)`. Not found -> alert-box caution.
-2. `?u=56` - `get("urls/56")` -> big clickable link + open / copy buttons. Not found -> alert-box caution.
+2. `?u=56` - no special view (changed on user's request): regular editor (3.) with `u=56` prepopulated in the url
+   field, the usual id lookup runs as if it was typed (results table, or "Nothing stored under id" alert).
 3. no param - editor:
    - textarea `url` (gcp-css floating label, autoresize), Enter submits
    - radio `u=` / `r=` under it (remembered in localStorage) - decides format of the short links in the table
@@ -45,7 +46,12 @@ Static page, no server code. Storage: custom state library (`pages/useCustomStat
    - table: `[u|r]=<id>` (readonly input) | full short link (+ copy) | stored url
    - `save` disabled when: not valid http(s) url, id lookup, search result not yet for current text,
      exact match found (alert-box warning), saving in progress. Save re-checks exact match before writing.
-   - bottom: readonly `<ace-editor lang="json">` with the whole section + refresh
+   - bottom: tabs (`pages/tabs/Tabs.tsx`):
+     - "whole section - get()": refresh + readonly `<ace-editor lang="json">` with the whole section
+     - "all urls" (lazy, `UrlBrowser`): `list("urls", { limit, reverse, after / before })` + `count("urls")`,
+       radios in one line: rows per page 20 / 50 (default) / 100 / 200 / 400 and order normal / reverse
+       (both in localStorage), previous / next / refresh, "page x of y - N urls", rows in the same `ResultsTable`
+       as the search results
 4. Auth: hook needs sign-in (data under `users/<email>/url_shortener`), so `?u` / `?r` links work only for the owner.
    `CustomStateGate` shown until ready.
 
