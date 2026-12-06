@@ -7,6 +7,10 @@
 #
 # Output: one path per line, relative to current directory (./path/to/SKILL.md), sorted.
 #
+# Used in two places (keep the output format stable - one path per line, nothing else on stdout):
+#   1. directly as a leaf of the "ai" menu: ai skills "find SKILL.md" (see pages/ai/PROMPT.md)
+#   2. by search.sh (next to this script) as the source of LOCAL skills for "ai skills search"
+#
 # Usage:
 #   cd /any/project/directory
 #   /bin/bash /abs/path/to/pages/ai/xx/skills/find-skill-md.sh

@@ -2,14 +2,18 @@
  * Interactive "search as you type" over installed skills. Helper of search.sh (lives next to it),
  * not meant to be called directly - search.sh provides the lists of skills.
  *
- * Input (env vars, output of "npx skills ls --json" / "npx skills ls -g --json"):
- *   SKILLS_LOCAL_JSON  - skills of the current directory
- *   SKILLS_GLOBAL_JSON - skills of the home directory
+ * Input (env vars, paths of SKILL.md files, one per line, prepared by search.sh):
+ *   SKILLS_LOCAL  - skills of the current directory (output of find-skill-md.sh: ./path/to/SKILL.md)
+ *   SKILLS_GLOBAL - skills of dirs registered in pages/ai/config.yaml (absolute paths)
  * Arguments: initial phrase (all arguments joined with space).
  *
  * Steps:
- *   1. combine both lists into one, skills from ./skills/ (sources, not installed ones) are skipped
- *   2. read description of each skill from frontmatter of its SKILL.md
+ *   1. combine both lists into one
+ *   2. read name + description of each skill from frontmatter of its SKILL.md
+ *      (no name in frontmatter -> name of the directory of SKILL.md)
+ *      deduplicated by name across both scopes: global wins over local, then first path wins
+ *      (the same skill is often symlinked in many dirs, or its source lives in the project,
+ *      for global the order of dirs in config.yaml decides)
  *   3. interactive list (drawn on stderr, so stdout stays clean for the result):
  *        typing     - filter, case insensitive fuzzy search, matching letters in REVERSE
  *        up / down  - move selection
@@ -30,8 +34,8 @@
  * Paths: global as ~/..., local relative to the current directory.
  *
  * Usage:
- *   SKILLS_LOCAL_JSON='[...]' SKILLS_GLOBAL_JSON='[...]' node search.ts
- *   SKILLS_LOCAL_JSON='[...]' SKILLS_GLOBAL_JSON='[...]' node search.ts vanilla tabs
+ *   SKILLS_LOCAL="./a/SKILL.md" SKILLS_GLOBAL="$HOME/.agents/skills/b/SKILL.md" node search.ts
+ *   SKILLS_LOCAL="..." SKILLS_GLOBAL="..." node search.ts vanilla tabs
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -71,24 +75,16 @@ type Found = {
 const cwd = process.cwd();
 const home = os.homedir();
 
-// tolerant: anything what is not json array is treated as empty list
-function parseList(json: string | undefined): { name: string; path: string }[] {
-  try {
-    const list = JSON.parse(json || "[]");
-
-    if (Array.isArray(list)) {
-      return list;
-    }
-  } catch (e) {}
-
-  return [];
+// env var with one path per line -> list of paths, empty lines dropped
+function parseList(list: string | undefined): string[] {
+  return (list || "").split(/\r?\n/).filter(Boolean);
 }
 
 /**
- * Extract "description" from yaml frontmatter of SKILL.md.
+ * Extract value of the field (e.g. "name", "description") from yaml frontmatter of SKILL.md.
  * Handles single line, quoted and multiline (">", "|" or just indented continuation) values.
  */
-function readDescription(file: string): string {
+function readField(file: string, field: string): string {
   let content = "";
 
   try {
@@ -105,13 +101,13 @@ function readDescription(file: string): string {
 
   const lines = front[1].split(/\r?\n/);
 
-  const index = lines.findIndex((line) => /^description:/.test(line));
+  const index = lines.findIndex((line) => line.startsWith(field + ":"));
 
   if (index < 0) {
     return "";
   }
 
-  let value = lines[index].replace(/^description:\s*/, "");
+  let value = lines[index].slice(field.length + 1).trimStart();
 
   if (/^[>|][+-]?$/.test(value)) {
     value = "";
@@ -127,23 +123,28 @@ function readDescription(file: string): string {
     .replace(/^(["'])(.*)\1$/, "$2");
 }
 
-function load(json: string | undefined, scope: Skill["scope"]): Skill[] {
-  return (
-    parseList(json)
-      // the same filter as in CRUD.md: ./skills/ holds sources of skills, not installed ones
-      .filter((row) => scope === "global" || !row.path.startsWith(cwd + "/skills/"))
-      .map((row) => {
-        const abs = path.join(row.path, "SKILL.md");
+// skills by name, shared by both scopes - global is loaded first, so it wins over local
+const byName = new Map<string, Skill>();
 
-        let file = path.relative(cwd, abs);
+// list of SKILL.md paths -> skills added to byName, names already present are skipped (first wins)
+function load(list: string | undefined, scope: Skill["scope"]) {
+  for (const row of parseList(list)) {
+    const abs = path.resolve(cwd, row);
 
-        if (scope === "global") {
-          file = abs.startsWith(home + "/") ? "~" + abs.slice(home.length) : abs;
-        }
+    const name = readField(abs, "name") || path.basename(path.dirname(abs));
 
-        return { scope, name: row.name, description: readDescription(abs), file };
-      })
-  );
+    if (byName.has(name)) {
+      continue;
+    }
+
+    let file = path.relative(cwd, abs);
+
+    if (scope === "global") {
+      file = abs.startsWith(home + "/") ? "~" + abs.slice(home.length) : abs;
+    }
+
+    byName.set(name, { scope, name, description: readField(abs, "description"), file });
+  }
 }
 
 /**
@@ -275,7 +276,10 @@ function highlight(text: string, positions: Set<number>, from: number, to: numbe
   return on ? out + REVERSE_OFF : out;
 }
 
-const skills = [...load(process.env.SKILLS_LOCAL_JSON, "local"), ...load(process.env.SKILLS_GLOBAL_JSON, "global")];
+load(process.env.SKILLS_GLOBAL, "global");
+load(process.env.SKILLS_LOCAL, "local");
+
+const skills = [...byName.values()];
 
 let phrase = process.argv.slice(2).join(" ");
 let found = search(skills, phrase);
