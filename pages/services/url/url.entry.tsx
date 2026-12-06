@@ -4,10 +4,12 @@
  *
  * Modes (GET param of /url.html):
  *   /url.html?u=56   regular editor with "u=56" prepopulated in the url field - the id lookup lists the url, ready to click
- *   /url.html?r=56   redirect straight to url stored under id 56
+ *   /url.html?r=56   the same editor with "r=56" prepopulated + redirect as soon as get("urls/56") answers
+ *                    (doesn't wait for the search). Click on a short link in the tables goes the same path
+ *                    without reloading the page (see openShortLink in Editor)
  *   /url.html        editor: type url -> existing urls starting with it (throttled 1s) -> save new one
  *                    typing "u=56", "r=56" or pasting own short link looks up that id instead
- *                    below: tabs "whole section - get()" (json in ace editor) and "all urls" (UrlBrowser:
+ *                    below: tabs "search" (results of the url field) and "all urls" (UrlBrowser:
  *                    pagination with list() + count(), rows per page and order chosen with radios)
  *
  * Data in section "url_shortener":
@@ -33,7 +35,6 @@ import "./url.entry.css";
 /**
  * Web components loaded by url.html from CDN:
  *   <alert-box>  - alert-webcomponent skill
- *   <ace-editor> - ace-editor-web-component skill
  */
 type WebComponentProps = DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement>;
 
@@ -41,7 +42,6 @@ declare module "react" {
   namespace JSX {
     interface IntrinsicElements {
       "alert-box": WebComponentProps & { type?: string; alert?: string; "data-oneline"?: string };
-      "ace-editor": WebComponentProps & { lang?: string; value?: string; readonly?: string };
     }
   }
 }
@@ -71,8 +71,6 @@ const section = "url_shortener";
 const THROTTLE_MS = 1000;
 
 const modeStorageKey = "url_shortener_mode";
-
-const idPattern = /^\d+$/;
 
 /**
  * Id from text typed into the url field, undefined when it is not a reference to an id:
@@ -113,102 +111,29 @@ const copy = async (text: string) => {
 };
 
 /**
- * ?u=<id> and ?r=<id>: looks up the id, then shows the url (u) or redirects to it (r)
- */
-const Lookup = ({ api, id, redirect }: { api: Api; id: string; redirect: boolean }) => {
-  // undefined - loading, null - nothing under that id
-  const [url, setUrl] = useState<string | null | undefined>(undefined);
-
-  const [failure, setFailure] = useState<string | undefined>(undefined);
-
-  useEffect(() => {
-    if (idPattern.test(id)) {
-      api
-        .get(`urls/${id}`)
-        .then((found) => {
-          const value = typeof found === "string" ? found : null;
-
-          setUrl(value);
-
-          if (value && redirect) {
-            location.replace(value);
-          }
-        })
-        .catch((e) => setFailure(errorText(e)));
-    } else {
-      setUrl(null);
-    }
-  }, [id]);
-
-  const editorLink = (
-    <a href={location.pathname} data-testid="link-editor">
-      go to url shortener
-    </a>
-  );
-
-  if (failure) {
-    return (
-      <>
-        <alert-box type="caution" alert="Lookup failed" data-testid="alert-failure">
-          {failure}
-        </alert-box>
-        {editorLink}
-      </>
-    );
-  }
-
-  if (url === undefined) {
-    return <p data-testid="lookup-loading">looking up id {id}...</p>;
-  }
-
-  if (url === null) {
-    return (
-      <>
-        <alert-box type="caution" data-oneline="" data-testid="alert-not-found">
-          Nothing stored under id "{id}"
-        </alert-box>
-        {editorLink}
-      </>
-    );
-  }
-
-  return (
-    <>
-      <h2>{redirect ? "redirecting to" : `short link ${id}`}</h2>
-      <p>
-        <a className="url-big-link" href={url} data-testid="lookup-link">
-          {url}
-        </a>
-      </p>
-      <div className="url-buttons">
-        <a className="gcp-css" href={url} data-testid="lookup-open">
-          open
-        </a>
-        <button type="button" className="secondary" onClick={() => copy(url)} data-testid="lookup-copy">
-          copy url
-        </button>
-      </div>
-      {editorLink}
-    </>
-  );
-};
-
-/**
- * Main UI: url field + mode radio + save, list of existing urls starting with typed text, dump of the whole section
+ * Main UI: url field + mode radio + save, tabs: "search" (existing urls starting with typed text) / "all urls"
  */
 const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) => {
   const { get, set, searchByValue, fetchMultiple } = api;
 
-  // initialText: prepopulated url field (?u=56 -> "u=56"), then everything works as if it was typed
+  // initialText: prepopulated url field (?u=56 -> "u=56", ?r=56 -> "r=56"), then everything works as if it was typed
   const [text, setText] = useState(initialText);
 
   // ?u= / ?r= and the open bottom tab (?t=) - see useUrlState
   const { params: urlState, setParams: setUrlState } = useUrlState();
 
-  // opened with ?u=56 -> "u" (matches the prepopulated "u=56"), otherwise the last choice from localStorage
-  const [mode, setMode] = useState<Mode>(() =>
-    initialViewId !== null || localStorage.getItem(modeStorageKey) !== "r" ? "u" : "r"
-  );
+  // opened with ?r=56 -> "r", with ?u=56 -> "u" (matches the prepopulated text), otherwise last choice from localStorage
+  const [mode, setMode] = useState<Mode>(() => {
+    if (initialRedirectId !== null) {
+      return "r";
+    }
+
+    if (initialViewId !== null) {
+      return "u";
+    }
+
+    return localStorage.getItem(modeStorageKey) === "r" ? "r" : "u";
+  });
 
   // result of the last search, undefined - nothing to search
   const [rows, setRows] = useState<Row[] | undefined>(undefined);
@@ -219,9 +144,6 @@ const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) =
   const [failure, setFailure] = useState<string | undefined>(undefined);
 
   const [saving, setSaving] = useState(false);
-
-  // whole section for the ace dump at the bottom, undefined - not loaded yet
-  const [all, setAll] = useState<UrlState | null | undefined>(undefined);
 
   // throttle state: time of the last search and scheduled trailing call
   const lastRunRef = useRef(0);
@@ -252,6 +174,47 @@ const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) =
       }
     }
   };
+
+  /**
+   * Redirect to url stored under the id - own get(), not waiting for the throttled search.
+   * location.replace: the ?r=56 entry is replaced, so back button doesn't land on it and redirect again.
+   * Nothing stored -> no redirect, the search shows "Nothing stored under id".
+   */
+  const redirect = async (id: string) => {
+    try {
+      const url = await get(`urls/${id}`);
+
+      if (typeof url === "string") {
+        location.replace(url);
+      }
+    } catch (e) {
+      setFailure(errorText(e));
+    }
+  };
+
+  /**
+   * Click on short link in column "link" (search results and "all urls") - the same path as opening that link
+   * directly, just without reloading the page (and without going through sign in again):
+   *   1. url field gets "u=56" / "r=56" -> search runs as if it was typed
+   *   2. ?u=56 / ?r=56 in the address bar (pushState)
+   *   3. r= only: redirect as soon as the url arrives
+   */
+  const openShortLink = (id: string) => {
+    setText(`${mode}=${id}`);
+
+    setUrlState(mode === "u" ? { u: id, r: null } : { r: id, u: null });
+
+    if (mode === "r") {
+      redirect(id);
+    }
+  };
+
+  // page opened with ?r=56: redirect immediately (the url field already holds "r=56", search runs in parallel)
+  useEffect(() => {
+    if (initialRedirectId !== null) {
+      redirect(initialRedirectId);
+    }
+  }, []);
 
   /**
    * Rows matching the query:
@@ -302,14 +265,6 @@ const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) =
     }
   };
 
-  const loadAll = async () => {
-    try {
-      setAll(await get());
-    } catch (e) {
-      setFailure(errorText(e));
-    }
-  };
-
   /**
    * Throttle 1s: first change searches immediately, next ones at most once per second,
    * always with a trailing call so the last typed text is searched too
@@ -323,10 +278,6 @@ const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) =
 
     return () => clearTimeout(timerRef.current);
   }, [query]);
-
-  useEffect(() => {
-    loadAll();
-  }, []);
 
   const idLookup = extractId(query);
 
@@ -368,8 +319,6 @@ const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) =
       }
 
       await runSearch(query);
-
-      await loadAll();
     } catch (e) {
       show({ message: `save failed: ${errorText(e)}`, intent: "danger", timeout: 0 });
     } finally {
@@ -481,36 +430,31 @@ const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) =
         </alert-box>
       )}
 
-      <div className="url-info" data-testid="results-info">
-        {info}
-      </div>
-
-      {rows && rows.length > 0 && (
-        <ResultsTable rows={rows} mode={mode} exact={query} prefix="result" tableTestid="results-table" />
-      )}
-
-      {/* "whole section" and "all urls" (browser with pagination) side by side as tabs, open one in the url (?t=) */}
+      {/* "search" (results of the url field) and "all urls" (browser with pagination) as tabs, open one in the url (?t=) */}
       <Tabs
         className="url-tabs"
         backgroundColor="white"
         index={bottomTabs.indexOf(urlState.tab)}
         onChange={(i) => setUrlState({ tab: bottomTabs[i] })}
       >
-        <Tab label={<span data-testid="tab-section">whole section - get()</span>} data-testid="tab-panel-section">
-          <div className="url-buttons">
-            <button type="button" className="secondary" onClick={loadAll} data-testid="button-refresh-all">
-              refresh
-            </button>
+        <Tab label={<span data-testid="tab-search">search</span>} data-testid="tab-panel-search">
+          <div className="url-info" data-testid="results-info">
+            {info}
           </div>
-          <ace-editor
-            lang="json"
-            readonly=""
-            value={all === undefined ? "loading..." : JSON.stringify(all, null, 2)}
-            data-testid="ace-all"
-          ></ace-editor>
+
+          {rows && rows.length > 0 && (
+            <ResultsTable
+              rows={rows}
+              mode={mode}
+              exact={query}
+              prefix="result"
+              tableTestid="results-table"
+              onPick={openShortLink}
+            />
+          )}
         </Tab>
         <Tab label={<span data-testid="tab-browse">all urls</span>} lazy data-testid="tab-panel-browse">
-          <UrlBrowser api={api} mode={mode} />
+          <UrlBrowser api={api} mode={mode} onPick={openShortLink} />
         </Tab>
       </Tabs>
     </>
@@ -522,6 +466,8 @@ const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) =
  * Used by search results of the editor and by the browser ("all urls" tab).
  *   exact  - row with exactly this url is highlighted (search: the typed text)
  *   prefix - start of data-testid of the elements of rows: "result" -> result-row-56, result-code-56 ...
+ *   onPick - plain click on short link (u= and r=) calls it with the id instead of loading the page
+ *            (cmd / ctrl / shift / middle click keep default browser behaviour)
  */
 const ResultsTable = ({
   rows,
@@ -529,12 +475,14 @@ const ResultsTable = ({
   exact,
   prefix,
   tableTestid,
+  onPick,
 }: {
   rows: Row[];
   mode: Mode;
   exact?: string;
   prefix: string;
   tableTestid: string;
+  onPick: (id: string) => void;
 }) => (
   <table className="url-results" data-testid={tableTestid}>
     <thead>
@@ -563,7 +511,19 @@ const ResultsTable = ({
               />
             </td>
             <td>
-              <a href={link} data-testid={`${prefix}-link-${row.id}`}>
+              <a
+                href={link}
+                onClick={(e) => {
+                  const plain = e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
+                  if (plain) {
+                    e.preventDefault();
+
+                    onPick(row.id);
+                  }
+                }}
+                data-testid={`${prefix}-link-${row.id}`}
+              >
                 {link}
               </a>{" "}
               <button
@@ -593,12 +553,12 @@ const perPageOptions = [20, 50, 100, 200, 400];
 const defaultPerPage = 50;
 
 // bottom tabs, order = order on the screen (index of the tab = index in the list)
-const bottomTabs = ["section", "browse"] as const;
+const bottomTabs = ["search", "browse"] as const;
 
 /**
  * State kept in the url (queryparams skill, pages/queryparams/), defaults are not written:
  *   ?u=56 / ?r=56   id opened with the page - read once by Main, rewritten by radio u= / r= (pushState, no reload)
- *   ?t=browse       open bottom tab: section (default) | browse
+ *   ?t=browse       open bottom tab: search (default) | browse
  *   ?n=100          rows per page of "all urls": 20 | 50 (default) | 100 | 200 | 400
  *   ?o=1            order of "all urls": 1 = reverse (newest first), default normal
  * history: "push" - back button of the browser undoes the change.
@@ -611,7 +571,7 @@ const { useQueryParams: useUrlState } = createUseQueryParams({
     key: "t",
     history: "push",
     encode: (value) => value,
-    decode: (value) => (value === "browse" ? "browse" : "section"),
+    decode: (value) => (value === "browse" ? "browse" : "search"),
   },
   perPage: {
     default: defaultPerPage,
@@ -646,7 +606,7 @@ const { useQueryParams: useUrlState } = createUseQueryParams({
  * 3. previous / next: list() with cursor before: page.prev / after: page.next
  * Rows presented by ResultsTable - the same table as search results of the editor.
  */
-const UrlBrowser = ({ api, mode }: { api: Api; mode: Mode }) => {
+const UrlBrowser = ({ api, mode, onPick }: { api: Api; mode: Mode; onPick: (id: string) => void }) => {
   const { list, count } = api;
 
   // rows per page + order live in the url (?n= / ?o=)
@@ -796,7 +756,7 @@ const UrlBrowser = ({ api, mode }: { api: Api; mode: Mode }) => {
       )}
 
       {page && page.rows.length > 0 && (
-        <ResultsTable rows={page.rows} mode={mode} prefix="browse" tableTestid="browse-table" />
+        <ResultsTable rows={page.rows} mode={mode} prefix="browse" tableTestid="browse-table" onPick={onPick} />
       )}
     </>
   );
@@ -822,13 +782,20 @@ const Main = () => {
 
   let content: React.ReactNode;
 
+  let initialText = "";
+
+  if (initialRedirectId !== null) {
+    initialText = `r=${initialRedirectId}`;
+  } else if (initialViewId !== null) {
+    initialText = `u=${initialViewId}`;
+  }
+
   if (error || !ready) {
     content = <CustomStateGate ready={ready} error={error} signIn={signIn} />;
-  } else if (initialRedirectId !== null) {
-    content = <Lookup api={api} id={initialRedirectId} redirect />;
   } else {
-    // ?u=56: regular editor with "u=56" typed in - the usual id lookup shows the url in the results table
-    content = <Editor api={api} initialText={initialViewId === null ? "" : `u=${initialViewId}`} />;
+    // ?u=56 / ?r=56: regular editor with "u=56" / "r=56" typed in, the usual id lookup shows the url in the results
+    // table, for ?r= Editor also redirects as soon as the url arrives
+    content = <Editor api={api} initialText={initialText} />;
   }
 
   return (
