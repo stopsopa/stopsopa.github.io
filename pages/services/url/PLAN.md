@@ -5,7 +5,7 @@ Static page, no server code. Storage: custom state library (`pages/useCustomStat
 
 ## Files
 
-- `url.html` (project root) - html shell, loads gcp-css, alert-box, ace-editor loader, firebase core, bundle
+- `url.html` (project root) - html shell, loads gcp-css, alert-box, firebase core, bundle
 - `pages/services/url/url.entry.tsx` - React app
 - `pages/services/url/url.entry.css` - local styles
 - `pages/services/url/toast.ts` + `toast.css` - copy from popover skill (toasts: saved / copied / errors)
@@ -33,7 +33,8 @@ Static page, no server code. Storage: custom state library (`pages/useCustomStat
 
 ## Modes (GET params)
 
-1. `?r=56` - `get("urls/56")` -> `location.replace(url)`. Not found -> alert-box caution.
+1. `?r=56` - regular editor (3.) with `r=56` prepopulated (mode `r`) + own `get("urls/56")` (not waiting for the
+   throttled search) -> `location.replace(url)`. Not found -> the search shows "Nothing stored under id".
 2. `?u=56` - no special view (changed on user's request): regular editor (3.) with `u=56` prepopulated in the url
    field, the usual id lookup runs as if it was typed (results table, or "Nothing stored under id" alert).
 3. no param - editor:
@@ -44,10 +45,15 @@ Static page, no server code. Storage: custom state library (`pages/useCustomStat
      - otherwise `searchByValue("urls", "<typed>%")` -> `fetchMultiple(paths)` -> filter again with
        `startsWith` (`%` / `_` inside url act as wildcards in the pattern), newest id first
    - table: `[u|r]=<id>` (readonly input) | full short link (+ copy) | stored url
+   - click on short link (`openShortLink`): the same path as opening the link directly, no page load (no sign in
+     again): url field gets `u=56` / `r=56` (search cascades as if typed), `?u=56` / `?r=56` pushed to the address
+     bar, for `r=` also immediate redirect (`location.replace`, so back doesn't land on `?r=` and redirect again).
+     cmd / ctrl / shift / middle click keep default browser behaviour. Typing `r=56` by hand or switching the radio
+     does NOT redirect.
    - `save` disabled when: not valid http(s) url, id lookup, search result not yet for current text,
      exact match found (alert-box warning), saving in progress. Save re-checks exact match before writing.
    - bottom: tabs (`pages/tabs/Tabs.tsx`):
-     - "whole section - get()": refresh + readonly `<ace-editor lang="json">` with the whole section
+     - "search" (default): info line ("found N" ...) + results table of the url field
      - "all urls" (lazy, `UrlBrowser`): `list("urls", { limit, reverse, after / before })` + `count("urls")`,
        radios in one line: rows per page 20 / 50 (default) / 100 / 200 / 400 and order normal / reverse,
        previous / next / refresh, "page x of y - N urls", rows in the same `ResultsTable` as the search results
@@ -63,4 +69,4 @@ Static page, no server code. Storage: custom state library (`pages/useCustomStat
 
 `url-input`, `radio-mode-u`, `radio-mode-r`, `button-save`, `results-table`, `result-row-<id>`, `result-code-<id>`,
 `result-link-<id>`, `result-copy-<id>`, `result-url-<id>`, `alert-exact`, `alert-not-found`, `lookup-link`,
-`lookup-open`, `lookup-copy`, `ace-all`, `button-refresh-all`.
+`lookup-open`, `lookup-copy`, `tab-search`, `tab-panel-search`, `tab-browse`, `tab-panel-browse`.

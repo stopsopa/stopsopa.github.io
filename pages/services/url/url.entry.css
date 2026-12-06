@@ -106,5 +106,42 @@ body.layout > div.body > div.inside {
   /* tabs "whole section - get()" / "all urls" under the search results */
   .url-tabs {
     margin-top: 32px;
+    margin-bottom: 24px;
+  }
+
+  /**
+   * js/github.js loads /noprettier/vanilla-tabs.css (old version, full border around panel, borders on buttons,
+   * white background, ::before pixelfix) after our bundle css. Same selectors + loaded later = old rules win and draw
+   * the line under the buttons / over the panel. Restore rules of pages/tabs/vanilla-tabs.css with higher specificity.
+   */
+  [data-vanilla-tabs] {
+    > [data-buttons] > * {
+      margin: 0 -1px 0 0;
+      border: 0 solid var(--_vanilla-tabs-lines);
+      border-bottom-width: 1px;
+      padding: 11px 11px 10px 11px;
+      background-color: transparent;
+    }
+
+    > [data-buttons] > :hover {
+      border-width: 1px;
+      padding: 10px;
+      background-color: var(--_vanilla-tabs-background);
+    }
+
+    > [data-buttons] > .active {
+      border-width: 1px 1px 0 1px;
+      padding: 10px 10px 11px 10px;
+      background-color: var(--_vanilla-tabs-background);
+    }
+
+    > [data-buttons] > .active::before {
+      content: none;
+    }
+
+    > [data-tabs] > div {
+      border-top: 0;
+      background-color: var(--_vanilla-tabs-background);
+    }
   }
 }
