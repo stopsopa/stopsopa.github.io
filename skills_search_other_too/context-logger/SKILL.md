@@ -22,6 +22,16 @@ research findings, open questions, current working state).
 Test for every piece of information: "Would a future AI, without access to this conversation, benefit from knowing
 this?" If yes, preserve it. Optimise for continuity, accuracy and future reasoning, not for the shortest summary.
 
+**Core rule: record only the factual final state of things, never the process of getting there.**
+
+- Write what is true / decided / done now, as plain statements of fact.
+- No chronology, no narration ("first we tried X, then the user said Y, then we switched to Z").
+- No intermediate states, superseded versions, drafts or abandoned ideas.
+- When something changes, rewrite the entry to the new state - don't append the change as history.
+- Knowledge gained along the way is kept only as a current fact or rule, e.g. "X doesn't work with Y because Z
+  - don't use it", not as a story of the attempt.
+- This rule overrides every other section of this skill when they seem to conflict.
+
 Parts of the system:
 
 - memory file (Markdown) - the accumulated knowledge
@@ -125,11 +135,11 @@ Consequences:
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A. Context and objectives  | subject and purpose, background, user's objectives, problems investigated or solved, terminology and definitions                                     |
 | B. Facts and knowledge     | user-provided facts, verified research findings, technical specifications, figures / parameters / dates, source URLs, confirmed conclusions          |
-| C. Decisions and rationale | decisions, why they were made, alternatives considered and why rejected, trade-offs and consequences, conditions which might justify reconsideration |
+| C. Decisions and rationale | current decisions, why they hold, ruled-out options as rules ("don't use X: reason"), trade-offs and consequences, conditions which might justify reconsideration |
 | D. Preferences             | explicit and recurring working preferences, requirements and expectations, approaches the user dislikes, communication and formatting requirements   |
 | E. Constraints             | technical constraints, budget and resource limits, compatibility requirements, dependencies, approaches that must be avoided, other limitations      |
 | F. Current working state   | completed work, work in progress, pending tasks, unresolved questions, problems and blockers, immediate next steps                                   |
-| G. Insights and lessons    | discoveries, successful approaches, failed experiments and why they failed, lessons preventing repeated mistakes                                     |
+| G. Insights and lessons    | discoveries, working approaches, known non-working approaches stated as facts with the reason, rules preventing repeated mistakes                   |
 | H. Uncertainties           | unverified assumptions, conflicting information, unanswered questions, research needing further investigation, postponed decisions                   |
 
 Distinctions to keep visible:
@@ -146,6 +156,8 @@ Distinctions to keep visible:
 - generic knowledge which can easily be retrieved again
 - information with no foreseeable future value
 - entire conversation transcripts
+- the process: chronology, sequence of attempts, who said what and when, intermediate or superseded states,
+  previous versions of decisions (see core rule in section 1)
 
 Not every statement is a permanent fact. Prioritise by future usefulness.
 
@@ -164,8 +176,8 @@ On every new user prompt (skip file modifications when the prompt brings nothing
 Contradictions with previous information:
 
 - Determine whether it is a correction, a changed requirement or a genuine conflict.
-- Change is clear: update the current information, keep important historical decisions where relevant.
-- Unresolved: record the contradiction explicitly.
+- Change is clear: replace the old information with the current one, don't keep the old version as history.
+- Unresolved: record the contradiction explicitly (as an open question about the current state).
 - Never let outdated information appear as current.
 
 ## 10. MEMORY FILE ORGANISATION
