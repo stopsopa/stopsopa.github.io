@@ -15,7 +15,7 @@
 #   5. B is a real directory                         -> exit 1, nothing removed (also B of the valid pair)
 #   6. B is the same path as A / leads to A through symlinked directory -> exit 1, file A still exists
 #   7. parent of B not writable (skipped as root)    -> exit 1, nothing removed
-#   8. --delete with --unlink / --fix / --gitignore / --template -> exit 1, nothing removed
+#   8. --delete with --unlink / --aggressive / --gitignore / --template -> exit 1, nothing removed
 #
 # Usage:
 # CALL="node $(pwd)/bash/hardlink/hardlink.ts" /bin/bash bash/hardlink/tests/tests/042/test.sh
@@ -218,15 +218,15 @@ fi
 touch "${WORK}/.gitignore"
 write_pairs "./a.txt -> ./h.txt"
 run_config --delete --unlink
-if [[ "${STATUS}" != "1" || "${OUTPUT}" != *"--delete flag cannot be used together with --unlink, --fix nor --gitignore flag"* ]]; then
+if [[ "${STATUS}" != "1" || "${OUTPUT}" != *"--delete flag cannot be used together with --unlink, --aggressive nor --gitignore flag"* ]]; then
   die "step 8: --delete with --unlink should be an error"
 fi
-run_config --delete --fix
-if [[ "${STATUS}" != "1" || "${OUTPUT}" != *"--delete flag cannot be used together with --unlink, --fix nor --gitignore flag"* ]]; then
-  die "step 8: --delete with --fix should be an error"
+run_config --delete --aggressive
+if [[ "${STATUS}" != "1" || "${OUTPUT}" != *"--delete flag cannot be used together with --unlink, --aggressive nor --gitignore flag"* ]]; then
+  die "step 8: --delete with --aggressive should be an error"
 fi
 run_config --delete --gitignore "${WORK}/.gitignore"
-if [[ "${STATUS}" != "1" || "${OUTPUT}" != *"--delete flag cannot be used together with --unlink, --fix nor --gitignore flag"* ]]; then
+if [[ "${STATUS}" != "1" || "${OUTPUT}" != *"--delete flag cannot be used together with --unlink, --aggressive nor --gitignore flag"* ]]; then
   die "step 8: --delete with --gitignore should be an error"
 fi
 STATUS="0"

@@ -67,8 +67,8 @@ export interface ParsedPair {
   isDir: boolean;
   // only for symlink pairs: what symlink B should contain (relative or absolute path to A)
   symlinkTarget: string;
-  // set by validation phase, only with --fix: what was wrong with existing path B (it will be replaced anyway)
-  fixed?: string;
+  // set by validation phase, only with --aggressive: what was wrong with existing path B (it will be replaced anyway)
+  overwritten?: string;
 }
 
 export interface CliOptions {
@@ -77,8 +77,8 @@ export interface CliOptions {
   useCwd?: boolean;
   gitignorePath?: string;
   unlink?: boolean;
-  // --fix: path B which is in the way (different content, symlink pointing elsewhere, ...) is replaced, not reported
-  fix?: boolean;
+  // --aggressive: path B which is in the way (different content, symlink pointing elsewhere, ...) is replaced, not reported
+  aggressive?: boolean;
   // --delete: remove path B of every pair, nothing is linked
   delete?: boolean;
   // --template was given (with or without path)
@@ -162,7 +162,7 @@ Usage:
   NODE_OPTIONS= node bash/hardlink/hardlink.ts ./config.md --pwd /custom/base/dir
   NODE_OPTIONS= node bash/hardlink/hardlink.ts ./config.md --gitignore ./path/to/.gitignore
   NODE_OPTIONS= node bash/hardlink/hardlink.ts ./config.md --unlink
-  NODE_OPTIONS= node bash/hardlink/hardlink.ts ./config.md --fix
+  NODE_OPTIONS= node bash/hardlink/hardlink.ts ./config.md --aggressive
   NODE_OPTIONS= node bash/hardlink/hardlink.ts ./config.md --delete
   NODE_OPTIONS= node bash/hardlink/hardlink.ts --template                      # creates ./${DEFAULT_TEMPLATE_PATH} with example config
   NODE_OPTIONS= node bash/hardlink/hardlink.ts --template path/to/config.md    # creates example config under given path
@@ -227,11 +227,11 @@ Options:
   --gitignore <path>        Path to .gitignore to ensure every path B is ignored (also --gitignore=<path>)
   --unlink                  Turn file B of every hardlinked pair (->) back into independent copy of file A
                             (symlink pairs are skipped, cannot be used with --gitignore)
-  --fix                     Link like without it, but path B which is in the way is REPLACED instead of being
+  --aggressive              Link like without it, but path B which is in the way is REPLACED instead of being
                             reported as an error: path A always wins, what was under path B is lost.
-                            See "Fix (--fix)" below. Cannot be used with --unlink nor --delete.
+                            See "Aggressive (--aggressive)" below. Cannot be used with --unlink nor --delete.
   --delete                  Remove path B of every pair (file or symlink), nothing is linked.
-                            See "Delete (--delete)" below. Cannot be used with --unlink, --fix nor --gitignore.
+                            See "Delete (--delete)" below. Cannot be used with --unlink, --aggressive nor --gitignore.
   --template [path]         Create example config under [path] (also --template=<path>) and exit.
                             Default path: ./${DEFAULT_TEMPLATE_PATH} (in current working directory).
                             Missing parent directories are created. Fails if the path already exists.
@@ -264,14 +264,14 @@ Symlink (~> and ~~>) rules:
   - File pair, B is a regular file with different content -> error.
   - Directory pair, B is a real directory (no way to compare it with A) or a file -> error.
 
-Fix (--fix):
+Aggressive (--aggressive):
   The same two phases, the same checks of path A, of the place for path B and of the filesystem. Only these
-  cases stop being errors - path B is replaced (atomically) with the link and the line is marked "FIXED":
+  cases stop being errors - path B is replaced (atomically) with the link and the line is marked "OVERWRITTEN":
   - hardlink pair: B is a file with different content, a file which is not readable, a broken symlink,
     a symlink leading to something which is not a regular file.
   - symlink pair: B is a symlink pointing elsewhere, a regular file with different content (or one which can't be
     compared), a regular file in a directory pair.
-  Still an error with --fix: anything wrong with path A, B being a real directory (never removed), parent of B
+  Still an error with --aggressive: anything wrong with path A, B being a real directory (never removed), parent of B
   not writable, A and B on different filesystems (hardlink), path B used by two different pairs.
   Typical use: copies went stale because file A was replaced (saved through a temporary file, git checkout)
   instead of being written in place - hardlink broke and file B stayed with the old content.
@@ -365,8 +365,8 @@ export function parseArgs(args: string[]): CliOptions {
       pwdFromNextArg = false;
     } else if (arg === "--unlink") {
       options.unlink = true;
-    } else if (arg === "--fix") {
-      options.fix = true;
+    } else if (arg === "--aggressive") {
+      options.aggressive = true;
     } else if (arg === "--delete") {
       options.delete = true;
     } else if (arg === "--template") {
@@ -595,11 +595,11 @@ const MIXED_PAIR_ERROR = `Path B ends with "/" (directory) but path A doesn't - 
  * or (file pair only) be a regular file with the same content as A (it will be replaced with symlink).
  * Returns error message (already formatted with "File A"/"Directory A"/"Symlink B" header) or null when all good.
  *
- * fix (--fix): path B which is in the way (symlink pointing elsewhere, regular file with other content,
- * regular file in directory pair) is not an error - it will be replaced, the reason lands in pair.fixed.
+ * aggressive (--aggressive): path B which is in the way (symlink pointing elsewhere, regular file with other content,
+ * regular file in directory pair) is not an error - it will be replaced, the reason lands in pair.overwritten.
  * Real directory under path B is never replaced.
  */
-function validateSymlinkPair(pair: ParsedPair, fix = false): string | null {
+function validateSymlinkPair(pair: ParsedPair, aggressive = false): string | null {
   const nameA = pair.isDir ? "Directory" : "File";
   const errA = (msg: string) => `${nameA} A [${pair.rawA}] error:\n   ${msg}`;
   const errB = (msg: string) => `Symlink B [${pair.rawB}] error:\n   ${msg}`;
@@ -666,14 +666,14 @@ function validateSymlinkPair(pair: ParsedPair, fix = false): string | null {
     }
 
     // - symlink B points somewhere else - don't touch it, operator has to decide
-    if (!fix) {
+    if (!aggressive) {
       return errB(`Symlink points to "${current}" but expected "${pair.symlinkTarget}" (path A: "${pair.resolvedA}")`);
     }
-    //   --fix: operator decided - it will be replaced, so parent directory has to be writable
+    //   --aggressive: operator decided - it will be replaced, so parent directory has to be writable
     if (!isWritableDir(parentB)) {
       return errB(`Parent directory "${parentB}" is not writable (needed to replace symlink B)`);
     }
-    pair.fixed = `Symlink B pointed to "${current}" instead of "${pair.symlinkTarget}"`;
+    pair.overwritten = `Symlink B pointed to "${current}" instead of "${pair.symlinkTarget}"`;
     return null;
   }
 
@@ -686,42 +686,42 @@ function validateSymlinkPair(pair: ParsedPair, fix = false): string | null {
 
   // - file pair and path B is a regular file (e.g. hardlink to A after changing "->" to "~>"):
   //   it will be replaced with symlink, but only when nothing is lost - content has to be the same as in file A
-  //   --fix: content doesn't matter, file B is replaced anyway
+  //   --aggressive: content doesn't matter, file B is replaced anyway
   if (!pair.isDir && lstatB.isFile()) {
-    let fixed: string | undefined;
+    let overwritten: string | undefined;
     if (!sameInode(statA, lstatB)) {
       if (!isReadable(pair.resolvedA)) {
-        if (!fix) {
+        if (!aggressive) {
           return errA(`File is not readable (needed to compare it with file B): "${pair.resolvedA}"`);
         }
-        fixed = `Path B was a regular file and its content could not be compared with file A`;
+        overwritten = `Path B was a regular file and its content could not be compared with file A`;
       } else if (!isReadable(pair.resolvedB)) {
-        if (!fix) {
+        if (!aggressive) {
           return errB(`File is not readable: "${pair.resolvedB}"`);
         }
-        fixed = `Path B was a regular file and its content could not be compared with file A`;
+        overwritten = `Path B was a regular file and its content could not be compared with file A`;
       } else if (!sameContent(pair.resolvedA, statA.size, pair.resolvedB, lstatB.size)) {
-        if (!fix) {
+        if (!aggressive) {
           return errB(
             `Path is a regular file and its content does not match content of file A (it would be replaced with symlink): "${pair.resolvedB}"`
           );
         }
-        fixed = `Path B was a regular file and its content did not match content of file A`;
+        overwritten = `Path B was a regular file and its content did not match content of file A`;
       }
     }
     if (!isWritableDir(parentB)) {
       return errB(`Parent directory "${parentB}" is not writable (needed to replace file B with symlink)`);
     }
-    pair.fixed = fixed;
+    pair.overwritten = overwritten;
     return null;
   }
 
-  // - --fix: regular file under path B of a directory pair - replaced with symlink
-  if (fix && lstatB.isFile()) {
+  // - --aggressive: regular file under path B of a directory pair - replaced with symlink
+  if (aggressive && lstatB.isFile()) {
     if (!isWritableDir(parentB)) {
       return errB(`Parent directory "${parentB}" is not writable (needed to replace file B with symlink)`);
     }
-    pair.fixed = `Path B was a regular file, not a symlink`;
+    pair.overwritten = `Path B was a regular file, not a symlink`;
     return null;
   }
 
@@ -736,7 +736,7 @@ function validateSymlinkPair(pair: ParsedPair, fix = false): string | null {
  *   - B exactly as expected          -> skip
  *   - B resolves to A in other form  -> replace atomically
  *   - B regular file                 -> replace atomically
- *   - B anything else replaceable    -> replace atomically (only with --fix, validation phase let it through)
+ *   - B anything else replaceable    -> replace atomically (only with --aggressive, validation phase let it through)
  * Prints final proof: where B resolves to vs path A.
  * Returns true when something was changed on disk.
  */
@@ -776,12 +776,12 @@ function executeSymlinkPair(pair: ParsedPair, changedLabel: string): boolean {
  * Validation of hardlink pair ("->"). Nothing is changed here, only checks.
  * Returns error message (already formatted with "File A"/"File B" header) or null when all good.
  *
- * fix (--fix): path B which is in the way (different content, not readable, broken symlink, symlink leading
+ * aggressive (--aggressive): path B which is in the way (different content, not readable, broken symlink, symlink leading
  * to something which is not a regular file) is not an error - it will be replaced with hardlink to file A,
- * the reason lands in pair.fixed. Everything else (path A, real directory under path B, parent directory,
+ * the reason lands in pair.overwritten. Everything else (path A, real directory under path B, parent directory,
  * filesystem) is checked exactly like without it.
  */
-function validateFilePair(pair: ParsedPair, fix = false): string | null {
+function validateFilePair(pair: ParsedPair, aggressive = false): string | null {
   const errA = (msg: string) => `File A [${pair.rawA}] error:\n   ${msg}`;
   const errB = (msg: string) => `File B [${pair.rawB}] error:\n   ${msg}`;
 
@@ -831,10 +831,10 @@ function validateFilePair(pair: ParsedPair, fix = false): string | null {
 
   const isSymlinkB = lstatB.isSymbolicLink();
 
-  // only with --fix: what was wrong with path B (it is replaced anyway), undefined when nothing
-  let fixed: string | undefined;
+  // only with --aggressive: what was wrong with path B (it is replaced anyway), undefined when nothing
+  let overwritten: string | undefined;
 
-  // what path B leads to (the file itself, or target of the symlink), null for broken symlink with --fix
+  // what path B leads to (the file itself, or target of the symlink), null for broken symlink with --aggressive
   let statB: fs.Stats | null = null;
   try {
     statB = fs.statSync(pair.resolvedB);
@@ -842,25 +842,25 @@ function validateFilePair(pair: ParsedPair, fix = false): string | null {
     if (!isSymlinkB) {
       return errB(`Cannot access path: "${pair.resolvedB}": ${(err as Error).message}`);
     }
-    if (!fix) {
+    if (!aggressive) {
       return errB(
         `Path is a broken symlink (points to "${fs.readlinkSync(pair.resolvedB)}"), remove it manually: "${
           pair.resolvedB
         }"`
       );
     }
-    fixed = `Path B was a broken symlink (pointed to "${fs.readlinkSync(pair.resolvedB)}")`;
+    overwritten = `Path B was a broken symlink (pointed to "${fs.readlinkSync(pair.resolvedB)}")`;
   }
 
   if (statB !== null) {
     // - check if file B is a file
-    //   --fix: symlink leading to a directory (or anything which is not a regular file) is replaced,
+    //   --aggressive: symlink leading to a directory (or anything which is not a regular file) is replaced,
     //   real directory under path B never is
     if (!statB.isFile()) {
-      if (!fix || !isSymlinkB) {
+      if (!aggressive || !isSymlinkB) {
         return errB(`Path is not a regular file: "${pair.resolvedB}"`);
       }
-      fixed = `Path B was a symlink leading to something which is not a regular file (pointed to "${fs.readlinkSync(
+      overwritten = `Path B was a symlink leading to something which is not a regular file (pointed to "${fs.readlinkSync(
         pair.resolvedB
       )}")`;
     } else {
@@ -872,10 +872,10 @@ function validateFilePair(pair: ParsedPair, fix = false): string | null {
 
       // - check if file B is readable
       if (!isReadable(pair.resolvedB)) {
-        if (!fix) {
+        if (!aggressive) {
           return errB(`File is not readable: "${pair.resolvedB}"`);
         }
-        fixed = `File B was not readable (its content was not compared with file A)`;
+        overwritten = `File B was not readable (its content was not compared with file A)`;
       }
     }
   }
@@ -897,22 +897,26 @@ function validateFilePair(pair: ParsedPair, fix = false): string | null {
   }
 
   // - check if file A and file B have the same content (if they don't then error)
-  //   (skipped when --fix already found a reason to replace path B)
-  if (fixed === undefined && statB !== null && !sameContent(pair.resolvedA, statA.size, pair.resolvedB, statB.size)) {
-    if (!fix) {
+  //   (skipped when --aggressive already found a reason to replace path B)
+  if (
+    overwritten === undefined &&
+    statB !== null &&
+    !sameContent(pair.resolvedA, statA.size, pair.resolvedB, statB.size)
+  ) {
+    if (!aggressive) {
       return errB(`Content of file B does not match content of file A`);
     }
-    fixed = `Content of file B did not match content of file A`;
+    overwritten = `Content of file B did not match content of file A`;
   }
 
-  pair.fixed = fixed;
+  pair.overwritten = overwritten;
   return null;
 }
 
 /**
  * Execution of hardlink pair. Validation phase guarantees path B is missing, is already a hardlink to file A,
  * or leads to a file with the same content as file A.
- * (with --fix: or is anything else validation phase let through - it is replaced the same way).
+ * (with --aggressive: or is anything else validation phase let through - it is replaced the same way).
  * Prints final proof: inodes of file A and file B.
  * Returns true when something was changed on disk.
  */
@@ -1308,7 +1312,7 @@ export async function run(args: string[]): Promise<void> {
     if (
       options.configFile !== undefined ||
       options.unlink ||
-      options.fix ||
+      options.aggressive ||
       options.delete ||
       options.gitignorePath !== undefined ||
       options.pwdOverride !== undefined ||
@@ -1331,12 +1335,12 @@ export async function run(args: string[]): Promise<void> {
     fail("Error: --unlink flag cannot be used together with --gitignore flag.");
   }
 
-  if (options.delete && (options.unlink || options.fix || options.gitignorePath)) {
-    fail("Error: --delete flag cannot be used together with --unlink, --fix nor --gitignore flag.");
+  if (options.delete && (options.unlink || options.aggressive || options.gitignorePath)) {
+    fail("Error: --delete flag cannot be used together with --unlink, --aggressive nor --gitignore flag.");
   }
 
-  if (options.fix && options.unlink) {
-    fail("Error: --fix flag cannot be used together with --unlink flag.");
+  if (options.aggressive && options.unlink) {
+    fail("Error: --aggressive flag cannot be used together with --unlink flag.");
   }
 
   const rawConfigPath = options.configFile;
@@ -1432,8 +1436,10 @@ export async function run(args: string[]): Promise<void> {
 
     // hardlink pair ("->")           - checks in the order described in PLAN.md live in validateFilePair()
     // symlink pair ("~>" or "~~>")   - path B has to be (or become) a symlink to file/directory A
-    //   --fix: path B which is in the way is not an error, the reason why it will be replaced lands in pair.fixed
-    const pairError = isHardlink ? validateFilePair(pair, options.fix) : validateSymlinkPair(pair, options.fix);
+    //   --aggressive: path B which is in the way is not an error, the reason why it will be replaced lands in pair.overwritten
+    const pairError = isHardlink
+      ? validateFilePair(pair, options.aggressive)
+      : validateSymlinkPair(pair, options.aggressive);
     if (pairError !== null) {
       errors.push(pairError);
       continue;
@@ -1468,10 +1474,10 @@ export async function run(args: string[]): Promise<void> {
           ? executeFilePair(pair, `${green}CHANGED${reset}`)
           : // symlink pair - symlink B -> A
             executeSymlinkPair(pair, `${green}CHANGED${reset}`);
-      // --fix: say what was wrong with path B which was just replaced
-      // (not for the second of two identical pairs - the first one already fixed it)
-      if (changed && pair.fixed !== undefined) {
-        console.log(`   ${green}FIXED${reset}: ${pair.fixed}`);
+      // --aggressive: say what was wrong with path B which was just replaced
+      // (not for the second of two identical pairs - the first one already replaced it)
+      if (changed && pair.overwritten !== undefined) {
+        console.log(`   ${green}OVERWRITTEN${reset}: ${pair.overwritten}`);
       }
     } catch (err) {
       // something changed on disk between validation and execution (or validation missed something)

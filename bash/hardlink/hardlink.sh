@@ -21,7 +21,7 @@
 #   /bin/bash bash/hardlink/hardlink.sh ./config.md --pwd /base/dir      # paths relative to given directory
 #   /bin/bash bash/hardlink/hardlink.sh ./config.md --gitignore ./.gitignore   # also add every path B to that gitignore
 #   /bin/bash bash/hardlink/hardlink.sh ./config.md --unlink             # hardlinked B back into independent copies
-#   /bin/bash bash/hardlink/hardlink.sh ./config.md --fix                # link, path B which is in the way is replaced
+#   /bin/bash bash/hardlink/hardlink.sh ./config.md --aggressive         # link, path B which is in the way is replaced
 #   /bin/bash bash/hardlink/hardlink.sh ./config.md --delete             # remove path B of every pair, link nothing
 #
 # Can be called from any directory, the script doesn't depend on its own location.
@@ -337,7 +337,7 @@ Usage:
   /bin/bash bash/hardlink/hardlink.sh ./config.md --pwd /custom/base/dir
   /bin/bash bash/hardlink/hardlink.sh ./config.md --gitignore ./path/to/.gitignore
   /bin/bash bash/hardlink/hardlink.sh ./config.md --unlink
-  /bin/bash bash/hardlink/hardlink.sh ./config.md --fix
+  /bin/bash bash/hardlink/hardlink.sh ./config.md --aggressive
   /bin/bash bash/hardlink/hardlink.sh ./config.md --delete
   /bin/bash bash/hardlink/hardlink.sh --template                      # creates ./hardlink.md with example config
   /bin/bash bash/hardlink/hardlink.sh --template path/to/config.md    # creates example config under given path
@@ -402,11 +402,11 @@ Options:
   --gitignore <path>        Path to .gitignore to ensure every path B is ignored (also --gitignore=<path>)
   --unlink                  Turn file B of every hardlinked pair (->) back into independent copy of file A
                             (symlink pairs are skipped, cannot be used with --gitignore)
-  --fix                     Link like without it, but path B which is in the way is REPLACED instead of being
+  --aggressive              Link like without it, but path B which is in the way is REPLACED instead of being
                             reported as an error: path A always wins, what was under path B is lost.
-                            See "Fix (--fix)" below. Cannot be used with --unlink nor --delete.
+                            See "Aggressive (--aggressive)" below. Cannot be used with --unlink nor --delete.
   --delete                  Remove path B of every pair (file or symlink), nothing is linked.
-                            See "Delete (--delete)" below. Cannot be used with --unlink, --fix nor --gitignore.
+                            See "Delete (--delete)" below. Cannot be used with --unlink, --aggressive nor --gitignore.
   --template [path]         Create example config under [path] (also --template=<path>) and exit.
                             Default path: ./hardlink.md (in current working directory).
                             Missing parent directories are created. Fails if the path already exists.
@@ -439,14 +439,14 @@ Symlink (~> and ~~>) rules:
   - File pair, B is a regular file with different content -> error.
   - Directory pair, B is a real directory (no way to compare it with A) or a file -> error.
 
-Fix (--fix):
+Aggressive (--aggressive):
   The same two phases, the same checks of path A, of the place for path B and of the filesystem. Only these
-  cases stop being errors - path B is replaced (atomically) with the link and the line is marked "FIXED":
+  cases stop being errors - path B is replaced (atomically) with the link and the line is marked "OVERWRITTEN":
   - hardlink pair: B is a file with different content, a file which is not readable, a broken symlink,
     a symlink leading to something which is not a regular file.
   - symlink pair: B is a symlink pointing elsewhere, a regular file with different content (or one which can't be
     compared), a regular file in a directory pair.
-  Still an error with --fix: anything wrong with path A, B being a real directory (never removed), parent of B
+  Still an error with --aggressive: anything wrong with path A, B being a real directory (never removed), parent of B
   not writable, A and B on different filesystems (hardlink), path B used by two different pairs.
   Typical use: copies went stale because file A was replaced (saved through a temporary file, git checkout)
   instead of being written in place - hardlink broke and file B stayed with the old content.
@@ -541,8 +541,8 @@ function create_template {
 
 OPT_HELP="0"
 OPT_UNLINK="0"
-# --fix: path B which is in the way (different content, symlink pointing elsewhere, ...) is replaced, not reported
-OPT_FIX="0"
+# --aggressive: path B which is in the way (different content, symlink pointing elsewhere, ...) is replaced, not reported
+OPT_AGGRESSIVE="0"
 # --delete: remove path B of every pair, nothing is linked
 OPT_DELETE="0"
 OPT_USE_CWD="0"
@@ -611,8 +611,8 @@ function parse_args {
       --unlink)
         OPT_UNLINK="1"
         ;;
-      --fix)
-        OPT_FIX="1"
+      --aggressive)
+        OPT_AGGRESSIVE="1"
         ;;
       --delete)
         OPT_DELETE="1"
@@ -974,9 +974,9 @@ function validate_missing_b_parent {
 # Validation of hardlink pair ("->") loaded with load_pair.
 # Error message (already formatted with "File A"/"File B" header) in V_ERR, empty when all good.
 #
-# With --fix (OPT_FIX): path B which is in the way (different content, not readable, broken symlink, symlink
+# With --aggressive (OPT_AGGRESSIVE): path B which is in the way (different content, not readable, broken symlink, symlink
 # leading to something which is not a regular file) is not an error - it will be replaced with hardlink to
-# file A, the reason lands in V_FIXED. Everything else (path A, real directory under path B, parent directory,
+# file A, the reason lands in V_OVERWRITTEN. Everything else (path A, real directory under path B, parent directory,
 # filesystem) is checked exactly like without it.
 function validate_file_pair {
   local A_DEV
@@ -986,11 +986,11 @@ function validate_file_pair {
   local IS_SYMLINK_B="0"
   # "1" when path B leads to something (not a broken symlink)
   local HAS_STAT_B="1"
-  # only with --fix: what was wrong with path B (it is replaced anyway), empty when nothing
-  local FIXED=""
+  # only with --aggressive: what was wrong with path B (it is replaced anyway), empty when nothing
+  local OVERWRITTEN=""
 
   V_ERR=""
-  V_FIXED=""
+  V_OVERWRITTEN=""
   NAME_A="File"
   NAME_B="File"
 
@@ -1057,25 +1057,25 @@ function validate_file_pair {
       err_b "Cannot access path: \"${RES_B}\""
       return
     fi
-    if [[ "${OPT_FIX}" == "0" ]]; then
+    if [[ "${OPT_AGGRESSIVE}" == "0" ]]; then
       err_b "Path is a broken symlink (points to \"$(readlink "${RES_B}")\"), remove it manually: \"${RES_B}\""
       return
     fi
     HAS_STAT_B="0"
-    FIXED="Path B was a broken symlink (pointed to \"$(readlink "${RES_B}")\")"
+    OVERWRITTEN="Path B was a broken symlink (pointed to \"$(readlink "${RES_B}")\")"
   fi
 
   if [[ "${HAS_STAT_B}" == "1" ]]; then
     # - check if file B is a file
-    #   --fix: symlink leading to a directory (or anything which is not a regular file) is replaced,
+    #   --aggressive: symlink leading to a directory (or anything which is not a regular file) is replaced,
     #   real directory under path B never is
     if [[ ! -f "${RES_B}" ]]; then
-      if [[ "${OPT_FIX}" == "0" || "${IS_SYMLINK_B}" == "0" ]]; then
+      if [[ "${OPT_AGGRESSIVE}" == "0" || "${IS_SYMLINK_B}" == "0" ]]; then
         err_b "Path is not a regular file: \"${RES_B}\""
         return
       fi
       HAS_STAT_B="0"
-      FIXED="Path B was a symlink leading to something which is not a regular file (pointed to \"$(readlink "${RES_B}")\")"
+      OVERWRITTEN="Path B was a symlink leading to something which is not a regular file (pointed to \"$(readlink "${RES_B}")\")"
     else
       stat_get "${RES_B}" follow
       B_SIZE="${ST_SIZE}"
@@ -1088,11 +1088,11 @@ function validate_file_pair {
 
       # - check if file B is readable
       if [[ ! -r "${RES_B}" ]]; then
-        if [[ "${OPT_FIX}" == "0" ]]; then
+        if [[ "${OPT_AGGRESSIVE}" == "0" ]]; then
           err_b "File is not readable: \"${RES_B}\""
           return
         fi
-        FIXED="File B was not readable (its content was not compared with file A)"
+        OVERWRITTEN="File B was not readable (its content was not compared with file A)"
       fi
     fi
   fi
@@ -1115,16 +1115,16 @@ function validate_file_pair {
   fi
 
   # - check if file A and file B have the same content (if they don't then error)
-  #   (skipped when --fix already found a reason to replace path B)
-  if [[ -z "${FIXED}" && "${HAS_STAT_B}" == "1" ]] && ! same_content "${RES_A}" "${A_SIZE}" "${RES_B}" "${B_SIZE}"; then
-    if [[ "${OPT_FIX}" == "0" ]]; then
+  #   (skipped when --aggressive already found a reason to replace path B)
+  if [[ -z "${OVERWRITTEN}" && "${HAS_STAT_B}" == "1" ]] && ! same_content "${RES_A}" "${A_SIZE}" "${RES_B}" "${B_SIZE}"; then
+    if [[ "${OPT_AGGRESSIVE}" == "0" ]]; then
       err_b "Content of file B does not match content of file A"
       return
     fi
-    FIXED="Content of file B did not match content of file A"
+    OVERWRITTEN="Content of file B did not match content of file A"
   fi
 
-  V_FIXED="${FIXED}"
+  V_OVERWRITTEN="${OVERWRITTEN}"
 }
 
 # Validation of symlink pair ("~>" or "~~>") loaded with load_pair, file or directory.
@@ -1134,8 +1134,8 @@ function validate_file_pair {
 # or (file pair only) be a regular file with the same content as A (it will be replaced with symlink).
 # Error message (already formatted with "File A"/"Directory A"/"Symlink B" header) in V_ERR, empty when all good.
 #
-# With --fix (OPT_FIX): path B which is in the way (symlink pointing elsewhere, regular file with other content,
-# regular file in directory pair) is not an error - it will be replaced, the reason lands in V_FIXED.
+# With --aggressive (OPT_AGGRESSIVE): path B which is in the way (symlink pointing elsewhere, regular file with other content,
+# regular file in directory pair) is not an error - it will be replaced, the reason lands in V_OVERWRITTEN.
 # Real directory under path B is never replaced.
 function validate_symlink_pair {
   local A_DEV
@@ -1145,10 +1145,10 @@ function validate_symlink_pair {
   local CURRENT
   local REAL_B
   local RESOLVES_TO_A="0"
-  local FIXED=""
+  local OVERWRITTEN=""
 
   V_ERR=""
-  V_FIXED=""
+  V_OVERWRITTEN=""
   NAME_A="File"
   if [[ "${IS_DIR}" == "1" ]]; then
     NAME_A="Directory"
@@ -1232,16 +1232,16 @@ function validate_symlink_pair {
     fi
 
     # - symlink B points somewhere else - don't touch it, operator has to decide
-    if [[ "${OPT_FIX}" == "0" ]]; then
+    if [[ "${OPT_AGGRESSIVE}" == "0" ]]; then
       err_b "Symlink points to \"${CURRENT}\" but expected \"${TARGET}\" (path A: \"${RES_A}\")"
       return
     fi
-    #   --fix: operator decided - it will be replaced, so parent directory has to be writable
+    #   --aggressive: operator decided - it will be replaced, so parent directory has to be writable
     if ! is_writable_dir "${PARENT_B}"; then
       err_b "Parent directory \"${PARENT_B}\" is not writable (needed to replace symlink B)"
       return
     fi
-    V_FIXED="Symlink B pointed to \"${CURRENT}\" instead of \"${TARGET}\""
+    V_OVERWRITTEN="Symlink B pointed to \"${CURRENT}\" instead of \"${TARGET}\""
     return
   fi
 
@@ -1253,45 +1253,45 @@ function validate_symlink_pair {
 
   # - file pair and path B is a regular file (e.g. hardlink to A after changing "->" to "~>"):
   #   it will be replaced with symlink, but only when nothing is lost - content has to be the same as in file A
-  #   --fix: content doesn't matter, file B is replaced anyway
+  #   --aggressive: content doesn't matter, file B is replaced anyway
   if [[ "${IS_DIR}" == "0" && -f "${RES_B}" ]]; then
     stat_get "${RES_B}"
     if [[ "${A_DEV}" != "${ST_DEV}" || "${A_INO}" != "${ST_INO}" ]]; then
       if [[ ! -r "${RES_A}" ]]; then
-        if [[ "${OPT_FIX}" == "0" ]]; then
+        if [[ "${OPT_AGGRESSIVE}" == "0" ]]; then
           err_a "File is not readable (needed to compare it with file B): \"${RES_A}\""
           return
         fi
-        FIXED="Path B was a regular file and its content could not be compared with file A"
+        OVERWRITTEN="Path B was a regular file and its content could not be compared with file A"
       elif [[ ! -r "${RES_B}" ]]; then
-        if [[ "${OPT_FIX}" == "0" ]]; then
+        if [[ "${OPT_AGGRESSIVE}" == "0" ]]; then
           err_b "File is not readable: \"${RES_B}\""
           return
         fi
-        FIXED="Path B was a regular file and its content could not be compared with file A"
+        OVERWRITTEN="Path B was a regular file and its content could not be compared with file A"
       elif ! same_content "${RES_A}" "${A_SIZE}" "${RES_B}" "${ST_SIZE}"; then
-        if [[ "${OPT_FIX}" == "0" ]]; then
+        if [[ "${OPT_AGGRESSIVE}" == "0" ]]; then
           err_b "Path is a regular file and its content does not match content of file A (it would be replaced with symlink): \"${RES_B}\""
           return
         fi
-        FIXED="Path B was a regular file and its content did not match content of file A"
+        OVERWRITTEN="Path B was a regular file and its content did not match content of file A"
       fi
     fi
     if ! is_writable_dir "${PARENT_B}"; then
       err_b "Parent directory \"${PARENT_B}\" is not writable (needed to replace file B with symlink)"
       return
     fi
-    V_FIXED="${FIXED}"
+    V_OVERWRITTEN="${OVERWRITTEN}"
     return
   fi
 
-  # - --fix: regular file under path B of a directory pair - replaced with symlink
-  if [[ "${OPT_FIX}" == "1" && -f "${RES_B}" ]]; then
+  # - --aggressive: regular file under path B of a directory pair - replaced with symlink
+  if [[ "${OPT_AGGRESSIVE}" == "1" && -f "${RES_B}" ]]; then
     if ! is_writable_dir "${PARENT_B}"; then
       err_b "Parent directory \"${PARENT_B}\" is not writable (needed to replace file B with symlink)"
       return
     fi
-    V_FIXED="Path B was a regular file, not a symlink"
+    V_OVERWRITTEN="Path B was a regular file, not a symlink"
     return
   fi
 
@@ -1309,7 +1309,7 @@ function validate_symlink_pair {
 #   - B exactly as expected          -> skip
 #   - B resolves to A in other form  -> replace atomically
 #   - B regular file                 -> replace atomically
-#   - B anything else replaceable    -> replace atomically (only with --fix, validation phase let it through)
+#   - B anything else replaceable    -> replace atomically (only with --aggressive, validation phase let it through)
 # Prints final proof: where B resolves to vs path A.
 # Returns 1 with the reason in EXEC_ERR. EXEC_CHANGED: "1" when something was changed on disk.
 function execute_symlink_pair {
@@ -1359,7 +1359,7 @@ function execute_symlink_pair {
 
 # Execution of hardlink pair loaded with load_pair. Validation phase guarantees path B is missing,
 # is already a hardlink to file A, or leads to a file with the same content as file A.
-# (with --fix: or is anything else validation phase let through - it is replaced the same way).
+# (with --aggressive: or is anything else validation phase let through - it is replaced the same way).
 # Prints final proof: inodes of file A and file B.
 # Returns 1 with the reason in EXEC_ERR. EXEC_CHANGED: "1" when something was changed on disk.
 function execute_file_pair {
@@ -1745,7 +1745,7 @@ parse_args "${@}"
 
 # # template mode - only creates example config, so anything else next to it is most likely a mistake
 if [[ "${OPT_TEMPLATE}" == "1" && "${OPT_HELP}" == "0" ]]; then
-  if [[ "${OPT_HAS_CONFIG}" == "1" || "${OPT_UNLINK}" == "1" || "${OPT_FIX}" == "1" || "${OPT_DELETE}" == "1" || "${OPT_HAS_GITIGNORE}" == "1" || "${OPT_HAS_PWD}" == "1" || "${OPT_USE_CWD}" == "1" ]]; then
+  if [[ "${OPT_HAS_CONFIG}" == "1" || "${OPT_UNLINK}" == "1" || "${OPT_AGGRESSIVE}" == "1" || "${OPT_DELETE}" == "1" || "${OPT_HAS_GITIGNORE}" == "1" || "${OPT_HAS_PWD}" == "1" || "${OPT_USE_CWD}" == "1" ]]; then
     fail "Error: --template cannot be used together with config file nor with other options (usage: --template [path])."
   fi
   if [[ "${OPT_HAS_TEMPLATE_PATH}" == "1" ]]; then
@@ -1765,12 +1765,12 @@ if [[ "${OPT_UNLINK}" == "1" && "${OPT_HAS_GITIGNORE}" == "1" ]]; then
   fail "Error: --unlink flag cannot be used together with --gitignore flag."
 fi
 
-if [[ "${OPT_DELETE}" == "1" && ("${OPT_UNLINK}" == "1" || "${OPT_FIX}" == "1" || "${OPT_HAS_GITIGNORE}" == "1") ]]; then
-  fail "Error: --delete flag cannot be used together with --unlink, --fix nor --gitignore flag."
+if [[ "${OPT_DELETE}" == "1" && ("${OPT_UNLINK}" == "1" || "${OPT_AGGRESSIVE}" == "1" || "${OPT_HAS_GITIGNORE}" == "1") ]]; then
+  fail "Error: --delete flag cannot be used together with --unlink, --aggressive nor --gitignore flag."
 fi
 
-if [[ "${OPT_FIX}" == "1" && "${OPT_UNLINK}" == "1" ]]; then
-  fail "Error: --fix flag cannot be used together with --unlink flag."
+if [[ "${OPT_AGGRESSIVE}" == "1" && "${OPT_UNLINK}" == "1" ]]; then
+  fail "Error: --aggressive flag cannot be used together with --unlink flag."
 fi
 
 expand_home "${OPT_CONFIG}"
@@ -1841,8 +1841,8 @@ fi
 # # validation phase
 ERRORS=()
 
-# only with --fix: what was wrong with path B of the pair with the same index (it will be replaced), "" when nothing
-P_FIXED=()
+# only with --aggressive: what was wrong with path B of the pair with the same index (it will be replaced), "" when nothing
+P_OVERWRITTEN=()
 
 # entries for gitignore are computed here (not after execution phase),
 # so path B which gitignore can't reach is reported before anything is changed
@@ -1856,7 +1856,7 @@ fi
 for ((I = 0; I < ${#P_LINE[@]}; I++)); do
   load_pair "${I}"
 
-  P_FIXED[${I}]=""
+  P_OVERWRITTEN[${I}]=""
 
   LABEL_B="Symlink B"
   if [[ "${KIND}" == "hardlink" ]]; then
@@ -1882,7 +1882,7 @@ for ((I = 0; I < ${#P_LINE[@]}; I++)); do
 
   # hardlink pair ("->")           - checks in the order described in PLAN.md live in validate_file_pair()
   # symlink pair ("~>" or "~~>")   - path B has to be (or become) a symlink to file/directory A
-  #   --fix: path B which is in the way is not an error, the reason why it will be replaced lands in V_FIXED
+  #   --aggressive: path B which is in the way is not an error, the reason why it will be replaced lands in V_OVERWRITTEN
   if [[ "${KIND}" == "hardlink" ]]; then
     validate_file_pair
   else
@@ -1892,7 +1892,7 @@ for ((I = 0; I < ${#P_LINE[@]}; I++)); do
     ERRORS+=("${V_ERR}")
     continue
   fi
-  P_FIXED[${I}]="${V_FIXED}"
+  P_OVERWRITTEN[${I}]="${V_OVERWRITTEN}"
 
   # - with --gitignore: path B has to be inside of the directory of gitignore file
   if [[ -n "${RESOLVED_GITIGNORE}" ]]; then
@@ -1930,10 +1930,10 @@ for ((I = 0; I < ${#P_LINE[@]}; I++)); do
     fail "Error: failed on line \"${RET}\": ${EXEC_ERR}"$'\n'"   Lines above were already processed, this line and lines below were not."
   }
 
-  # --fix: say what was wrong with path B which was just replaced
-  # (not for the second of two identical pairs - the first one already fixed it)
-  if [[ "${EXEC_CHANGED}" == "1" && -n "${P_FIXED[${I}]}" ]]; then
-    printf '%s\n' "   ${GREEN}FIXED${RESET}: ${P_FIXED[${I}]}"
+  # --aggressive: say what was wrong with path B which was just replaced
+  # (not for the second of two identical pairs - the first one already replaced it)
+  if [[ "${EXEC_CHANGED}" == "1" && -n "${P_OVERWRITTEN[${I}]}" ]]; then
+    printf '%s\n' "   ${GREEN}OVERWRITTEN${RESET}: ${P_OVERWRITTEN[${I}]}"
   fi
 done
 
