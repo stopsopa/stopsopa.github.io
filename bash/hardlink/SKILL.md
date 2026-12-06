@@ -10,7 +10,7 @@ One source of truth (A), any number of other places (B) where it has to be visib
 projects, a config living in the home directory, a library directory mounted in another directory.
 
 The kind of link is always explicit, chosen by the arrow, never guessed. It is safe to run again and again:
-pairs already linked are skipped, and nothing is replaced when content would be lost.
+pairs already linked are skipped, and nothing is replaced when content would be lost (unless asked with `--fix`).
 
 The full and authoritative documentation is the help page - when this file and the help page differ, the help page wins:
 
@@ -86,6 +86,8 @@ node bash/hardlink/hardlink.ts ./config.md --pwd              # paths relative t
 node bash/hardlink/hardlink.ts ./config.md --pwd /base/dir    # paths relative to given directory
 node bash/hardlink/hardlink.ts ./config.md --gitignore ./.gitignore   # also make sure every path B is git ignored
 node bash/hardlink/hardlink.ts ./config.md --unlink           # turn hardlinked B back into independent copies
+node bash/hardlink/hardlink.ts ./config.md --fix              # link, and REPLACE path B which is in the way (A wins)
+node bash/hardlink/hardlink.ts ./config.md --delete           # remove path B of every pair, link nothing
 ```
 
 | option               | effect                                                                                          |
@@ -95,6 +97,8 @@ node bash/hardlink/hardlink.ts ./config.md --unlink           # turn hardlinked 
 | `--pwd <path>`       | resolve relative to `<path>` (also `--pwd=<path>`)                                              |
 | `--gitignore <path>` | add every path B to that gitignore (file has to exist), also `--gitignore=<path>`               |
 | `--unlink`           | only `->` pairs: B becomes independent copy of A. Symlink pairs skipped. Not with `--gitignore` |
+| `--fix`              | link mode where B "in the way" is replaced instead of reported, see below. Not with `--unlink`  |
+| `--delete`           | remove path B of every pair (file or symlink), link nothing, see below. Only with `--pwd`       |
 | `--template [path]`  | create example config and exit. Not with config file nor other options                          |
 | `--help`, `-h`       | help page                                                                                       |
 
@@ -148,7 +152,38 @@ What happens with path B:
 Also an error: the same path B used by two pairs with different path A or different arrow.
 
 So to switch the kind of link just change the arrow in the config and run again.
-When the content differs, the operator has to decide which version stays (make B equal to A or remove B) and run again.
+When the content differs, the operator has to decide which version stays: make B equal to A or remove B and run
+again, or - when A is the one to keep - run with `--fix`.
+
+## Stale copies: `--fix` and `--delete`
+
+A hardlink survives only writes made in place. When file A is replaced with a new file (an editor or a tool saving
+through a temporary file + rename, `sed -i`, `git checkout` / `pull` / `merge`), the link is broken: file B is a
+separate file again and silently keeps the old content. A plain run then stops with
+`Content of file B does not match content of file A`.
+
+`--fix` = "path A wins". The same validation, but these stop being errors and path B is replaced (atomically),
+the line gets `FIXED: <what was wrong>` under `CHANGED`:
+
+| pair         | path B which is replaced with `--fix`                                                               |
+| ------------ | --------------------------------------------------------------------------------------------------- |
+| `->`         | file with different content, file not readable, broken symlink, symlink to something not a file     |
+| `~>` / `~~>` | symlink pointing elsewhere, regular file with different content, regular file in a directory pair   |
+
+Still an error: anything wrong with path A, a real directory under path B (never removed), parent of B not writable,
+other filesystem (`->`), the same path B in two different pairs. Whatever was under path B is lost - when unsure run
+without `--fix` first and read the errors.
+
+`--delete` removes path B of every pair (regular file, hardlink, symlink - never what a symlink points to) and links
+nothing. Path A is not checked and never touched. Errors, with nothing removed: B is a real directory, B is the same
+file as A, parent of B not writable. Then run without it to link everything from scratch:
+
+```
+node bash/hardlink/hardlink.ts ./config.md --delete
+node bash/hardlink/hardlink.ts ./config.md
+```
+
+Prefer `--fix`: one run, path B is never missing, and it stops before changing anything when a path A is gone.
 
 ## Gitignore
 
