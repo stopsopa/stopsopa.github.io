@@ -11,13 +11,16 @@
 
 # export NODE_OPTIONS="" 
 
+# CHECK=false - skip tsc type-check in ts.sh: build.sh runs npx tsc anyway and in dev
+#   it would type-check whole project on startup and on every template change (chokidar)
+
 set -e
 
 if [ "$1" = "" ]; then
   # -prune: don't even enter node_modules and __linked (symlinks to other projects - huge trees)
   find . -type d \( -name 'node_modules' -o -name '__linked' \) -prune -o -type f -name '*.template.html' -print \
-    | SILENT=true /bin/bash ts.sh scripts/template.v2.ts
+    | CHECK=false SILENT=true /bin/bash ts.sh scripts/template.v2.ts
 else
   echo "${1}" \
-    | SILENT=true /bin/bash ts.sh scripts/template.v2.ts
+    | CHECK=false SILENT=true /bin/bash ts.sh scripts/template.v2.ts
 fi
