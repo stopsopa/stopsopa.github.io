@@ -1,6 +1,6 @@
 ---
 name: textarea-resize
-description: Make a <textarea> grow/shrink with its content (auto height) using textareaResize.ts - a global, framework-agnostic script driven by the data-textareaautoresize attribute. Use when the user asks for an autoresizing / auto-growing textarea, or when the project already contains textareaResize.ts or data-textareaautoresize.
+description: Auto-height <textarea> via textareaResize.ts and the data-textareaautoresize attribute.
 license: GPL-2.0-only
 metadata:
   author: stopsopa

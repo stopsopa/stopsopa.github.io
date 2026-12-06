@@ -1,6 +1,6 @@
 ---
 name: bash-scripting
-description: Instructions in case if any bash (or any shell in general) script is needed.
+description: Rules for writing bash / shell scripts.
 ---
 
 When determining where script is if needed, always use

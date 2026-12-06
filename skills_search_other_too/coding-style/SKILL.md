@@ -1,6 +1,6 @@
 ---
 name: coding-style
-description: General coding style for this project
+description: General coding style for this project.
 ---
 
 # Overview

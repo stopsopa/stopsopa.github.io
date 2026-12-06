@@ -1,6 +1,6 @@
 ---
 name: skill-builder
-description: Use when creating a new skill, when updating an existing skill, and in any project where other skills are used - it manages the "skill-builder" key in the metadata of a skill's SKILL.md, which names the file where a project keeps the log of usage of that skill's files.
+description: "Manage the skill-builder metadata key in SKILL.md (names the file logging usage of the skill's files)."
 license: GPL-2.0-only
 metadata:
   author: stopsopa

@@ -1,6 +1,6 @@
 ---
 name: context-logger
-description: Keep memory of the current conversation as a Markdown file in the context directory defined in ai.md.
+description: Log current conversation as Markdown into the context directory defined in ai.md.
 license: GPL-2.0-only
 metadata:
   author: stopsopa
