@@ -35,7 +35,10 @@ function addCss(css, options = {}) {
     unmountStyle: () => {
       styleElement?.remove();
     },
-    styleElement,
+    styleElement
   };
 }
-export { addCss, removeCss };
+export {
+  addCss,
+  removeCss
+};
