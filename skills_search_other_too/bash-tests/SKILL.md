@@ -1,6 +1,6 @@
 ---
 name: bash-tests
-description: Set of rules for testing anything from the shell perspective
+description: Rules for testing from the shell perspective.
 license: GPL-2.0-only
 metadata:
   author: stopsopa

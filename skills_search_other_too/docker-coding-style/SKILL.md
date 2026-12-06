@@ -1,6 +1,6 @@
 ---
 name: docker-coding-style
-description: Styleguide for docker files. And generally how to work with docker.
+description: Dockerfile style guide and docker working rules.
 ---
 
 Never use "latest" images.

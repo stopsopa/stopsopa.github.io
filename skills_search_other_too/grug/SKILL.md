@@ -1,11 +1,6 @@
 ---
 name: grug
-description: >
-  Ultra-compressed communication mode. Cuts token usage ~75% by speaking like grug
-  while keeping full technical accuracy. Supports intensity levels: lite, full (default), ultra,
-  wenyan-lite, wenyan-full, wenyan-ultra.
-  Use when user says "grug mode", "talk like grug", "use grug", "less tokens",
-  "be brief", or invokes /grug. Also auto-triggers when token efficiency is requested.
+description: "Ultra-compressed grug-style replies keeping full technical accuracy. Levels - lite, full (default), ultra, wenyan-lite, wenyan-full, wenyan-ultra."
 ---
 
 <!-- idea from: https://github.com/JuliusBrussee/caveman/tree/main -->

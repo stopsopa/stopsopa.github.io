@@ -1,6 +1,6 @@
 ---
 name: prettier
-description: Skill for configuring prettier in project
+description: Configure prettier in a project.
 license: GPL-2.0-only
 metadata:
   author: stopsopa
