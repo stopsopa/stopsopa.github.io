@@ -16,7 +16,7 @@ import type {
 
 /**
  * Copy in this project (source: queryparams skill). Keep core/ + react/ layout, files import each other.
- * - imported in: pages/services/custom_state/custom_state.entry.tsx
+ * - imported in: pages/services/custom_state/custom_state.entry.tsx, pages/services/url/url.entry.tsx
  * - find usages: search for `queryparams/react/useQueryParams` and `queryparams/core/`
  *
  * React flavour: THE URL IS THE STATE. There is no copy of the values in React state: the hook

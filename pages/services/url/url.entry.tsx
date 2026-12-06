@@ -22,6 +22,7 @@ import { createRoot } from "react-dom/client";
 import useCustomState from "../../useCustomState";
 import type { UseCustomStateReturn } from "../../useCustomState";
 import CustomStateGate from "../../CustomStateGate";
+import { createUseQueryParams } from "../../queryparams/react/useQueryParams.ts";
 import { Tabs, Tab } from "../../tabs/Tabs";
 import "../../tabs/vanilla-tabs.css";
 import { show } from "./toast";
@@ -201,7 +202,13 @@ const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) =
   // initialText: prepopulated url field (?u=56 -> "u=56"), then everything works as if it was typed
   const [text, setText] = useState(initialText);
 
-  const [mode, setMode] = useState<Mode>(() => (localStorage.getItem(modeStorageKey) === "r" ? "r" : "u"));
+  // ?u= / ?r= and the open bottom tab (?t=) - see useUrlState
+  const { params: urlState, setParams: setUrlState } = useUrlState();
+
+  // opened with ?u=56 -> "u" (matches the prepopulated "u=56"), otherwise the last choice from localStorage
+  const [mode, setMode] = useState<Mode>(() =>
+    initialViewId !== null || localStorage.getItem(modeStorageKey) !== "r" ? "u" : "r"
+  );
 
   // result of the last search, undefined - nothing to search
   const [rows, setRows] = useState<Row[] | undefined>(undefined);
@@ -226,10 +233,24 @@ const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) =
 
   const query = text.trim();
 
+  /**
+   * Radio u= / r=. When the url field holds "u=56" / "r=56" it is rewritten to the picked mode ("r=56"),
+   * and when the address bar has ?u= / ?r= it is switched too (?u=56 -> ?r=56, pushState, no reload)
+   */
   const changeMode = (next: Mode) => {
     localStorage.setItem(modeStorageKey, next);
 
     setMode(next);
+
+    const id = query.match(/^[ur]=(\d+)$/)?.[1];
+
+    if (id !== undefined) {
+      setText(`${next}=${id}`);
+
+      if (urlState.u !== "" || urlState.r !== "") {
+        setUrlState(next === "u" ? { u: id, r: null } : { r: id, u: null });
+      }
+    }
   };
 
   /**
@@ -468,8 +489,13 @@ const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) =
         <ResultsTable rows={rows} mode={mode} exact={query} prefix="result" tableTestid="results-table" />
       )}
 
-      {/* "whole section" and "all urls" (browser with pagination) side by side as tabs */}
-      <Tabs className="url-tabs" backgroundColor="white">
+      {/* "whole section" and "all urls" (browser with pagination) side by side as tabs, open one in the url (?t=) */}
+      <Tabs
+        className="url-tabs"
+        backgroundColor="white"
+        index={bottomTabs.indexOf(urlState.tab)}
+        onChange={(i) => setUrlState({ tab: bottomTabs[i] })}
+      >
         <Tab label={<span data-testid="tab-section">whole section - get()</span>} data-testid="tab-panel-section">
           <div className="url-buttons">
             <button type="button" className="secondary" onClick={loadAll} data-testid="button-refresh-all">
@@ -537,7 +563,7 @@ const ResultsTable = ({
               />
             </td>
             <td>
-              <a href={link} target="_blank" rel="noreferrer" data-testid={`${prefix}-link-${row.id}`}>
+              <a href={link} data-testid={`${prefix}-link-${row.id}`}>
                 {link}
               </a>{" "}
               <button
@@ -550,7 +576,7 @@ const ResultsTable = ({
               </button>
             </td>
             <td>
-              <a href={row.url} target="_blank" rel="noreferrer" data-testid={`${prefix}-url-${row.id}`}>
+              <a href={row.url} data-testid={`${prefix}-url-${row.id}`}>
                 {row.url}
               </a>
             </td>
@@ -566,14 +592,56 @@ const perPageOptions = [20, 50, 100, 200, 400];
 
 const defaultPerPage = 50;
 
-const perPageStorageKey = "url_shortener_per_page";
+// bottom tabs, order = order on the screen (index of the tab = index in the list)
+const bottomTabs = ["section", "browse"] as const;
 
-const orderStorageKey = "url_shortener_order";
+/**
+ * State kept in the url (queryparams skill, pages/queryparams/), defaults are not written:
+ *   ?u=56 / ?r=56   id opened with the page - read once by Main, rewritten by radio u= / r= (pushState, no reload)
+ *   ?t=browse       open bottom tab: section (default) | browse
+ *   ?n=100          rows per page of "all urls": 20 | 50 (default) | 100 | 200 | 400
+ *   ?o=1            order of "all urls": 1 = reverse (newest first), default normal
+ * history: "push" - back button of the browser undoes the change.
+ */
+const { useQueryParams: useUrlState } = createUseQueryParams({
+  u: { default: "", key: "u", history: "push", encode: (value) => value, decode: (value) => value },
+  r: { default: "", key: "r", history: "push", encode: (value) => value, decode: (value) => value },
+  tab: {
+    default: bottomTabs[0] as (typeof bottomTabs)[number],
+    key: "t",
+    history: "push",
+    encode: (value) => value,
+    decode: (value) => (value === "browse" ? "browse" : "section"),
+  },
+  perPage: {
+    default: defaultPerPage,
+    key: "n",
+    history: "push",
+    encode: (value) => String(value),
+    // unknown value in the url: throw -> the library uses the default
+    decode: (value) => {
+      const n = Number(value);
+
+      if (perPageOptions.includes(n)) {
+        return n;
+      }
+
+      throw new Error(`not allowed rows per page: ${value}`);
+    },
+  },
+  reverse: {
+    default: false,
+    key: "o",
+    history: "push",
+    encode: (value) => (value ? "1" : "0"),
+    decode: (value) => value === "1",
+  },
+});
 
 /**
  * Tab "all urls": every stored url page by page.
  * 1. rows per page (20 / 50 / 100 / 200 / 400) and order (normal: oldest id first, reverse: newest first) - radios,
- *    remembered in localStorage, every change loads the first page again
+ *    kept in the url (?n= / ?o=, see useUrlState), every change loads the first page again
  * 2. first page: list("urls", { limit, reverse }) + count("urls") for "page x of y"
  * 3. previous / next: list() with cursor before: page.prev / after: page.next
  * Rows presented by ResultsTable - the same table as search results of the editor.
@@ -581,13 +649,12 @@ const orderStorageKey = "url_shortener_order";
 const UrlBrowser = ({ api, mode }: { api: Api; mode: Mode }) => {
   const { list, count } = api;
 
-  const [perPage, setPerPage] = useState<number>(() => {
-    const stored = Number(localStorage.getItem(perPageStorageKey));
+  // rows per page + order live in the url (?n= / ?o=)
+  const { params: urlState, setParams: setUrlState } = useUrlState();
 
-    return perPageOptions.includes(stored) ? stored : defaultPerPage;
-  });
+  const perPage = urlState.perPage;
 
-  const [reverse, setReverse] = useState(() => localStorage.getItem(orderStorageKey) === "reverse");
+  const reverse = urlState.reverse;
 
   // current page, undefined - not loaded yet
   const [page, setPage] = useState<{ rows: Row[]; next?: string; prev?: string } | undefined>(undefined);
@@ -639,17 +706,9 @@ const UrlBrowser = ({ api, mode }: { api: Api; mode: Mode }) => {
     loadFirst();
   }, [perPage, reverse]);
 
-  const changePerPage = (value: number) => {
-    localStorage.setItem(perPageStorageKey, String(value));
+  const changePerPage = (value: number) => setUrlState({ perPage: value });
 
-    setPerPage(value);
-  };
-
-  const changeOrder = (value: boolean) => {
-    localStorage.setItem(orderStorageKey, value ? "reverse" : "normal");
-
-    setReverse(value);
-  };
+  const changeOrder = (value: boolean) => setUrlState({ reverse: value });
 
   const pages = total === undefined ? undefined : Math.max(1, Math.ceil(total / perPage));
 
@@ -744,6 +803,16 @@ const UrlBrowser = ({ api, mode }: { api: Api; mode: Mode }) => {
 };
 
 /**
+ * GET params as they were when the page was opened - read once, on purpose: later the page itself rewrites
+ * ?u= <-> ?r= (radio u= / r=, pushState) and that must not switch the open page into redirect mode
+ */
+const initialParams = new URLSearchParams(location.search);
+
+const initialRedirectId = initialParams.get("r");
+
+const initialViewId = initialParams.get("u");
+
+/**
  * Picks the mode by GET param, one useCustomState instance for the whole page
  */
 const Main = () => {
@@ -751,21 +820,15 @@ const Main = () => {
 
   const { ready, error, signIn } = api;
 
-  const params = new URLSearchParams(location.search);
-
-  const redirectId = params.get("r");
-
-  const viewId = params.get("u");
-
   let content: React.ReactNode;
 
   if (error || !ready) {
     content = <CustomStateGate ready={ready} error={error} signIn={signIn} />;
-  } else if (redirectId !== null) {
-    content = <Lookup api={api} id={redirectId} redirect />;
+  } else if (initialRedirectId !== null) {
+    content = <Lookup api={api} id={initialRedirectId} redirect />;
   } else {
     // ?u=56: regular editor with "u=56" typed in - the usual id lookup shows the url in the results table
-    content = <Editor api={api} initialText={viewId === null ? "" : `u=${viewId}`} />;
+    content = <Editor api={api} initialText={initialViewId === null ? "" : `u=${initialViewId}`} />;
   }
 
   return (

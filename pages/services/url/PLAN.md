@@ -49,9 +49,13 @@ Static page, no server code. Storage: custom state library (`pages/useCustomStat
    - bottom: tabs (`pages/tabs/Tabs.tsx`):
      - "whole section - get()": refresh + readonly `<ace-editor lang="json">` with the whole section
      - "all urls" (lazy, `UrlBrowser`): `list("urls", { limit, reverse, after / before })` + `count("urls")`,
-       radios in one line: rows per page 20 / 50 (default) / 100 / 200 / 400 and order normal / reverse
-       (both in localStorage), previous / next / refresh, "page x of y - N urls", rows in the same `ResultsTable`
-       as the search results
+       radios in one line: rows per page 20 / 50 (default) / 100 / 200 / 400 and order normal / reverse,
+       previous / next / refresh, "page x of y - N urls", rows in the same `ResultsTable` as the search results
+   - url state (queryparams, `useUrlState`, history push): `?t=browse` open bottom tab, `?n=100` rows per page,
+     `?o=1` reverse, `?u=` / `?r=`. `?u` / `?r` are read ONCE on load (`initialParams`) so rewriting them later
+     doesn't switch the open page into redirect mode.
+   - radio u= / r=: when the field holds `u=56` / `r=56` it is rewritten to the picked mode, and if the address bar
+     has `?u=` / `?r=` it is switched too (`?u=56` -> `?r=56`, pushState, no reload). Opened with `?u=` -> mode `u`.
 4. Auth: hook needs sign-in (data under `users/<email>/url_shortener`), so `?u` / `?r` links work only for the owner.
    `CustomStateGate` shown until ready.
 
