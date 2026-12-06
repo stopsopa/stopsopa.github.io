@@ -24,7 +24,23 @@ import {
   getIntegerThrow,
 } from "envprocessor";
 
-import { getDatabase, ref, child, onValue, push, update, remove, set } from "firebase/database";
+// query + orderByKey + limitToFirst + limitToLast + startAfter + endBefore: used by list() in pages/databases/firebase/useFirebase.ts
+import {
+  getDatabase,
+  ref,
+  child,
+  onValue,
+  push,
+  update,
+  remove,
+  set,
+  query,
+  orderByKey,
+  limitToFirst,
+  limitToLast,
+  startAfter,
+  endBefore,
+} from "firebase/database";
 
 if (Object.keys(all() || {}).length === 0) {
   throw new Error(`firebase.core.entry.jsx error: all() can't return 0 - load preprocessed.js first`);
@@ -97,6 +113,12 @@ window.firebaseCoreEntry = () => {
               update,
               remove,
               set,
+              query,
+              orderByKey,
+              limitToFirst,
+              limitToLast,
+              startAfter,
+              endBefore,
             },
           });
         } else {

@@ -1,7 +1,7 @@
 /**
  * Copy in this project (source: vanilla-tabs skill, React mode). Used only by React pages bundled as *.entry.tsx -
  * plain html pages use the vanilla version loaded by js/github.js, don't mix them on one page.
- * - imported in: pages/services/custom_state/custom_state.entry.tsx
+ * - imported in: pages/services/custom_state/custom_state.entry.tsx, pages/services/url/url.entry.tsx
  * - how to use here: import { Tabs, Tab } from "<path>/tabs/Tabs"; import "<path>/tabs/vanilla-tabs.css";
  *   (css lands in dist/<name>.entry.bundle.css which the page has to link)
  * - find usages: search for `tabs/Tabs"`

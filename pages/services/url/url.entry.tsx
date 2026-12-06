@@ -3,10 +3,12 @@
  * Plan and decisions: pages/services/url/PLAN.md
  *
  * Modes (GET param of /url.html):
- *   /url.html?u=56   show url stored under id 56, ready to click
+ *   /url.html?u=56   regular editor with "u=56" prepopulated in the url field - the id lookup lists the url, ready to click
  *   /url.html?r=56   redirect straight to url stored under id 56
  *   /url.html        editor: type url -> existing urls starting with it (throttled 1s) -> save new one
  *                    typing "u=56", "r=56" or pasting own short link looks up that id instead
+ *                    below: tabs "whole section - get()" (json in ace editor) and "all urls" (UrlBrowser:
+ *                    pagination with list() + count(), rows per page and order chosen with radios)
  *
  * Data in section "url_shortener":
  *   { lastId: 3, urls: { "1": "https://...", "2": "https://...", "3": "https://..." } }
@@ -20,6 +22,8 @@ import { createRoot } from "react-dom/client";
 import useCustomState from "../../useCustomState";
 import type { UseCustomStateReturn } from "../../useCustomState";
 import CustomStateGate from "../../CustomStateGate";
+import { Tabs, Tab } from "../../tabs/Tabs";
+import "../../tabs/vanilla-tabs.css";
 import { show } from "./toast";
 import "./textareaResize";
 import "./toast.css";
@@ -191,10 +195,11 @@ const Lookup = ({ api, id, redirect }: { api: Api; id: string; redirect: boolean
 /**
  * Main UI: url field + mode radio + save, list of existing urls starting with typed text, dump of the whole section
  */
-const Editor = ({ api }: { api: Api }) => {
+const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) => {
   const { get, set, searchByValue, fetchMultiple } = api;
 
-  const [text, setText] = useState("");
+  // initialText: prepopulated url field (?u=56 -> "u=56"), then everything works as if it was typed
+  const [text, setText] = useState(initialText);
 
   const [mode, setMode] = useState<Mode>(() => (localStorage.getItem(modeStorageKey) === "r" ? "r" : "u"));
 
@@ -460,71 +465,280 @@ const Editor = ({ api }: { api: Api }) => {
       </div>
 
       {rows && rows.length > 0 && (
-        <table className="url-results" data-testid="results-table">
-          <thead>
-            <tr>
-              <th>short</th>
-              <th>link</th>
-              <th>url</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const code = `${mode}=${row.id}`;
-
-              const link = shortLink(mode, row.id);
-
-              return (
-                <tr key={row.id} className={row.url === query ? "url-exact" : ""} data-testid={`result-row-${row.id}`}>
-                  <td>
-                    <input
-                      type="text"
-                      readOnly
-                      value={code}
-                      size={code.length + 1}
-                      onFocus={(e) => e.target.select()}
-                      data-testid={`result-code-${row.id}`}
-                    />
-                  </td>
-                  <td>
-                    <a href={link} target="_blank" rel="noreferrer" data-testid={`result-link-${row.id}`}>
-                      {link}
-                    </a>{" "}
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={() => copy(link)}
-                      data-testid={`result-copy-${row.id}`}
-                    >
-                      copy
-                    </button>
-                  </td>
-                  <td>
-                    <a href={row.url} target="_blank" rel="noreferrer" data-testid={`result-url-${row.id}`}>
-                      {row.url}
-                    </a>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <ResultsTable rows={rows} mode={mode} exact={query} prefix="result" tableTestid="results-table" />
       )}
 
-      <section className="url-all">
-        <h2>
-          whole section - get(){" "}
-          <button type="button" className="secondary" onClick={loadAll} data-testid="button-refresh-all">
-            refresh
-          </button>
-        </h2>
-        <ace-editor
-          lang="json"
-          readonly=""
-          value={all === undefined ? "loading..." : JSON.stringify(all, null, 2)}
-          data-testid="ace-all"
-        ></ace-editor>
-      </section>
+      {/* "whole section" and "all urls" (browser with pagination) side by side as tabs */}
+      <Tabs className="url-tabs" backgroundColor="white">
+        <Tab label={<span data-testid="tab-section">whole section - get()</span>} data-testid="tab-panel-section">
+          <div className="url-buttons">
+            <button type="button" className="secondary" onClick={loadAll} data-testid="button-refresh-all">
+              refresh
+            </button>
+          </div>
+          <ace-editor
+            lang="json"
+            readonly=""
+            value={all === undefined ? "loading..." : JSON.stringify(all, null, 2)}
+            data-testid="ace-all"
+          ></ace-editor>
+        </Tab>
+        <Tab label={<span data-testid="tab-browse">all urls</span>} lazy data-testid="tab-panel-browse">
+          <UrlBrowser api={api} mode={mode} />
+        </Tab>
+      </Tabs>
+    </>
+  );
+};
+
+/**
+ * Table of urls: short code (readonly input, easy to copy) | full short link + copy | stored url.
+ * Used by search results of the editor and by the browser ("all urls" tab).
+ *   exact  - row with exactly this url is highlighted (search: the typed text)
+ *   prefix - start of data-testid of the elements of rows: "result" -> result-row-56, result-code-56 ...
+ */
+const ResultsTable = ({
+  rows,
+  mode,
+  exact,
+  prefix,
+  tableTestid,
+}: {
+  rows: Row[];
+  mode: Mode;
+  exact?: string;
+  prefix: string;
+  tableTestid: string;
+}) => (
+  <table className="url-results" data-testid={tableTestid}>
+    <thead>
+      <tr>
+        <th>short</th>
+        <th>link</th>
+        <th>url</th>
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((row) => {
+        const code = `${mode}=${row.id}`;
+
+        const link = shortLink(mode, row.id);
+
+        return (
+          <tr key={row.id} className={row.url === exact ? "url-exact" : ""} data-testid={`${prefix}-row-${row.id}`}>
+            <td>
+              <input
+                type="text"
+                readOnly
+                value={code}
+                size={code.length + 1}
+                onFocus={(e) => e.target.select()}
+                data-testid={`${prefix}-code-${row.id}`}
+              />
+            </td>
+            <td>
+              <a href={link} target="_blank" rel="noreferrer" data-testid={`${prefix}-link-${row.id}`}>
+                {link}
+              </a>{" "}
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => copy(link)}
+                data-testid={`${prefix}-copy-${row.id}`}
+              >
+                copy
+              </button>
+            </td>
+            <td>
+              <a href={row.url} target="_blank" rel="noreferrer" data-testid={`${prefix}-url-${row.id}`}>
+                {row.url}
+              </a>
+            </td>
+          </tr>
+        );
+      })}
+    </tbody>
+  </table>
+);
+
+// rows per page of the browser, first one in the list is not the default - see defaultPerPage
+const perPageOptions = [20, 50, 100, 200, 400];
+
+const defaultPerPage = 50;
+
+const perPageStorageKey = "url_shortener_per_page";
+
+const orderStorageKey = "url_shortener_order";
+
+/**
+ * Tab "all urls": every stored url page by page.
+ * 1. rows per page (20 / 50 / 100 / 200 / 400) and order (normal: oldest id first, reverse: newest first) - radios,
+ *    remembered in localStorage, every change loads the first page again
+ * 2. first page: list("urls", { limit, reverse }) + count("urls") for "page x of y"
+ * 3. previous / next: list() with cursor before: page.prev / after: page.next
+ * Rows presented by ResultsTable - the same table as search results of the editor.
+ */
+const UrlBrowser = ({ api, mode }: { api: Api; mode: Mode }) => {
+  const { list, count } = api;
+
+  const [perPage, setPerPage] = useState<number>(() => {
+    const stored = Number(localStorage.getItem(perPageStorageKey));
+
+    return perPageOptions.includes(stored) ? stored : defaultPerPage;
+  });
+
+  const [reverse, setReverse] = useState(() => localStorage.getItem(orderStorageKey) === "reverse");
+
+  // current page, undefined - not loaded yet
+  const [page, setPage] = useState<{ rows: Row[]; next?: string; prev?: string } | undefined>(undefined);
+
+  // counted by the buttons - cursor pagination itself has no page numbers
+  const [pageNo, setPageNo] = useState(1);
+
+  const [total, setTotal] = useState<number | undefined>(undefined);
+
+  const [loading, setLoading] = useState(false);
+
+  const [failure, setFailure] = useState<string | undefined>(undefined);
+
+  const load = async (cursor: { after?: string; before?: string }, nextPageNo: number) => {
+    setLoading(true);
+
+    try {
+      const result = await list("urls", { limit: perPage, reverse, ...cursor });
+
+      setPage({
+        rows: result.items
+          .filter((item) => typeof item.value === "string")
+          .map((item) => ({ id: item.key, url: item.value })),
+        next: result.next,
+        prev: result.prev,
+      });
+
+      setPageNo(nextPageNo);
+
+      setFailure(undefined);
+    } catch (e) {
+      setFailure(errorText(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadFirst = async () => {
+    await load({}, 1);
+
+    try {
+      setTotal(await count("urls"));
+    } catch (e) {
+      setFailure(errorText(e));
+    }
+  };
+
+  useEffect(() => {
+    loadFirst();
+  }, [perPage, reverse]);
+
+  const changePerPage = (value: number) => {
+    localStorage.setItem(perPageStorageKey, String(value));
+
+    setPerPage(value);
+  };
+
+  const changeOrder = (value: boolean) => {
+    localStorage.setItem(orderStorageKey, value ? "reverse" : "normal");
+
+    setReverse(value);
+  };
+
+  const pages = total === undefined ? undefined : Math.max(1, Math.ceil(total / perPage));
+
+  return (
+    <>
+      {/* rows per page in one line (layout in url.entry.css: .url-mode) */}
+      <div className="radio-wrapper url-mode" data-testid="browse-per-page">
+        {perPageOptions.map((value) => (
+          <React.Fragment key={value}>
+            <input
+              type="radio"
+              id={`url-per-page-${value}`}
+              name="url-per-page"
+              checked={perPage === value}
+              onChange={() => changePerPage(value)}
+              data-testid={`radio-per-page-${value}`}
+            />
+            <label htmlFor={`url-per-page-${value}`}>{value} rows</label>
+          </React.Fragment>
+        ))}
+      </div>
+
+      <div className="radio-wrapper url-mode" data-testid="browse-order">
+        <input
+          type="radio"
+          id="url-order-normal"
+          name="url-order"
+          checked={!reverse}
+          onChange={() => changeOrder(false)}
+          data-testid="radio-order-normal"
+        />
+        <label htmlFor="url-order-normal">normal - oldest first</label>
+
+        <input
+          type="radio"
+          id="url-order-reverse"
+          name="url-order"
+          checked={reverse}
+          onChange={() => changeOrder(true)}
+          data-testid="radio-order-reverse"
+        />
+        <label htmlFor="url-order-reverse">reverse - newest first</label>
+      </div>
+
+      <div className="url-buttons">
+        <button
+          type="button"
+          className="secondary"
+          disabled={!page?.prev || loading}
+          onClick={() => load({ before: page?.prev }, pageNo - 1)}
+          data-testid="button-browse-prev"
+        >
+          ‹ previous
+        </button>
+        <span data-testid="browse-info">
+          page {pageNo}
+          {pages === undefined ? "" : ` of ${pages}`}
+          {total === undefined ? "" : ` - ${total} urls`}
+          {loading ? " - loading..." : ""}
+        </span>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!page?.next || loading}
+          onClick={() => load({ after: page?.next }, pageNo + 1)}
+          data-testid="button-browse-next"
+        >
+          next ›
+        </button>
+        <button type="button" className="secondary" onClick={loadFirst} data-testid="button-browse-refresh">
+          refresh
+        </button>
+      </div>
+
+      {failure && (
+        <alert-box type="caution" alert="Error" data-testid="alert-browse-failure">
+          {failure}
+        </alert-box>
+      )}
+
+      {page && page.rows.length === 0 && (
+        <div className="url-info" data-testid="browse-empty">
+          nothing stored yet
+        </div>
+      )}
+
+      {page && page.rows.length > 0 && (
+        <ResultsTable rows={page.rows} mode={mode} prefix="browse" tableTestid="browse-table" />
+      )}
     </>
   );
 };
@@ -549,10 +763,9 @@ const Main = () => {
     content = <CustomStateGate ready={ready} error={error} signIn={signIn} />;
   } else if (redirectId !== null) {
     content = <Lookup api={api} id={redirectId} redirect />;
-  } else if (viewId !== null) {
-    content = <Lookup api={api} id={viewId} redirect={false} />;
   } else {
-    content = <Editor api={api} />;
+    // ?u=56: regular editor with "u=56" typed in - the usual id lookup shows the url in the results table
+    content = <Editor api={api} initialText={viewId === null ? "" : `u=${viewId}`} />;
   }
 
   return (

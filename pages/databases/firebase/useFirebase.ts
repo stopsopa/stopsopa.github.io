@@ -17,6 +17,9 @@ import type {
   StateMutationOptions,
   StateKey,
   SearchOptions,
+  ListOptions,
+  ListItem,
+  ListResult,
 } from "../../useCustomState.ts";
 
 import { keyToPath, searchTreeByKey, searchTreeByValue, searchTreeObjects } from "../../customStateSearch.ts";
@@ -652,6 +655,164 @@ export default function useFirebase<S = any>({ section }: UseCustomStateOptions)
     return searchTreeObjects(await get(key), field, pattern, opt, keyToPath(key));
   }
 
+  /**
+   * Cursor pagination over direct children of the key (contract: list() in pages/useCustomState.ts).
+   *
+   * Realtime database orders by key natively in the same order the contract requires
+   * (integer-looking keys first, numerically, then the rest as text), so only the page is downloaded:
+   *
+   *   direction of travel ("ascending" below) = reverse === Boolean(before)
+   *     ascending:  orderByKey + startAfter(cursor) + limitToFirst(limit + 1)
+   *     descending: orderByKey + endBefore(cursor)  + limitToLast(limit + 1)
+   *
+   * One extra item is fetched to know whether there is more in the direction of travel.
+   * In the opposite direction there is more when we came with a cursor (we came from there).
+   * Items going back (before) are fetched moving away from the cursor and flipped to the order of the list.
+   *
+   * Edge: cursor pointing behind the last existing child (children removed meanwhile) -> { items: [] }, no cursors.
+   */
+  async function list(key?: StateKey, opt?: ListOptions): Promise<ListResult> {
+    const { limit, after, before, reverse = false } = { ...opt };
+
+    // mistakes of the caller - thrown before the try, they shouldn't trigger re-authentication
+    if (after !== undefined && before !== undefined) {
+      throw th(`list: "after" and "before" can't be used together`);
+    }
+
+    if (limit !== undefined && !(Number.isInteger(limit) && limit > 0)) {
+      throw th(`list: limit has to be a positive integer, given: ${limit}`);
+    }
+
+    let internalkey: string | undefined;
+
+    try {
+      const {
+        firebaseApp,
+        database: { getDatabase, ref, onValue, query, orderByKey, limitToFirst, limitToLast, startAfter, endBefore },
+      } = await getFirebaseCoreEntry();
+
+      if (typeof section !== "string" || !section.trim()) {
+        throw th(`list: section is not specified`);
+      }
+
+      const path = keyToPath(key);
+
+      // https://firebase.google.com/docs/reference/security/database#replacesubstring_replacement
+      internalkey = [`users/${user}/${section}`, ...path].join("/");
+
+      const cursor = after ?? before;
+
+      const ascending = reverse === Boolean(before);
+
+      const constraints = [orderByKey()];
+
+      if (cursor !== undefined) {
+        constraints.push(ascending ? startAfter(cursor) : endBefore(cursor));
+      }
+
+      if (limit !== undefined) {
+        constraints.push(ascending ? limitToFirst(limit + 1) : limitToLast(limit + 1));
+      }
+
+      const db = getDatabase(firebaseApp);
+
+      const q = query(ref(db, internalkey), ...constraints);
+
+      const snapshot: any = await new Promise((res, rej) => {
+        try {
+          onValue(q, (s: any) => res(s), (e: any) => rej(e), { onlyOnce: true });
+        } catch (e) {
+          rej(e);
+        }
+      });
+
+      // snapshot.forEach() keeps the order of the query (ascending by key), snapshot.val() wouldn't
+      const raw: ListItem[] = [];
+
+      snapshot.forEach((child: any) => {
+        raw.push({ key: child.key, value: child.val() });
+      });
+
+      // order of travel: moving away from the cursor
+      const travel = ascending ? raw : raw.reverse();
+
+      const hasMore = limit !== undefined && travel.length > limit;
+
+      const page = hasMore ? travel.slice(0, limit) : travel;
+
+      const first = (items: ListItem[]) => items[0]?.key;
+
+      const last = (items: ListItem[]) => items[items.length - 1]?.key;
+
+      let result: ListResult;
+
+      if (before === undefined) {
+        // forward: travel order is the order of the list
+        result = {
+          items: page,
+          next: hasMore ? last(page) : undefined,
+          prev: cursor === undefined ? undefined : first(page),
+        };
+      } else {
+        // backward: fetched moving away from the cursor, flip to the order of the list
+        const items = page.reverse();
+
+        result = {
+          items,
+          next: last(items),
+          prev: hasMore ? first(items) : undefined,
+        };
+      }
+
+      log.dump({
+        firebase_list: { key, opt, internalkey, count: result.items.length, next: result.next, prev: result.prev },
+      });
+
+      autoTryToReAuthenticate = true;
+
+      return result;
+    } catch (e: any) {
+      log.dump({
+        "list() error:": {
+          error: se(e),
+          key,
+          opt,
+          internalkey,
+          fix,
+        },
+      });
+
+      setUser(undefined);
+
+      if (autoTryToReAuthenticate) {
+        autoTryToReAuthenticate = false;
+
+        await reCreateSession();
+
+        return await list(key, opt);
+      }
+
+      throw e;
+    }
+  }
+
+  /**
+   * Realtime database has no "count" query, so the node is downloaded with get() (re-authentication included there)
+   * and its children counted in the browser. Collections with numeric keys come back as arrays with null holes -
+   * those holes are not children. Primitive / nothing under the key -> 0.
+   * If it ever gets slow for big nodes: REST api with ?shallow=true returns only the keys - can be swapped in here
+   * without touching the contract.
+   */
+  async function count(key?: StateKey): Promise<number> {
+    const data = await get(key);
+
+    if (typeof data === "object" && data !== null) {
+      return Object.values(data).filter((value) => value !== null && value !== undefined).length;
+    }
+
+    return 0;
+  }
+
   const expirationData = () => {
     // https://firebase.google.com/docs/auth/admin/manage-cookies
     // api v9 https://firebase.google.com/docs/reference/js/auth.md#getidtoken
@@ -685,6 +846,8 @@ export default function useFirebase<S = any>({ section }: UseCustomStateOptions)
     searchByKey,
     searchByValue,
     searchObjects,
+    list,
+    count,
     signIn: reCreateSession,
     signOut: async function (): Promise<void> {
       log("destroy session");

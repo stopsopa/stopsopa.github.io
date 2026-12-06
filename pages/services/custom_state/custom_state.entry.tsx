@@ -27,13 +27,31 @@
  * 3. found paths are listed, click on a path memorises it and loads its value with get(path)
  * 4. memorised path can be used as key for get / set / del - proof that returned paths are valid keys
  *
+ * Third tab "list / count" (component ListDemo) - list (cursor pagination) and count, on the same preset data
+ * as tab "search" (section "search_demo", button "create preset data" is there too):
+ * 1. sub tab "list (pagination)": key + limit + reverse, buttons first page (+ count() for "page x of y") / next / previous
+ *    driven by cursors `next` / `prev` returned by the previous call, examples populating the form
+ * 2. sub tab "count": key + count(), examples (collection, object, primitive, root of the section)
+ * 3. right column: current page (items, cursors), result of count, exact code of the last call
+ *
  * Tabs: pages/tabs/Tabs.tsx (React mode of vanilla-tabs skill). Each tab uses its own section = its own useCustomState().
- * Second tab is lazy, so its hook is mounted when the tab is opened (authentication is already done by the first one).
+ * Second and third tab are lazy, so their hook is mounted when the tab is opened (authentication is already done by the first one).
+ *
+ * Which tab / sub tab is open lives in the url (queryparams skill, pages/queryparams/) - reload, share, back button work:
+ *   ?t=search&s=objects     main tab "search", its sub tab "searchObjects"
+ *   ?t=list&l=count         main tab "list / count", its sub tab "count"
+ * Values of the forms are not in the url. Plan / notes of this page: pages/services/custom_state/PLAN.md
+ *
+ * Under every part of the demo there is a read only code snippet (<ace-editor>, ace-editor-web-component skill,
+ * loaded by index.html - component Snippet below): how to do the same in own code - imports, type of the section,
+ * hook, gate, the call. Parameters in it are the CURRENT values of the form / of the last call and follow them live
+ * (e.g. list: "first page" shows the executed call, "next" updates it with the new cursor).
  */
-import React, { useEffect, useState } from "react";
+import React, { createElement, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import useCustomState from "../../useCustomState";
-import type { StateKey, UseCustomStateReturn } from "../../useCustomState";
+import type { StateKey, UseCustomStateReturn, ListOptions, ListResult } from "../../useCustomState";
+import { createUseQueryParams } from "../../queryparams/react/useQueryParams.ts";
 import CustomStateGate from "../../CustomStateGate";
 import { Tabs, Tab } from "../../tabs/Tabs";
 import { getParts } from "../generator/index";
@@ -41,6 +59,35 @@ import "../../tabs/vanilla-tabs.css";
 import "./custom_state.entry.css";
 
 const section = "custom_state_demo";
+
+/**
+ * Navigation state of the whole page in the url (only tabs, not values of the forms):
+ *   ?t=  main tab              basic (default) | search | list
+ *   ?s=  sub tab of "search"   keyvalue (default) | objects | fetch
+ *   ?l=  sub tab of "list"     list (default) | count
+ * Default is not written to the url. history: "push" - back button of the browser returns to the previous tab.
+ * Order of values = order of tabs on the screen (index of the tab = index in the list).
+ */
+const mainTabs = ["basic", "search", "list"] as const;
+
+const searchTabs = ["keyvalue", "objects", "fetch"] as const;
+
+const listTabs = ["list", "count"] as const;
+
+// param holding name of the open tab - anything unknown in the url falls back to the first tab
+const tabParam = <T extends string>(key: string, values: readonly T[]) => ({
+  default: values[0],
+  key,
+  history: "push" as const,
+  encode: (value: T) => value,
+  decode: (value: string): T => (values.includes(value as T) ? (value as T) : values[0]),
+});
+
+const { useQueryParams: useTabs } = createUseQueryParams({
+  tab: tabParam("t", mainTabs),
+  searchTab: tabParam("s", searchTabs),
+  listTab: tabParam("l", listTabs),
+});
 
 interface DemoTodo {
   text: string;
@@ -75,6 +122,90 @@ const presets: { label: string; key: string; data: string }[] = [
 ];
 
 const json = (value: any) => JSON.stringify(value, null, 4);
+
+// type of the section as text for the snippets - the same as interfaces DemoState / SearchState in this file
+const stateTypeCode = {
+  DemoState: `interface DemoTodo {
+  text: string;
+  done: boolean;
+}
+
+interface DemoState {
+  todos?: Record<string, DemoTodo>;
+  settings?: { ui?: { theme?: string } };
+}`,
+  SearchState: `interface Person {
+  name: string;
+  surname: string;
+  age: number;
+  man: boolean;
+}
+
+interface SearchState {
+  strings?: Record<string, string>;
+  obj?: Record<string, Person>;
+}`,
+};
+
+/**
+ * Complete snippet: imports + type of the section + hook + gate + body (the calls).
+ *   members - what is taken from the hook besides ready / error / signIn (always there, the gate needs them)
+ */
+const snippet = (o: { state: keyof typeof stateTypeCode; section: string; members: string[]; body: string[] }) => {
+  const always = ["ready", "error", "signIn"];
+
+  const members = [...always, ...o.members.filter((member) => !always.includes(member))];
+
+  return [
+    `// path from your *.entry.tsx to pages/useCustomState.ts and pages/CustomStateGate.tsx`,
+    `import useCustomState from "../../useCustomState";`,
+    `import CustomStateGate from "../../CustomStateGate";`,
+    ``,
+    stateTypeCode[o.state],
+    ``,
+    `// inside of a React component:`,
+    `const { ${members.join(", ")} } = useCustomState<${o.state}>({ section: ${JSON.stringify(o.section)} });`,
+    ``,
+    `if (error || !ready) {`,
+    `  return <CustomStateGate ready={ready} error={error} signIn={signIn} />;`,
+    `}`,
+    ``,
+    `// methods work only when ready === true: event handlers, or useEffect(() => { if (ready) ... }, [ready])`,
+    ...o.body,
+  ].join("\n");
+};
+
+// value as js code for the snippets: undefined stays undefined (JSON.stringify would return undefined, not a string)
+const js = (value: any) => (value === undefined ? "undefined" : JSON.stringify(value));
+
+// object literal without undefined fields: { limit: 5, after: "abc" }, nothing left -> {}
+const literal = (o: Record<string, any>) => {
+  const parts = Object.entries(o)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `${key}: ${JSON.stringify(value)}`);
+
+  return parts.length ? `{ ${parts.join(", ")} }` : "{}";
+};
+
+// text of a json field for the snippets: compact json, or the raw text marked as invalid
+const jsonCode = (text: string) => {
+  try {
+    return JSON.stringify(JSON.parse(text));
+  } catch (e) {
+    return `/* not valid json: */ ${JSON.stringify(text)}`;
+  }
+};
+
+/**
+ * Read only code block, `code` is reactive - every change updates the editor (live parameters).
+ * <ace-editor> created with createElement, not JSX: no JSX typing of the custom element needed.
+ * no-gcp-css: styles of gcp-css don't reach inside of the editor.
+ */
+const Snippet = ({ code, testid }: { code: string; testid: string }) => (
+  <div className="cs-snippet no-gcp-css">
+    {createElement("ace-editor", { lang: "typescript", readonly: "", value: code, "data-testid": testid })}
+  </div>
+);
 
 // first tab: status + get/set/push/del + signIn/signOut
 const BasicDemo = () => {
@@ -238,6 +369,22 @@ const BasicDemo = () => {
               signOut()
             </button>
           </div>
+          <Snippet
+            testid="snippet-status"
+            code={snippet({
+              state: "DemoState",
+              section,
+              members: ["username", "userId", "signOut"],
+              body: [
+                `console.log(username); // ${js(username)}`,
+                `console.log(userId); // ${js(userId)}`,
+                `console.log(error); // ${error ? "error object - see the table above" : "false"}`,
+                ``,
+                `await signOut(); // ready -> false, the gate shows "Sign in" button`,
+                `await signIn(); // authentication again, ready -> true`,
+              ],
+            })}
+          />
         </section>
 
         {ready ? (
@@ -361,6 +508,24 @@ const BasicDemo = () => {
               <li>push - adds data as new child of the key, returns generated key of that child</li>
               <li>del - removes the key with whole subtree</li>
             </ul>
+            <Snippet
+              testid="snippet-operations"
+              code={snippet({
+                state: "DemoState",
+                section,
+                members: ["get", "set", "push", "del"],
+                body: [
+                  `// key from the form (${asArray ? "array" : "string"} form - "a/b" and ["a", "b"] mean the same)`,
+                  `const key = ${keyCode || "undefined"};`,
+                  ``,
+                  `const value = await get(key); // null when nothing is there`,
+                  `await set({ key, data: ${jsonCode(dataText)} }); // overwrites everything under the key`,
+                  `const id = await push({ key, data: ${jsonCode(dataText)} }); // new child, returns its generated key`,
+                  `await del(key); // removes the key with the whole subtree`,
+                  ...(log[0] ? [``, `// last call:`, `await ${log[0].call};`] : []),
+                ],
+              })}
+            />
           </section>
         ) : (
           <section data-testid="connecting-screen">
@@ -388,6 +553,15 @@ const BasicDemo = () => {
             <pre className="cs-scroll" data-testid="tree">
               {json(tree)}
             </pre>
+            <Snippet
+              testid="snippet-tree"
+              code={snippet({
+                state: "DemoState",
+                section,
+                members: ["get"],
+                body: [`const whole = await get(); // no key = the whole section`],
+              })}
+            />
           </section>
         )}
 
@@ -565,6 +739,9 @@ const SearchDemo = () => {
       section: searchSection,
     });
 
+  // open sub tab in the url (?s=)
+  const { params: tabs, setParam: setTab } = useTabs();
+
   /**
    * Demonstrates typing of search (keys known in compile time) - hover over variables in the editor.
    * The form below uses values known only in runtime, so there `field` is just string.
@@ -721,12 +898,29 @@ const SearchDemo = () => {
               overwrites whole section <code>{searchSection}</code> - always the same data, press again to restore
             </span>
           </div>
+          <Snippet
+            testid="snippet-search-preset"
+            code={snippet({
+              state: "SearchState",
+              section: searchSection,
+              members: ["set"],
+              body: [
+                `// buildSearchPreset() - see custom_state.entry.tsx: deterministic { strings, obj }`,
+                `await set({ data: buildSearchPreset() }); // no key = overwrites the whole section`,
+              ],
+            })}
+          />
         </section>
 
         <section data-testid="search-panel">
           <h2>2. search / fetchMultiple</h2>
           {/* one sub tab per form (see searchForms), ids and data-testid are suffixed with name of the form */}
-          <Tabs backgroundColor="white">
+          {/* controlled by the url (?s=): order of searchTabs = order of sub tabs below */}
+          <Tabs
+            backgroundColor="white"
+            index={searchTabs.indexOf(tabs.searchTab)}
+            onChange={(i) => setTab("searchTab", searchTabs[i])}
+          >
             {searchForms.map((f) => {
               const v = forms[f.name];
 
@@ -857,6 +1051,32 @@ const SearchDemo = () => {
                       </li>
                     ))}
                   </ul>
+                  {/* live: values of this form (key, pattern, field, case sensitive) + last call */}
+                  <Snippet
+                    testid={`snippet-search-${f.name}`}
+                    code={snippet({
+                      state: "SearchState",
+                      section: searchSection,
+                      members: f.withField ? ["searchObjects", "fetchMultiple"] : ["searchByKey", "searchByValue", "fetchMultiple"],
+                      body: [
+                        ...(f.withField
+                          ? [
+                              `const paths = await searchObjects(${js(v.key.trim() || undefined)}, ${js(v.field)}, ${js(v.pattern)}${v.caseSensitive ? ", { caseSensitive: true }" : ""});`,
+                              `// -> ["obj/person_01", ...] paths of the objects (not of the field), relative to the section`,
+                              ``,
+                              `const people = await fetchMultiple(paths); // Person | null for each path, same order`,
+                            ]
+                          : [
+                              `const keyPaths = await searchByKey(${js(v.key.trim() || undefined)}, ${js(v.pattern)}${v.caseSensitive ? ", { caseSensitive: true }" : ""});`,
+                              `const valuePaths = await searchByValue(${js(v.key.trim() || undefined)}, ${js(v.pattern)}${v.caseSensitive ? ", { caseSensitive: true }" : ""});`,
+                              `// -> ["strings/...", ...] paths relative to the section - valid keys for get / set / del`,
+                              ``,
+                              `const values = await fetchMultiple(valuePaths); // same order as the paths`,
+                            ]),
+                        ...(last ? [``, `// last call:`, `await ${last.call};`] : []),
+                      ],
+                    })}
+                  />
                 </Tab>
               );
             })}
@@ -912,6 +1132,21 @@ const SearchDemo = () => {
                   del
                 </button>
               </div>
+              <Snippet
+                testid="snippet-search-path"
+                code={snippet({
+                  state: "SearchState",
+                  section: searchSection,
+                  members: ["get", "set", "del"],
+                  body: [
+                    `const path = ${selectedCode}; // returned by one of the search methods`,
+                    ``,
+                    `const value = await get(path);`,
+                    `await set({ key: path, data: ${jsonCode(valueText)} });`,
+                    `await del(path);`,
+                  ],
+                })}
+              />
             </>
           )}
         </section>
@@ -1144,26 +1379,502 @@ const FetchMultipleForm = ({
         <li>fetchMultiple - reads all given keys in one call, returns array of values in the same order as keys</li>
         <li>null in the result - nothing under that key</li>
       </ul>
+      {/* live: keys from the textarea */}
+      <Snippet
+        testid="snippet-fetch-multiple"
+        code={snippet({
+          state: "SearchState",
+          section: searchSection,
+          members: ["fetchMultiple"],
+          body: [
+            `const keys = ${JSON.stringify(keys)};`,
+            ``,
+            `const values = await fetchMultiple(keys); // same order as keys, null where nothing is there`,
+            ``,
+            `// keys can come from search: fetchMultiple(await searchObjects("obj", "name", "qui%"))`,
+          ],
+        })}
+      />
     </>
+  );
+};
+
+/**
+ * Examples populating the form of sub tab "list (pagination)" - against the preset data (buildSearchPreset()).
+ * Keys are ordered by key: person_00 ... person_17, strings alphabetically.
+ */
+const listExamples: { key: string; limit: string; reverse: boolean; hint: string }[] = [
+  { key: "strings", limit: "5", reverse: false, hint: "33 children - 7 pages, the last one with 3 items" },
+  { key: "obj", limit: "4", reverse: true, hint: "18 persons from person_17 down - 5 pages" },
+  { key: "obj", limit: "1", reverse: true, hint: "only the last child (highest key - e.g. last numeric id)" },
+  { key: "obj/person_00", limit: "2", reverse: false, hint: "fields of one object - 2 pages" },
+  { key: "nothing/here", limit: "5", reverse: false, hint: "nothing there - empty page, no cursors" },
+];
+
+// examples populating the form of sub tab "count"
+const countExamples: { key: string; hint: string }[] = [
+  { key: "strings", hint: "33" },
+  { key: "obj", hint: "18" },
+  { key: "obj/person_00", hint: "4 - fields of the object" },
+  { key: "strings/focused_turing", hint: "0 - a primitive has no children" },
+  { key: "", hint: "2 - root of the section: strings, obj" },
+];
+
+// third tab: list (cursor pagination) and count against the preset data of tab "search"
+const ListDemo = () => {
+  const { ready, error, set, list, count, signIn } = useCustomState<SearchState>({
+    section: searchSection,
+  });
+
+  // open sub tab in the url (?l=)
+  const { params: tabs, setParam: setTab } = useTabs();
+
+  const [keyText, setKeyText] = useState("strings");
+
+  // text of <input type="number">, "" = no limit (all children)
+  const [limitText, setLimitText] = useState("5");
+
+  const [reverse, setReverse] = useState(false);
+
+  // last loaded page, undefined = nothing loaded yet
+  const [page, setPage] = useState<ListResult | undefined>(undefined);
+
+  // number of the page shown, counted by the buttons (cursor pagination itself has no page numbers)
+  const [pageNo, setPageNo] = useState(0);
+
+  // count() of the listed key, loaded together with the first page
+  const [total, setTotal] = useState<number | undefined>(undefined);
+
+  const [countKey, setCountKey] = useState("strings");
+
+  const [counted, setCounted] = useState<{ key: string; value: number } | undefined>(undefined);
+
+  const [last, setLast] = useState<Omit<LogEntry, "time"> | undefined>(undefined);
+
+  // key + options of the last successful list() - for the live snippet (next / previous calls are built from it)
+  const [lastList, setLastList] = useState<{ key?: string; opt: ListOptions } | undefined>(undefined);
+
+  if (error || !ready) {
+    return <CustomStateGate ready={ready} error={error} signIn={signIn} />;
+  }
+
+  /**
+   * Executes one call of the interface and shows it in "last call". Returns what the call returned, undefined on error.
+   */
+  const run = async (call: string, fn: () => Promise<any>) => {
+    try {
+      const result = await fn();
+
+      setLast({ call, result });
+
+      return result;
+    } catch (e: any) {
+      setLast({ call, error: String(e?.message || e) });
+    }
+  };
+
+  const keyCode = (k?: string) => (k === undefined ? "undefined" : JSON.stringify(k));
+
+  const resetResults = () => {
+    setPage(undefined);
+
+    setPageNo(0);
+
+    setTotal(undefined);
+  };
+
+  // the same data as tab "search" - recreated here so this tab can be explored on its own
+  const createPreset = async () => {
+    await run("set({ data: buildSearchPreset() })", () => set({ data: buildSearchPreset() }));
+
+    resetResults();
+
+    setCounted(undefined);
+  };
+
+  /**
+   * Loads a page with values of the form + given cursor.
+   * withCount: first page - count() too, for "page x of y"
+   */
+  const load = async (cursor: Pick<ListOptions, "after" | "before">, nextPageNo: number, withCount = false) => {
+    const key = keyText.trim() || undefined;
+
+    const limit = limitText.trim() === "" ? undefined : Number(limitText);
+
+    // undefined fields are dropped by JSON.stringify, so the logged call shows only what was given
+    const opt: ListOptions = { limit, reverse: reverse || undefined, ...cursor };
+
+    if (withCount) {
+      setTotal(await run(`count(${keyCode(key)})`, () => count(key)));
+    }
+
+    const result: ListResult | undefined = await run(`list(${keyCode(key)}, ${JSON.stringify(opt)})`, () =>
+      list(key, opt)
+    );
+
+    if (result) {
+      setPage(result);
+
+      setPageNo(nextPageNo);
+
+      setLastList({ key, opt });
+    }
+  };
+
+  /**
+   * Body of the live snippet of sub tab "list (pagination)":
+   * first page from the values of the form, then (after a call) the executed call with its cursors
+   * and the exact calls "next" / "previous" would run
+   */
+  const listSnippetBody = () => {
+    const formKey = keyText.trim() || undefined;
+
+    const formLimit = limitText.trim() === "" ? undefined : Number(limitText);
+
+    const lines = [
+      `// first page (values of the form)`,
+      `const first = await list(${js(formKey)}, ${literal({ limit: formLimit, reverse: reverse || undefined })});`,
+      `const total = await count(${js(formKey)}); // for "page x of y": Math.ceil(total / limit)`,
+    ];
+
+    if (lastList && page) {
+      const base = { limit: lastList.opt.limit, reverse: lastList.opt.reverse };
+
+      lines.push(
+        ``,
+        `// last call - page ${pageNo}:`,
+        `const page = await list(${js(lastList.key)}, ${literal(lastList.opt)});`,
+        `// page.items: ${page.items.length} item(s), page.prev: ${js(page.prev)}, page.next: ${js(page.next)}`,
+        ``,
+        ...(page.next
+          ? [`// "next ›":`, `await list(${js(lastList.key)}, ${literal({ ...base, after: page.next })}); // after: page.next`]
+          : [`// no next page - page.next is undefined`]),
+        ...(page.prev
+          ? [`// "‹ previous":`, `await list(${js(lastList.key)}, ${literal({ ...base, before: page.prev })}); // before: page.prev`]
+          : [`// no previous page - page.prev is undefined`])
+      );
+    }
+
+    return lines;
+  };
+
+  const runCount = async () => {
+    const key = countKey.trim() || undefined;
+
+    const value = await run(`count(${keyCode(key)})`, () => count(key));
+
+    if (typeof value === "number") {
+      setCounted({ key: key ?? "(root of the section)", value });
+    }
+  };
+
+  const limitNumber = Number(limitText);
+
+  const pages =
+    total !== undefined && Number.isInteger(limitNumber) && limitNumber > 0
+      ? Math.max(1, Math.ceil(total / limitNumber))
+      : undefined;
+
+  return (
+    <div className="cs-demo cs-columns gcp-css">
+      {/* left column: controls */}
+      <div className="cs-left">
+        <section data-testid="list-preset-panel">
+          <h2>1. preset data</h2>
+          <div className="cs-buttons">
+            <button type="button" onClick={createPreset} data-testid="button-list-create-preset">
+              create preset data
+            </button>
+            <span>
+              the same data as in tab "search" (section <code>{searchSection}</code>)
+            </span>
+          </div>
+          <Snippet
+            testid="snippet-list-preset"
+            code={snippet({
+              state: "SearchState",
+              section: searchSection,
+              members: ["set"],
+              body: [
+                `// buildSearchPreset() - see custom_state.entry.tsx: deterministic { strings, obj }`,
+                `await set({ data: buildSearchPreset() }); // no key = overwrites the whole section`,
+              ],
+            })}
+          />
+        </section>
+
+        <section data-testid="list-panel">
+          <h2>2. list / count</h2>
+          {/* controlled by the url (?l=): order of listTabs = order of sub tabs below */}
+          <Tabs
+            backgroundColor="white"
+            index={listTabs.indexOf(tabs.listTab)}
+            onChange={(i) => setTab("listTab", listTabs[i])}
+          >
+            <Tab label={<span data-testid="tab-list-pagination">list (pagination)</span>}>
+              {/* fields on the left, examples populating the form on the right */}
+              <div className="cs-pattern-row">
+                <div className="cs-pattern-fields">
+                  {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
+                  <div className="input-wrapper">
+                    <input
+                      type="text"
+                      id="cs-list-key"
+                      placeholder=" "
+                      aria-describedby="cs-list-key-helper"
+                      value={keyText}
+                      onChange={(e) => setKeyText(e.target.value)}
+                      data-testid="input-list-key"
+                    />
+                    <label htmlFor="cs-list-key">key</label>
+                    <div className="helper-text" id="cs-list-key-helper">
+                      its direct children are listed, empty = root of the section
+                    </div>
+                  </div>
+                  <div className="input-wrapper">
+                    <input
+                      type="number"
+                      id="cs-list-limit"
+                      placeholder=" "
+                      min={1}
+                      aria-describedby="cs-list-limit-helper"
+                      value={limitText}
+                      onChange={(e) => setLimitText(e.target.value)}
+                      data-testid="input-list-limit"
+                    />
+                    <label htmlFor="cs-list-limit">limit</label>
+                    <div className="helper-text" id="cs-list-limit-helper">
+                      page size, empty = all children
+                    </div>
+                  </div>
+                </div>
+                <div className="cs-pattern-examples" data-testid="list-examples">
+                  {listExamples.map((example, i) => (
+                    <div key={i}>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => {
+                          setKeyText(example.key);
+
+                          setLimitText(example.limit);
+
+                          setReverse(example.reverse);
+
+                          resetResults();
+                        }}
+                        data-testid={`button-list-example-${i}`}
+                      >
+                        {example.key}
+                      </button>
+                      <span>
+                        limit {example.limit}
+                        {example.reverse ? ", reverse" : ""} - {example.hint}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="checkbox-wrapper">
+                <input
+                  type="checkbox"
+                  id="cs-list-reverse"
+                  checked={reverse}
+                  onChange={(e) => setReverse(e.target.checked)}
+                  data-testid="checkbox-list-reverse"
+                />
+                <label htmlFor="cs-list-reverse">reverse</label>
+                <div className="helper-text">from the last key backwards - next / previous work the same way</div>
+              </div>
+              <div className="cs-buttons">
+                <button type="button" onClick={() => load({}, 1, true)} data-testid="button-list-first">
+                  first page
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={!page?.prev}
+                  onClick={() => load({ before: page?.prev }, pageNo - 1)}
+                  data-testid="button-list-prev"
+                >
+                  ‹ previous
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={!page?.next}
+                  onClick={() => load({ after: page?.next }, pageNo + 1)}
+                  data-testid="button-list-next"
+                >
+                  next ›
+                </button>
+              </div>
+              <ul>
+                <li>list - direct children of the key, ordered by key (integer-like keys numerically, then the rest)</li>
+                <li>
+                  next page: <code>list(key, {"{ limit, after: page.next }"})</code>, previous:{" "}
+                  <code>list(key, {"{ limit, before: page.prev }"})</code> - undefined cursor = no such page
+                </li>
+                <li>no page numbers in the interface (not every storage can skip N items) - "page x of y" here is counted by the buttons + count()</li>
+              </ul>
+              {/* live: values of the form, after a call the executed call + exact next / previous calls */}
+              <Snippet
+                testid="snippet-list"
+                code={snippet({
+                  state: "SearchState",
+                  section: searchSection,
+                  members: ["list", "count"],
+                  body: listSnippetBody(),
+                })}
+              />
+            </Tab>
+            <Tab label={<span data-testid="tab-list-count">count</span>}>
+              <div className="cs-pattern-row">
+                <div className="cs-pattern-fields">
+                  <div className="input-wrapper">
+                    <input
+                      type="text"
+                      id="cs-count-key"
+                      placeholder=" "
+                      aria-describedby="cs-count-key-helper"
+                      value={countKey}
+                      onChange={(e) => setCountKey(e.target.value)}
+                      data-testid="input-count-key"
+                    />
+                    <label htmlFor="cs-count-key">key</label>
+                    <div className="helper-text" id="cs-count-key-helper">
+                      its direct children are counted, empty = root of the section
+                    </div>
+                  </div>
+                </div>
+                <div className="cs-pattern-examples" data-testid="count-examples">
+                  {countExamples.map((example, i) => (
+                    <div key={i}>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => setCountKey(example.key)}
+                        data-testid={`button-count-example-${i}`}
+                      >
+                        {example.key || "(root)"}
+                      </button>
+                      <span>{example.hint}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="cs-buttons">
+                <button type="button" onClick={runCount} data-testid="button-count">
+                  count
+                </button>
+              </div>
+              <ul>
+                <li>count - number of direct children of the key, 0 when nothing or a primitive is there</li>
+              </ul>
+              {/* live: key of the form + last result */}
+              <Snippet
+                testid="snippet-count"
+                code={snippet({
+                  state: "SearchState",
+                  section: searchSection,
+                  members: ["count"],
+                  body: [
+                    `const n = await count(${js(countKey.trim() || undefined)}); // number of direct children`,
+                    ...(counted ? [``, `// last result for ${counted.key}: ${counted.value}`] : []),
+                  ],
+                })}
+              />
+            </Tab>
+          </Tabs>
+        </section>
+      </div>
+
+      {/* right column: what there is to show */}
+      <div className="cs-right">
+        <section data-testid="list-result-panel">
+          <h2>
+            page {page ? pageNo : "-"}
+            {pages === undefined ? "" : ` of ${pages}`} {total === undefined ? "" : `(count: ${total})`}
+          </h2>
+          {page === undefined ? (
+            <div data-testid="list-result-info">nothing loaded yet - "first page" on the left</div>
+          ) : (
+            <>
+              <div data-testid="list-cursors">
+                prev: <code>{JSON.stringify(page.prev) ?? "undefined"}</code>, next:{" "}
+                <code>{JSON.stringify(page.next) ?? "undefined"}</code>
+              </div>
+              <table>
+                <tbody>
+                  {page.items.map((item, i) => (
+                    <tr key={item.key} data-testid={`list-item-${i}`}>
+                      <td>{item.key}</td>
+                      <td>
+                        <pre>{json(item.value)}</pre>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+        </section>
+
+        <section data-testid="count-result-panel">
+          <h2>count result</h2>
+          {counted === undefined ? (
+            <div>nothing counted yet - sub tab "count" on the left</div>
+          ) : (
+            <div data-testid="count-result">
+              <code>{counted.key}</code>: <strong>{counted.value}</strong>
+            </div>
+          )}
+        </section>
+
+        <section data-testid="list-last-call-panel">
+          <h2>last call</h2>
+          {last && (
+            <div className="cs-log-entry" data-testid="list-last-call">
+              <div>
+                <code>await {last.call}</code>
+              </div>
+              {last.error === undefined ? (
+                <pre className="cs-scroll">returned: {last.result === undefined ? "undefined" : json(last.result)}</pre>
+              ) : (
+                <pre className="cs-no">error: {last.error}</pre>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
   );
 };
 
 /**
  * Tabs are outside of .gcp-css on purpose, so gcp-css doesn't style buttons of the tabs.
  * data-testid of a tab button is on the span inside the label (click on nested element works).
+ * Open tab is in the url (?t=), order of mainTabs = order of tabs below.
  */
-const Main = () => (
-  <>
-    <h1>useCustomState demo</h1>
-    <Tabs backgroundColor="white">
-      <Tab label={<span data-testid="tab-basic">basic interface</span>} data-testid="tab-panel-basic">
-        <BasicDemo />
-      </Tab>
-      <Tab label={<span data-testid="tab-search">search</span>} lazy data-testid="tab-panel-search">
-        <SearchDemo />
-      </Tab>
-    </Tabs>
-  </>
-);
+const Main = () => {
+  const { params, setParam } = useTabs();
+
+  return (
+    <>
+      <h1>useCustomState demo</h1>
+      <Tabs backgroundColor="white" index={mainTabs.indexOf(params.tab)} onChange={(i) => setParam("tab", mainTabs[i])}>
+        <Tab label={<span data-testid="tab-basic">basic interface</span>} data-testid="tab-panel-basic">
+          <BasicDemo />
+        </Tab>
+        <Tab label={<span data-testid="tab-search">search</span>} lazy data-testid="tab-panel-search">
+          <SearchDemo />
+        </Tab>
+        <Tab label={<span data-testid="tab-list">list / count</span>} lazy data-testid="tab-panel-list">
+          <ListDemo />
+        </Tab>
+      </Tabs>
+    </>
+  );
+};
 
 createRoot(document.getElementById("root") as HTMLElement).render(<Main />);
