@@ -142,6 +142,7 @@ cat <<'EEE'
 
   https://www.skills.sh/
   https://github.com/vercel-labs/skills/releases
+  https://stopsopa.github.io/skills/
 
 EEE
 `,
