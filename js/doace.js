@@ -8,8 +8,6 @@ import manipulation from "./manipulation.js";
 
 import { filterVisibleList } from "./isVisibleElement.js";
 
-import { mobileLinkElement } from "./mobileLinks.js";
-
 import trim from "./trim.js";
 
 // ace editor
@@ -273,16 +271,7 @@ export default async function doace() {
         }
       })();
 
-      editor.on("click", function (e) {
-        const cursor = editor.getCursorPosition();
-        const session = editor.getSession();
-        const line = session.getLine(cursor.row); // text from line
-
-        // Get the div element representing the line
-        const lineElement = editor.renderer.$cursorLayer.element.parentNode.querySelectorAll(".ace_line")[cursor.row];
-
-        mobileLinkElement(lineElement, line, "ace");
-      });
+      // "Copy | Open link" popup for clicked url is handled globally by <link-popup> (js/mobileLinks/link-popup.ts)
 
       log.blue("ace editor loaded", un, ">>>>", text);
 

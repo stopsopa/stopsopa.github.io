@@ -74,6 +74,7 @@ bash/node/versioncheck.js
 es.mjs
 interview/ts.js
 interview/ts2.js
+js/mobileLinks/link-popup.js
 lib/addCss.js
 lib/TextareaResize.js
 libs/drag_v2.js

@@ -37,7 +37,54 @@ import buildHeader from "./buildHeader.js";
 
 import buildFooter from "./buildFooter.js";
 
-import mobileLinks from "./mobileLinks.js";
+// <link-popup> web component: "Copy | Open link" popup for every clicked url, see js/mobileLinks/README.md
+// importing is enough, the module appends <link-popup> to the end of <body>
+import linkPopup from "./mobileLinks/link-popup.js";
+
+/**
+ * Project specific decision if "Copy | Open link" popup should be shown for clicked url.
+ * Called for every clicked plain text url and for every clicked real <a href="http...">.
+ *
+ *   return true  - show popup
+ *   return false - don't show
+ *
+ * Arguments:
+ *   url     - url found under the pointer (or href of clicked <a>)
+ *   element - deepest clicked element
+ *   anchor  - clicked real <a href="http..."> or null when url was found in plain text
+ *   event   - original click event, event.preventDefault() stops navigation of <a>
+ *   rect    - box of the clicked url (viewport coordinates)
+ *
+ * Examples:
+ *   if (anchor) { event.preventDefault(); return true; } // popup instead of navigation for real links
+ *   if (element.closest(".no-link-popup")) return false; // switch off for part of the page
+ *   if (!element.closest(".ace_editor")) return false;   // only in ACE editors
+ *
+ * Current logic is the same as default of the component (when no filter is defined):
+ * show for urls in plain text, don't show for real <a> (they just navigate).
+ */
+linkPopup().filter = ({ url, element, anchor, event, rect }) => {
+  console.log({
+    url,
+    element,
+    anchor,
+    event,
+    rect,
+  });
+  // if (element && element.matches("a.anchorjs-link")) {
+  if (element && element.matches("a")) {
+    console.log("show", {
+      url,
+      element,
+      anchor,
+      event,
+      rect,
+    });
+    event.preventDefault()
+    return true;
+  }
+  return anchor === null;
+};
 
 import doace from "./doace.js";
 
@@ -475,8 +522,6 @@ body .github-profile:hover {
     await toc();
 
     await doSort();
-
-    await mobileLinks();
 
     await urlwizzard();
 
