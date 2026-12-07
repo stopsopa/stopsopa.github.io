@@ -10,9 +10,24 @@
 @es.ts */
 
 import * as LZString from "lz-string";
+import { getThrow } from "envprocessor";
 
-const PASSWORD =
-  "JQ2$!R&#8r01Z#55icY!*q0dAEDZkUBu61k&uBHAeRf*rr#Q9R%7yliBYV6BJ7^^soTz88&8gWH$O*Ex*v2nRQHCrOON4jzoHhKNAkOIOp38T%O%mMs%6fHW$vZy2&ov";
+/**
+ * xor key comes from .env (PUBLIC_XOR_PASSWORD) through envprocessor (window.process.env),
+ * so /public/preprocessed.js has to be loaded on the page before this module.
+ * Changing the value invalidates all previously shared links.
+ *
+ * Read lazily (not at import time) so a missing key doesn't break the import itself -
+ * the page can catch the error and present it (xor.html shows it in a modal):
+ *
+ *   try { getPassword(); } catch (e) { showError(e); }
+ */
+export function getPassword(): string {
+  return getThrow(
+    "PUBLIC_XOR_PASSWORD",
+    "PUBLIC_XOR_PASSWORD not found in window.process.env - is /public/preprocessed.js loaded and regenerated after adding it to .env?",
+  );
+}
 
 function xor(data: string, key: string): string {
   let result = "";
@@ -25,7 +40,7 @@ function xor(data: string, key: string): string {
 }
 
 export function encode(text: string): string {
-  return LZString.compressToEncodedURIComponent(xor(text, PASSWORD));
+  return LZString.compressToEncodedURIComponent(xor(text, getPassword()));
 }
 
 export function decode(encoded: string): string {
@@ -35,5 +50,5 @@ export function decode(encoded: string): string {
     throw new Error("Invalid encoded string");
   }
 
-  return xor(compressed, PASSWORD);
+  return xor(compressed, getPassword());
 }
