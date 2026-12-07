@@ -65,9 +65,14 @@ import linkPopup from "./mobileLinks/link-popup.js";
  * show for urls in plain text, don't show for real <a> (they just navigate).
  */
 linkPopup().filter = ({ eventType, url, element, anchor, event, rect }) => {
-  
+
   // <div data-no-link-popup> switches the popup off for that element and everything inside of it
   if (element.closest("[data-no-link-popup]")) {
+    return false;
+  }
+
+  // that is to skip links in the menus
+  if (element.closest("ul[data-do-sort]")) {
     return false;
   }
 
