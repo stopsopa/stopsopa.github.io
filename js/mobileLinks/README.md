@@ -32,7 +32,7 @@ Or from another module: `import "/js/mobileLinks/link-popup.js";`
 ```js
 import linkPopup from "/js/mobileLinks/link-popup.js";
 
-linkPopup().filter = ({ url, element, anchor, event, rect }) => {
+linkPopup().filter = ({ eventType, url, element, anchor, event, rect }) => {
   return true; // show popup
   return false; // don't show
 };
@@ -40,6 +40,7 @@ linkPopup().filter = ({ url, element, anchor, event, rect }) => {
 
 | field     | value                                                                     |
 | --------- | ------------------------------------------------------------------------- |
+| `eventType` | `"click"` or `"hover"` (see "Hover" below)                              |
 | `url`     | url found under the pointer (or `href` of the clicked `<a>`)              |
 | `element` | deepest clicked element (also inside open shadow roots)                   |
 | `anchor`  | clicked real `<a href="http...">`, `null` when url was found in text      |
@@ -59,6 +60,28 @@ linkPopup().filter = ({ url, element, anchor, event, rect }) => {
   ```
 
 `linkPopup()` returns the instance of the document (creates it when missing), so it can be called at any moment.
+
+### Hover
+
+The same `filter` is called also when the mouse rests (150ms) over a url, then `eventType` is `"hover"`
+and `event` is the `pointermove` event.
+
+```js
+linkPopup().filter = ({ eventType, anchor }) => {
+  if (eventType === "hover") {
+    return anchor === null; // show on hover for plain text urls
+  }
+  return false; // nothing on click
+};
+```
+
+- `filter` not defined: no popup on hover (and no search for urls on mouse move at all).
+- Popup shown on hover hides automatically when the mouse leaves the url and the popup
+  (250ms to come back, moving from the url to the popup is safe).
+- Clicking the hovered url doesn't close its popup. If `filter` allows `"click"` too, the click "pins" it:
+  from then it stays until click outside, scroll, Escape ...
+- Only real mouse hovers (no touch), not while a button is pressed (selecting text).
+- `popup.show(url, rect, pointerX, "hover")` - manual show with automatic hide.
 
 ### Event (alternative to `filter`)
 

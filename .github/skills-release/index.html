@@ -165,7 +165,7 @@
 
       <div class="error" id="error" data-testid="error"></div>
 
-      <ace-editor id="commands" class="no-gcp-css" lang="sh" readonly data-testid="commands"></ace-editor>
+      <ace-editor id="commands" class="no-gcp-css" lang="sh" data-testid="commands"></ace-editor>
 
       <!-- [here] is replaced with list of "npx skills add ..." from skills.json -->
       <script type="text/plain" id="commands-template">
@@ -233,7 +233,7 @@
 
       <p>run in <a href="https://github.com/stopsopa/stopsopa.github.io">stopsopa/stopsopa.github.io</a></p>
 
-      <ace-editor class="no-gcp-css" lang="sh" readonly>
+      <ace-editor class="no-gcp-css" lang="sh">
         <script type="ace">
 
           /bin/bash .github/skills-release.sh --dry-run
