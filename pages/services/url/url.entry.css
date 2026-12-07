@@ -92,7 +92,12 @@ body.layout > div.body > div.inside {
       border-bottom: 1px solid #e0e0e0;
     }
 
-    td:nth-child(2),
+    /* column "link": short link + copy button always in one line */
+    td:nth-child(2) {
+      white-space: nowrap;
+    }
+
+    /* column "url": long stored urls break anywhere */
     td:nth-child(3) {
       word-break: break-all;
     }
@@ -106,6 +111,12 @@ body.layout > div.body > div.inside {
     tr.url-exact {
       background: #fef7e0;
     }
+  }
+
+  /* url shown in the delete confirmation modal (slotted content, page css reaches it) */
+  .url-delete-url {
+    word-break: break-all;
+    font-weight: 500;
   }
 
   .url-big-link {

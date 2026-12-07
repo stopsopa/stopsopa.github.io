@@ -28,6 +28,8 @@ import { createUseQueryParams } from "../../queryparams/react/useQueryParams.ts"
 import { Tabs, Tab } from "../../tabs/Tabs";
 import "../../tabs/vanilla-tabs.css";
 import { show } from "./toast";
+// popover-react-modal-dialog skill (copied with modal.js + modal.d.ts next to it)
+import { Modal } from "./PopoverModal.tsx";
 import "./textareaResize";
 import "./toast.css";
 import "./url.entry.css";
@@ -107,6 +109,25 @@ const copy = async (text: string) => {
     show({ message: `copied: ${text}`, intent: "success", timeout: 2000 });
   } catch (e) {
     show({ message: `copy failed: ${errorText(e)}`, intent: "danger" });
+  }
+};
+
+/**
+ * Deletes url stored under the id (confirmed already in the modal of ResultsTable), returns true when deleted.
+ * lastId is not touched on purpose - ids are never reused, so old short links never point to a different url.
+ * Writing null to the key removes it (firebase semantics).
+ */
+const removeUrl = async (api: Api, row: Row): Promise<boolean> => {
+  try {
+    await api.set({ key: ["urls", row.id], data: null as any });
+
+    show({ message: `deleted id ${row.id}`, intent: "success", timeout: 2000 });
+
+    return true;
+  } catch (e) {
+    show({ message: `delete failed: ${errorText(e)}`, intent: "danger", timeout: 0 });
+
+    return false;
   }
 };
 
@@ -450,6 +471,11 @@ const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) =
               prefix="result"
               tableTestid="results-table"
               onPick={openShortLink}
+              onDelete={async (row) => {
+                if (await removeUrl(api, row)) {
+                  await runSearch(query);
+                }
+              }}
             />
           )}
         </Tab>
@@ -468,6 +494,9 @@ const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) =
  *   prefix - start of data-testid of the elements of rows: "result" -> result-row-56, result-code-56 ...
  *   onPick - plain click on short link (u= and r=) calls it with the id instead of loading the page
  *            (cmd / ctrl / shift / middle click keep default browser behaviour)
+ *   onDelete - called after "delete" of the row is confirmed in the modal (popover-react-modal-dialog skill),
+ *              does the delete + refresh of the list, the modal waits for it ("deleting...")
+ * Column "link" never wraps (url.entry.css) - the short link + copy button stay in one line.
  */
 const ResultsTable = ({
   rows,
@@ -476,6 +505,7 @@ const ResultsTable = ({
   prefix,
   tableTestid,
   onPick,
+  onDelete,
 }: {
   rows: Row[];
   mode: Mode;
@@ -483,13 +513,51 @@ const ResultsTable = ({
   prefix: string;
   tableTestid: string;
   onPick: (id: string) => void;
-}) => (
+  onDelete: (row: Row) => Promise<void>;
+}) => {
+  // row waiting for confirmation - kept after closing so the content doesn't vanish during the exit animation
+  const [pending, setPending] = useState<Row | undefined>(undefined);
+
+  const [open, setOpen] = useState(false);
+
+  const [deleting, setDeleting] = useState(false);
+
+  const ask = (row: Row) => {
+    setPending(row);
+
+    setOpen(true);
+  };
+
+  // closing while the delete runs is not allowed (Esc, ×)
+  const close = () => {
+    if (!deleting) {
+      setOpen(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (pending) {
+      setDeleting(true);
+
+      try {
+        await onDelete(pending);
+      } finally {
+        setDeleting(false);
+
+        setOpen(false);
+      }
+    }
+  };
+
+  return (
+    <>
   <table className="url-results" data-testid={tableTestid}>
     <thead>
       <tr>
         <th>short</th>
         <th>link</th>
         <th>url</th>
+        <th></th>
       </tr>
     </thead>
     <tbody>
@@ -540,12 +608,54 @@ const ResultsTable = ({
                 {row.url}
               </a>
             </td>
+            <td>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => ask(row)}
+                data-testid={`${prefix}-delete-${row.id}`}
+              >
+                delete
+              </button>
+            </td>
           </tr>
         );
       })}
     </tbody>
   </table>
-);
+
+      {/* confirmation of delete - stays mounted (exit animation), rendered in the top layer */}
+      <Modal
+        open={open}
+        onClose={close}
+        header={`Delete id ${pending?.id ?? ""}?`}
+        width="500px"
+        animation="fade"
+        className="gcp-css"
+        data-testid={`${prefix}-delete-modal`}
+        footer={
+          <>
+            <button
+              type="button"
+              className="secondary"
+              onClick={close}
+              disabled={deleting}
+              data-testid={`${prefix}-delete-cancel`}
+            >
+              cancel
+            </button>
+            <button type="button" onClick={confirmDelete} disabled={deleting} data-testid={`${prefix}-delete-confirm`}>
+              {deleting ? "deleting..." : "delete"}
+            </button>
+          </>
+        }
+      >
+        <p className="url-delete-url">{pending?.url}</p>
+        <p>Short links with this id will stop working. The id is not reused.</p>
+      </Modal>
+    </>
+  );
+};
 
 // rows per page of the browser, first one in the list is not the default - see defaultPerPage
 const perPageOptions = [20, 50, 100, 200, 400];
@@ -628,7 +738,15 @@ const UrlBrowser = ({ api, mode, onPick }: { api: Api; mode: Mode; onPick: (id: 
 
   const [failure, setFailure] = useState<string | undefined>(undefined);
 
+  // cursor + page number of the page on the screen - delete reloads the same page
+  const currentRef = useRef<{ cursor: { after?: string; before?: string }; pageNo: number }>({
+    cursor: {},
+    pageNo: 1,
+  });
+
   const load = async (cursor: { after?: string; before?: string }, nextPageNo: number) => {
+    currentRef.current = { cursor, pageNo: nextPageNo };
+
     setLoading(true);
 
     try {
@@ -756,7 +874,31 @@ const UrlBrowser = ({ api, mode, onPick }: { api: Api; mode: Mode; onPick: (id: 
       )}
 
       {page && page.rows.length > 0 && (
-        <ResultsTable rows={page.rows} mode={mode} prefix="browse" tableTestid="browse-table" onPick={onPick} />
+        <ResultsTable
+          rows={page.rows}
+          mode={mode}
+          prefix="browse"
+          tableTestid="browse-table"
+          onPick={onPick}
+          onDelete={async (row) => {
+            if (await removeUrl(api, row)) {
+              // same page again (total changes too), first page when the deleted row was the last one on it
+              if (page.rows.length === 1) {
+                await loadFirst();
+              } else {
+                const { cursor, pageNo: current } = currentRef.current;
+
+                await load(cursor, current);
+
+                try {
+                  setTotal(await count("urls"));
+                } catch (e) {
+                  setFailure(errorText(e));
+                }
+              }
+            }
+          }}
+        />
       )}
     </>
   );
