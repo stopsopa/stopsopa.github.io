@@ -1,0 +1,1 @@
+find -L ~/.claude/skills -mindepth 2 -maxdepth 2 -type f -name "SKILL.md" -exec dirname {} \; | xargs -n 1 basename | sort
