@@ -88,6 +88,15 @@
         border: 1px solid #ccc;
         border-radius: 4px;
       }
+      /* until modal.js is loaded: keep the modal content out of the page */
+      popover-modal:not(:defined) {
+        display: none;
+      }
+      .xor-error-message {
+        white-space: pre-wrap;
+        word-break: break-word;
+        color: #b3261e;
+      }
       .preview-container {
         border: 1px solid #ccc;
         border-radius: 4px;
@@ -180,8 +189,8 @@
           this site, not to any lz-string tool.
         </li>
         <li>
-          <strong>All old links can be invalidated at once</strong> - changing the key (<code>PASSWORD</code> in
-          <code>pages/services/xor.ts</code>) makes every link sent in the past unreadable.
+          <strong>All old links can be invalidated at once</strong> - changing the key (<code>PUBLIC_XOR_PASSWORD</code>
+          in <code>.env</code>) makes every link sent in the past unreadable.
         </li>
       </ul>
       It is obfuscation, not encryption: the key is public in the source of this site, so anyone who really cares can
@@ -189,8 +198,39 @@
     </alert-box>
     <script src="https://stopsopa.github.io/alert-webcomponent/alert-box.js"></script>
 
+    <!-- configuration / runtime errors of the page (e.g. missing PUBLIC_XOR_PASSWORD) - see popover-vanilla-modal-dialog skill -->
+    <popover-modal id="xor-error-modal" header="Error" width="600px" animation="fade" data-testid="xor-error-modal">
+      <p class="xor-error-message" id="xor-error-message" data-testid="xor-error-message"></p>
+      <button slot="footer" popovertarget="xor-error-modal" popovertargetaction="hide" data-testid="xor-error-close">
+        Close
+      </button>
+    </popover-modal>
+
+    <!-- window.process.env (PUBLIC_XOR_PASSWORD used by /pages/services/xor.js) - must be before the module below -->
+    <script src="/public/preprocessed.js"></script>
+
     <script type="module">
-      import { encode, decode } from "/pages/services/xor.js";
+      import { encode, decode, getPassword } from "/pages/services/xor.js";
+      import "/pages/services/url/modal.js";
+
+      const errorModal = document.getElementById("xor-error-modal");
+      const errorMessage = document.getElementById("xor-error-message");
+
+      /**
+       * Present error to the user in the modal (and in the console for the stack trace).
+       */
+      function showError(e) {
+        console.error(e);
+        errorMessage.textContent = e?.message || String(e);
+        errorModal.show();
+      }
+
+      // check configuration up front - without the key nothing on this page works
+      try {
+        getPassword();
+      } catch (e) {
+        showError(e);
+      }
 
       const textarea = document.getElementById("editor");
       const previewContainer = document.getElementById("preview-container");
@@ -279,9 +319,15 @@
        */
       function updateUrl() {
         const text = textarea.value;
-        const encoded = encode(text);
         const url = new URL(window.location.href);
         if (text) {
+          let encoded;
+          try {
+            encoded = encode(text);
+          } catch (e) {
+            showError(e);
+            return;
+          }
           url.searchParams.set("d", encoded);
         } else {
           url.searchParams.delete("d");
@@ -321,7 +367,7 @@
             textarea.value = decode(encodedData);
             setMode("markdown");
           } catch (e) {
-            console.error("Failed to decode URL data:", e);
+            showError(e);
             setMode("edit");
           }
         } else {

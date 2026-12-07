@@ -186,6 +186,13 @@ PID3="${!}"
 PID4="${!}"
 _timing_mark "start background: bundle.sh, transpile.sh, injector.sh"
 
+# es.sh (*.ts with @es.ts header -> *.js, e.g. pages/services/xor.ts -> xor.js, see TRANSPILATION.md)
+# has no watch mode - call it once on start, in background in parallel with esbuild,
+# its exit code is checked below (before server starts). After changing such *.ts restart dev.sh or run: /bin/bash es.sh
+/bin/bash es.sh &
+PID_ES="${!}"
+_timing_mark "start background: es.sh (all @es.ts files once)"
+
 # just call it once to process all - and btw I've removed --initial from below chokidar call
 # runs in background in parallel with esbuild, its exit code is checked below (before server starts)
 /bin/bash scripts/template.sh &
@@ -229,6 +236,14 @@ wait "${PID_TEMPLATE}" || {
   exit 1
 }
 _timing_mark "waiting for scripts/template.sh"
+
+# stop everything (trap _kill) when initial es.sh transpilation failed
+wait "${PID_ES}" || {
+  _ES_CODE="${?}"
+  { red "${0} error: initial /bin/bash es.sh failed with exit code >${_ES_CODE}< - see its output above"; } 2>&3
+  exit 1
+}
+_timing_mark "waiting for es.sh"
 
 # /bin/bash "${_DIR}/bash/proc/run-with-flag-and-kill.sh" "2_${FLAG}" \
 # node server.js --flag "3_${FLAG}" 2>&1 >> "${LOGFILE}" &
