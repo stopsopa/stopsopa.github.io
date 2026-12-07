@@ -49,11 +49,12 @@ import linkPopup from "./mobileLinks/link-popup.js";
  *   return false - don't show
  *
  * Arguments:
- *   url     - url found under the pointer (or href of clicked <a>)
- *   element - deepest clicked element
- *   anchor  - clicked real <a href="http..."> or null when url was found in plain text
- *   event   - original click event, event.preventDefault() stops navigation of <a>
- *   rect    - box of the clicked url (viewport coordinates)
+ *   eventType - "click" or "hover" (mouse rests over the url). Popup shown on hover hides itself on mouse out
+ *   url       - url found under the pointer (or href of clicked <a>)
+ *   element   - deepest clicked element
+ *   anchor    - clicked real <a href="http..."> or null when url was found in plain text
+ *   event     - original click event, event.preventDefault() stops navigation of <a>
+ *   rect      - box of the clicked url (viewport coordinates)
  *
  * Examples:
  *   if (anchor) { event.preventDefault(); return true; } // popup instead of navigation for real links
@@ -63,7 +64,12 @@ import linkPopup from "./mobileLinks/link-popup.js";
  * Current logic is the same as default of the component (when no filter is defined):
  * show for urls in plain text, don't show for real <a> (they just navigate).
  */
-linkPopup().filter = ({ url, element, anchor, event, rect }) => {
+linkPopup().filter = ({ eventType, url, element, anchor, event, rect }) => {
+  if (eventType === "hover") {
+    // change to "return anchor === null;" to show popup also on hover
+    return false;
+  }
+
   console.log({
     url,
     element,

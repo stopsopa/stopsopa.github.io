@@ -13,12 +13,14 @@
  *                    pagination with list() + count(), rows per page and order chosen with radios)
  *
  * Data in section "url_shortener":
- *   { lastId: 3, urls: { "1": "https://...", "2": "https://...", "3": "https://..." } }
+ *   { lastId: 3, urls: { "1": "https://...", "2": "https://...", "3": "https://..." }, comments: { "2": "text" } }
  * lastId is kept next to the dictionary because push() generates firebase keys, not sequential numbers.
+ * comments (optional, button "comment" in the tables) live in own dictionary under the same id - urls stay plain
+ * strings, so searchByValue("urls", ...) and old data keep working.
  *
  * NOTICE: data lives per user (users/<email>/url_shortener), so ?u= and ?r= links work only after sign in of the owner.
  */
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import type { DetailedHTMLProps, HTMLAttributes } from "react";
 import { createRoot } from "react-dom/client";
 import useCustomState from "../../useCustomState";
@@ -28,7 +30,9 @@ import { createUseQueryParams } from "../../queryparams/react/useQueryParams.ts"
 import { Tabs, Tab } from "../../tabs/Tabs";
 import "../../tabs/vanilla-tabs.css";
 import { show } from "./toast";
-// popover-react-modal-dialog skill (copied with modal.js + modal.d.ts next to it)
+// popover-react-popconfirm skill: placement of the delete confirmation next to the clicked "delete" button
+import "./popover.css";
+// popover-react-modal-dialog skill (copied with modal.js + modal.d.ts next to it) - comment modal
 import { Modal } from "./PopoverModal.tsx";
 import "./textareaResize";
 import "./toast.css";
@@ -56,6 +60,8 @@ interface UrlState {
   lastId?: number;
   // id -> url
   urls?: Record<string, string>;
+  // id -> comment (only urls which have one)
+  comments?: Record<string, string>;
 }
 
 type Api = UseCustomStateReturn<UrlState>;
@@ -66,6 +72,8 @@ type Mode = "u" | "r";
 interface Row {
   id: string;
   url: string;
+  // from comments/<id>, undefined - no comment
+  comment?: string;
 }
 
 const section = "url_shortener";
@@ -113,13 +121,16 @@ const copy = async (text: string) => {
 };
 
 /**
- * Deletes url stored under the id (confirmed already in the modal of ResultsTable), returns true when deleted.
+ * Deletes url stored under the id (confirmed already in the popconfirm of ResultsTable), returns true when deleted.
  * lastId is not touched on purpose - ids are never reused, so old short links never point to a different url.
  * Writing null to the key removes it (firebase semantics).
  */
 const removeUrl = async (api: Api, row: Row): Promise<boolean> => {
   try {
     await api.set({ key: ["urls", row.id], data: null as any });
+
+    // comment of the deleted url goes too
+    await api.set({ key: ["comments", row.id], data: null as any });
 
     show({ message: `deleted id ${row.id}`, intent: "success", timeout: 2000 });
 
@@ -129,6 +140,43 @@ const removeUrl = async (api: Api, row: Row): Promise<boolean> => {
 
     return false;
   }
+};
+
+/**
+ * Saves comment of the url (from the comment modal of ResultsTable), returns true when saved.
+ * Empty (only whitespace) comment removes it - writing null removes the key (firebase semantics).
+ */
+const saveComment = async (api: Api, row: Row, text: string): Promise<boolean> => {
+  const empty = text.trim() === "";
+
+  try {
+    await api.set({ key: ["comments", row.id], data: (empty ? null : text) as any });
+
+    show({ message: empty ? `comment of id ${row.id} removed` : `comment of id ${row.id} saved`, intent: "success", timeout: 2000 });
+
+    return true;
+  } catch (e) {
+    show({ message: `saving comment failed: ${errorText(e)}`, intent: "danger", timeout: 0 });
+
+    return false;
+  }
+};
+
+/**
+ * Adds comments (comments/<id>) to rows - one fetchMultiple for the whole list
+ */
+const withComments = async (api: Api, rows: Row[]): Promise<Row[]> => {
+  if (rows.length === 0) {
+    return rows;
+  }
+
+  const values = await api.fetchMultiple(rows.map((row) => `comments/${row.id}`));
+
+  return rows.map((row, i) => {
+    const value: unknown = values[i];
+
+    return typeof value === "string" ? { ...row, comment: value } : row;
+  });
 };
 
 /**
@@ -253,15 +301,17 @@ const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) =
 
       const lower = q.toLowerCase();
 
-      return paths
+      const found = paths
         .map((path, i) => ({ id: path.split("/").pop() || "", url: values[i] }))
         .filter((row): row is Row => typeof row.url === "string" && row.url.toLowerCase().startsWith(lower))
         .sort((a, b) => Number(b.id) - Number(a.id));
+
+      return withComments(api, found);
     }
 
     const url = await get(`urls/${id}`);
 
-    return typeof url === "string" ? [{ id, url }] : [];
+    return typeof url === "string" ? withComments(api, [{ id, url }]) : [];
   };
 
   const runSearch = async (q: string) => {
@@ -476,6 +526,15 @@ const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) =
                   await runSearch(query);
                 }
               }}
+              onComment={async (row, comment) => {
+                const saved = await saveComment(api, row, comment);
+
+                if (saved) {
+                  await runSearch(query);
+                }
+
+                return saved;
+              }}
             />
           )}
         </Tab>
@@ -494,8 +553,12 @@ const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) =
  *   prefix - start of data-testid of the elements of rows: "result" -> result-row-56, result-code-56 ...
  *   onPick - plain click on short link (u= and r=) calls it with the id instead of loading the page
  *            (cmd / ctrl / shift / middle click keep default browser behaviour)
- *   onDelete - called after "delete" of the row is confirmed in the modal (popover-react-modal-dialog skill),
- *              does the delete + refresh of the list, the modal waits for it ("deleting...")
+ *   onDelete - called after "delete" of the row is confirmed in the popconfirm (popover-react-popconfirm skill),
+ *              does the delete + refresh of the list, the popconfirm waits for it ("deleting...")
+ *   onComment - "comment" of the row opens modal (popover-react-modal-dialog skill) with textarea (gcp-css,
+ *               auto height - textarea-resize skill), "save" calls it with the text (empty = remove the comment),
+ *               it saves + refreshes the list and returns true when saved - then the modal closes
+ * Comment of the row is shown under its url (column "url").
  * Column "link" never wraps (url.entry.css) - the short link + copy button stay in one line.
  */
 const ResultsTable = ({
@@ -506,6 +569,7 @@ const ResultsTable = ({
   tableTestid,
   onPick,
   onDelete,
+  onComment,
 }: {
   rows: Row[];
   mode: Mode;
@@ -514,24 +578,106 @@ const ResultsTable = ({
   tableTestid: string;
   onPick: (id: string) => void;
   onDelete: (row: Row) => Promise<void>;
+  onComment: (row: Row, comment: string) => Promise<boolean>;
 }) => {
-  // row waiting for confirmation - kept after closing so the content doesn't vanish during the exit animation
-  const [pending, setPending] = useState<Row | undefined>(undefined);
+  /**
+   * Comment modal - one for all rows, stays mounted while closed (exit animation), row + text kept in state
+   */
+  const commentId = useId();
 
-  const [open, setOpen] = useState(false);
+  const commentRef = useRef<HTMLTextAreaElement>(null);
+
+  const [commentRow, setCommentRow] = useState<Row | undefined>(undefined);
+
+  const [commentText, setCommentText] = useState("");
+
+  const [commentOpen, setCommentOpen] = useState(false);
+
+  const [commentSaving, setCommentSaving] = useState(false);
+
+  const openComment = (row: Row) => {
+    setCommentRow(row);
+
+    setCommentText(row.comment ?? "");
+
+    setCommentOpen(true);
+  };
+
+  // closing while saving is not allowed (Esc, ×)
+  const closeComment = () => {
+    if (!commentSaving) {
+      setCommentOpen(false);
+    }
+  };
+
+  const submitComment = async () => {
+    if (commentRow && !commentSaving) {
+      setCommentSaving(true);
+
+      try {
+        if (await onComment(commentRow, commentText)) {
+          setCommentOpen(false);
+        }
+      } finally {
+        setCommentSaving(false);
+      }
+    }
+  };
+
+  // Enter is a new line (comment can have many), CMD / CTRL + Enter saves
+  const onCommentKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+
+      submitComment();
+    }
+  };
+
+  /**
+   * After the modal is shown: textareaResize.ts measured the textarea while the modal was hidden (height 0),
+   * assigning the value again goes through its patched value setter = measure again, now visible
+   */
+  const onCommentToggle = (isOpen: boolean) => {
+    const textarea = commentRef.current;
+
+    if (isOpen && textarea) {
+      textarea.value = textarea.value;
+
+      textarea.focus();
+    }
+  };
+
+  /**
+   * One popconfirm for all rows (popover-react-popconfirm skill): "delete" of a row opens it next to itself
+   * (showPopover({ source })) and keeps the row in state for "yes".
+   * popover="auto": click outside (background) and Esc dismiss it - the same as "no".
+   * Dismissed while the delete already runs: the delete still finishes (the list refreshes, toast shows the result).
+   */
+  const confirmId = useId();
+
+  const confirmRef = useRef<HTMLDivElement>(null);
+
+  // row waiting for confirmation
+  const [pending, setPending] = useState<Row | undefined>(undefined);
 
   const [deleting, setDeleting] = useState(false);
 
-  const ask = (row: Row) => {
+  const ask = (row: Row, button: HTMLButtonElement) => {
     setPending(row);
 
-    setOpen(true);
+    const popover = confirmRef.current as any;
+
+    // already open for another row - close first, so it moves next to the new button
+    if (popover.matches(":popover-open")) {
+      popover.hidePopover();
+    }
+
+    popover.showPopover({ source: button });
   };
 
-  // closing while the delete runs is not allowed (Esc, ×)
   const close = () => {
     if (!deleting) {
-      setOpen(false);
+      confirmRef.current?.hidePopover();
     }
   };
 
@@ -544,7 +690,7 @@ const ResultsTable = ({
       } finally {
         setDeleting(false);
 
-        setOpen(false);
+        confirmRef.current?.hidePopover();
       }
     }
   };
@@ -607,12 +753,25 @@ const ResultsTable = ({
               <a href={row.url} data-testid={`${prefix}-url-${row.id}`}>
                 {row.url}
               </a>
+              {row.comment && (
+                <div className="url-comment" data-testid={`${prefix}-comment-text-${row.id}`}>
+                  {row.comment}
+                </div>
+              )}
             </td>
-            <td>
+            <td className="url-actions">
               <button
                 type="button"
                 className="secondary"
-                onClick={() => ask(row)}
+                onClick={() => openComment(row)}
+                data-testid={`${prefix}-comment-${row.id}`}
+              >
+                comment
+              </button>{" "}
+              <button
+                type="button"
+                className="secondary"
+                onClick={(e) => ask(row, e.currentTarget)}
                 data-testid={`${prefix}-delete-${row.id}`}
               >
                 delete
@@ -624,35 +783,91 @@ const ResultsTable = ({
     </tbody>
   </table>
 
-      {/* confirmation of delete - stays mounted (exit animation), rendered in the top layer */}
+      {/* comment of the url - modal (popover-react-modal-dialog skill), textarea gcp-css + auto height */}
       <Modal
-        open={open}
-        onClose={close}
-        header={`Delete id ${pending?.id ?? ""}?`}
-        width="500px"
+        open={commentOpen}
+        onClose={closeComment}
+        onToggle={onCommentToggle}
+        header={`Comment of id ${commentRow?.id ?? ""}`}
+        width="600px"
         animation="fade"
         className="gcp-css"
-        data-testid={`${prefix}-delete-modal`}
+        data-testid={`${prefix}-comment-modal`}
         footer={
           <>
             <button
               type="button"
               className="secondary"
-              onClick={close}
-              disabled={deleting}
-              data-testid={`${prefix}-delete-cancel`}
+              onClick={closeComment}
+              disabled={commentSaving}
+              data-testid={`${prefix}-comment-cancel`}
             >
               cancel
             </button>
-            <button type="button" onClick={confirmDelete} disabled={deleting} data-testid={`${prefix}-delete-confirm`}>
-              {deleting ? "deleting..." : "delete"}
+            <button
+              type="button"
+              onClick={submitComment}
+              disabled={commentSaving}
+              data-testid={`${prefix}-comment-save`}
+            >
+              {commentSaving ? "saving..." : "save"}
             </button>
           </>
         }
       >
+        <p className="url-delete-url">{commentRow?.url}</p>
+        {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
+        <div className="input-wrapper url-comment-field">
+          <textarea
+            ref={commentRef}
+            id={commentId}
+            placeholder=" "
+            rows={3}
+            data-textareaautoresize={`${prefix}-comment`}
+            aria-describedby={`${commentId}-helper`}
+            value={commentText}
+            onChange={(e) => setCommentText(e.target.value)}
+            onKeyDown={onCommentKeyDown}
+            disabled={commentSaving}
+            data-testid={`${prefix}-comment-input`}
+          />
+          <label htmlFor={commentId}>comment</label>
+          <div className="helper-text" id={`${commentId}-helper`}>
+            empty comment removes it, CMD / CTRL + Enter saves
+          </div>
+        </div>
+      </Modal>
+
+      {/* confirmation of delete - next to the clicked "delete" button (left of it, flips when no room), top layer */}
+      <div
+        ref={confirmRef}
+        id={confirmId}
+        popover="auto"
+        data-popover
+        className="left url-popconfirm"
+        data-testid={`${prefix}-delete-popconfirm`}
+      >
+        <p>
+          <b>Delete id {pending?.id ?? ""}?</b>
+        </p>
         <p className="url-delete-url">{pending?.url}</p>
         <p>Short links with this id will stop working. The id is not reused.</p>
-      </Modal>
+        <div className="url-popconfirm-buttons">
+          <button
+            type="button"
+            className="secondary"
+            onClick={close}
+            disabled={deleting}
+            autoFocus
+            data-testid={`${prefix}-delete-cancel`}
+          >
+            no
+          </button>
+          <button type="button" onClick={confirmDelete} disabled={deleting} data-testid={`${prefix}-delete-confirm`}>
+            {deleting ? "deleting..." : "yes, delete"}
+          </button>
+        </div>
+      </div>
     </>
   );
 };
@@ -752,10 +967,13 @@ const UrlBrowser = ({ api, mode, onPick }: { api: Api; mode: Mode; onPick: (id: 
     try {
       const result = await list("urls", { limit: perPage, reverse, ...cursor });
 
+      const rows = await withComments(
+        api,
+        result.items.filter((item) => typeof item.value === "string").map((item) => ({ id: item.key, url: item.value }))
+      );
+
       setPage({
-        rows: result.items
-          .filter((item) => typeof item.value === "string")
-          .map((item) => ({ id: item.key, url: item.value })),
+        rows,
         next: result.next,
         prev: result.prev,
       });
@@ -897,6 +1115,18 @@ const UrlBrowser = ({ api, mode, onPick }: { api: Api; mode: Mode; onPick: (id: 
                 }
               }
             }
+          }}
+          onComment={async (row, comment) => {
+            const saved = await saveComment(api, row, comment);
+
+            // same page again - shows the new comment
+            if (saved) {
+              const { cursor, pageNo: current } = currentRef.current;
+
+              await load(cursor, current);
+            }
+
+            return saved;
           }}
         />
       )}

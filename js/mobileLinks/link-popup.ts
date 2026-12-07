@@ -33,6 +33,15 @@
  *     if (e.detail.url.includes("localhost")) e.preventDefault(); // don't show
  *   });
  *
+ *   // hover: filter is called also when mouse rests over the url (eventType: "click" | "hover").
+ *   // Without filter there is no popup on hover. Popup shown on hover hides itself when mouse leaves.
+ *   linkPopup().filter = ({ eventType, anchor }) => {
+ *     if (eventType === "hover") {
+ *       return anchor === null; // show on hover for plain text urls
+ *     }
+ *     return false; // nothing on click
+ *   };
+ *
  *   linkPopup().show("https://example.com", element.getBoundingClientRect()); // show manually
  *   linkPopup().hide();
  *
@@ -43,14 +52,19 @@
 
 export type LinkPopupRect = { left: number; top: number; right: number; bottom: number };
 
+// "click" - url was clicked, "hover" - mouse rests over the url
+export type LinkPopupEventType = "click" | "hover";
+
 export type LinkPopupContext = {
+  // what triggered the search for url
+  eventType: LinkPopupEventType;
   // url found under the pointer (or href of clicked <a>)
   url: string;
   // deepest clicked element (also inside open shadow roots)
   element: Element;
   // clicked real <a href="http..."> or null when url was found in plain text
   anchor: HTMLAnchorElement | null;
-  // original click event - call event.preventDefault() to stop navigation of <a>
+  // original event: click (call event.preventDefault() to stop navigation of <a>) or pointermove for "hover"
   event: MouseEvent;
   // box of the clicked url (viewport coordinates)
   rect: LinkPopupRect;
@@ -78,6 +92,11 @@ const TOLERANCE = 1;
 const GAP = 6;
 const MARGIN = 4;
 const DRAG = 5;
+
+// ms - how long mouse has to rest over the url to count as "hover"
+const HOVER_DELAY = 150;
+// ms - how long popup shown on hover stays after mouse left the url and the popup
+const HOVER_HIDE_DELAY = 250;
 
 // look of the popup (including icons) is taken from the original js/mobileLinks.js + css/main.css
 const CSS = `
@@ -291,6 +310,11 @@ export class LinkPopup extends HTMLElement {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private down: { x: number; y: number } | null = null;
   private url = "";
+  // what opened the popup and the box of the url it belongs to
+  private mode: LinkPopupEventType = "click";
+  private rect: LinkPopupRect | null = null;
+  private hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  private leaveTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     super();
@@ -329,6 +353,10 @@ export class LinkPopup extends HTMLElement {
    * Called for every clicked plain text url and for every clicked <a href="http...">.
    * Not defined (null): show for plain text urls, don't show for real <a> (they just navigate).
    * To show popup instead of navigation of <a>: call context.event.preventDefault() and return true.
+   *
+   * It is called also when mouse rests over the url - then context.eventType is "hover" (otherwise "click").
+   * Not defined (null): no popup on hover (and no search for urls on mouse move at all).
+   * Popup shown on hover hides automatically when mouse leaves the url and the popup.
    */
   get filter(): LinkPopupFilter | null {
     return this._filter;
@@ -382,10 +410,14 @@ export class LinkPopup extends HTMLElement {
     root.addEventListener("pointerdown", (e) => this.onPointerDown(e as PointerEvent), options);
 
     root.addEventListener("click", (e) => this.onClick(e as MouseEvent), options);
+
+    root.addEventListener("pointermove", (e) => this.onPointerMove(e as PointerEvent), { ...options, passive: true });
   }
 
   disconnectedCallback() {
     this.hide();
+
+    clearTimeout(this.hoverTimer);
 
     this.connection?.abort();
 
@@ -413,6 +445,34 @@ export class LinkPopup extends HTMLElement {
     this.down = { x: event.clientX, y: event.clientY };
   }
 
+  /**
+   * "hover" = mouse rests for HOVER_DELAY over the same place. Searching for url on every mouse move
+   * would be expensive, and popups jumping out while the mouse just travels over the page would be annoying.
+   */
+  private onPointerMove(event: PointerEvent) {
+    clearTimeout(this.hoverTimer);
+
+    // without filter there is no popup on hover - nothing to search for.
+    // Only real mouse can hover, and moving with pressed button is drag (selecting text)
+    if (!this._filter || event.pointerType !== "mouse" || event.buttons !== 0) {
+      return;
+    }
+
+    // composedPath() is available only during dispatch of the event - keep it for later
+    const path = event.composedPath();
+
+    this.hoverTimer = setTimeout(() => this.detect(event, path, "hover"), HOVER_DELAY);
+  }
+
+  // true when point is over the url the opened popup belongs to (pad - extra px around)
+  private isOverUrl(x: number, y: number, pad: number = TOLERANCE): boolean {
+    const rect = this.rect;
+
+    return (
+      rect !== null && x >= rect.left - pad && x <= rect.right + pad && y >= rect.top - pad && y <= rect.bottom + pad
+    );
+  }
+
   private onClick(event: MouseEvent) {
     const path = event.composedPath();
 
@@ -421,9 +481,37 @@ export class LinkPopup extends HTMLElement {
       return;
     }
 
-    this.hide();
+    const x = event.clientX;
+    const y = event.clientY;
 
-    // click inside of a shadow root which has own <link-popup> - leave it to that one
+    // popup shown on hover stays when its own url is clicked
+    if (!(this.mode === "hover" && this.isOverUrl(x, y))) {
+      this.hide();
+    }
+
+    // CMD/CTRL + click is "open in new tab" (also in ACE editor) - don't get in the way
+    if (event.metaKey || event.ctrlKey) {
+      return;
+    }
+
+    // end of drag (selecting text with mouse) is not a click on the link
+    if (this.down && Math.hypot(x - this.down.x, y - this.down.y) > DRAG) {
+      return;
+    }
+
+    this.detect(event, path, "click");
+  }
+
+  /**
+   * Common part for click and hover: find url under the pointer, ask filter, dispatch event, show popup.
+   */
+  private detect(event: MouseEvent, path: EventTarget[], eventType: LinkPopupEventType) {
+    if (path.includes(this)) {
+      // pointer over the popup
+      return;
+    }
+
+    // event inside of a shadow root which has own <link-popup> - leave it to that one
     for (const node of path) {
       if (node === this.root) {
         break;
@@ -436,18 +524,8 @@ export class LinkPopup extends HTMLElement {
       }
     }
 
-    // CMD/CTRL + click is "open in new tab" (also in ACE editor) - don't get in the way
-    if (event.metaKey || event.ctrlKey) {
-      return;
-    }
-
     const x = event.clientX;
     const y = event.clientY;
-
-    // end of drag (selecting text with mouse) is not a click on the link
-    if (this.down && Math.hypot(x - this.down.x, y - this.down.y) > DRAG) {
-      return;
-    }
 
     const selection = document.getSelection();
 
@@ -481,7 +559,13 @@ export class LinkPopup extends HTMLElement {
       return;
     }
 
+    // mouse still over the url which already has its popup - nothing to do
+    if (eventType === "hover" && this.opened && this.url === found.url && this.isOverUrl(x, y)) {
+      return;
+    }
+
     const context: LinkPopupContext = {
+      eventType,
       url: found.url,
       element,
       anchor,
@@ -489,7 +573,8 @@ export class LinkPopup extends HTMLElement {
       rect: found.rect,
     };
 
-    const allowed = this._filter ? Boolean(this._filter(context)) : anchor === null;
+    // default (no filter): show on click for plain text urls, never on hover
+    const allowed = this._filter ? Boolean(this._filter(context)) : eventType === "click" && anchor === null;
 
     if (!allowed) {
       return;
@@ -505,7 +590,7 @@ export class LinkPopup extends HTMLElement {
     );
 
     if (notCancelled) {
-      this.show(found.url, found.rect, x);
+      this.show(found.url, found.rect, x, eventType);
     }
   }
 
@@ -621,11 +706,16 @@ export class LinkPopup extends HTMLElement {
    * Shows popup for given url above given box (viewport coordinates), below when there is no space above.
    * Horizontally centered on pointerX (default: center of the box), always kept inside of the viewport.
    * Public - can be used for custom integrations, where url can't be found in the DOM.
+   *
+   * eventType "click" (default): popup stays until click outside, scroll, Escape ...
+   * eventType "hover": additionally popup hides itself when mouse leaves the box and the popup.
    */
-  show(url: string, rect: LinkPopupRect, pointerX?: number) {
+  show(url: string, rect: LinkPopupRect, pointerX?: number, eventType: LinkPopupEventType = "click") {
     this.hide();
 
     this.url = url;
+    this.rect = rect;
+    this.mode = eventType;
 
     this.openEl.setAttribute("href", url);
 
@@ -688,16 +778,44 @@ export class LinkPopup extends HTMLElement {
     window.addEventListener(
       "click",
       (e) => {
-        if (!e.composedPath().includes(this)) {
+        const onOwnUrl = this.mode === "hover" && this.isOverUrl(e.clientX, e.clientY);
+
+        if (!e.composedPath().includes(this) && !onOwnUrl) {
           this.hide();
         }
       },
       { capture: true, signal }
     );
+
+    /**
+     * Automatic hide of popup shown on hover: mouse has to stay over the url, over the popup
+     * or in the gap between them. After leaving, there is HOVER_HIDE_DELAY to come back.
+     */
+    if (eventType === "hover") {
+      window.addEventListener(
+        "pointermove",
+        (e) => {
+          const inside = e.composedPath().includes(this) || this.isOverUrl(e.clientX, e.clientY, GAP + 2);
+
+          if (inside) {
+            clearTimeout(this.leaveTimer);
+
+            this.leaveTimer = undefined;
+          } else if (this.leaveTimer === undefined) {
+            this.leaveTimer = setTimeout(() => this.hide(), HOVER_HIDE_DELAY);
+          }
+        },
+        { capture: true, passive: true, signal }
+      );
+    }
   }
 
   hide() {
     clearTimeout(this.timer);
+
+    clearTimeout(this.leaveTimer);
+
+    this.leaveTimer = undefined;
 
     if (!this.opened) {
       return;
@@ -706,6 +824,8 @@ export class LinkPopup extends HTMLElement {
     this.opened.abort();
 
     this.opened = null;
+
+    this.rect = null;
 
     if (this.usePopover) {
       try {

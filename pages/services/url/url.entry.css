@@ -107,13 +107,55 @@ body.layout > div.body > div.inside {
       padding: 2px 4px;
     }
 
+    /* comment under the url, new lines of the comment kept */
+    .url-comment {
+      margin-top: 4px;
+      color: #5f6368;
+      white-space: pre-wrap;
+      word-break: normal;
+      overflow-wrap: anywhere;
+    }
+
+    /* "comment" + "delete" always in one line */
+    td.url-actions {
+      white-space: nowrap;
+    }
+
     /* row with the url exactly equal to the typed one */
     tr.url-exact {
       background: #fef7e0;
     }
   }
 
-  /* url shown in the delete confirmation modal (slotted content, page css reaches it) */
+  /**
+   * delete confirmation (popover-react-popconfirm skill, placement from popover.css).
+   * Inside .url-app, so gcp-css buttons apply. No display here - it would show the closed popover.
+   */
+  .url-popconfirm {
+    max-width: min(400px, 90vw);
+    padding: 12px 16px;
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    background: white;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.15);
+
+    p {
+      margin: 0 0 8px;
+    }
+
+    .url-popconfirm-buttons {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+  }
+
+  /* textarea of the comment modal (slotted content of <popover-modal>, page css reaches it) */
+  .url-comment-field {
+    margin-top: 16px;
+  }
+
+  /* url shown in the delete confirmation and in the comment modal */
   .url-delete-url {
     word-break: break-all;
     font-weight: 500;
