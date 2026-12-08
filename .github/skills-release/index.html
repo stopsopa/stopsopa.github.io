@@ -11,6 +11,7 @@
        in <ace-editor id="commands">
     3. "-g" toggle above the editor adds/removes "-g" to every "npx skills add ..." line
     4. build list of links to each skill (in source repository and in this one) in place of #links
+    5. <link-popup> (skill "link-popup") - popup "Copy | Open link" on click on plain text urls, e.g. in the editor
 -->
 <html lang="en">
   <head>
@@ -29,6 +30,12 @@
       src="https://stopsopa.github.io/ace-editor-webcomponent/ace-web-component.js"
       data-main-ace="https://cdnjs.cloudflare.com/ajax/libs/ace/1.43.3/ace.min.js"
     ></script>
+    <!--
+      skill "link-popup": click on plain text http(s):// url (also inside <ace-editor>) shows popup "Copy | Open link".
+      Importing the module is enough - it defines <link-popup> and appends one instance to <body>.
+      Default behaviour (no filter): real <a> links navigate as usual.
+    -->
+    <script type="module" src="https://stopsopa.github.io/link-popup/skills/link-popup/link-popup.js"></script>
     <script
       src="https://cdn.jsdelivr.net/gh/MarketingPipeline/GitHub-Ribbon-Web-Component/dist/github-ribbon-wc.min.js"
       defer
