@@ -7,6 +7,8 @@
 # /bin/bash dev.sh launch_ide
 #   will open browser and ide
 #
+# server.ts runs with node --watch: it restarts by itself on change of server.ts or any file it imports
+#
 # Timing report of "xx dev" startup (local run 2026-12-06, macOS, node v26.14.0)
 # printed before log tail and saved to var/timing-dev.log (see bash/timing.sh)
 # background watchers (bundle.sh, transpile.sh, injector.sh, chokidar) run in parallel and are not measured separately
@@ -247,7 +249,9 @@ _timing_mark "waiting for es.sh"
 
 # /bin/bash "${_DIR}/bash/proc/run-with-flag-and-kill.sh" "2_${FLAG}" \
 # node server.ts --flag "3_${FLAG}" 2>&1 >> "${LOGFILE}" &
-node server.ts --flag "${FLAG}__server.ts" 1> >(/bin/bash bash/dlogger.sh " " server >> "${LOGFILE}") 2> >(/bin/bash bash/dlogger.sh e server >> "${LOGFILE}") &
+# --watch: node restarts server.ts when it or any module it imports changes (e.g. pages/ai/xx/agents_md/express/*.ts)
+# --watch-preserve-output: don't clear output on restart (it goes to the log file)
+node --watch --watch-preserve-output server.ts --flag "${FLAG}__server.ts" 1> >(/bin/bash bash/dlogger.sh " " server >> "${LOGFILE}") 2> >(/bin/bash bash/dlogger.sh e server >> "${LOGFILE}") &
 PID2="${!}"  
 
 if [ "${OPENBROWSER}" = "1" ]; then

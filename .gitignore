@@ -53,6 +53,9 @@ bash/hardlink/hardlink.js
 es.mjs
 js/mobileLinks/link-popup.js
 lib/addCss.js
+lib/cli.fixtures/emit.js
+lib/cli.js
+lib/cli.test.js
 lib/TextareaResize.js
 libs/drag_v2.js
 libs/drag.js

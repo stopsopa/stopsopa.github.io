@@ -7,6 +7,10 @@
  * Protocols are taken from NODE_SERVER_PROTOCOLS (.env), e.g. "http https",
  * ports from NODE_API_PORT (http) and NODE_API_PORT_HTTPS (https).
  */
+
+// endpoints of pages/ai/xx/agents_md (matcher of snippets), see pages/ai/xx/agents_md/express/endpoints.md
+import agentsMdRouter from "./pages/ai/xx/agents_md/express/index.ts";
+
 import path from "path";
 
 import fs from "fs";
@@ -160,6 +164,9 @@ app.use((req, res, next) => {
 //      GET /sha384/hash?path=pages/node/curl.js
 //      GET /sha384/browser.js
 app.use("/sha384", sha384Express(web));
+
+// 👇 POST /agents_md/matcher  {"file": "/abs/path/AGENTS.md"}
+app.use("/agents_md", agentsMdRouter);
 
 // 👇 SERVICE WORKER INJECTION MIDDLEWARE (IMPORTANT)
 // app.use(injectServiceWorkerMiddleware(web));
