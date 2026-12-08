@@ -76,7 +76,9 @@ linkPopup().filter = ({ eventType, url, element, anchor, event, rect }) => {
   }
 
   // links in table of contents
-  if (element.closest(`[id="table-of-contents"]`)) {
+  // links are not inside <h1 id="table-of-contents"> but in the <ul> right after it: div.cards.toc > h1#table-of-contents + ul
+  // (not using .closest(".toc") because on some pages div.cards.toc wraps the rest of the page content too)
+  if (element.closest(`[id="table-of-contents"] + ul`)) {
     return false;
   }
 
