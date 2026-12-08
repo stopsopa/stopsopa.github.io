@@ -1,6 +1,6 @@
 ---
 name: skill-update
-description: 
+description: skill-update
 license: GPL-2.0-only
 metadata:
   author: stopsopa
