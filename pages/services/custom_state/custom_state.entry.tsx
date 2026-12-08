@@ -6,6 +6,11 @@
  *   fetchMultiple                                                          (tab "search", sub tab "fetchMultiple": list of
  *                                                                           keys, one per line + examples, the same data)
  *
+ * The data methods (everything except ready, error, username, userId, signIn, signOut) are THE INTERFACE
+ * `CustomState` from pages/customState/interface.ts - the same ones node gets from pages/cliCustomState.ts.
+ * Docs: pages/CUSTOM_STATE_REACT.md (usage), pages/CUSTOM_STATE_CLI.md (node), pages/CUSTOM_STATE_DESIGN.md (how it is built).
+ * This page has to be updated in the same change as the interface (rules: pages/CUSTOM_STATE_REACT.md, "Keep in sync").
+ *
  * Purpose:
  * - reference of how a component should consume useCustomState (nothing here is specific to firebase)
  * - manual test bench when the underlying implementation is changed in pages/useCustomState.ts -
@@ -46,6 +51,7 @@
  * loaded by index.html - component Snippet below): how to do the same in own code - imports, type of the section,
  * hook, gate, the call. Parameters in it are the CURRENT values of the form / of the last call and follow them live
  * (e.g. list: "first page" shows the executed call, "next" updates it with the new cursor).
+ * Every snippet ends with a short commented reminder how to get the same data methods in node (pages/cliCustomState.ts).
  */
 import React, { createElement, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -147,14 +153,36 @@ interface SearchState {
 }`,
 };
 
+// what exists only in the react port (session) - everything else is a data method available also in node
+const sessionMembers = ["ready", "error", "username", "userId", "signIn", "signOut"];
+
 /**
- * Complete snippet: imports + type of the section + hook + gate + body (the calls).
+ * Complete snippet: imports + type of the section + hook + gate + body (the calls)
+ * + commented footer: the same data methods in node (pages/cliCustomState.ts), skipped when no data method is used.
  *   members - what is taken from the hook besides ready / error / signIn (always there, the gate needs them)
  */
 const snippet = (o: { state: keyof typeof stateTypeCode; section: string; members: string[]; body: string[] }) => {
   const always = ["ready", "error", "signIn"];
 
   const members = [...always, ...o.members.filter((member) => !always.includes(member))];
+
+  const dataMembers = o.members.filter((member) => !sessionMembers.includes(member));
+
+  const nodeFooter = dataMembers.length
+    ? [
+        ``,
+        `// ---- the same in node (script / cli), no React, no ready / signIn - full docs: pages/CUSTOM_STATE_CLI.md ----`,
+        `// import cliCustomState from "./pages/cliCustomState.ts"; // run: node --env-file .env my-script.ts`,
+        `//`,
+        `// const state = await cliCustomState<${o.state}>({ section: ${JSON.stringify(o.section)} });`,
+        `// try {`,
+        `//   ${dataMembers.map((member) => `state.${member}(...)`).join(", ")} - identical arguments and results`,
+        `// } finally {`,
+        `//   await state.close(); // without it node doesn't exit`,
+        `// }`,
+        `// from shell: pages/databases/firebase/cli.ts (pages/databases/firebase/cli.md)`,
+      ]
+    : [];
 
   return [
     `// path from your *.entry.tsx to pages/useCustomState.ts and pages/CustomStateGate.tsx`,
@@ -171,7 +199,9 @@ const snippet = (o: { state: keyof typeof stateTypeCode; section: string; member
     `}`,
     ``,
     `// methods work only when ready === true: event handlers, or useEffect(() => { if (ready) ... }, [ready])`,
+    `// (called earlier they reject with "not authenticated yet")`,
     ...o.body,
+    ...nodeFooter,
   ].join("\n");
 };
 
@@ -530,7 +560,10 @@ const BasicDemo = () => {
         ) : (
           <section data-testid="connecting-screen">
             <h2>not ready</h2>
-            <div>Authentication in progress or signed out. Methods get/set/push/del are locked until ready: true.</div>
+            <div>
+              Authentication in progress or signed out. Data methods (get, set, push, del...) reject with "not
+              authenticated yet" until ready: true.
+            </div>
           </section>
         )}
       </div>

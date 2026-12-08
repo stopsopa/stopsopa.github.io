@@ -5,7 +5,7 @@
  * The contract itself (CustomState<S> and all types) lives in pages/customState/interface.ts and is re-exported here.
  * Port for node (cli, scripts) with the same methods: pages/cliCustomState.ts
  * Components should import only this file and should never call anything specific to the underlying storage.
- * Docs: pages/CUSTOM_STATE.md (usage), pages/CUSTOM_STATE_DESIGN.md (how it is built)
+ * Docs: pages/CUSTOM_STATE_REACT.md (usage), pages/CUSTOM_STATE_DESIGN.md (how it is built)
  *
  * Current implementation: pages/databases/firebase/useFirebase.ts
  *
