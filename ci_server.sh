@@ -36,4 +36,4 @@ fi
 
 source ".env.sh"
 
-node server.js --flag "3_${FLAG}" 
+node server.ts --flag "3_${FLAG}" 

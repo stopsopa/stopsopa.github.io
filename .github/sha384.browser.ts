@@ -2,10 +2,10 @@
  * Browser counterpart of .github/sha384.sh - see .github/sha384.md
  *
  * Searches entire document for markers "sha384.sh::path/to/file", asks the server
- * (.github/sha384.express.ts mounted in server.js) for the hash of each file and replaces the markers
+ * (.github/sha384.express.ts mounted in server.ts) for the hash of each file and replaces the markers
  * with "sha384-...", exactly like .github/sha384.sh + .github/sha384.cjs do during the build in CI.
  *
- * It is needed only for pages served by local server.js - on production markers are already replaced.
+ * It is needed only for pages served by local server.ts - on production markers are already replaced.
  *
  * Used in js/github.js right after "await urlwizzard();" and before ace editors are created,
  * only in dev mode (location.hostname different than PROD_HOSTNAME env var):

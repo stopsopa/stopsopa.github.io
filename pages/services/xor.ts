@@ -25,7 +25,7 @@ import { getThrow } from "envprocessor";
 export function getPassword(): string {
   return getThrow(
     "PUBLIC_XOR_PASSWORD",
-    "PUBLIC_XOR_PASSWORD not found in window.process.env - is /public/preprocessed.js loaded and regenerated after adding it to .env?",
+    "PUBLIC_XOR_PASSWORD not found in window.process.env - is /public/preprocessed.js loaded and regenerated after adding it to .env?"
   );
 }
 

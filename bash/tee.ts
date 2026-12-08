@@ -14,7 +14,7 @@
  *    some_command | /bin/bash ts.sh bash/tee.ts -a output.txt
  *
  * 4. Advanced usage as seen in dev.sh (with piping to dlogger):
- *    node server.js 2>&1 | NODE_OPTIONS="" CHECK=false /bin/bash ts.sh bash/tee.ts -n 10 log.txt | /bin/bash bash/dlogger.sh " " "tag" >> combined.log
+ *    node server.ts 2>&1 | NODE_OPTIONS="" CHECK=false /bin/bash ts.sh bash/tee.ts -n 10 log.txt | /bin/bash bash/dlogger.sh " " "tag" >> combined.log
  */
 import fs from "node:fs";
 import path from "node:path";

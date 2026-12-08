@@ -19,4 +19,4 @@ if [ "${NODE_API_PORT}" = "" ]; then
   exit 1;
 fi
 
-node "${_DIR}/bash/node/is-port-free.js" "0.0.0.0:${NODE_API_PORT}" --verbose
+node "${_DIR}/bash/node/is-port-free.ts" "0.0.0.0:${NODE_API_PORT}" --verbose

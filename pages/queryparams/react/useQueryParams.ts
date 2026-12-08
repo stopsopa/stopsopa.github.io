@@ -88,7 +88,7 @@ export function useLocationSearch(location: QueryLocation = browserLocation): st
   return useSyncExternalStore(
     location.subscribe,
     location.getSearch,
-    location === browserLocation ? getServerSearch : location.getSearch,
+    location === browserLocation ? getServerSearch : location.getSearch
   );
 }
 
@@ -107,7 +107,7 @@ export function useLocationSearch(location: QueryLocation = browserLocation): st
 export function createUseQueryParams<C extends Record<string, unknown>, Ctx = undefined>(
   config: ParamConfig<C>,
   keyFn?: KeyFn<Ctx>,
-  options?: QueryParamsOptions,
+  options?: QueryParamsOptions
 ) {
   const qp = createQueryParams<C, Ctx>(config, keyFn, options);
 
@@ -127,7 +127,7 @@ export function createUseQueryParams<C extends Record<string, unknown>, Ctx = un
     const params = useSyncExternalStore(
       store.subscribe,
       store.getParams,
-      loose.location ? store.getParams : getServerParams,
+      loose.location ? store.getParams : getServerParams
     );
 
     return useMemo(
@@ -139,7 +139,7 @@ export function createUseQueryParams<C extends Record<string, unknown>, Ctx = un
         setParams: store.setParams,
         remove: store.remove,
       }),
-      [store, params],
+      [store, params]
     );
   }
 

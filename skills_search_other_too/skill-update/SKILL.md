@@ -11,5 +11,5 @@ metadata:
 
 When I want to update a skill in the and as a general instruciton how to do it I will refer to this skill I want these steps to happen:
 
-First read the skill, then see if it has any assets (Associated files or Skill resources - the files right next to SKILL.md file) delivered with that skill and then try to find any file by that name in the project to find them, then just take assets from skill and copy to these locations. 
+First read the skill, then see if it has any assets (Associated files or Skill resources - the files right next to SKILL.md file) delivered with that skill and then try to find any file by that name in the project to find them, then just take assets from skill and copy to these locations.
 Remember that there might be some extra comments added to those target files - repack them to updated versions.

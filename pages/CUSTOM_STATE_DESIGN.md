@@ -63,15 +63,15 @@ reach `firebase-admin`, node must never reach react / `window`.
 
 ## 3. THE INTERFACE: `pages/customState/interface.ts`
 
-| type                                            | role                                                                                 |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `CustomState<S>`                                | the 10 data methods: `get set del push fetchMultiple searchByKey searchByValue searchObjects list count`. Every port exposes exactly this |
-| `CustomStateSession`                            | `ready error username userId signIn signOut` - only for ports with interactive login |
-| `CustomStateDriver`                             | 5 raw primitives a storage provides                                                  |
-| `CustomStateReactPlugin`                        | `<S>(opt: { section }) => CustomState<S> & CustomStateSession` (a hook)              |
-| `CustomStateCliPlugin`                          | `<S>(opt: { section, user? }) => Promise<CliCustomState<S>>`                         |
-| `CliCustomState<S>`                             | `CustomState<S> & { userId, close }`                                                 |
-| `StateKey`, `ListOptions`, `ListResult`, `SearchOptions`, `StateValue`, `StateItem`, `StateFieldName` | arguments / results and typing of values by key (generic `S`) |
+| type                                                                                                  | role                                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `CustomState<S>`                                                                                      | the 10 data methods: `get set del push fetchMultiple searchByKey searchByValue searchObjects list count`. Every port exposes exactly this |
+| `CustomStateSession`                                                                                  | `ready error username userId signIn signOut` - only for ports with interactive login                                                      |
+| `CustomStateDriver`                                                                                   | 5 raw primitives a storage provides                                                                                                       |
+| `CustomStateReactPlugin`                                                                              | `<S>(opt: { section }) => CustomState<S> & CustomStateSession` (a hook)                                                                   |
+| `CustomStateCliPlugin`                                                                                | `<S>(opt: { section, user? }) => Promise<CliCustomState<S>>`                                                                              |
+| `CliCustomState<S>`                                                                                   | `CustomState<S> & { userId, close }`                                                                                                      |
+| `StateKey`, `ListOptions`, `ListResult`, `SearchOptions`, `StateValue`, `StateItem`, `StateFieldName` | arguments / results and typing of values by key (generic `S`)                                                                             |
 
 `UseCustomStateReturn<S>` (in `pages/useCustomState.ts`) = `CustomState<S> & CustomStateSession`.
 Both ports re-export the types, a consumer needs one import.

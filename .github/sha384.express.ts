@@ -1,13 +1,13 @@
 /**
- * Local (server.js) counterpart of .github/sha384.sh - see .github/sha384.md
+ * Local (server.ts) counterpart of .github/sha384.sh - see .github/sha384.md
  *
  * .github/sha384.sh replaces markers "sha384.sh::path/to/file" in html files only during the build in CI,
- * so pages served by local server.js still contain raw markers.
+ * so pages served by local server.ts still contain raw markers.
  * This router provides hashes on demand, so .github/sha384.browser.ts can replace markers in the browser.
  *
- * Mount in server.js (before express.static):
+ * Mount in server.ts (before express.static), imported directly as .ts (native type stripping):
  *
- *   import sha384Express from "./.github/sha384.express.js";
+ *   import sha384Express from "./.github/sha384.express.ts";
  *
  *   app.use("/sha384", sha384Express(web));
  *

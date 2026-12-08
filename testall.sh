@@ -78,7 +78,7 @@ cleanup
 
 /bin/bash build.sh
 
-node server.js --flag "3_${FLAG}" & disown
+node server.ts --flag "3_${FLAG}" & disown
 
 sleep 1
 

@@ -11,8 +11,7 @@ popover-toaster {
   --toast-min-width: 344px;
   --toast-max-width: 568px;
   --toast-radius: 4px;
-  --toast-font:
-    400 14px/20px "Google Sans Text", "Google Sans", Roboto, Arial, sans-serif;
+  --toast-font: 400 14px/20px "Google Sans Text", "Google Sans", Roboto, Arial, sans-serif;
   --toast-duration: 0.2s;
 }
 
@@ -180,19 +179,11 @@ popover-toaster[popover]:popover-open {
   color: var(--toast-color);
   font: var(--toast-font);
   letter-spacing: 0.2px;
-  box-shadow:
-    0 3px 5px -1px rgb(0 0 0 / 0.2),
-    0 6px 10px 0 rgb(0 0 0 / 0.14),
-    0 1px 18px 0 rgb(0 0 0 / 0.12);
+  box-shadow: 0 3px 5px -1px rgb(0 0 0 / 0.2), 0 6px 10px 0 rgb(0 0 0 / 0.14), 0 1px 18px 0 rgb(0 0 0 / 0.12);
   pointer-events: auto;
   overflow: hidden;
-  transition:
-    opacity var(--toast-duration),
-    scale var(--toast-duration),
-    height var(--toast-duration),
-    min-height var(--toast-duration),
-    padding var(--toast-duration),
-    margin var(--toast-duration);
+  transition: opacity var(--toast-duration), scale var(--toast-duration), height var(--toast-duration),
+    min-height var(--toast-duration), padding var(--toast-duration), margin var(--toast-duration);
 }
 /* enter: the state the transition starts from when the toast is added */
 @starting-style {
@@ -248,11 +239,7 @@ popover-toaster[popover]:popover-open {
   border-radius: 4px;
   background: none;
   color: var(--toast-action);
-  font:
-    500 14px/36px "Google Sans",
-    Roboto,
-    Arial,
-    sans-serif;
+  font: 500 14px/36px "Google Sans", Roboto, Arial, sans-serif;
   letter-spacing: 0.25px;
   cursor: pointer;
 }

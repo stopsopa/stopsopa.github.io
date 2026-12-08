@@ -1,5 +1,9 @@
 There are few ways typescript is treated here
 
+NOTE: node runs \*.ts directly (native type stripping), so \*.ts executed only by node (server.ts, bash/ tools, tests ...)
+are excluded in [transpile.ignore](transpile.ignore) and are called as `node file.ts` - no \*.js next to them.
+Only \*.ts loaded in the browser are still transpiled to \*.js (list in the "node only" block of transpile.ignore).
+
 # transpile.sh
 
 [transpile.ignore](transpile.ignore)

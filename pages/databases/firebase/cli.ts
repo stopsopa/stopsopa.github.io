@@ -168,9 +168,11 @@ const state = await cliCustomState({ section: sectionName });
  * Dots in the key are replaced with commas the same way driverAdmin.ts does it when it talks to firebase.
  */
 const absolute = (...rest: string[]) =>
-  [sectionRoot(state.userId, sectionName), ...keyToPath(key).map((segment) => segment.replace(/\./g, ",")), ...rest].join(
-    "/"
-  );
+  [
+    sectionRoot(state.userId, sectionName),
+    ...keyToPath(key).map((segment) => segment.replace(/\./g, ",")),
+    ...rest,
+  ].join("/");
 
 const print = (result: unknown) => console.log(JSON.stringify(result));
 
