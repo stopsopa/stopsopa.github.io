@@ -488,18 +488,18 @@ EEE
             npx skills remove PARTICULAR_SKILL -y -g
 
           # to install based on skills-lock.json
-              NODE_OPTIONS= npx -y skills@1.9.0 experimental_install --frozen-lockfile
+              NODE_OPTIONS= npx -y skills@1.10.1 experimental_install --frozen-lockfile
               # to bring all skills based on skills-lock.json
-              # -y                 npx flag (not skills): auto-answers "Ok to proceed?" when skills@1.9.0 isn't in the npm cache, so the command never waits for input
+              # -y                 npx flag (not skills): auto-answers "Ok to proceed?" when skills@1.10.1 isn't in the npm cache, so the command never waits for input
               # --frozen-lockfile  fail instead of modifying skills-lock.json if the restore doesn't match it (like `npm ci` vs `npm install`); already the default in CI
 
                 # to fix potential issues with --frozen-lockfile  (BEWARE: THAT WILL NOT UPDATE EVEN THOUGH IT IS REASONABLE TO THINK THAT IT WILL, at least not when lockfile is fine)
-                  NODE_OPTIONS= npx -y skills@1.9.0 experimental_install --no-frozen-lockfile
+                  NODE_OPTIONS= npx -y skills@1.10.1 experimental_install --no-frozen-lockfile
 
           # to update skills-lock.json (fetch latest all)
-            NODE_OPTIONS= npx -y skills@1.9.0 update -p -y
-            NODE_OPTIONS= npx -y skills@1.9.0 update -p -y -g
-            NODE_OPTIONS= npx -y skills@1.9.0 update xx -y -g
+            NODE_OPTIONS= npx -y skills@1.10.1 update -p -y
+            NODE_OPTIONS= npx -y skills@1.10.1 update -p -y -g
+            NODE_OPTIONS= npx -y skills@1.10.1 update xx -y -g
               # Updates project skills (-p) to the latest upstream commits and re-pins skills-lock.json.
               # Target agents are not stored anywhere: they are detected from folders in the project root
               # (.agents/ => Universal, .claude/ => Claude Code, .cursor/ => Cursor, ...).
