@@ -1,10 +1,15 @@
 #
-# Prints absolute path to the compiled matcher binary (without new line at the end).
+# Prints path to the compiled matcher binary, relative to pwd (without new line at the end).
 #
-# usage (pwd doesn't matter):
+# usage (from any directory, the printed path is relative to that directory):
 #
 #   /bin/bash pages/ai/xx/agents_md/matcher/path.sh
 #   xx path
+#
+#   # examples of the output
+#   pwd = directory of this script       ->  target/release/matcher
+#   pwd = root of the project            ->  pages/ai/xx/agents_md/matcher/target/release/matcher
+#   pwd = tests/001 of this directory    ->  ../../target/release/matcher
 #
 #   # typical use
 #   MATCHER="$(/bin/bash pages/ai/xx/agents_md/matcher/path.sh)"
@@ -53,4 +58,19 @@ EEE
   fi
 fi
 
-printf '%s' "${BINARY}"
+# absolute path -> relative to pwd: go up from pwd (collecting "../") until that directory contains the binary
+COMMON="$(pwd -P)"
+UP=""
+
+while [[ "${COMMON}" != "/" && "${BINARY#"${COMMON}/"}" == "${BINARY}" ]]; do
+  COMMON="$(dirname "${COMMON}")"
+  UP="../${UP}"
+done
+
+if [[ "${COMMON}" == "/" ]]; then
+  RELATIVE="${UP}${BINARY#/}"
+else
+  RELATIVE="${UP}${BINARY#"${COMMON}/"}"
+fi
+
+printf '%s' "${RELATIVE}"
