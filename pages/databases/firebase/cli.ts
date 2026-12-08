@@ -15,20 +15,72 @@
  *
  * Thin dispatcher over pages/cliCustomState.ts (node port of the interface) - no storage logic here.
  * Full documentation with examples: cli.md next to this file.
+ * Related docs: pages/CUSTOM_STATE_CLI.md (the same methods as a library in own node script),
+ * pages/CUSTOM_STATE_REACT.md (react hook), pages/CUSTOM_STATE_DESIGN.md (how it is all built).
+ * When THE INTERFACE changes this file and cli.md have to be updated in the same change.
  *
- *   node cli.ts [method] [key]        method defaults to "get", no key = root of the section
+ *   node pages/databases/firebase/cli.ts [method] [key]        method defaults to "get", no key = root of the section
  *
  * Everything else comes as json on stdin: { section, key, data, keys, field, pattern, opt }
  * Section: FB_SECTION env var or "section" in stdin json (stdin wins).
  *
- *   FB_SECTION=my_section node --env-file .env cli.ts get todos
- *   echo '{ "text": "Buy bread" }' | FB_SECTION=my_section node --env-file .env cli.ts push todos
- *   echo '{ "opt": { "limit": 2, "reverse": true } }' | FB_SECTION=my_section node --env-file .env cli.ts list todos
- *   echo '{ "field": "text", "pattern": "%bread%" }' | FB_SECTION=my_section node --env-file .env cli.ts searchObjects todos
- *   echo '{ "keys": ["todos/a", "todos/b"] }' | FB_SECTION=my_section node --env-file .env cli.ts fetchMultiple
+ *   FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts get todos
+ *   echo '{ "text": "Buy bread" }' | FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts push todos
+ *   echo '{ "opt": { "limit": 2, "reverse": true } }' | FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts list todos
+ *   echo '{ "field": "text", "pattern": "%bread%" }' | FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts searchObjects todos
+ *   echo '{ "keys": ["todos/a", "todos/b"] }' | FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts fetchMultiple
  *
  * Output: get / fetchMultiple / search* / list / count print json of the result,
  * set / del / getroot print the absolute path, push prints the absolute path of the new child.
+ *
+ * Examples of every method against section "custom_state_demo" - the one the playground uses
+ * (pages/services/custom_state/index.html, tab "basic interface"), so what is written here shows up there
+ * after "refresh" and the other way around (FB_EMAIL has to be the account signed in on that page).
+ * Shape of the data there: { todos: { <id>: { text, done } }, settings: { ui: { theme } } }
+ * Run from the project root, in this order (-Nxi... = id printed by push):
+ *
+ *   # set - overwrite value under the key, prints users/<user>/custom_state_demo/settings/ui/theme
+ *   echo '"dark"' | NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts set settings/ui/theme
+ *
+ *   # push - new child with generated key, prints users/<user>/custom_state_demo/todos/-Nxi...
+ *   echo '{ "text": "Buy bread", "done": false }' | NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts push todos
+ *   echo '{ "text": "Call dentist", "done": true }' | NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts push todos
+ *
+ *   # get - whole section, a collection, single value
+ *   NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts
+ *   NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts get todos
+ *   NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts get settings/ui/theme
+ *
+ *   # count - number of direct children: 2
+ *   NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts count todos
+ *
+ *   # list - all children, then first page of 1 newest first: {"items":[{"key":"-Nxi...","value":{...}}],"next":"-Nxi..."}
+ *   NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts list todos
+ *   echo '{ "opt": { "limit": 1, "reverse": true } }' | NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts list todos
+ *   # next page: value of "next" from the previous output as "after"
+ *   echo '{ "opt": { "limit": 1, "reverse": true, "after": "-Nxi..." } }' | NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts list todos
+ *
+ *   # searchByKey - key names, whole section (no key argument): ["settings/ui/theme"]
+ *   echo '{ "pattern": "the%" }' | NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts searchByKey
+ *
+ *   # searchByValue - primitive values below todos: ["todos/-Nxi.../text"]
+ *   echo '{ "pattern": "%BREAD%" }' | NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts searchByValue todos
+ *
+ *   # searchObjects - objects by their field, case sensitive: ["todos/-Nxi..."]
+ *   echo '{ "field": "text", "pattern": "Buy%", "opt": { "caseSensitive": true } }' | NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts searchObjects todos
+ *
+ *   # fetchMultiple - many keys at once, null where nothing is there: ["dark",null]
+ *   echo '{ "keys": ["settings/ui/theme", "todos/nope"] }' | NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts fetchMultiple
+ *
+ *   # getroot - only prints the absolute path, touches nothing: users/<user>/custom_state_demo/todos
+ *   NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts getroot todos
+ *
+ *   # del - remove one todo (path returned by a search or by push, relative to the section), then the whole collection
+ *   NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts del todos/-Nxi...
+ *   NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts del todos
+ *
+ *   # the same without FB_SECTION in env (unbound mode): section in stdin json, payload under "data"
+ *   echo '{ "section": "custom_state_demo", "data": { "text": "Sleep", "done": false } }' | NODE_OPTIONS= FB_SECTION= node --env-file .env pages/databases/firebase/cli.ts push todos
  */
 
 import cliCustomState from "../../cliCustomState.ts";
