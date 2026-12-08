@@ -128,7 +128,7 @@ cat <<EEE
 
     To update all skills run:
 
-      ${YELLOW}NODE_OPTIONS= npx -y skills@1.9.0 update -p -y -g${RESET}
+      ${YELLOW}NODE_OPTIONS= npx -y skills@1.10.1 update -p -y -g${RESET}
 
 EEE
 

@@ -121,7 +121,7 @@ export default (setup: Commands, ctx: Ctx): Commands => {
 cat <<'EEE'
 
 # update all skills (global)
-  NODE_OPTIONS= npx -y skills@1.9.0 update -p -y -g
+  NODE_OPTIONS= npx -y skills@1.10.1 update -p -y -g
 
 # list skills locally (skills from ./skills/ are skipped)
   NODE_OPTIONS= npx skills ls --json | jq --arg pwd "$PWD" '[.[] | select(.path | startswith($pwd + "/skills/") | not)]'

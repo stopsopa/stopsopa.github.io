@@ -1,4 +1,12 @@
 {
-  "version": 2,
-  "skills": {}
+  "skills": {
+    "link-popup": {
+      "commit": "de9fae80151c7fb97c1bbf4aad78706105356103",
+      "computedHash": "e5436ceeb376d9c72f6ca2d55cc20f2a674a52be223a3b80b00e0fc62fad1b56",
+      "skillPath": "_skill/link-popup/SKILL.md",
+      "source": "stopsopa/link-popup",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
 }
