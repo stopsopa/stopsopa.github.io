@@ -81,22 +81,22 @@ linkPopup().filter = ({ eventType, url, element, anchor, event, rect }) => {
     return false;
   }
 
-  console.log({
-    url,
-    element,
-    anchor,
-    event,
-    rect,
-  });
+  // console.log({
+  //   url,
+  //   element,
+  //   anchor,
+  //   event,
+  //   rect,
+  // });
   // if (element && element.matches("a.anchorjs-link")) {
   if (element && element.matches("a")) {
-    console.log("show", {
-      url,
-      element,
-      anchor,
-      event,
-      rect,
-    });
+    // console.log("show", {
+    //   url,
+    //   element,
+    //   anchor,
+    //   event,
+    //   rect,
+    // });
     event.preventDefault()
     return true;
   }
