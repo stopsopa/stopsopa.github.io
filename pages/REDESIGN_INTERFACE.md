@@ -1,6 +1,41 @@
 # Redesign: one custom state INTERFACE, ports for react and cli
 
-Plan only - nothing is implemented yet. Paths relative to the project root.
+Paths relative to the project root.
+
+## 0. Status
+
+Implemented: steps 1-6 from section 7, with the structure from section 10. Not executed by anybody yet - to verify:
+
+1. `npx tsc` (types of everything)
+2. `/bin/bash test.sh tests/customState` (contract against the in-memory driver)
+3. playground `pages/services/custom_state/index.html` by hand: every method, sign out / sign in
+4. `cli.ts`: every method from `pages/databases/firebase/cli.md`
+
+Differences from the plan below:
+
+- `newKey` of the driver may return a promise (the browser driver has to await `window.firebaseCoreEntry()`)
+- `root` of `createCustomState()` may be a function (react: user is not known before authentication is finished)
+- `pages/customStateSearch.ts` is left as one line forwarding to `pages/customState/search.ts` - remove it when
+  a search for `customStateSearch` shows no other importer
+- `lib.ts` is untouched (step 7 not done): old api `getSection` / `getPath` / ... still there, `cliFirebase.ts` uses
+  only `getFirebase()` from it
+
+Decisions from section 8 were not answered, so everywhere **the current behaviour was kept**:
+
+1. cli `push` still prints the absolute path (also `set` / `del`) - computed in `cli.ts`, the interface returns the key
+2. dots in keys: node driver (`driverAdmin.ts`) still replaces them with commas, browser driver doesn't
+3. `set()` / `push()` without `data` still write `{}`; `cli.ts` still demands data on stdin
+4. old api of `lib.ts` kept
+5. `getroot` kept in `cli.ts` (uses `path.ts`)
+
+Behaviour which did change in the browser:
+
+- a method called before `ready: true` rejects with "not authenticated yet" (before: request to `users/undefined/...`,
+  then popup)
+- `get` rejects on firebase error like permission denied (before: `onValue` had no error callback, the promise never
+  settled), so re-authentication works for reads too
+- after re-authentication the retry waits 1 second in every method (before: only `set`)
+- logging: successful operations are not dumped to the console anymore, errors are (in `withReauth`)
 
 ## 1. Diagnosis (state today)
 

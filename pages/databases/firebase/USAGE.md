@@ -38,9 +38,23 @@ With it `get` / `set` / `push` are typed by the key: `get("todos")` returns `Rec
 has to be `TodoItem`. Key known only in runtime (plain `string`) gives `any`. In `*.jsx` describe the type with JSDoc
 (example: `pages/portsregistry/portsregistry.entry.jsx`).
 
-That is the complete interface (contract: `UseCustomStateReturn` in `pages/useCustomState.ts`). Nothing in it is Firebase specific -
-Firebase is only the current implementation (`pages/databases/firebase/useFirebase.ts`) and can be swapped in
-`pages/useCustomState.ts` without touching components. Don't import `useFirebase.ts` in components.
+That is the complete interface. Nothing in it is Firebase specific - Firebase is only the current implementation
+(`pages/databases/firebase/useFirebase.ts`) and can be swapped in `pages/useCustomState.ts` without touching components.
+Don't import `useFirebase.ts` in components.
+
+How it is composed (more: `pages/REDESIGN_INTERFACE.md`):
+
+| layer    | file                                                                 | what                                                                                           |
+| -------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| contract | `pages/customState/interface.ts`                                     | `CustomState` (data methods), `CustomStateSession` (`ready`, `signIn`...), `CustomStateDriver` |
+| core     | `pages/customState/createCustomState.ts`                             | all data methods written once on top of 5 primitives of a driver                               |
+| plugin   | `pages/databases/firebase/` (`useFirebase.ts`, `cliFirebase.ts`)     | firebase drivers + authentication, browser and node side                                       |
+| ports    | `pages/useCustomState.ts` (react), `pages/cliCustomState.ts` (node)  | what the rest of the project imports                                                           |
+
+`UseCustomStateReturn` (`pages/useCustomState.ts`) = `CustomState` + `CustomStateSession`.
+
+The same data methods outside of the browser: `pages/cliCustomState.ts` (library for node scripts, example in its
+header) and command line tool `pages/databases/firebase/cli.ts` ([cli.md](cli.md)).
 
 | field           | meaning                                                                                     |
 | --------------- | ------------------------------------------------------------------------------------------- |
@@ -228,7 +242,7 @@ await set({ key: `${path}/done`, data: true });
 
 Firebase implementation downloads the whole subtree under the key and filters it in the browser (realtime database
 has no substring / case insensitive search) - pass the narrowest key you can.
-Generic filtering code: `pages/customStateSearch.ts`.
+Generic filtering code: `pages/customState/search.ts`.
 
 ---
 
@@ -289,9 +303,10 @@ await count("todos/-Nxi98AbCdEf12345/text"); // 0 - primitive has no children
 Firebase implementation:
 
 - `list`: native query `orderByKey` + `startAfter` / `endBefore` + `limitToFirst` / `limitToLast` - only the page
-  (+1 item to know whether there is more) is downloaded.
+  (+1 item to know whether there is more) is downloaded (`driverWeb.ts` / `driverAdmin.ts`).
 - `count`: there is no count query - the node is downloaded and its children counted in the browser (same cost
-  as search). If it gets slow: REST api `?shallow=true` returns only the keys, can be swapped in `useFirebase.ts`.
+  as search). If it gets slow: REST api `?shallow=true` returns only the keys - add optional `count` to
+  `CustomStateDriver` and implement it in the firebase drivers.
 
 ---
 
@@ -312,9 +327,10 @@ Main UI of this library - the place to explore the full potential of the api by 
 
 Rules:
 
-- It has to reflect all capabilities of `UseCustomStateReturn` (`pages/useCustomState.ts`) - nothing in the interface
-  should be unreachable from this page.
+- It has to reflect all capabilities of `UseCustomStateReturn` (`pages/useCustomState.ts`, data methods defined in
+  `CustomState` in `pages/customState/interface.ts`) - nothing in the interface should be unreachable from this page.
 - Every time the interface is extended or changed (new method, new option, new field) update this page in the same change.
+- In the same change update also the command line port: `pages/databases/firebase/cli.ts` + [cli.md](cli.md).
 - Update also the list of members in the brackets above.
 
 ## link firebase dashboard
