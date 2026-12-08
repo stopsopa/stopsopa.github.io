@@ -63,7 +63,7 @@ export type ModalButtons = "right" | "left" | "center" | "between";
 export type ModalCloseReason = "escape" | "close-button" | "backdrop";
 /** the "close" event: cancelable, preventDefault() keeps the modal open */
 export type ModalCloseEvent = CustomEvent<{
-    reason: ModalCloseReason;
+  reason: ModalCloseReason;
 }>;
 /**
  * <popover-modal> - see the top of this file. Attributes: open, header, width, backdrop, light-dismiss,
@@ -71,27 +71,27 @@ export type ModalCloseEvent = CustomEvent<{
  * Events: close (cancelable, detail.reason), toggle (native).
  */
 export declare class ModalElement extends HTMLElement {
-    #private;
-    static observedAttributes: string[];
-    constructor();
-    connectedCallback(): void;
-    disconnectedCallback(): void;
-    attributeChangedCallback(name: string, _old: string | null, value: string | null): void;
-    /** is it shown. Setting it shows / closes the modal (the attribute follows) */
-    get open(): boolean;
-    set open(value: boolean);
-    show(): void;
-    /** closes without asking: no "close" event */
-    close(): void;
-    toggle(force?: boolean): void;
-    /**
-     * what Esc, × and the backdrop do: fires the cancelable "close" event and closes the modal unless a
-     * listener called preventDefault(). Returns true when it closed
-     */
-    requestClose(reason: ModalCloseReason): boolean;
+  #private;
+  static observedAttributes: string[];
+  constructor();
+  connectedCallback(): void;
+  disconnectedCallback(): void;
+  attributeChangedCallback(name: string, _old: string | null, value: string | null): void;
+  /** is it shown. Setting it shows / closes the modal (the attribute follows) */
+  get open(): boolean;
+  set open(value: boolean);
+  show(): void;
+  /** closes without asking: no "close" event */
+  close(): void;
+  toggle(force?: boolean): void;
+  /**
+   * what Esc, × and the backdrop do: fires the cancelable "close" event and closes the modal unless a
+   * listener called preventDefault(). Returns true when it closed
+   */
+  requestClose(reason: ModalCloseReason): boolean;
 }
 declare global {
-    interface HTMLElementTagNameMap {
-        "popover-modal": ModalElement;
-    }
+  interface HTMLElementTagNameMap {
+    "popover-modal": ModalElement;
+  }
 }

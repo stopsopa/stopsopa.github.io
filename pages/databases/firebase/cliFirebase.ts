@@ -25,7 +25,10 @@ import { sectionRoot } from "./path.ts";
 
 import { getFirebase, deleteApp } from "./lib.ts";
 
-export default async function cliFirebase<S = any>({ section, user }: CliCustomStateOptions): Promise<CliCustomState<S>> {
+export default async function cliFirebase<S = any>({
+  section,
+  user,
+}: CliCustomStateOptions): Promise<CliCustomState<S>> {
   // email: already with dots replaced by commas
   const { app, db, email } = getFirebase(user ? { email: user } : undefined);
 

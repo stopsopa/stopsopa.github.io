@@ -16,14 +16,14 @@ Name of the problem in literature: **approximate (fuzzy) substring matching**, a
 
 ## Algorithms
 
-| algorithm                                        | what it does                                                                                                 | notes                                                                                                                 |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| **Sellers** (1980)                               | Levenshtein where the match may start and end anywhere in the big text for free                              | closest fit to our problem, details below                                                                             |
-| **Smith-Waterman**                               | local alignment: finds the best matching pair of regions in both strings                                     | from bioinformatics; may match only a part of the section; score is not a distance, harder to turn into a percent     |
-| **Bitap / Wu-Manber** (agrep)                    | the same result as Sellers, computed with bit operations                                                     | very fast, but many implementations limit the pattern to 32/64 chars (e.g. `match_main` in diff-match-patch)          |
-| **Myers bit-vector**                             | bit-parallel Sellers without the short pattern limit                                                         | what fast libraries use internally (e.g. edlib, "infix" mode); works on single characters with unit costs only        |
-| **Seed-and-extend** (BLAST style)                | finds exact matching lines / n-grams as anchors, then runs precise alignment only around them                | optimisation, worth it only for big inputs                                                                            |
-| **Shingling / winnowing** (n-gram Jaccard, MOSS) | fingerprints of the text, says if something similar is present and roughly where                             | cheap, no exact boundaries on its own; good as a prefilter                                                            |
+| algorithm                                        | what it does                                                                                  | notes                                                                                                             |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Sellers** (1980)                               | Levenshtein where the match may start and end anywhere in the big text for free               | closest fit to our problem, details below                                                                         |
+| **Smith-Waterman**                               | local alignment: finds the best matching pair of regions in both strings                      | from bioinformatics; may match only a part of the section; score is not a distance, harder to turn into a percent |
+| **Bitap / Wu-Manber** (agrep)                    | the same result as Sellers, computed with bit operations                                      | very fast, but many implementations limit the pattern to 32/64 chars (e.g. `match_main` in diff-match-patch)      |
+| **Myers bit-vector**                             | bit-parallel Sellers without the short pattern limit                                          | what fast libraries use internally (e.g. edlib, "infix" mode); works on single characters with unit costs only    |
+| **Seed-and-extend** (BLAST style)                | finds exact matching lines / n-grams as anchors, then runs precise alignment only around them | optimisation, worth it only for big inputs                                                                        |
+| **Shingling / winnowing** (n-gram Jaccard, MOSS) | fingerprints of the text, says if something similar is present and roughly where              | cheap, no exact boundaries on its own; good as a prefilter                                                        |
 
 ## How Sellers works
 

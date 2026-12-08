@@ -1,12 +1,28 @@
+/**
+ * Local development server (Express + HTTPS/HTTP).
+ * Executed directly by node (native type stripping) - no transpilation, excluded in transpile.ignore.
+ *
+ *   node server.ts --flag "some_flag"
+ *
+ * Protocols are taken from NODE_SERVER_PROTOCOLS (.env), e.g. "http https",
+ * ports from NODE_API_PORT (http) and NODE_API_PORT_HTTPS (https).
+ */
 import path from "path";
 
 import fs from "fs";
 
+import http from "http";
+
 import express from "express";
+
+import type { Request, Response } from "express";
+
+import type { Server } from "net";
 
 import * as dotenv from "dotenv";
 
-import { get, has, getDefault, getThrow, getIntegerThrowInvalid, getIntegerDefault, getIntegerThrow } from "nlab/env";
+// @ts-ignore nlab/env has no type declarations
+import { get, getThrow, getIntegerThrow } from "nlab/env";
 
 // Replace SPDY with native HTTPS
 import https from "https";
@@ -15,14 +31,22 @@ import serveIndex from "serve-index";
 
 import { fileURLToPath } from "url";
 
+// @ts-ignore @types/multer is not installed
 import multer from "multer";
 import sharp from "sharp";
 
 // 👇 ADD THIS
 // import { injectServiceWorkerMiddleware } from "./.github/injectServiceWorker_middleware.ts";
 
-// transpiled from .github/sha384.express.ts by transpile.sh, see .github/sha384.md
-import sha384Express from "./.github/sha384.express.js";
+// imported directly from .ts (native type stripping), see .github/sha384.md
+import sha384Express from "./.github/sha384.express.ts";
+
+type Protocol = "http" | "https";
+
+// request after multer's upload.single("image") - only fields used below
+type UploadRequest = Request & { file?: { buffer: Buffer } };
+
+const th = (msg: string) => new Error(`server.ts error: ${msg}`);
 
 const env = path.resolve(".", ".env");
 
@@ -39,14 +63,12 @@ const __dirname = path.dirname(__filename);
 
 const log = console.log;
 
-const th = (msg) => new Error(`server.js error: ${msg}`);
-
-const protocols = getThrow("NODE_SERVER_PROTOCOLS")
+const protocols: string[] = getThrow("NODE_SERVER_PROTOCOLS")
   .split(" ")
-  .map((k) => k.trim())
+  .map((k: string) => k.trim())
   .filter(Boolean);
 
-const protocolsPorts = {
+const protocolsPorts: Record<Protocol, number> = {
   http: getIntegerThrow("NODE_API_PORT"),
   https: getIntegerThrow("NODE_API_PORT_HTTPS"),
 };
@@ -79,12 +101,14 @@ app.all("/ping", (req, res) => {
 
 const upload = multer({ storage: multer.memoryStorage() });
 
-app.post("/api/upload-image", upload.single("image"), async (req, res) => {
+app.post("/api/upload-image", upload.single("image"), async (req: Request, res: Response) => {
   try {
-    if (!req.file) {
-      return res.status(400).json({ error: "No image provided" });
+    const file = (req as UploadRequest).file;
+    if (!file) {
+      res.status(400).json({ error: "No image provided" });
+      return;
     }
-    let name = req.body.name || "image";
+    let name: string = req.body.name || "image";
     name = name.replace(/[^a-zA-Z0-9_]/g, "");
     if (!name) name = "image";
 
@@ -105,7 +129,7 @@ app.post("/api/upload-image", upload.single("image"), async (req, res) => {
     const fileName = `${name}.png`;
     const absolutePath = path.join(outputDir, fileName);
 
-    await sharp(req.file.buffer)
+    await sharp(file.buffer)
       .resize(targetWidth, targetHeight, {
         fit: "cover",
         position: "center",
@@ -150,7 +174,7 @@ app.use(
     immutable: false, // Set to false to allow revalidation
     lastModified: true, // Enable Last-Modified header
     maxAge: "1d", // Set a reasonable max-age (1 day)
-    setHeaders: function (res, path, stat) {
+    setHeaders: function (res) {
       // res.setHeader("Cache-Control", "public, max-age=86400, must-revalidate");
       // this will try revalidate only aftera a day
 
@@ -161,35 +185,42 @@ app.use(
   serveIndex(web, { icons: true })
 );
 
-function createServer(protocol = "http") {
+/**
+ * Creates and starts server for given protocol.
+ * http: plain http.createServer(app) - the same what app.listen() does internally.
+ * https: certificate from cert/cert/server.{crt,key} (see cert/refresh.sh).
+ */
+function createServer(protocol: Protocol = "http") {
   if (!/^https?$/.test(protocol)) {
     throw th(`protocol ${protocol} is not supported`);
   }
   const port = protocolsPorts[protocol];
 
-  let server;
+  let server: Server;
   if (protocol === "https") {
     const options = {
       key: fs.readFileSync(path.resolve(__dirname, "cert", "cert", `server.key`)),
       cert: fs.readFileSync(path.resolve(__dirname, "cert", "cert", `server.crt`)),
     };
 
-    server = https.createServer(options, app);
+    const httpsServer = https.createServer(options, app);
 
     // Error handling for HTTPS server errors
-    server.on("error", (err) => {
+    httpsServer.on("error", (err) => {
       console.error("HTTPS Server error:", err);
     });
 
     // Handle socket errors
-    server.on("clientError", (err, socket) => {
+    httpsServer.on("clientError", (err, socket) => {
       console.error("Client error:", err);
       if (socket.writable) {
         socket.end("HTTP/1.1 400 Bad Request\r\n\r\n");
       }
     });
+
+    server = httpsServer;
   } else {
-    server = app;
+    server = http.createServer(app);
   }
 
   server.listen(port, () => {
@@ -212,7 +243,7 @@ function createServer(protocol = "http") {
 }
 
 protocols.forEach((protocol) => {
-  createServer(protocol);
+  createServer(protocol as Protocol);
 });
 
 if (protocols.length > 0) {
@@ -221,9 +252,9 @@ if (protocols.length > 0) {
 
   log(`
 ${red}NOTICE: make sure to add ${process.env.LOCAL_HOSTS} to /etc/hosts                 ${reset}
-${red}                                                                                  ${reset} 
+${red}                                                                                  ${reset}
 ${red} 127.0.0.1       localhost ${process.env.LOCAL_HOSTS} kubernetes.docker.internal    ${reset}
-${red}                                                                                  ${reset} 
-${red} and be aware of this issue on mac with /etc/hosts https://superuser.com/a/1297335${reset}    
+${red}                                                                                  ${reset}
+${red} and be aware of this issue on mac with /etc/hosts https://superuser.com/a/1297335${reset}
 `);
 }

@@ -559,7 +559,7 @@ users by email.
 
 ## Key scripts and files
 
-- `server.js` - local development server (Express + HTTPS/HTTP)
+- `server.ts` - local development server (Express + HTTPS/HTTP), run directly by node (native type stripping)
 - `dev-tail.js` - multiplexes log output during development
 - `.github/injector.sh` - injects dynamic content during build
 - `.github/clicksecure.sh` - adds security blocking code (only in CI)

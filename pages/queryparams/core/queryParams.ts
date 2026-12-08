@@ -100,16 +100,16 @@ export type CtxArg<Ctx> = [Ctx] extends [undefined] ? [ctx?: undefined] : [ctx: 
 export type ReadonlyValues<T> = T extends (...args: never[]) => unknown
   ? T
   : T extends readonly (infer U)[]
-    ? readonly ReadonlyValues<U>[]
-    : T extends ReadonlyMap<infer K, infer V>
-      ? ReadonlyMap<ReadonlyValues<K>, ReadonlyValues<V>>
-      : T extends ReadonlySet<infer U>
-        ? ReadonlySet<ReadonlyValues<U>>
-        : T extends Date
-          ? T
-          : T extends object
-            ? { readonly [K in keyof T]: ReadonlyValues<T[K]> }
-            : T;
+  ? readonly ReadonlyValues<U>[]
+  : T extends ReadonlyMap<infer K, infer V>
+  ? ReadonlyMap<ReadonlyValues<K>, ReadonlyValues<V>>
+  : T extends ReadonlySet<infer U>
+  ? ReadonlySet<ReadonlyValues<U>>
+  : T extends Date
+  ? T
+  : T extends object
+  ? { readonly [K in keyof T]: ReadonlyValues<T[K]> }
+  : T;
 
 /**
  * Values which go IN (setParam / setParams / apply). Normal and read only values are both accepted,
@@ -341,7 +341,7 @@ export type QueryParamsOptions = {
 export function createQueryParams<C extends Record<string, unknown>, Ctx = undefined>(
   config: ParamConfig<C>,
   keyFn?: KeyFn<Ctx>,
-  options: QueryParamsOptions = {},
+  options: QueryParamsOptions = {}
 ): QueryParams<C, Ctx> {
   const names = Object.keys(config) as (keyof C & string)[];
 
@@ -356,7 +356,7 @@ export function createQueryParams<C extends Record<string, unknown>, Ctx = undef
     const other = usedBy.get(key);
     if (other !== undefined) {
       throw new Error(
-        `queryParams: params "${other}" and "${name}" use the same key in the url: "${key}" - give them different "key"`,
+        `queryParams: params "${other}" and "${name}" use the same key in the url: "${key}" - give them different "key"`
       );
     }
     usedBy.set(key, name);

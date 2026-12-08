@@ -16,31 +16,31 @@ Every method of the "custom state" interface (`CustomState` in `pages/customStat
 NODE_OPTIONS= FB_SECTION=<section> node --env-file .env pages/databases/firebase/cli.ts [method] [key]
 ```
 
-| part          | meaning                                                                                             |
-| ------------- | --------------------------------------------------------------------------------------------------- |
-| `[method]`    | defaults to `get`, case insensitive (`searchbykey` works). Aliases: `delete` = `del`, `root` = `getroot` |
-| `[key]`       | path relative to the section: `todos/abc`. Omitted = root of the section                            |
-| stdin         | json - the only way to pass data and other arguments, never cli arguments                           |
-| `FB_SECTION`  | section (root of the data). Can be given / overridden by `"section"` in stdin json                  |
-| `.env`        | `FB_EMAIL` (whose data) + service account: `FB_CLIENT_EMAIL`, `FB_PRIVATE_KEY`, `FB_PRIVATE_KEY_ID`, `FB_PROJECT_ID` |
+| part         | meaning                                                                                                              |
+| ------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `[method]`   | defaults to `get`, case insensitive (`searchbykey` works). Aliases: `delete` = `del`, `root` = `getroot`             |
+| `[key]`      | path relative to the section: `todos/abc`. Omitted = root of the section                                             |
+| stdin        | json - the only way to pass data and other arguments, never cli arguments                                            |
+| `FB_SECTION` | section (root of the data). Can be given / overridden by `"section"` in stdin json                                   |
+| `.env`       | `FB_EMAIL` (whose data) + service account: `FB_CLIENT_EMAIL`, `FB_PRIVATE_KEY`, `FB_PRIVATE_KEY_ID`, `FB_PROJECT_ID` |
 
 Where the data lives: `users/<FB_EMAIL with dots as commas>/<section>/<key>`.
 
 Stdin json per method (all fields optional unless stated):
 
-| method          | stdin json                                                                    | prints                              |
-| --------------- | ----------------------------------------------------------------------------- | ----------------------------------- |
-| `get`           | -                                                                             | json of the value, `null` = nothing |
-| `set`           | **required**: the data itself, or `{ "data": ... }`                           | absolute path                       |
-| `push`          | **required**: the data itself, or `{ "data": ... }`                           | absolute path of the new child      |
-| `del`           | -                                                                             | absolute path                       |
-| `fetchMultiple` | **required**: `{ "keys": ["a/b", ["c", "d"]] }` (`[key]` argument is not used) | json array of values, order of keys |
-| `searchByKey`   | **required** `"pattern"`: `{ "pattern": "%abc%", "opt": { "caseSensitive": true } }` | json array of paths          |
-| `searchByValue` | **required** `"pattern"`, optional `"opt"`                                    | json array of paths                 |
-| `searchObjects` | **required** `"pattern"` and `"field"`, optional `"opt"`                      | json array of paths                 |
-| `list`          | `{ "opt": { "limit": 5, "after": "...", "before": "...", "reverse": true } }` | json `{ items, next, prev }`        |
-| `count`         | -                                                                             | number                              |
-| `getroot`       | -                                                                             | absolute path, nothing is touched   |
+| method          | stdin json                                                                           | prints                              |
+| --------------- | ------------------------------------------------------------------------------------ | ----------------------------------- |
+| `get`           | -                                                                                    | json of the value, `null` = nothing |
+| `set`           | **required**: the data itself, or `{ "data": ... }`                                  | absolute path                       |
+| `push`          | **required**: the data itself, or `{ "data": ... }`                                  | absolute path of the new child      |
+| `del`           | -                                                                                    | absolute path                       |
+| `fetchMultiple` | **required**: `{ "keys": ["a/b", ["c", "d"]] }` (`[key]` argument is not used)       | json array of values, order of keys |
+| `searchByKey`   | **required** `"pattern"`: `{ "pattern": "%abc%", "opt": { "caseSensitive": true } }` | json array of paths                 |
+| `searchByValue` | **required** `"pattern"`, optional `"opt"`                                           | json array of paths                 |
+| `searchObjects` | **required** `"pattern"` and `"field"`, optional `"opt"`                             | json array of paths                 |
+| `list`          | `{ "opt": { "limit": 5, "after": "...", "before": "...", "reverse": true } }`        | json `{ items, next, prev }`        |
+| `count`         | -                                                                                    | number                              |
+| `getroot`       | -                                                                                    | absolute path, nothing is touched   |
 
 In every stdin json object `"section"` and `"key"` are also accepted (`"key"` only when `[key]` argument is not given).
 Paths returned by search and keys returned by `list` are relative to the section - pass them back as `[key]`.

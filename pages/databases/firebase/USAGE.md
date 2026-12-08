@@ -44,12 +44,12 @@ Don't import `useFirebase.ts` in components.
 
 How it is composed (more: `pages/REDESIGN_INTERFACE.md`):
 
-| layer    | file                                                                 | what                                                                                           |
-| -------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| contract | `pages/customState/interface.ts`                                     | `CustomState` (data methods), `CustomStateSession` (`ready`, `signIn`...), `CustomStateDriver` |
-| core     | `pages/customState/createCustomState.ts`                             | all data methods written once on top of 5 primitives of a driver                               |
-| plugin   | `pages/databases/firebase/` (`useFirebase.ts`, `cliFirebase.ts`)     | firebase drivers + authentication, browser and node side                                       |
-| ports    | `pages/useCustomState.ts` (react), `pages/cliCustomState.ts` (node)  | what the rest of the project imports                                                           |
+| layer    | file                                                                | what                                                                                           |
+| -------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| contract | `pages/customState/interface.ts`                                    | `CustomState` (data methods), `CustomStateSession` (`ready`, `signIn`...), `CustomStateDriver` |
+| core     | `pages/customState/createCustomState.ts`                            | all data methods written once on top of 5 primitives of a driver                               |
+| plugin   | `pages/databases/firebase/` (`useFirebase.ts`, `cliFirebase.ts`)    | firebase drivers + authentication, browser and node side                                       |
+| ports    | `pages/useCustomState.ts` (react), `pages/cliCustomState.ts` (node) | what the rest of the project imports                                                           |
 
 `UseCustomStateReturn` (`pages/useCustomState.ts`) = `CustomState` + `CustomStateSession`.
 

@@ -13,7 +13,7 @@
  *   1. Build/CLI: Used via .github/injectServiceWorker.sh to inject the service
  *      worker registration script into HTML files in-place on disk, and updates
  *      sw.js on disk with the build timestamp.
- *   2. Express: Used dynamically via .github/injectServiceWorker_middleware.ts in server.js
+ *   2. Express: Used dynamically via .github/injectServiceWorker_middleware.ts in server.ts
  *      to inject the registration script into HTML files in-flight (on the fly, without modifying
  *      files on disk) and rewrite the CACHE_NAME in sw.js on the fly with the server start time.
  *

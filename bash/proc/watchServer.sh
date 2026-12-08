@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # Usage: /bin/bash bash/proc/watchServer.sh <file_to_watch> -- <command> [args...]
-# Example: /bin/bash bash/proc/watchServer.sh server.js -- node --env-file .env server.js
-# /bin/bash bash/proc/watchServer.sh server.js -- node --env-file .env --watch server.js
+# Example: /bin/bash bash/proc/watchServer.sh server.ts -- node --env-file .env server.ts
+# /bin/bash bash/proc/watchServer.sh server.ts -- node --env-file .env --watch server.ts
 
 if [ "$#" -lt 3 ]; then
     echo "Usage: ${0} <file_to_watch> -- <command> [args...]"

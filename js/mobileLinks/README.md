@@ -9,14 +9,13 @@ add listeners to it - it only listens (capture phase) on the root it lives in. S
 
 ## Files
 
-| file            | purpose                                                         |
-| --------------- | --------------------------------------------------------------- |
-| `link-popup.ts` | source                                                          |
-| `link-popup.js` | transpiled ESM, this one is loaded by the browser (generated)   |
-| `README.md`     | this file                                                       |
+| file            | purpose                                                       |
+| --------------- | ------------------------------------------------------------- |
+| `link-popup.ts` | source                                                        |
+| `link-popup.js` | transpiled ESM, this one is loaded by the browser (generated) |
+| `README.md`     | this file                                                     |
 
 To use in another project copy `link-popup.ts` (and transpile it there) or the generated `link-popup.js`.
-
 
 ## Setup
 
@@ -38,14 +37,14 @@ linkPopup().filter = ({ eventType, url, element, anchor, event, rect }) => {
 };
 ```
 
-| field     | value                                                                     |
-| --------- | ------------------------------------------------------------------------- |
-| `eventType` | `"click"` or `"hover"` (see "Hover" below)                              |
-| `url`     | url found under the pointer (or `href` of the clicked `<a>`)              |
-| `element` | deepest clicked element (also inside open shadow roots)                   |
-| `anchor`  | clicked real `<a href="http...">`, `null` when url was found in text      |
-| `event`   | original click event                                                      |
-| `rect`    | box of the clicked url, viewport coordinates                              |
+| field       | value                                                                |
+| ----------- | -------------------------------------------------------------------- |
+| `eventType` | `"click"` or `"hover"` (see "Hover" below)                           |
+| `url`       | url found under the pointer (or `href` of the clicked `<a>`)         |
+| `element`   | deepest clicked element (also inside open shadow roots)              |
+| `anchor`    | clicked real `<a href="http...">`, `null` when url was found in text |
+| `event`     | original click event                                                 |
+| `rect`      | box of the clicked url, viewport coordinates                         |
 
 - `filter` not defined: popup is shown for urls in plain text, not shown for real `<a>` (they just navigate).
 - `filter` defined: it is called for both. To show the popup **instead of** navigation of `<a>`:

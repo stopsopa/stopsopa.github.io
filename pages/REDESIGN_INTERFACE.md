@@ -102,7 +102,16 @@ Types only, no runtime code. Moved from `pages/useCustomState.ts` without change
  * Every port (react, cli, ...) exposes exactly this.
  */
 export interface CustomState<S = any> {
-  get; set; del; push; fetchMultiple; searchByKey; searchByValue; searchObjects; list; count;
+  get;
+  set;
+  del;
+  push;
+  fetchMultiple;
+  searchByKey;
+  searchByValue;
+  searchObjects;
+  list;
+  count;
   // signatures exactly as in UseCustomStateReturn today
 }
 ```
@@ -240,17 +249,17 @@ Session on this side = service account, so no `ready` / `signIn` - `getCustomSta
 `cli.ts` becomes a thin dispatcher over `CustomState`: positional `[method] [key]`, the rest of arguments from stdin
 json as today, extended with fields for the new methods:
 
-| method          | stdin json (besides optional `section`)        |
-| --------------- | ---------------------------------------------- |
-| `get`, `del`    | -                                              |
-| `set`, `push`   | `data`                                         |
-| `fetchMultiple` | `keys`                                         |
-| `searchByKey`   | `pattern`, `opt`                               |
-| `searchByValue` | `pattern`, `opt`                               |
-| `searchObjects` | `field`, `pattern`, `opt`                      |
-| `list`          | `opt` (`limit`, `after`, `before`, `reverse`)  |
-| `count`         | -                                              |
-| `getroot`       | - (cli only extra, not part of the INTERFACE)  |
+| method          | stdin json (besides optional `section`)       |
+| --------------- | --------------------------------------------- |
+| `get`, `del`    | -                                             |
+| `set`, `push`   | `data`                                        |
+| `fetchMultiple` | `keys`                                        |
+| `searchByKey`   | `pattern`, `opt`                              |
+| `searchByValue` | `pattern`, `opt`                              |
+| `searchObjects` | `field`, `pattern`, `opt`                     |
+| `list`          | `opt` (`limit`, `after`, `before`, `reverse`) |
+| `count`         | -                                             |
+| `getroot`       | - (cli only extra, not part of the INTERFACE) |
 
 Output: json of what the method returned. This is the original task (reflect the extended interface in `cli.ts`
 and `cli.md`) - after the redesign it is a `switch` with one line per method and can't drift again, because

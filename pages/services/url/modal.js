@@ -55,13 +55,7 @@
  * It blocks the clicks (backdrop) and keeps Tab inside, but the page behind is not inert for assistive
  * technology the way <dialog>.showModal() makes it.
  */
-export const animations = [
-    "none",
-    "scale",
-    "fade",
-    "slide-up",
-    "slide-down",
-];
+export const animations = ["none", "scale", "fade", "slide-up", "slide-down"];
 const css = `
 :host {
   /* no animation by default: the attribute animation turns one on */
@@ -269,7 +263,8 @@ const template = `
   <footer class="footer" part="footer" hidden><slot name="footer"></slot></footer>
 </div>
 `;
-const focusable = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable]:not([contenteditable="false"])';
+const focusable =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable]:not([contenteditable="false"])';
 // one stylesheet for all modals of the page
 let sheet;
 // open modals, the one opened last at the end: Esc closes only that one
@@ -280,241 +275,216 @@ const stack = [];
  * Events: close (cancelable, detail.reason), toggle (native).
  */
 export class ModalElement extends HTMLElement {
-    static observedAttributes = [
-        "open",
-        "header",
-        "width",
-        "backdrop",
-        "close-button",
+  static observedAttributes = ["open", "header", "width", "backdrop", "close-button"];
+  #root;
+  #dialog;
+  #header;
+  #footer;
+  #close;
+  #headerSlot;
+  #footerSlot;
+  /** what had focus before the modal opened */
+  #previous = null;
+  constructor() {
+    super();
+    this.#root = this.attachShadow({ mode: "open" });
+    if (!sheet) {
+      sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+    }
+    this.#root.adoptedStyleSheets = [sheet];
+    this.#root.innerHTML = template;
+    const get = (selector) => this.#root.querySelector(selector);
+    this.#dialog = get(".dialog");
+    this.#header = get(".header");
+    this.#footer = get(".footer");
+    this.#close = get(".close");
+    this.#headerSlot = get('slot[name="header"]');
+    this.#footerSlot = get('slot[name="footer"]');
+    this.#headerSlot.addEventListener("slotchange", () => this.#layout());
+    this.#footerSlot.addEventListener("slotchange", () => this.#layout());
+    this.#close.addEventListener("click", () => this.requestClose("close-button"));
+    const backdrop = get(".backdrop");
+    backdrop.addEventListener("click", () => {
+      if (this.#flag("light-dismiss", false)) this.requestClose("backdrop");
+    });
+    // the page behind does not scroll while the pointer is over the backdrop
+    const block = (event) => event.preventDefault();
+    backdrop.addEventListener("wheel", block, { passive: false });
+    backdrop.addEventListener("touchmove", block, { passive: false });
+    this.addEventListener("beforetoggle", (event) => {
+      if (event.newState === "open") {
+        this.#previous = deepActiveElement();
+      }
+    });
+    this.addEventListener("toggle", () => this.#toggled());
+    this.addEventListener("keydown", (event) => this.#trap(event));
+  }
+  connectedCallback() {
+    this.popover = "manual";
+    this.#layout();
+    this.#sync();
+  }
+  disconnectedCallback() {
+    // a removed popover is closed by the browser with no event. The attribute stays: connected again, it opens
+    const index = stack.indexOf(this);
+    if (index >= 0) stack.splice(index, 1);
+  }
+  attributeChangedCallback(name, _old, value) {
+    if (name === "open") {
+      if (this.isConnected) this.#sync();
+      return;
+    }
+    if (name === "width") {
+      this.#dialog.style.width = "";
+      if (value) {
+        this.#dialog.style.width = /^\d+(\.\d+)?$/.test(value.trim()) ? `${value.trim()}px` : value;
+      }
+      return;
+    }
+    if (name === "header") {
+      // fallback content of the slot: shown when nothing is slotted
+      this.#headerSlot.textContent = value || "";
+    }
+    this.#layout();
+  }
+  /** is it shown. Setting it shows / closes the modal (the attribute follows) */
+  get open() {
+    return this.matches(":popover-open");
+  }
+  set open(value) {
+    this.toggleAttribute("open", Boolean(value));
+  }
+  show() {
+    this.open = true;
+  }
+  /** closes without asking: no "close" event */
+  close() {
+    this.open = false;
+  }
+  toggle(force) {
+    this.open = force ?? !this.open;
+  }
+  /**
+   * what Esc, × and the backdrop do: fires the cancelable "close" event and closes the modal unless a
+   * listener called preventDefault(). Returns true when it closed
+   */
+  requestClose(reason) {
+    const event = new CustomEvent("close", {
+      detail: { reason },
+      cancelable: true,
+    });
+    if (!this.dispatchEvent(event)) return false;
+    this.close();
+    return true;
+  }
+  /** a flag attribute: absent = the default, "false" = off, anything else = on */
+  #flag(name, fallback) {
+    const value = this.getAttribute(name);
+    return value === null ? fallback : value !== "false";
+  }
+  /** the attribute open -> the popover */
+  #sync() {
+    const want = this.hasAttribute("open");
+    if (want === this.open) return;
+    if (want) {
+      this.showPopover();
+      // a beforetoggle listener refused to open it
+      if (!this.open) this.removeAttribute("open");
+    } else {
+      this.hidePopover();
+    }
+  }
+  /** the popover -> the attribute open, the stack of Esc, focus. Whatever changed it: us, an invoker, script */
+  #toggled() {
+    const open = this.open;
+    this.toggleAttribute("open", open);
+    const index = stack.indexOf(this);
+    if (open && index < 0) {
+      stack.push(this);
+      if (this.#flag("backdrop", true) && !this.#hasFocus()) {
+        this.#dialog.focus();
+      }
+    }
+    if (!open && index >= 0) {
+      stack.splice(index, 1);
+      const previous = this.#previous;
+      this.#previous = null;
+      // only when focus was left in the modal: the user may be already somewhere else
+      if (previous?.isConnected && (this.#hasFocus() || document.activeElement === document.body)) {
+        previous.focus();
+      }
+    }
+  }
+  #hasFocus() {
+    return (
+      this.#root.activeElement !== null ||
+      (document.activeElement !== null && this !== document.activeElement && this.contains(document.activeElement))
+    );
+  }
+  /** header and footer are rendered only when they have content */
+  #layout() {
+    const header = this.hasAttribute("header") || this.#headerSlot.assignedNodes().length > 0;
+    this.#header.hidden = !header;
+    this.#close.hidden = !this.#flag("close-button", true);
+    this.#footer.hidden = this.#footerSlot.assignedNodes().length === 0;
+    const blocking = this.#flag("backdrop", true);
+    this.#dialog.setAttribute("aria-modal", String(blocking));
+    if (header) this.#dialog.setAttribute("aria-labelledby", "title");
+    else this.#dialog.removeAttribute("aria-labelledby");
+  }
+  /** focusable elements in the order of the screen: header, ×, content, footer */
+  #focusable() {
+    const slotted = (slot) =>
+      [...this.children]
+        .filter((child) => (child.getAttribute("slot") || "") === slot)
+        .flatMap((child) => [child, ...child.querySelectorAll(focusable)])
+        .filter((element) => element instanceof HTMLElement && element.matches(focusable) && element.checkVisibility());
+    return [
+      ...slotted("header"),
+      ...(this.#header.hidden || this.#close.hidden ? [] : [this.#close]),
+      ...slotted(""),
+      ...slotted("footer"),
     ];
-    #root;
-    #dialog;
-    #header;
-    #footer;
-    #close;
-    #headerSlot;
-    #footerSlot;
-    /** what had focus before the modal opened */
-    #previous = null;
-    constructor() {
-        super();
-        this.#root = this.attachShadow({ mode: "open" });
-        if (!sheet) {
-            sheet = new CSSStyleSheet();
-            sheet.replaceSync(css);
-        }
-        this.#root.adoptedStyleSheets = [sheet];
-        this.#root.innerHTML = template;
-        const get = (selector) => this.#root.querySelector(selector);
-        this.#dialog = get(".dialog");
-        this.#header = get(".header");
-        this.#footer = get(".footer");
-        this.#close = get(".close");
-        this.#headerSlot = get('slot[name="header"]');
-        this.#footerSlot = get('slot[name="footer"]');
-        this.#headerSlot.addEventListener("slotchange", () => this.#layout());
-        this.#footerSlot.addEventListener("slotchange", () => this.#layout());
-        this.#close.addEventListener("click", () => this.requestClose("close-button"));
-        const backdrop = get(".backdrop");
-        backdrop.addEventListener("click", () => {
-            if (this.#flag("light-dismiss", false))
-                this.requestClose("backdrop");
-        });
-        // the page behind does not scroll while the pointer is over the backdrop
-        const block = (event) => event.preventDefault();
-        backdrop.addEventListener("wheel", block, { passive: false });
-        backdrop.addEventListener("touchmove", block, { passive: false });
-        this.addEventListener("beforetoggle", (event) => {
-            if (event.newState === "open") {
-                this.#previous = deepActiveElement();
-            }
-        });
-        this.addEventListener("toggle", () => this.#toggled());
-        this.addEventListener("keydown", (event) => this.#trap(event));
+  }
+  /** Tab does not leave a modal which blocks the page */
+  #trap(event) {
+    if (event.key !== "Tab" || !this.open || !this.#flag("backdrop", true)) {
+      return;
     }
-    connectedCallback() {
-        this.popover = "manual";
-        this.#layout();
-        this.#sync();
+    const items = this.#focusable();
+    if (items.length === 0) {
+      event.preventDefault();
+      this.#dialog.focus();
+      return;
     }
-    disconnectedCallback() {
-        // a removed popover is closed by the browser with no event. The attribute stays: connected again, it opens
-        const index = stack.indexOf(this);
-        if (index >= 0)
-            stack.splice(index, 1);
+    const active = this.#root.activeElement ?? document.activeElement;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (event.shiftKey ? active === first || active === this.#dialog : active === last) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
     }
-    attributeChangedCallback(name, _old, value) {
-        if (name === "open") {
-            if (this.isConnected)
-                this.#sync();
-            return;
-        }
-        if (name === "width") {
-            this.#dialog.style.width = "";
-            if (value) {
-                this.#dialog.style.width = /^\d+(\.\d+)?$/.test(value.trim())
-                    ? `${value.trim()}px`
-                    : value;
-            }
-            return;
-        }
-        if (name === "header") {
-            // fallback content of the slot: shown when nothing is slotted
-            this.#headerSlot.textContent = value || "";
-        }
-        this.#layout();
-    }
-    /** is it shown. Setting it shows / closes the modal (the attribute follows) */
-    get open() {
-        return this.matches(":popover-open");
-    }
-    set open(value) {
-        this.toggleAttribute("open", Boolean(value));
-    }
-    show() {
-        this.open = true;
-    }
-    /** closes without asking: no "close" event */
-    close() {
-        this.open = false;
-    }
-    toggle(force) {
-        this.open = force ?? !this.open;
-    }
-    /**
-     * what Esc, × and the backdrop do: fires the cancelable "close" event and closes the modal unless a
-     * listener called preventDefault(). Returns true when it closed
-     */
-    requestClose(reason) {
-        const event = new CustomEvent("close", {
-            detail: { reason },
-            cancelable: true,
-        });
-        if (!this.dispatchEvent(event))
-            return false;
-        this.close();
-        return true;
-    }
-    /** a flag attribute: absent = the default, "false" = off, anything else = on */
-    #flag(name, fallback) {
-        const value = this.getAttribute(name);
-        return value === null ? fallback : value !== "false";
-    }
-    /** the attribute open -> the popover */
-    #sync() {
-        const want = this.hasAttribute("open");
-        if (want === this.open)
-            return;
-        if (want) {
-            this.showPopover();
-            // a beforetoggle listener refused to open it
-            if (!this.open)
-                this.removeAttribute("open");
-        }
-        else {
-            this.hidePopover();
-        }
-    }
-    /** the popover -> the attribute open, the stack of Esc, focus. Whatever changed it: us, an invoker, script */
-    #toggled() {
-        const open = this.open;
-        this.toggleAttribute("open", open);
-        const index = stack.indexOf(this);
-        if (open && index < 0) {
-            stack.push(this);
-            if (this.#flag("backdrop", true) && !this.#hasFocus()) {
-                this.#dialog.focus();
-            }
-        }
-        if (!open && index >= 0) {
-            stack.splice(index, 1);
-            const previous = this.#previous;
-            this.#previous = null;
-            // only when focus was left in the modal: the user may be already somewhere else
-            if (previous?.isConnected &&
-                (this.#hasFocus() || document.activeElement === document.body)) {
-                previous.focus();
-            }
-        }
-    }
-    #hasFocus() {
-        return (this.#root.activeElement !== null ||
-            (document.activeElement !== null &&
-                this !== document.activeElement &&
-                this.contains(document.activeElement)));
-    }
-    /** header and footer are rendered only when they have content */
-    #layout() {
-        const header = this.hasAttribute("header") ||
-            this.#headerSlot.assignedNodes().length > 0;
-        this.#header.hidden = !header;
-        this.#close.hidden = !this.#flag("close-button", true);
-        this.#footer.hidden = this.#footerSlot.assignedNodes().length === 0;
-        const blocking = this.#flag("backdrop", true);
-        this.#dialog.setAttribute("aria-modal", String(blocking));
-        if (header)
-            this.#dialog.setAttribute("aria-labelledby", "title");
-        else
-            this.#dialog.removeAttribute("aria-labelledby");
-    }
-    /** focusable elements in the order of the screen: header, ×, content, footer */
-    #focusable() {
-        const slotted = (slot) => [...this.children]
-            .filter((child) => (child.getAttribute("slot") || "") === slot)
-            .flatMap((child) => [
-            child,
-            ...child.querySelectorAll(focusable),
-        ])
-            .filter((element) => element instanceof HTMLElement &&
-            element.matches(focusable) &&
-            element.checkVisibility());
-        return [
-            ...slotted("header"),
-            ...(this.#header.hidden || this.#close.hidden ? [] : [this.#close]),
-            ...slotted(""),
-            ...slotted("footer"),
-        ];
-    }
-    /** Tab does not leave a modal which blocks the page */
-    #trap(event) {
-        if (event.key !== "Tab" || !this.open || !this.#flag("backdrop", true)) {
-            return;
-        }
-        const items = this.#focusable();
-        if (items.length === 0) {
-            event.preventDefault();
-            this.#dialog.focus();
-            return;
-        }
-        const active = this.#root.activeElement ?? document.activeElement;
-        const first = items[0];
-        const last = items[items.length - 1];
-        if (event.shiftKey ? active === first || active === this.#dialog : active === last) {
-            event.preventDefault();
-            (event.shiftKey ? last : first).focus();
-        }
-    }
+  }
 }
 /** the focused element, also inside of shadow roots */
 function deepActiveElement() {
-    let active = document.activeElement;
-    while (active?.shadowRoot?.activeElement) {
-        active = active.shadowRoot.activeElement;
-    }
-    return active instanceof HTMLElement ? active : null;
+  let active = document.activeElement;
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+  return active instanceof HTMLElement ? active : null;
 }
 if (!customElements.get("popover-modal")) {
-    customElements.define("popover-modal", ModalElement);
-    document.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) {
-            return;
-        }
-        const top = stack[stack.length - 1];
-        if (!top)
-            return;
-        // a dropdown / tooltip open inside of the modal takes this Esc: the browser closes it
-        if (top.querySelector(':popover-open:not([popover="manual"])'))
-            return;
-        top.requestClose("escape");
-    });
+  customElements.define("popover-modal", ModalElement);
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) {
+      return;
+    }
+    const top = stack[stack.length - 1];
+    if (!top) return;
+    // a dropdown / tooltip open inside of the modal takes this Esc: the browser closes it
+    if (top.querySelector(':popover-open:not([popover="manual"])')) return;
+    top.requestClose("escape");
+  });
 }

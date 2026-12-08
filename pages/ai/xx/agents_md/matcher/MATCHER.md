@@ -81,16 +81,16 @@ Example below is formatted only for readability:
 }
 ```
 
-| field              | meaning                                                                          |
-| ------------------ | -------------------------------------------------------------------------------- |
-| `md_file`          | path to the md file, exactly as given in the argument                            |
-| `list`             | one element per snippet, in the same order as on stdin                           |
-| `snippet`          | path to the snippet, exactly as given on stdin                                   |
-| `similarity`       | integer `0`-`100`, percent. `100` only for the exact substring (see below)       |
-| `similarity_start` | first line of the match in the md file                                           |
-| `similarity_end`   | last line of the match in the md file                                            |
-| `md_section_start` | first line of the chunk (or chunks) the match belongs to (see "Chunks")          |
-| `md_section_end`   | last line of the chunk (or chunks) the match belongs to                          |
+| field              | meaning                                                                    |
+| ------------------ | -------------------------------------------------------------------------- |
+| `md_file`          | path to the md file, exactly as given in the argument                      |
+| `list`             | one element per snippet, in the same order as on stdin                     |
+| `snippet`          | path to the snippet, exactly as given on stdin                             |
+| `similarity`       | integer `0`-`100`, percent. `100` only for the exact substring (see below) |
+| `similarity_start` | first line of the match in the md file                                     |
+| `similarity_end`   | last line of the match in the md file                                      |
+| `md_section_start` | first line of the chunk (or chunks) the match belongs to (see "Chunks")    |
+| `md_section_end`   | last line of the chunk (or chunks) the match belongs to                    |
 
 All four positions are **line numbers of the md file, 1-based, inclusive** (like in an editor).
 
@@ -259,12 +259,12 @@ Rules:
 
 Errors (exit `1`, path of the faulty file in the message, see "Errors"):
 
-| snippet                                                          | message                                                                  |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| no separator at all                                              | `snippet has no metadata section (some text and then a line of 3 or more dashes is required before the body): path` |
-| only the leading separator, no closing one                       | the same                                                                 |
-| no text before the closing separator (`---` and `---` right after) | the same                                                               |
-| nothing (or only whitespace) after the metadata section          | `snippet has no body after the metadata section: path`                   |
+| snippet                                                            | message                                                                                                             |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| no separator at all                                                | `snippet has no metadata section (some text and then a line of 3 or more dashes is required before the body): path` |
+| only the leading separator, no closing one                         | the same                                                                                                            |
+| no text before the closing separator (`---` and `---` right after) | the same                                                                                                            |
+| nothing (or only whitespace) after the metadata section            | `snippet has no body after the metadata section: path`                                                              |
 
 WARNING: the form without the leading `---` is read by markdown formatters (prettier) as a header underlined
 with `---` and gets rewritten. In files kept in git prefer the form with the leading `---` (front matter).
@@ -274,15 +274,15 @@ with `---` and gets rewritten. In files kept in git prefer the form with the lea
 Rust, only the standard library (no dependencies). Everything is loaded into memory, processed, printed, exit.
 This directory is the home of the tool: nothing from outside is used, nothing is created outside.
 
-| file              | what it is                                                                          |
-| ----------------- | ----------------------------------------------------------------------------------- |
-| `src/main.rs`     | the program                                                                         |
-| `compile.sh`      | `xx compile` - cargo build, binary in `target/release/matcher` (gitignored)         |
-| `path.sh`         | `xx path` - prints path to the binary relative to pwd (no new line), compiles silently when missing |
-| `test.sh`         | `xx test` - compiles and runs all tests from `tests/`                               |
-| `tests/NNN/`      | `test.sh` + `EXPLANATION.md` + fixed files; `out.*` are generated and gitignored    |
-| `bash/test.sh`    | testing library, copy from the `bash-tests` skill                                   |
-| `xx.ts`           | commands above for `xx`                                                             |
+| file           | what it is                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| `src/main.rs`  | the program                                                                                         |
+| `compile.sh`   | `xx compile` - cargo build, binary in `target/release/matcher` (gitignored)                         |
+| `path.sh`      | `xx path` - prints path to the binary relative to pwd (no new line), compiles silently when missing |
+| `test.sh`      | `xx test` - compiles and runs all tests from `tests/`                                               |
+| `tests/NNN/`   | `test.sh` + `EXPLANATION.md` + fixed files; `out.*` are generated and gitignored                    |
+| `bash/test.sh` | testing library, copy from the `bash-tests` skill                                                   |
+| `xx.ts`        | commands above for `xx`                                                                             |
 
 ```bash
 MATCHER="$(/bin/bash path.sh)"

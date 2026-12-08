@@ -52,7 +52,7 @@ mkdir -p "${CERT_DIR}"
 
 # -------------------------------------------------------
 # Generate certificate and key for LOCAL_HOSTS
-# We specify explicit output filenames so server.js
+# We specify explicit output filenames so server.ts
 # can always reference fixed paths: cert/cert/server.{crt,key}
 # -------------------------------------------------------
 echo ">> Generating certificate for: ${LOCAL_HOSTS}"

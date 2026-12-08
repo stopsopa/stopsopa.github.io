@@ -21,7 +21,7 @@
 #      0.060s    3.2%  start background: scripts/template.sh (all templates once)
 #      1.179s   62.9%  waiting for esbuild 'exbuilddone2' (1s polling)
 #      0.018s    1.0%  waiting for scripts/template.sh
-#      0.101s    5.4%  start server.js + pid-is-running.sh checks
+#      0.101s    5.4%  start server.ts + pid-is-running.sh checks
 #      1.874s  100.0%  TOTAL
 #
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
@@ -246,8 +246,8 @@ wait "${PID_ES}" || {
 _timing_mark "waiting for es.sh"
 
 # /bin/bash "${_DIR}/bash/proc/run-with-flag-and-kill.sh" "2_${FLAG}" \
-# node server.js --flag "3_${FLAG}" 2>&1 >> "${LOGFILE}" &
-node server.js --flag "${FLAG}__server.js" 1> >(/bin/bash bash/dlogger.sh " " server >> "${LOGFILE}") 2> >(/bin/bash bash/dlogger.sh e server >> "${LOGFILE}") &
+# node server.ts --flag "3_${FLAG}" 2>&1 >> "${LOGFILE}" &
+node server.ts --flag "${FLAG}__server.ts" 1> >(/bin/bash bash/dlogger.sh " " server >> "${LOGFILE}") 2> >(/bin/bash bash/dlogger.sh e server >> "${LOGFILE}") &
 PID2="${!}"  
 
 if [ "${OPENBROWSER}" = "1" ]; then
@@ -273,7 +273,7 @@ set -e
 
 # no typechecking when running dev server
 # /bin/bash bash/proc/pid-is-running.sh ${PID7} "typescript process" 
-_timing_mark "start server.js + pid-is-running.sh checks"
+_timing_mark "start server.ts + pid-is-running.sh checks"
 
 _timing_report var/timing-dev.log
 

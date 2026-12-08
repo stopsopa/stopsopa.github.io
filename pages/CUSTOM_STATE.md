@@ -2,10 +2,10 @@
 
 Storage of tree-structured data scoped per user and per `section`. One interface, two flavours:
 
-| where           | import                     | what you get                           |
-| --------------- | -------------------------- | -------------------------------------- |
-| react component | `pages/useCustomState.ts`  | hook: data methods + session (`ready`) |
-| node script     | `pages/cliCustomState.ts`  | async factory: data methods + `close`  |
+| where           | import                            | what you get                                                         |
+| --------------- | --------------------------------- | -------------------------------------------------------------------- |
+| react component | `pages/useCustomState.ts`         | hook: data methods + session (`ready`)                               |
+| node script     | `pages/cliCustomState.ts`         | async factory: data methods + `close`                                |
 | shell           | `pages/databases/firebase/cli.ts` | every data method as a command ([cli.md](databases/firebase/cli.md)) |
 
 Current storage is Firebase Realtime Database, but nothing in the interface is Firebase specific.

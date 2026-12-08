@@ -17,6 +17,38 @@ vitest.config.ts
 scripts/template.ts
 scripts/template.v2.ts
 server-template.ts
+
+# server.ts and the router it imports are executed directly by node (native type stripping) - no *.js needed
+server.ts
+.github/sha384.express.ts
+
+# --- BEGIN: node only (native type stripping) ---
+# Files executed only by node (or vitest) - node runs *.ts directly, no *.js needed.
+# Still transpiled (NOT listed here) because loaded in the browser:
+#   .github/sha384.browser.ts, bash/auth/toBitwarden.ts, bash/auth/lib/*.ts, js/mobileLinks/link-popup.ts,
+#   lib/*.ts, libs/drag.ts, libs/drag_v2.ts, skills_search_other_too/textarea-resize/*.ts,
+#   pages/services/ascii/index.ts, pages/services/maps_apple_to_google/convert.ts,
+#   pages/children/wotb/controls/antigravity/index.ts
+# and bash/hardlink/hardlink.ts - hardlink.js is kept on purpose for node too old to run TypeScript (see its SKILL.md)
+xx.ts
+interview/
+tests/
+bash/env_repack.ts
+bash/env_repack.unit.parallel.test.ts
+bash/exportsource.ts
+bash/fs/watch.ts
+bash/fs/touchWatch.ts
+bash/fs/sync_via_ssh/
+bash/file/
+bash/git/addToGitignore.ts
+bash/git/submodules/xx.template.ts
+bash/node/is-port-free.ts
+bash/node/versioncheck.ts
+bash/node/preamble.ts
+bash/node/json/
+libs/toolsURLSearchParams.ts
+libs/modURLSearchParams.ts
+# --- END: node only (native type stripping) ---
 bash/fs/relative.ts
 bash/pnpm/minimumReleaseAge.ts
 bash/exportsource.js

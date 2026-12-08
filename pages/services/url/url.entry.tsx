@@ -152,7 +152,11 @@ const saveComment = async (api: Api, row: Row, text: string): Promise<boolean> =
   try {
     await api.set({ key: ["comments", row.id], data: (empty ? null : text) as any });
 
-    show({ message: empty ? `comment of id ${row.id} removed` : `comment of id ${row.id} saved`, intent: "success", timeout: 2000 });
+    show({
+      message: empty ? `comment of id ${row.id} removed` : `comment of id ${row.id} saved`,
+      intent: "success",
+      timeout: 2000,
+    });
 
     return true;
   } catch (e) {
@@ -431,29 +435,29 @@ const Editor = ({ api, initialText = "" }: { api: Api; initialText?: string }) =
       <form className="url-form" onSubmit={onSubmit} data-testid="url-form">
         {/* url field + save button in one row (layout in url.entry.css: .url-row) */}
         <div className="url-row">
-        {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
-        <div className="input-wrapper" data-error={invalid ? "" : undefined}>
-          <textarea
-            id="url-input"
-            placeholder=" "
-            rows={1}
-            data-textareaautoresize="url-input"
-            aria-describedby={invalid ? "url-input-helper url-input-error" : "url-input-helper"}
-            aria-invalid={invalid ? "true" : undefined}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={onKeyDown}
-            autoFocus
-            data-testid="url-input"
-          />
-          <label htmlFor="url-input">url</label>
-          <div className="error" id="url-input-error">
-            not a valid http(s) url
+          {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
+          <div className="input-wrapper" data-error={invalid ? "" : undefined}>
+            <textarea
+              id="url-input"
+              placeholder=" "
+              rows={1}
+              data-textareaautoresize="url-input"
+              aria-describedby={invalid ? "url-input-helper url-input-error" : "url-input-helper"}
+              aria-invalid={invalid ? "true" : undefined}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={onKeyDown}
+              autoFocus
+              data-testid="url-input"
+            />
+            <label htmlFor="url-input">url</label>
+            <div className="error" id="url-input-error">
+              not a valid http(s) url
+            </div>
+            <div className="helper-text" id="url-input-helper">
+              full url to shorten, or u=56 / r=56 / short link to look up an id
+            </div>
           </div>
-          <div className="helper-text" id="url-input-helper">
-            full url to shorten, or u=56 / r=56 / short link to look up an id
-          </div>
-        </div>
           <button type="submit" disabled={!canSave} data-testid="button-save">
             {saving ? "saving..." : "save"}
           </button>
@@ -697,91 +701,91 @@ const ResultsTable = ({
 
   return (
     <>
-  <table className="url-results" data-testid={tableTestid}>
-    <thead>
-      <tr>
-        <th>short</th>
-        <th>link</th>
-        <th>url</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      {rows.map((row) => {
-        const code = `${mode}=${row.id}`;
-
-        const link = shortLink(mode, row.id);
-
-        return (
-          <tr key={row.id} className={row.url === exact ? "url-exact" : ""} data-testid={`${prefix}-row-${row.id}`}>
-            <td>
-              <input
-                type="text"
-                readOnly
-                value={code}
-                size={code.length + 1}
-                onFocus={(e) => e.target.select()}
-                data-testid={`${prefix}-code-${row.id}`}
-              />
-            </td>
-            <td>
-              <a
-                href={link}
-                onClick={(e) => {
-                  const plain = e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
-
-                  if (plain) {
-                    e.preventDefault();
-
-                    onPick(row.id);
-                  }
-                }}
-                data-testid={`${prefix}-link-${row.id}`}
-              >
-                {link}
-              </a>{" "}
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => copy(link)}
-                data-testid={`${prefix}-copy-${row.id}`}
-              >
-                copy
-              </button>
-            </td>
-            <td>
-              <a href={row.url} data-testid={`${prefix}-url-${row.id}`}>
-                {row.url}
-              </a>
-              {row.comment && (
-                <div className="url-comment" data-testid={`${prefix}-comment-text-${row.id}`}>
-                  {row.comment}
-                </div>
-              )}
-            </td>
-            <td className="url-actions">
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => openComment(row)}
-                data-testid={`${prefix}-comment-${row.id}`}
-              >
-                comment
-              </button>{" "}
-              <button
-                type="button"
-                className="secondary"
-                onClick={(e) => ask(row, e.currentTarget)}
-                data-testid={`${prefix}-delete-${row.id}`}
-              >
-                delete
-              </button>
-            </td>
+      <table className="url-results" data-testid={tableTestid}>
+        <thead>
+          <tr>
+            <th>short</th>
+            <th>link</th>
+            <th>url</th>
+            <th></th>
           </tr>
-        );
-      })}
-    </tbody>
-  </table>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const code = `${mode}=${row.id}`;
+
+            const link = shortLink(mode, row.id);
+
+            return (
+              <tr key={row.id} className={row.url === exact ? "url-exact" : ""} data-testid={`${prefix}-row-${row.id}`}>
+                <td>
+                  <input
+                    type="text"
+                    readOnly
+                    value={code}
+                    size={code.length + 1}
+                    onFocus={(e) => e.target.select()}
+                    data-testid={`${prefix}-code-${row.id}`}
+                  />
+                </td>
+                <td>
+                  <a
+                    href={link}
+                    onClick={(e) => {
+                      const plain = e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
+                      if (plain) {
+                        e.preventDefault();
+
+                        onPick(row.id);
+                      }
+                    }}
+                    data-testid={`${prefix}-link-${row.id}`}
+                  >
+                    {link}
+                  </a>{" "}
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => copy(link)}
+                    data-testid={`${prefix}-copy-${row.id}`}
+                  >
+                    copy
+                  </button>
+                </td>
+                <td>
+                  <a href={row.url} data-testid={`${prefix}-url-${row.id}`}>
+                    {row.url}
+                  </a>
+                  {row.comment && (
+                    <div className="url-comment" data-testid={`${prefix}-comment-text-${row.id}`}>
+                      {row.comment}
+                    </div>
+                  )}
+                </td>
+                <td className="url-actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => openComment(row)}
+                    data-testid={`${prefix}-comment-${row.id}`}
+                  >
+                    comment
+                  </button>{" "}
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={(e) => ask(row, e.currentTarget)}
+                    data-testid={`${prefix}-delete-${row.id}`}
+                  >
+                    delete
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
 
       {/* comment of the url - modal (popover-react-modal-dialog skill), textarea gcp-css + auto height */}
       <Modal

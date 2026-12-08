@@ -17,7 +17,12 @@ export default function createFirebaseWebDriver(getCore: () => Promise<any>): Cu
   const once = (onValue: any, target: any): Promise<any> =>
     new Promise((res, rej) => {
       try {
-        onValue(target, (snapshot: any) => res(snapshot), (e: any) => rej(e), { onlyOnce: true });
+        onValue(
+          target,
+          (snapshot: any) => res(snapshot),
+          (e: any) => rej(e),
+          { onlyOnce: true }
+        );
       } catch (e) {
         rej(e);
       }

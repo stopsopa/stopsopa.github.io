@@ -26,16 +26,16 @@ Firebase Realtime Database (`pages/databases/firebase/useFirebase.ts`), swappabl
 
 ### Files of the page
 
-| file                                                   | role                                                                                 |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `pages/services/custom_state/index.html`               | html shell: `/css/gcp-css.css`, `/dist/custom_state.entry.bundle.css`, `preprocessed.js`, `firebase.core.entry.bundle.js`, the bundle. No `github.js` |
-| `pages/services/custom_state/custom_state.entry.tsx`   | the whole React app (services "imports" mode, bundled to `dist/custom_state.entry.bundle.js`) |
-| `pages/services/custom_state/custom_state.entry.css`   | layout only (columns, sections, lists); form controls styled by gcp-css               |
-| `pages/tabs/Tabs.tsx` + `pages/tabs/vanilla-tabs.css`  | React tabs (vanilla-tabs skill, React mode), controlled via `index` + `onChange`      |
-| `pages/queryparams/core/*.ts`, `pages/queryparams/react/useQueryParams.ts` | queryparams skill copy (added in this change)                  |
-| `pages/CustomStateGate.tsx`                            | shared "signing in / signed out / error" screen                                       |
-| `pages/customStateSearch.ts`                           | storage agnostic search helpers (LIKE patterns, `keyToPath`)                          |
-| `pages/firebase.core.entry.jsx`                        | defines `window.firebaseCoreEntry()` - exports of firebase sdk used by `useFirebase.ts` |
+| file                                                                       | role                                                                                                                                                  |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pages/services/custom_state/index.html`                                   | html shell: `/css/gcp-css.css`, `/dist/custom_state.entry.bundle.css`, `preprocessed.js`, `firebase.core.entry.bundle.js`, the bundle. No `github.js` |
+| `pages/services/custom_state/custom_state.entry.tsx`                       | the whole React app (services "imports" mode, bundled to `dist/custom_state.entry.bundle.js`)                                                         |
+| `pages/services/custom_state/custom_state.entry.css`                       | layout only (columns, sections, lists); form controls styled by gcp-css                                                                               |
+| `pages/tabs/Tabs.tsx` + `pages/tabs/vanilla-tabs.css`                      | React tabs (vanilla-tabs skill, React mode), controlled via `index` + `onChange`                                                                      |
+| `pages/queryparams/core/*.ts`, `pages/queryparams/react/useQueryParams.ts` | queryparams skill copy (added in this change)                                                                                                         |
+| `pages/CustomStateGate.tsx`                                                | shared "signing in / signed out / error" screen                                                                                                       |
+| `pages/customStateSearch.ts`                                               | storage agnostic search helpers (LIKE patterns, `keyToPath`)                                                                                          |
+| `pages/firebase.core.entry.jsx`                                            | defines `window.firebaseCoreEntry()` - exports of firebase sdk used by `useFirebase.ts`                                                               |
 
 ### Structure of the app (custom_state.entry.tsx)
 
@@ -46,7 +46,7 @@ Firebase Realtime Database (`pages/databases/firebase/useFirebase.ts`), swappabl
 - Each tab mounts its own `useCustomState()` (own section). Lazy tabs mount their hook when opened; authentication
   is already done by the first one.
 - `BasicDemo`: status table (section, ready, username, userId, error), signIn / signOut, form key + "send key as array"
-  + data (json), presets, buttons get / set / push / del / typed example, log of calls, whole section tree (`get()`).
+  - data (json), presets, buttons get / set / push / del / typed example, log of calls, whole section tree (`get()`).
 - `SearchDemo`: "create preset data" (overwrites whole `search_demo` with deterministic data from `buildSearchPreset()`,
   seeded Mulberry32 + words from `pages/services/generator/index`), sub tabs:
   - "searchByKey / searchByValue" (`keyvalue`), "searchObjects" (`objects`) - forms + example buttons with expected
@@ -91,11 +91,11 @@ Firebase Realtime Database (`pages/databases/firebase/useFirebase.ts`), swappabl
 
 Config at module level of `custom_state.entry.tsx` (`useTabs`), names of tabs (not indexes) in the url:
 
-| param       | url key | values (first = default, not written to the url) | used by       |
-| ----------- | ------- | ------------------------------------------------ | ------------- |
-| `tab`       | `t`     | `basic` / `search` / `list`                      | `Main`        |
-| `searchTab` | `s`     | `keyvalue` / `objects` / `fetch`                 | `SearchDemo`  |
-| `listTab`   | `l`     | `list` / `count`                                 | `ListDemo`    |
+| param       | url key | values (first = default, not written to the url) | used by      |
+| ----------- | ------- | ------------------------------------------------ | ------------ |
+| `tab`       | `t`     | `basic` / `search` / `list`                      | `Main`       |
+| `searchTab` | `s`     | `keyvalue` / `objects` / `fetch`                 | `SearchDemo` |
+| `listTab`   | `l`     | `list` / `count`                                 | `ListDemo`   |
 
 - `history: "push"` - back button returns to the previous tab. Unknown value in the url -> first tab.
 - Order of the value lists = order of tabs on the screen (index of tab = index in the list). Adding a tab = add the
@@ -108,14 +108,14 @@ Config at module level of `custom_state.entry.tsx` (`useTabs`), names of tabs (n
 
 Considered options (discussion with the user):
 
-| option                               | verdict | why                                                                                           |
-| ------------------------------------ | ------- | --------------------------------------------------------------------------------------------- |
-| `transaction(key, updater)`          | later   | most general, 1:1 with firebase `runTransaction`; user said ACID is not needed for now         |
-| `nextId(key)`                        | no      | single purpose method in a general api                                                        |
-| `increment(key, delta)`              | no      | firebase `increment()` doesn't return the new value -> race comes back, doesn't give ids      |
-| `update({ path: value, ... })`       | later   | atomic multi-path write, cheap (`update` already used by push), but doesn't solve id race     |
-| `setIfAbsent(key, data)`             | no      | needs retry loop on every page, `transaction` covers it                                       |
-| **`list(key, opt)` + `count(key)`**  | **yes** | pagination is what the user needs; portable to any storage; last id = `list(key, {limit:1, reverse:true})` |
+| option                              | verdict | why                                                                                                        |
+| ----------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------- |
+| `transaction(key, updater)`         | later   | most general, 1:1 with firebase `runTransaction`; user said ACID is not needed for now                     |
+| `nextId(key)`                       | no      | single purpose method in a general api                                                                     |
+| `increment(key, delta)`             | no      | firebase `increment()` doesn't return the new value -> race comes back, doesn't give ids                   |
+| `update({ path: value, ... })`      | later   | atomic multi-path write, cheap (`update` already used by push), but doesn't solve id race                  |
+| `setIfAbsent(key, data)`            | no      | needs retry loop on every page, `transaction` covers it                                                    |
+| **`list(key, opt)` + `count(key)`** | **yes** | pagination is what the user needs; portable to any storage; last id = `list(key, {limit:1, reverse:true})` |
 
 Shape of `list`:
 

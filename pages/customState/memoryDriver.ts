@@ -32,8 +32,7 @@ const isObject = (value: any): boolean => typeof value === "object" && value !==
 const segments = (path: string): string[] => path.split("/").filter(Boolean);
 
 // the way firebase recognizes "integer" keys: no leading zeros, 32 bit range
-const isIntegerKey = (key: string): boolean =>
-  /^(0|-?[1-9]\d*)$/.test(key) && Math.abs(Number(key)) <= 2147483647;
+const isIntegerKey = (key: string): boolean => /^(0|-?[1-9]\d*)$/.test(key) && Math.abs(Number(key)) <= 2147483647;
 
 /**
  * Order required by the contract: keys looking like integers first (numerically), then the rest (as text).

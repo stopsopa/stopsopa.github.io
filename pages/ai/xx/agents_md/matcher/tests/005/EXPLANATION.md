@@ -8,27 +8,27 @@ the rest (body). Content of the metadata doesn't matter, but it has to be there.
 
 Valid forms (exit code 0):
 
-| snippet                         | what is special                                                  | expected                   |
-| ------------------------------- | ---------------------------------------------------------------- | -------------------------- |
-| `snippets/with_opening.md`      | `---`, metadata, `---`, body                                     | body found in lines 3-4    |
-| `out.without_opening.md`        | metadata, `---`, body (no leading `---`)                         | 3-4                        |
-| `out.long_dashes.md`            | separators of 5 and 10 dashes                                    | 3-3                        |
-| `out.blank_before_opening.md`   | empty lines before the leading `---`                             | 3-3                        |
-| `out.spaces_around_dashes.md`   | spaces / tab around the dashes                                   | 3-3                        |
-| `out.dashes_in_body.md`         | `---` also in the body: only the first one after metadata cuts   | 4-8 (the `---` of line 6 is part of the match) |
-| `out.metadata_is_not_searched.md` | metadata is `first rule`, body is `third rule`                 | 8-8, not 3: metadata is never searched for |
+| snippet                           | what is special                                                | expected                                       |
+| --------------------------------- | -------------------------------------------------------------- | ---------------------------------------------- |
+| `snippets/with_opening.md`        | `---`, metadata, `---`, body                                   | body found in lines 3-4                        |
+| `out.without_opening.md`          | metadata, `---`, body (no leading `---`)                       | 3-4                                            |
+| `out.long_dashes.md`              | separators of 5 and 10 dashes                                  | 3-3                                            |
+| `out.blank_before_opening.md`     | empty lines before the leading `---`                           | 3-3                                            |
+| `out.spaces_around_dashes.md`     | spaces / tab around the dashes                                 | 3-3                                            |
+| `out.dashes_in_body.md`           | `---` also in the body: only the first one after metadata cuts | 4-8 (the `---` of line 6 is part of the match) |
+| `out.metadata_is_not_searched.md` | metadata is `first rule`, body is `third rule`                 | 8-8, not 3: metadata is never searched for     |
 
 Errors (exit code 1, path of the faulty file in the message, nothing on stdout):
 
-| snippet                    | content                          | why wrong                                             |
-| -------------------------- | -------------------------------- | ----------------------------------------------------- |
-| `out.no_separator.md`      | only body                        | no line of dashes at all                              |
-| `out.two_dashes.md`        | text, `--`, body                 | two dashes are not a separator, 3 are the minimum     |
-| `out.dashes_with_text.md`  | text, `--- x`, body              | separator can have only dashes                        |
-| `out.only_opening.md`      | `---`, body                      | leading separator, but nothing closes the metadata    |
-| `out.no_text_before.md`    | `---`, `---`, body               | no text in the metadata                               |
-| `out.no_body.md`           | `---`, text, `---`, empty lines  | nothing to look for after the metadata                |
-| three wrong ones together  |                                  | all listed at once                                    |
+| snippet                   | content                         | why wrong                                          |
+| ------------------------- | ------------------------------- | -------------------------------------------------- |
+| `out.no_separator.md`     | only body                       | no line of dashes at all                           |
+| `out.two_dashes.md`       | text, `--`, body                | two dashes are not a separator, 3 are the minimum  |
+| `out.dashes_with_text.md` | text, `--- x`, body             | separator can have only dashes                     |
+| `out.only_opening.md`     | `---`, body                     | leading separator, but nothing closes the metadata |
+| `out.no_text_before.md`   | `---`, `---`, body              | no text in the metadata                            |
+| `out.no_body.md`          | `---`, text, `---`, empty lines | nothing to look for after the metadata             |
+| three wrong ones together |                                 | all listed at once                                 |
 
 Most snippets are generated by the test (`out.*`, gitignored, stay for inspection): the form without the leading
 `---` is a "header underlined with dashes" for markdown formatters and would be rewritten by prettier.

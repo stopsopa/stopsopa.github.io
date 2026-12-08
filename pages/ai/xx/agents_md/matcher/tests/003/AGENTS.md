@@ -21,10 +21,10 @@ c one
 
 #not a header either
 
-~~~
+````
 ```
 ## also not a header
-~~~
+````
 
 # D
 

@@ -2,9 +2,9 @@
 
 Storage of tree-structured data scoped per user and per `section`, outside of the browser:
 
-| where       | what                              | docs                                           |
-| ----------- | --------------------------------- | ---------------------------------------------- |
-| node script | `pages/cliCustomState.ts`         | this file                                      |
+| where       | what                              | docs                                            |
+| ----------- | --------------------------------- | ----------------------------------------------- |
+| node script | `pages/cliCustomState.ts`         | this file                                       |
 | shell       | `pages/databases/firebase/cli.ts` | section 6 + [cli.md](databases/firebase/cli.md) |
 
 The same data and the same data methods as the React hook ([CUSTOM_STATE_REACT.md](CUSTOM_STATE_REACT.md)) - a script
@@ -21,11 +21,11 @@ No build - node runs typescript directly (native type stripping). In your script
 
 Env vars (`.env`) - service account of the Firebase project + whose data:
 
-| variable                                                 | meaning                                                  |
-| -------------------------------------------------------- | -------------------------------------------------------- |
-| `FB_EMAIL`                                               | default user - email the data belongs to                 |
-| `FB_CLIENT_EMAIL`, `FB_PRIVATE_KEY`, `FB_PRIVATE_KEY_ID` | credentials of the service account                       |
-| `FB_PROJECT_ID`                                          | project, database url is derived from it                 |
+| variable                                                 | meaning                                                          |
+| -------------------------------------------------------- | ---------------------------------------------------------------- |
+| `FB_EMAIL`                                               | default user - email the data belongs to                         |
+| `FB_CLIENT_EMAIL`, `FB_PRIVATE_KEY`, `FB_PRIVATE_KEY_ID` | credentials of the service account                               |
+| `FB_PROJECT_ID`                                          | project, database url is derived from it                         |
 | `FB_DATABASE_URL`                                        | optional, when the url is not `https://<project>.firebaseio.com` |
 
 ```bash

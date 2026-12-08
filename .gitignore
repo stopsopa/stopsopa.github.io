@@ -44,43 +44,18 @@ pages/services/xor.js
 
 # transpile_sh vvv
 .github/sha384.browser.js
-.github/sha384.express.js
 bash/auth/auth.js
 bash/auth/lib/queryParams.js
 bash/auth/lib/snippet.js
 bash/auth/server.js
 bash/auth/toBitwarden.js
-bash/env_repack.js
-bash/env_repack.unit.parallel.test.js
-bash/exportsource.js
-bash/file/fuzzy.js
-bash/file/fuzzyCore.js
-bash/file/fuzzyMultiple.js
-bash/file/progressivePaths.js
-bash/fs/sync_via_ssh/filter-gitignored.js
-bash/fs/sync_via_ssh/sync.js
-bash/fs/sync_via_ssh/transform.js
-bash/fs/touchWatch.js
-bash/fs/watch.js
-bash/git/addToGitignore.js
-bash/git/submodules/xx.template.js
 bash/hardlink/hardlink.js
-bash/node/is-port-free.js
-bash/node/json/jsonInPlace.js
-bash/node/json/sortObjectNested.js
-bash/node/json/unwrap.js
-bash/node/preamble.js
-bash/node/versioncheck.js
 es.mjs
-interview/ts.js
-interview/ts2.js
 js/mobileLinks/link-popup.js
 lib/addCss.js
 lib/TextareaResize.js
 libs/drag_v2.js
 libs/drag.js
-libs/modURLSearchParams.js
-libs/toolsURLSearchParams.js
 pages/bookmarklets/gmail/extract.js
 pages/children/caesar/moduleCaesarCypher.js
 pages/children/tetris/tetris.js
@@ -127,12 +102,7 @@ skills_search_other_too/textarea-resize/addCss.js
 skills_search_other_too/textarea-resize/textareaResize.js
 skills/textarea-resize/addCss.js
 skills/textarea-resize/textareaResize.js
-tests/customState/createCustomState.test.js
-tests/url/001_url.unit.js
-tests/url/toolsURLSearchParams.js
-tests/url/toolsURLSearchParams.test.js
 transpile_prettier_pipe_old.js
-xx.js
 # transpile_sh ^^^
 
 

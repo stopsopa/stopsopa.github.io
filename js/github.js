@@ -65,7 +65,6 @@ import linkPopup from "./mobileLinks/link-popup.js";
  * show for urls in plain text, don't show for real <a> (they just navigate).
  */
 linkPopup().filter = ({ eventType, url, element, anchor, event, rect }) => {
-
   // <div data-no-link-popup> switches the popup off for that element and everything inside of it
   if (element.closest("[data-no-link-popup]")) {
     return false;
@@ -73,6 +72,11 @@ linkPopup().filter = ({ eventType, url, element, anchor, event, rect }) => {
 
   // that is to skip links in the menus
   if (element.closest("ul[data-do-sort]")) {
+    return false;
+  }
+
+  // links in table of contents
+  if (element.closest(`[id="table-of-contents"]`)) {
     return false;
   }
 
@@ -97,7 +101,7 @@ linkPopup().filter = ({ eventType, url, element, anchor, event, rect }) => {
     //   event,
     //   rect,
     // });
-    event.preventDefault()
+    event.preventDefault();
     return true;
   }
   return anchor === null;
@@ -542,7 +546,7 @@ body .github-profile:hover {
 
     await urlwizzard();
 
-    // replace sha384.sh:: markers with real hashes - only in dev mode (local server.js),
+    // replace sha384.sh:: markers with real hashes - only in dev mode (local server.ts),
     // on production .github/sha384.sh already replaced them during the build, see .github/sha384.md
     // dev mode: hostname is different than PROD_HOSTNAME from .env (exposed through envprocessor)
     const prodHostname = get("PROD_HOSTNAME");

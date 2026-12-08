@@ -43,47 +43,22 @@
 
 export type Intent = "none" | "primary" | "success" | "warning" | "danger";
 
-export type Position =
-  "top-left" | "top" | "top-right" | "bottom-left" | "bottom" | "bottom-right";
+export type Position = "top-left" | "top" | "top-right" | "bottom-left" | "bottom" | "bottom-right";
 
 /** built in themes of toast.css. Your own: any name + .toast[data-theme="name"] { --toast-...: ... } */
-export type Theme =
-  "light" | "dark" | "auto" | "tinted" | "accent" | "brand" | (string & {});
+export type Theme = "light" | "dark" | "auto" | "tinted" | "accent" | "brand" | (string & {});
 
-export const themes = [
-  "light",
-  "dark",
-  "auto",
-  "tinted",
-  "accent",
-  "brand",
-] as const;
+export const themes = ["light", "dark", "auto", "tinted", "accent", "brand"] as const;
 
 /** single colors, over the theme. Each one is a custom property of toast.css: --toast-<name> */
 export type ToastColors = Partial<
   Record<
-    | "background"
-    | "color"
-    | "border"
-    | "action"
-    | "hover"
-    | "primary"
-    | "success"
-    | "warning"
-    | "danger"
-    | "accent",
+    "background" | "color" | "border" | "action" | "hover" | "primary" | "success" | "warning" | "danger" | "accent",
     string
   >
 >;
 
-export const positions: Position[] = [
-  "top-left",
-  "top",
-  "top-right",
-  "bottom-left",
-  "bottom",
-  "bottom-right",
-];
+export const positions: Position[] = ["top-left", "top", "top-right", "bottom-left", "bottom", "bottom-right"];
 
 export type ToastAction = {
   text: string;
@@ -138,18 +113,13 @@ export type ToastInstance = {
 };
 
 /** settings of a toaster: the defaults of the options of its toasts + how many toasts can be on the screen */
-export type ToasterDefaults = Omit<
-  ToastOptions,
-  "message" | "html" | "key" | "onDismiss" | "onRemove" | "action"
-> & {
+export type ToasterDefaults = Omit<ToastOptions, "message" | "html" | "key" | "onDismiss" | "onRemove" | "action"> & {
   /** the oldest toasts are dismissed when there are more. 0: no limit. Default 0 */
   maxToasts?: number;
 };
 
 /** for every toaster of the page, below the settings of the toaster itself */
-export const defaults: Required<
-  Omit<ToasterDefaults, "icon" | "className" | "colors">
-> &
+export const defaults: Required<Omit<ToasterDefaults, "icon" | "className" | "colors">> &
   Pick<ToasterDefaults, "icon" | "className" | "colors"> = {
   theme: "light",
   intent: "none",
@@ -167,36 +137,27 @@ const svg = (path: string) =>
 
 const icons: Record<Intent, string> = {
   none: "",
-  primary: svg(
-    "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z",
-  ),
+  primary: svg("M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"),
   success: svg(
-    "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z",
+    "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"
   ),
   warning: svg("M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"),
-  danger: svg(
-    "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z",
-  ),
+  danger: svg("M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"),
 };
 
 const closeIcon = svg(
-  "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
+  "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
 );
 
 let counter = 0;
 
 /** attributes of <popover-toaster> -> its defaults */
 const attributes = {
-  position: (value: string) =>
-    positions.includes(value as Position)
-      ? { position: value as Position }
-      : {},
-  timeout: (value: string) =>
-    Number.isFinite(Number(value)) ? { timeout: Number(value) } : {},
+  position: (value: string) => (positions.includes(value as Position) ? { position: value as Position } : {}),
+  timeout: (value: string) => (Number.isFinite(Number(value)) ? { timeout: Number(value) } : {}),
   intent: (value: string) => ({ intent: value as Intent }),
   theme: (value: string) => ({ theme: value }),
-  "max-toasts": (value: string) =>
-    Number.isFinite(Number(value)) ? { maxToasts: Number(value) } : {},
+  "max-toasts": (value: string) => (Number.isFinite(Number(value)) ? { maxToasts: Number(value) } : {}),
 };
 
 /**
@@ -214,31 +175,21 @@ export class ToasterElement extends HTMLElement {
   connectedCallback() {
     this.popover = "manual";
     this.setAttribute("role", "region");
-    this.setAttribute(
-      "aria-label",
-      this.getAttribute("aria-label") || "Notifications",
-    );
+    this.setAttribute("aria-label", this.getAttribute("aria-label") || "Notifications");
   }
 
   /** the settings in force: module defaults < attributes < defaults property */
   settings(): typeof defaults {
     const fromAttributes = Object.entries(attributes).reduce(
-      (all, [name, parse]) =>
-        this.hasAttribute(name)
-          ? { ...all, ...parse(this.getAttribute(name)!) }
-          : all,
-      {},
+      (all, [name, parse]) => (this.hasAttribute(name) ? { ...all, ...parse(this.getAttribute(name)!) } : all),
+      {}
     );
-    const own = Object.fromEntries(
-      Object.entries(this.defaults).filter(([, value]) => value !== undefined),
-    );
+    const own = Object.fromEntries(Object.entries(this.defaults).filter(([, value]) => value !== undefined));
     return { ...defaults, ...fromAttributes, ...own };
   }
 
   #stack(position: Position): HTMLElement {
-    let stack = this.querySelector<HTMLElement>(
-      `:scope > .toast-stack[data-position="${position}"]`,
-    );
+    let stack = this.querySelector<HTMLElement>(`:scope > .toast-stack[data-position="${position}"]`);
     if (!stack) {
       stack = document.createElement("div");
       stack.className = "toast-stack";
@@ -270,9 +221,7 @@ export class ToasterElement extends HTMLElement {
         current.onDismiss?.(expired);
         element.classList.add("toast-closing");
         // wait for the transition defined in toast.css (none: resolves immediately)
-        await Promise.allSettled(
-          element.getAnimations().map((animation) => animation.finished),
-        );
+        await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
         element.remove();
         current.onRemove?.();
         if (this.#toasts.size === 0 && this.matches(":popover-open")) {
@@ -299,10 +248,7 @@ export class ToasterElement extends HTMLElement {
       update: (changes: ToastOptions) => {
         if (dismissing) return instance;
         // a new message replaces the old one, whichever kind it was
-        const content =
-          "message" in changes || "html" in changes
-            ? { message: undefined, html: undefined }
-            : {};
+        const content = "message" in changes || "html" in changes ? { message: undefined, html: undefined } : {};
         current = {
           ...this.settings(),
           ...current,
@@ -335,9 +281,7 @@ export class ToasterElement extends HTMLElement {
     // too many: the oldest go
     const { maxToasts } = this.settings();
     if (maxToasts > 0) {
-      [...this.#toasts.values()]
-        .slice(0, -maxToasts)
-        .forEach((toast) => toast.dismiss());
+      [...this.#toasts.values()].slice(0, -maxToasts).forEach((toast) => toast.dismiss());
     }
 
     return instance;
@@ -353,10 +297,7 @@ export class ToasterElement extends HTMLElement {
     for (const [name, color] of Object.entries(options.colors || {})) {
       if (color) element.style.setProperty(`--toast-${name}`, color);
     }
-    element.setAttribute(
-      "role",
-      intent === "danger" || intent === "warning" ? "alert" : "status",
-    );
+    element.setAttribute("role", intent === "danger" || intent === "warning" ? "alert" : "status");
     element.replaceChildren();
 
     const icon = options.icon === true ? icons[intent] : options.icon;
@@ -371,8 +312,7 @@ export class ToasterElement extends HTMLElement {
     const body = document.createElement("div");
     body.className = "toast-message";
     if (options.html !== undefined) body.innerHTML = options.html;
-    else if (typeof options.message === "string")
-      body.textContent = options.message;
+    else if (typeof options.message === "string") body.textContent = options.message;
     else if (options.message) body.append(options.message);
     element.append(body);
 
@@ -408,9 +348,7 @@ export class ToasterElement extends HTMLElement {
 
   /** dismisses all toasts of this toaster */
   clear(): Promise<void> {
-    return Promise.all(
-      [...this.#toasts.values()].map((toast) => toast.dismiss()),
-    ).then(() => undefined);
+    return Promise.all([...this.#toasts.values()].map((toast) => toast.dismiss())).then(() => undefined);
   }
 
   /** toasts on the screen, the oldest first */
@@ -435,9 +373,7 @@ declare global {
  * Other <popover-toaster> elements are never used by these functions: call their own methods.
  */
 export function getToaster(): ToasterElement {
-  let toaster = document.querySelector<ToasterElement>(
-    "popover-toaster[default]",
-  );
+  let toaster = document.querySelector<ToasterElement>("popover-toaster[default]");
   if (!toaster) {
     toaster = document.createElement("popover-toaster");
     toaster.setAttribute("default", "");
@@ -447,12 +383,10 @@ export function getToaster(): ToasterElement {
 }
 
 /** shows a toast in the default toaster */
-export const show = (options: ToastOptions): ToastInstance =>
-  getToaster().show(options);
+export const show = (options: ToastOptions): ToastInstance => getToaster().show(options);
 
 /** dismisses a toast of the default toaster, by its key or instance */
-export const dismiss = (key: string | ToastInstance): Promise<void> =>
-  getToaster().dismiss(key);
+export const dismiss = (key: string | ToastInstance): Promise<void> => getToaster().dismiss(key);
 
 /** dismisses all toasts of the default toaster */
 export const clear = (): Promise<void> => getToaster().clear();

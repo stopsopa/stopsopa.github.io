@@ -550,7 +550,9 @@ const BasicDemo = () => {
                   ``,
                   `const value = await get(key); // null when nothing is there`,
                   `await set({ key, data: ${jsonCode(dataText)} }); // overwrites everything under the key`,
-                  `const id = await push({ key, data: ${jsonCode(dataText)} }); // new child, returns its generated key`,
+                  `const id = await push({ key, data: ${jsonCode(
+                    dataText
+                  )} }); // new child, returns its generated key`,
                   `await del(key); // removes the key with the whole subtree`,
                   ...(log[0] ? [``, `// last call:`, `await ${log[0].call};`] : []),
                 ],
@@ -1090,18 +1092,26 @@ const SearchDemo = () => {
                     code={snippet({
                       state: "SearchState",
                       section: searchSection,
-                      members: f.withField ? ["searchObjects", "fetchMultiple"] : ["searchByKey", "searchByValue", "fetchMultiple"],
+                      members: f.withField
+                        ? ["searchObjects", "fetchMultiple"]
+                        : ["searchByKey", "searchByValue", "fetchMultiple"],
                       body: [
                         ...(f.withField
                           ? [
-                              `const paths = await searchObjects(${js(v.key.trim() || undefined)}, ${js(v.field)}, ${js(v.pattern)}${v.caseSensitive ? ", { caseSensitive: true }" : ""});`,
+                              `const paths = await searchObjects(${js(v.key.trim() || undefined)}, ${js(v.field)}, ${js(
+                                v.pattern
+                              )}${v.caseSensitive ? ", { caseSensitive: true }" : ""});`,
                               `// -> ["obj/person_01", ...] paths of the objects (not of the field), relative to the section`,
                               ``,
                               `const people = await fetchMultiple(paths); // Person | null for each path, same order`,
                             ]
                           : [
-                              `const keyPaths = await searchByKey(${js(v.key.trim() || undefined)}, ${js(v.pattern)}${v.caseSensitive ? ", { caseSensitive: true }" : ""});`,
-                              `const valuePaths = await searchByValue(${js(v.key.trim() || undefined)}, ${js(v.pattern)}${v.caseSensitive ? ", { caseSensitive: true }" : ""});`,
+                              `const keyPaths = await searchByKey(${js(v.key.trim() || undefined)}, ${js(v.pattern)}${
+                                v.caseSensitive ? ", { caseSensitive: true }" : ""
+                              });`,
+                              `const valuePaths = await searchByValue(${js(v.key.trim() || undefined)}, ${js(
+                                v.pattern
+                              )}${v.caseSensitive ? ", { caseSensitive: true }" : ""});`,
                               `// -> ["strings/...", ...] paths relative to the section - valid keys for get / set / del`,
                               ``,
                               `const values = await fetchMultiple(valuePaths); // same order as the paths`,
@@ -1580,10 +1590,16 @@ const ListDemo = () => {
         `// page.items: ${page.items.length} item(s), page.prev: ${js(page.prev)}, page.next: ${js(page.next)}`,
         ``,
         ...(page.next
-          ? [`// "next ›":`, `await list(${js(lastList.key)}, ${literal({ ...base, after: page.next })}); // after: page.next`]
+          ? [
+              `// "next ›":`,
+              `await list(${js(lastList.key)}, ${literal({ ...base, after: page.next })}); // after: page.next`,
+            ]
           : [`// no next page - page.next is undefined`]),
         ...(page.prev
-          ? [`// "‹ previous":`, `await list(${js(lastList.key)}, ${literal({ ...base, before: page.prev })}); // before: page.prev`]
+          ? [
+              `// "‹ previous":`,
+              `await list(${js(lastList.key)}, ${literal({ ...base, before: page.prev })}); // before: page.prev`,
+            ]
           : [`// no previous page - page.prev is undefined`])
       );
     }
@@ -1743,12 +1759,17 @@ const ListDemo = () => {
                 </button>
               </div>
               <ul>
-                <li>list - direct children of the key, ordered by key (integer-like keys numerically, then the rest)</li>
+                <li>
+                  list - direct children of the key, ordered by key (integer-like keys numerically, then the rest)
+                </li>
                 <li>
                   next page: <code>list(key, {"{ limit, after: page.next }"})</code>, previous:{" "}
                   <code>list(key, {"{ limit, before: page.prev }"})</code> - undefined cursor = no such page
                 </li>
-                <li>no page numbers in the interface (not every storage can skip N items) - "page x of y" here is counted by the buttons + count()</li>
+                <li>
+                  no page numbers in the interface (not every storage can skip N items) - "page x of y" here is counted
+                  by the buttons + count()
+                </li>
               </ul>
               {/* live: values of the form, after a call the executed call + exact next / previous calls */}
               <Snippet

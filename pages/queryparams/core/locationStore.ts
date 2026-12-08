@@ -256,7 +256,7 @@ function attempt(url: string, history: "replace" | "push"): boolean {
         "queryparams: the browser refused to change the url (too many changes in a short time?). " +
           "Changes of params defined with fastChanging: true are kept and written later, other changes are lost " +
           "until the browser accepts again. See onWriteRefused() in core/locationStore.ts.",
-        error,
+        error
       );
     }
     return false;
@@ -270,7 +270,7 @@ function attempt(url: string, history: "replace" | "push"): boolean {
 function writeUrl(
   url: string,
   history: "replace" | "push",
-  options: { hold?: boolean; owner?: unknown } = {},
+  options: { hold?: boolean; owner?: unknown } = {}
 ): boolean {
   if (waitingUrl !== null && window.location.href !== waitingSince) {
     stopWaiting(); // the address bar was changed by somebody else: what waited is gone
@@ -448,7 +448,7 @@ export function createLocationStore<C, Ctx = undefined>(
     next: URLSearchParams,
     current: URLSearchParams,
     history: "replace" | "push" = "replace",
-    hold = false,
+    hold = false
   ): void {
     if (next.toString() !== current.toString()) {
       location.setSearch(stringifySearchParams(next), history, { hold, owner });
