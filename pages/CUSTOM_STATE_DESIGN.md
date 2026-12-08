@@ -1,6 +1,6 @@
 # Custom state - design blueprint
 
-Read this before changing anything around `useCustomState` / `cliCustomState`. How to **use** it: [CUSTOM_STATE.md](CUSTOM_STATE.md).
+Read this before changing anything around `useCustomState` / `cliCustomState`. How to **use** it: [CUSTOM_STATE_REACT.md](CUSTOM_STATE_REACT.md) (hook), [CUSTOM_STATE_CLI.md](CUSTOM_STATE_CLI.md) (node scripts, shell).
 Paths relative to the project root.
 
 ## 1. Why it looks like this
@@ -26,7 +26,8 @@ pages/
   useCustomState.ts            PORT react  - hook, what components import
   cliCustomState.ts            PORT node   - async factory, what scripts import
   CustomStateGate.tsx          react helper: screen for "signing in / signed out / error"
-  CUSTOM_STATE.md              usage
+  CUSTOM_STATE_REACT.md        usage of the react port
+  CUSTOM_STATE_CLI.md          usage of the node port and of cli.ts
   CUSTOM_STATE_DESIGN.md       this file
 
   customState/                 STORAGE AGNOSTIC - knows nothing about firebase, react, node
@@ -168,7 +169,8 @@ doesn't migrate data.
 ## 7. When changing the interface
 
 In one change: `interface.ts` -> `createCustomState.ts` (+ test) -> drivers if a new primitive is needed (all of them,
-`memoryDriver.ts` included) -> `cli.ts` + `cli.md` -> playground `pages/services/custom_state/` -> `CUSTOM_STATE.md`.
+`memoryDriver.ts` included) -> `cli.ts` + `cli.md` -> playground `pages/services/custom_state/` ->
+`CUSTOM_STATE_REACT.md` + `CUSTOM_STATE_CLI.md` (the data methods are described in both).
 
 Prefer building a new method from existing primitives over adding a primitive. Optional primitive is fine
 (e.g. `count?(path)`: core uses it when present, falls back to read + count).

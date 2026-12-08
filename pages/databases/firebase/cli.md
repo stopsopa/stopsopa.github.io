@@ -1,7 +1,7 @@
 # Firebase CLI (`cli.ts`) Documentation
 
 Command line tool exposing all methods of the "custom state" interface (`CustomState` in `pages/customState/interface.ts`,
-the same one react components get from `useCustomState` - see [CUSTOM_STATE.md](../../CUSTOM_STATE.md)):
+the same one react components get from `useCustomState` - see [CUSTOM_STATE_REACT.md](../../CUSTOM_STATE_REACT.md); node library: [CUSTOM_STATE_CLI.md](../../CUSTOM_STATE_CLI.md)):
 `get`, `set`, `push`, `del`, `fetchMultiple`, `searchByKey`, `searchByValue`, `searchObjects`, `list`, `count`
 \+ firebase only extra `getroot`.
 

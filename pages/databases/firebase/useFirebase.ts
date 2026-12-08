@@ -1,7 +1,7 @@
 /**
  * This script is not what end user should use.
  * The main interface is implemented in pages/useCustomState.ts in this project
- * Use rather pages/useCustomState.ts as instructed in pages/CUSTOM_STATE.md (design: pages/CUSTOM_STATE_DESIGN.md)
+ * Use rather pages/useCustomState.ts as instructed in pages/CUSTOM_STATE_REACT.md (design: pages/CUSTOM_STATE_DESIGN.md)
  *
  * This is the entry of the firebase plugin for react (signature: CustomStateReactPlugin from
  * pages/customState/interface.ts). Twin for node: cliFirebase.ts

@@ -44,7 +44,7 @@
  *   await cliCustomState({ section: "my_namespace", user: "john.doe@gmail.com" });
  *
  * Ready command line tool built on this file: pages/databases/firebase/cli.ts (docs: cli.md next to it)
- * Docs: pages/CUSTOM_STATE.md (usage), pages/CUSTOM_STATE_DESIGN.md (how it is built)
+ * Docs: pages/CUSTOM_STATE_CLI.md (usage), pages/CUSTOM_STATE_DESIGN.md (how it is built)
  */
 import cliFirebase from "./databases/firebase/cliFirebase.ts";
 

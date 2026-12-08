@@ -20,7 +20,7 @@
  *
  * New storage = new plugin: driver (see pages/customState/memoryDriver.ts as the smallest example)
  * + session handling + createCustomState({ driver, root }). More: pages/CUSTOM_STATE_DESIGN.md
- * How to use it from a component / script: pages/CUSTOM_STATE.md
+ * How to use it: pages/CUSTOM_STATE_REACT.md (component), pages/CUSTOM_STATE_CLI.md (node script, shell)
  *
  * Typing: S is the type of the whole tree stored in the section.
  * Then get/set/push are typed by the key ("a/b" and ["a", "b"] forms both work):
