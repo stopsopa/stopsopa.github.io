@@ -1,0 +1,5 @@
+# build directory of cargo (compile.sh)
+/target/
+
+# everything tests generate in their directories (outputs of matcher and generated snippets), left for inspection
+/tests/*/out.*
