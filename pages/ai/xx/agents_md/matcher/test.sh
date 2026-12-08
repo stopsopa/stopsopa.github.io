@@ -12,10 +12,11 @@
 #   /bin/bash pages/ai/xx/agents_md/matcher/tests/002/test.sh
 #
 # Env var MATCHER (path to the binary to test) is exported from here for all tests.
-# Tests need the library bash/test.sh (next to this script) from the "bash-tests" skill:
+# Tests need the library bash/test.sh (next to this script) from the "bash-tests" skill.
+# When it is missing this script copies it from ~/.claude/skills/bash-tests/test.sh (once, then commit it).
 #
-#   mkdir -p pages/ai/xx/agents_md/matcher/bash
-#   cp ~/.claude/skills/bash-tests/test.sh pages/ai/xx/agents_md/matcher/bash/test.sh
+# Ephemeral files: every tests/NNN/test.sh removes its own out.* files at its beginning and generates fresh ones,
+# they stay after the run for inspection (gitignored).
 #
 
 REVERSE=$'\033[7m'
@@ -35,17 +36,35 @@ case ${_SHELL} in
     ;;
 esac
 
+# testing library missing (first run): copy it from the bash-tests skill, later the committed copy is used
 if [[ ! -f "${_DIR}/bash/test.sh" ]]; then
 
-  cat <<EEE
-${0} error: testing library >${_DIR}/bash/test.sh< doesn't exist, copy it from the bash-tests skill:
+  SKILL_LIBRARY="${HOME}/.claude/skills/bash-tests/test.sh"
 
-  mkdir -p "${_DIR}/bash"
-  cp ~/.claude/skills/bash-tests/test.sh "${_DIR}/bash/test.sh"
+  if [[ ! -f "${SKILL_LIBRARY}" ]]; then
 
+    cat <<EEE
+${0} error: testing library >${_DIR}/bash/test.sh< doesn't exist
+and it can't be copied from the bash-tests skill: >${SKILL_LIBRARY}< doesn't exist either
 EEE
 
-  exit 1
+    exit 1
+  fi
+
+  mkdir -p "${_DIR}/bash"
+
+  cp "${SKILL_LIBRARY}" "${_DIR}/bash/test.sh"
+
+  CODE="${?}"
+
+  if [[ "${CODE}" != "0" ]]; then
+
+    echo "${0} error: can't copy >${SKILL_LIBRARY}< to >${_DIR}/bash/test.sh<, cp exit code >${CODE}<"
+
+    exit "${CODE}"
+  fi
+
+  echo "testing library copied from the bash-tests skill to >${_DIR}/bash/test.sh< (commit it)"
 fi
 
 # always compile: tests have to run against current sources (cargo does nothing when nothing changed)
@@ -60,7 +79,8 @@ if [[ "${CODE}" != "0" ]]; then
   exit "${CODE}"
 fi
 
-MATCHER="$(/bin/bash "${_DIR}/path.sh")"
+# path.sh prints path relative to pwd, tests need absolute one (they "cd" to their directories)
+MATCHER="${_DIR}/$(cd "${_DIR}" && /bin/bash path.sh)"
 
 CODE="${?}"
 

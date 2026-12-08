@@ -33,7 +33,8 @@ _ROOT="$(cd "${_DIR}/../.." && pwd)"
 
 if [[ -z "${MATCHER}" ]]; then
 
-  MATCHER="$(/bin/bash "${_ROOT}/path.sh")"
+  # path.sh prints path relative to pwd, absolute one is needed (tests "cd" to this directory)
+  MATCHER="${_ROOT}/$(cd "${_ROOT}" && /bin/bash path.sh)"
 
   if [[ "${?}" != "0" ]]; then
 

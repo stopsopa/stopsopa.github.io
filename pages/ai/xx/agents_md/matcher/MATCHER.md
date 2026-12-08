@@ -278,7 +278,7 @@ This directory is the home of the tool: nothing from outside is used, nothing is
 | ----------------- | ----------------------------------------------------------------------------------- |
 | `src/main.rs`     | the program                                                                         |
 | `compile.sh`      | `xx compile` - cargo build, binary in `target/release/matcher` (gitignored)         |
-| `path.sh`         | `xx path` - prints path to the binary (no new line), compiles silently when missing |
+| `path.sh`         | `xx path` - prints path to the binary relative to pwd (no new line), compiles silently when missing |
 | `test.sh`         | `xx test` - compiles and runs all tests from `tests/`                               |
 | `tests/NNN/`      | `test.sh` + `EXPLANATION.md` + fixed files; `out.*` are generated and gitignored    |
 | `bash/test.sh`    | testing library, copy from the `bash-tests` skill                                   |
