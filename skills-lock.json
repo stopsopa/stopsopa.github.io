@@ -1,8 +1,8 @@
 {
   "skills": {
     "link-popup": {
-      "commit": "de9fae80151c7fb97c1bbf4aad78706105356103",
-      "computedHash": "e5436ceeb376d9c72f6ca2d55cc20f2a674a52be223a3b80b00e0fc62fad1b56",
+      "commit": "5955b5d772ea233d9d9c8676838b2246031651f5",
+      "computedHash": "e46d7d01c9b56d60eb983c427767a28533b838a6ac39c065df2dc3f777d43e14",
       "skillPath": "_skill/link-popup/SKILL.md",
       "source": "stopsopa/link-popup",
       "sourceType": "github"
