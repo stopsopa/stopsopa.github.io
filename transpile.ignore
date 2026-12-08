@@ -34,6 +34,9 @@ bash/auth/*.ts
 # bash/auth/lib/*.ts (not matched by the rule above) are loaded in the browser by /auth.html too - only their tests are skipped
 bash/auth/lib/*.test.ts
 
+# everything in pages/ is ignored unless un-ignored level by level below.
+# Must stay ignored - executed directly by node (native type stripping), no *.js needed:
+#   pages/cliCustomState.ts, pages/customState/*.ts, pages/databases/firebase/*.ts (cli.ts, lib.ts, cliFirebase.ts, ...)
 pages/*
 !pages/children/
 pages/children/*

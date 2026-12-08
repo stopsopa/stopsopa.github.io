@@ -1,220 +1,163 @@
-# Firebase CLI (`cli.ts`) Documentation
+# `cli.ts` - custom state from the command line
 
-Command line tool exposing all methods of the "custom state" interface (`CustomState` in `pages/customState/interface.ts`,
-the same one react components get from `useCustomState` - see [CUSTOM_STATE_REACT.md](../../CUSTOM_STATE_REACT.md); node library: [CUSTOM_STATE_CLI.md](../../CUSTOM_STATE_CLI.md)):
+Every method of the "custom state" interface (`CustomState` in `pages/customState/interface.ts`) as a shell command:
 `get`, `set`, `push`, `del`, `fetchMultiple`, `searchByKey`, `searchByValue`, `searchObjects`, `list`, `count`
 \+ firebase only extra `getroot`.
 
-`cli.ts` is a thin dispatcher over `pages/cliCustomState.ts` (node port of the interface). To use the same methods
-from your own script import that file directly - example in its header.
+`pages/databases/firebase/cli.ts` is a thin dispatcher over `pages/cliCustomState.ts`. Related docs:
 
-| method          | positional `[key]`        | stdin json (besides optional `section`)                    | prints                              |
-| --------------- | ------------------------- | ---------------------------------------------------------- | ----------------------------------- |
-| `get`           | what to read              | -                                                          | json of the value                   |
-| `set`           | what to overwrite         | the data, or `{ "data": ... }`                             | absolute path                       |
-| `push`          | parent of the new child   | the data, or `{ "data": ... }`                             | absolute path of the new child      |
-| `del`           | what to remove            | -                                                          | absolute path                       |
-| `fetchMultiple` | not used                  | `{ "keys": ["a/b", ["c", "d"]] }`                          | json array of values, order of keys |
-| `searchByKey`   | where to search           | `{ "pattern": "%abc%", "opt": { "caseSensitive": true } }` | json array of paths                 |
-| `searchByValue` | where to search           | `{ "pattern": "%abc%", "opt": { ... } }`                   | json array of paths                 |
-| `searchObjects` | where to search           | `{ "field": "text", "pattern": "%abc%", "opt": { ... } }`  | json array of paths                 |
-| `list`          | whose children            | `{ "opt": { "limit", "after", "before", "reverse" } }`     | json `{ items, next, prev }`        |
-| `count`         | whose children            | -                                                          | number                              |
-| `getroot`       | what to resolve           | -                                                          | absolute path                       |
+- the same methods as a library in own node script: [CUSTOM_STATE_CLI.md](../../CUSTOM_STATE_CLI.md)
+- react hook: [CUSTOM_STATE_REACT.md](../../CUSTOM_STATE_REACT.md)
+- how it is built: [CUSTOM_STATE_DESIGN.md](../../CUSTOM_STATE_DESIGN.md)
 
-No `[key]` always means the root of the section. Name of the method is case insensitive (`searchbykey` works).
+## 1. Calling convention
+
+```bash
+NODE_OPTIONS= FB_SECTION=<section> node --env-file .env pages/databases/firebase/cli.ts [method] [key]
+```
+
+| part          | meaning                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------- |
+| `[method]`    | defaults to `get`, case insensitive (`searchbykey` works). Aliases: `delete` = `del`, `root` = `getroot` |
+| `[key]`       | path relative to the section: `todos/abc`. Omitted = root of the section                            |
+| stdin         | json - the only way to pass data and other arguments, never cli arguments                           |
+| `FB_SECTION`  | section (root of the data). Can be given / overridden by `"section"` in stdin json                  |
+| `.env`        | `FB_EMAIL` (whose data) + service account: `FB_CLIENT_EMAIL`, `FB_PRIVATE_KEY`, `FB_PRIVATE_KEY_ID`, `FB_PROJECT_ID` |
+
+Where the data lives: `users/<FB_EMAIL with dots as commas>/<section>/<key>`.
+
+Stdin json per method (all fields optional unless stated):
+
+| method          | stdin json                                                                    | prints                              |
+| --------------- | ----------------------------------------------------------------------------- | ----------------------------------- |
+| `get`           | -                                                                             | json of the value, `null` = nothing |
+| `set`           | **required**: the data itself, or `{ "data": ... }`                           | absolute path                       |
+| `push`          | **required**: the data itself, or `{ "data": ... }`                           | absolute path of the new child      |
+| `del`           | -                                                                             | absolute path                       |
+| `fetchMultiple` | **required**: `{ "keys": ["a/b", ["c", "d"]] }` (`[key]` argument is not used) | json array of values, order of keys |
+| `searchByKey`   | **required** `"pattern"`: `{ "pattern": "%abc%", "opt": { "caseSensitive": true } }` | json array of paths          |
+| `searchByValue` | **required** `"pattern"`, optional `"opt"`                                    | json array of paths                 |
+| `searchObjects` | **required** `"pattern"` and `"field"`, optional `"opt"`                      | json array of paths                 |
+| `list`          | `{ "opt": { "limit": 5, "after": "...", "before": "...", "reverse": true } }` | json `{ items, next, prev }`        |
+| `count`         | -                                                                             | number                              |
+| `getroot`       | -                                                                             | absolute path, nothing is touched   |
+
+In every stdin json object `"section"` and `"key"` are also accepted (`"key"` only when `[key]` argument is not given).
 Paths returned by search and keys returned by `list` are relative to the section - pass them back as `[key]`.
 
-Database root path:
+## 2. Examples: every method
 
-```text
-users/<FB_EMAIL>/<section>/<key>
-```
+All against section `custom_state_demo` - the one used by the playground `pages/services/custom_state/index.html`
+(tab "basic interface"), so results are visible there after "refresh" when `FB_EMAIL` is the account signed in there.
+Shape of the data: `{ todos: { <id>: { text, done } }, settings: { ui: { theme } } }`.
 
----
-
-## 1. Syntax Rules
-
-- **CLI Arguments**: Only `<method>` (defaults to `get` if omitted) and optional `[key]` are accepted as positional arguments:
-  ```bash
-  NODE_OPTIONS= node --env-file .env pages/databases/firebase/cli.ts [method] [key]
-  ```
-- **No Default Section or Key**: There is **no default section fallback** (e.g. no fallback to `"antigravity_cli"`) and **no default key** (e.g. no fallback to `"settings"`).
-- **Data Input**: Data is **never** passed via CLI arguments. For `set` and `push`, payload data **must** be piped as JSON through `stdin`.
-- **Arguments of other methods** (`keys`, `field`, `pattern`, `opt`) are also passed only as fields of the JSON object on `stdin` (see the table above). Search methods without `"pattern"` throw:
-  ```text
-  Error: Method "searchbykey" requires stdin JSON { "pattern": "..." }
-  ```
-- **Section Resolution**:
-  - If `FB_SECTION` is defined in `.env` or set inline (`FB_SECTION=my_section`), it is used.
-  - If `FB_SECTION` is empty or unset (`FB_SECTION=`), the CLI runs in **unbound mode** and **requires** `"section"` inside the stdin JSON. If missing, it throws:
-    ```text
-    Error: Section is not specified: provide it via FB_SECTION env var or in stdin JSON { "section": "..." }
-    ```
-
----
-
-## 2. Examples: With `FB_SECTION` in Environment
-
-When `FB_SECTION` is specified, `stdin` (if needed) only contains the payload data.
-
-### A. Read (`get`)
+To keep the examples short, define once in the shell (from the project root):
 
 ```bash
-# Read whole section (method defaults to get, no key reads section root):
-NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts
-
-# Read whole section explicitly:
-NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts get
-
-# Read specific key:
-NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts get settings
-NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts get todos/item1
+cs() { NODE_OPTIONS= FB_SECTION=custom_state_demo node --env-file .env pages/databases/firebase/cli.ts "$@"; }
 ```
 
-### B. Insert with unique ID (`push`)
+`-Nxi...` below stands for an id generated by `push` - use the real one from the output.
 
-Data is passed as JSON on `stdin`:
+### set
+
+Overwrites everything under the key.
 
 ```bash
-cat <<EEE | NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts push todos
+echo '"dark"' | cs set settings/ui/theme
+# users/<user>/custom_state_demo/settings/ui/theme
+
+cat <<EEE | cs set todos/first
 {
-  "text": "Buy groceries",
+  "text": "Fixed key instead of generated one",
   "done": false
 }
 EEE
+# users/<user>/custom_state_demo/todos/first
 ```
 
-_(Prints the generated full path: `users/<user>/my_section/todos/-Nxi...`)_
+### push
 
-### C. Update / Overwrite (`set`)
-
-Data is passed as JSON on `stdin`:
+Adds a new child with generated key (sortable by time of creation).
 
 ```bash
-cat <<EEE | NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts set todos/-Nxi12345
+cat <<EEE | cs push todos
 {
-  "text": "Buy groceries",
-  "done": true
+  "text": "Buy bread",
+  "done": false
 }
 EEE
+# users/<user>/custom_state_demo/todos/-Nxi...
 ```
 
-### D. Delete (`del`)
+### get
 
 ```bash
-NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts del todos/-Nxi12345
+cs | jq                       # whole section (method defaults to get)
+cs get todos | jq             # {"-Nxi...":{"done":false,"text":"Buy bread"},"first":{...}}
+cs get todos/first/text | jq  # "Fixed key instead of generated one"
+cs get nothing/here | jq    # null
 ```
 
-### E. Resolve Path (`getroot`)
+### del
+
+Removes the key with the whole subtree.
 
 ```bash
-NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts getroot todos
-# Output: users/<user>/my_section/todos
+cs del todos/first
+# users/<user>/custom_state_demo/todos/first
 ```
 
----
+### count
 
-## 3. Examples: In Unbound Mode (`FB_SECTION=`)
-
-When `FB_SECTION=` overrides `.env` to empty/undefined, `"section"` **must** be provided in the stdin JSON.
-
-### A. Read (`get`)
+Number of direct children, `0` when nothing or a primitive is there.
 
 ```bash
-cat <<EEE | NODE_OPTIONS= FB_SECTION= node --env-file .env pages/databases/firebase/cli.ts get settings
-{
-  "section": "my_section"
-}
-EEE
+cs count todos              # 1
+cs count todos/-Nxi.../text # 0
+cs count                    # 2   (root of the section: todos, settings)
 ```
 
-### B. Insert with unique ID (`push`)
+### list
+
+Direct children ordered by key (integer-looking keys first numerically, then the rest as text). Cursor pagination:
+`next` / `prev` from the output go to the next call as `after` / `before`. Cursor missing in the output = no more
+pages in that direction.
 
 ```bash
-cat <<EEE | NODE_OPTIONS= FB_SECTION= node --env-file .env pages/databases/firebase/cli.ts push todos
-{
-  "section": "todos_app",
-  "data": {
-    "text": "Buy milk",
-    "done": false
-  }
-}
-EEE
+cs list todos | jq
+# {"items":[{"key":"-Nxi...","value":{"done":false,"text":"Buy bread"}}]}
+
+echo '{ "opt": { "limit": 1 } }' | cs list todos | jq
+# {"items":[{"key":"-NxiA...","value":{...}}],"next":"-NxiA..."}
+
+echo '{ "opt": { "limit": 1, "after": "-NxiA..." } }' | cs list todos | jq
+# {"items":[{"key":"-NxiB...","value":{...}}],"prev":"-NxiB..."}
+
+echo '{ "opt": { "limit": 1, "before": "-NxiB..." } }' | cs list todos | jq     # back to the previous page
+
+echo '{ "opt": { "limit": 1, "reverse": true } }' | cs list todos | jq          # newest first: only the last child
 ```
 
-### C. Update / Overwrite (`set`)
+`limit` has to be a positive integer (omitted = all children), `after` and `before` can't be used together.
 
-```bash
-cat <<EEE | NODE_OPTIONS= FB_SECTION= node --env-file .env pages/databases/firebase/cli.ts set todos/-Nxi12345
-{
-  "section": "todos_app",
-  "data": {
-    "text": "Buy almond milk",
-    "done": true
-  }
-}
-EEE
-```
+### searchByKey / searchByValue / searchObjects
 
-### D. Delete (`del`)
-
-```bash
-cat <<EEE | NODE_OPTIONS= FB_SECTION= node --env-file .env pages/databases/firebase/cli.ts del todos/-Nxi12345
-{
-  "section": "todos_app"
-}
-EEE
-```
-
-### E. Error Example (Missing Section)
-
-```bash
-NODE_OPTIONS= FB_SECTION= node --env-file .env pages/databases/firebase/cli.ts get todos
-# Error: Section is not specified: provide it via FB_SECTION env var or in stdin JSON { "section": "..." }
-```
-
----
-
-## 4. Examples: Search, Pagination, Count, Many Keys
-
-Shown with `FB_SECTION` in environment. In unbound mode (`FB_SECTION=`) add `"section": "..."` to the same stdin JSON.
-
-Assumed content of the section:
-
-```json
-{
-  "todos": {
-    "-Nxi98AbCdEf12345": { "text": "Buy bread", "done": false },
-    "-Nxi99ZzYyXx67890": { "text": "Call dentist", "done": true }
-  }
-}
-```
-
-### A. Search (`searchByKey`, `searchByValue`, `searchObjects`)
-
-Whole subtree below `[key]` is searched (any depth). Pattern is SQL `LIKE` style, `%` means anything (also nothing),
-case insensitive unless `"opt": { "caseSensitive": true }`.
+Whole subtree below `[key]` is searched (any depth, no `[key]` = whole section). Pattern is SQL `LIKE` style:
+`%` = anything (also nothing) - `%abc%` anywhere, `abc%` prefix, `%abc` suffix, `abc` exact.
+Case insensitive unless `"opt": { "caseSensitive": true }`.
 
 ```bash
 # key names
-cat <<EEE | NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts searchByKey todos
-{
-  "pattern": "-Nxi98%"
-}
-EEE
-# ["todos/-Nxi98AbCdEf12345"]
+echo '{ "pattern": "the%" }' | cs searchByKey | jq
+# ["settings/ui/theme"]
 
-# primitive values - path points to the value itself. No [key]: whole section
-cat <<EEE | NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts searchByValue
-{
-  "pattern": "%BREAD%"
-}
-EEE
-# ["todos/-Nxi98AbCdEf12345/text"]
+# primitive values (string, number, boolean compared as text) - path of the value itself
+echo '{ "pattern": "%BREAD%" }' | cs searchByValue todos | jq
+# ["todos/-Nxi.../text"]
 
-# objects by one of their direct fields - path points to the object owning the field
-cat <<EEE | NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts searchObjects todos
+# objects by one of their direct fields - path of the object owning the field
+cat <<EEE | cs searchObjects todos | jq
 {
   "field": "text",
   "pattern": "Buy%",
@@ -223,84 +166,69 @@ cat <<EEE | NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/datab
   }
 }
 EEE
-# ["todos/-Nxi98AbCdEf12345"]
+# ["todos/-Nxi..."]
 ```
 
-The whole subtree under `[key]` is downloaded and filtered locally - pass the narrowest key you can.
+Cost: the whole subtree under `[key]` is downloaded and filtered locally - pass the narrowest key you can.
 
-### B. Read many keys (`fetchMultiple`)
+### fetchMultiple
 
-Values in the same order as keys, `null` where nothing is there. `[key]` argument is not used.
+Values in the same order as keys, `null` where nothing is there.
 
 ```bash
-cat <<EEE | NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts fetchMultiple
-{
-  "keys": ["todos/-Nxi98AbCdEf12345/text", "todos/nope", ["todos", "-Nxi99ZzYyXx67890"]]
-}
-EEE
-# ["Buy bread",null,{"done":true,"text":"Call dentist"}]
+echo '{ "keys": ["settings/ui/theme", "todos/nope", ["todos", "-Nxi...", "done"]] }' | cs fetchMultiple
+# ["dark",null,false]
 ```
 
-### C. Pagination (`list`)
+### getroot
 
-Direct children of `[key]`, ordered by key (integer-looking keys first numerically, then the rest as text;
-keys generated by `push` sort by time of creation). Cursor pagination: `next` / `prev` of one call are
-`after` / `before` of the next one. `undefined` cursor (missing in the output) = no more pages in that direction.
+Only resolves the absolute path in the database - reads / writes nothing.
 
 ```bash
-# all children
-NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts list todos
-# {"items":[{"key":"-Nxi98AbCdEf12345","value":{...}},{"key":"-Nxi99ZzYyXx67890","value":{...}}]}
+cs getroot todos
+# users/<user>/custom_state_demo/todos
+```
 
-# first page
-cat <<EEE | NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts list todos
+## 3. Section from stdin (unbound mode)
+
+Without `FB_SECTION` (or with `FB_SECTION=` overriding `.env`) the section has to be in the stdin json.
+There is no default section. For `set` / `push` put the payload under `"data"`:
+
+```bash
+cat <<EEE | NODE_OPTIONS= FB_SECTION= node --env-file .env pages/databases/firebase/cli.ts push todos
 {
-  "opt": {
-    "limit": 1
+  "section": "custom_state_demo",
+  "data": {
+    "text": "Buy milk",
+    "done": false
   }
 }
 EEE
-# {"items":[{"key":"-Nxi98AbCdEf12345","value":{...}}],"next":"-Nxi98AbCdEf12345"}
 
-# next page
-cat <<EEE | NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts list todos
-{
-  "opt": {
-    "limit": 1,
-    "after": "-Nxi98AbCdEf12345"
-  }
-}
-EEE
-# {"items":[{"key":"-Nxi99ZzYyXx67890","value":{...}}],"prev":"-Nxi99ZzYyXx67890"}
+echo '{ "section": "custom_state_demo" }' | NODE_OPTIONS= FB_SECTION= node --env-file .env pages/databases/firebase/cli.ts get todos
 
-# newest first, only the last child
-cat <<EEE | NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts list todos
-{
-  "opt": {
-    "limit": 1,
-    "reverse": true
-  }
-}
-EEE
+echo '{ "section": "custom_state_demo", "pattern": "%milk%" }' | NODE_OPTIONS= FB_SECTION= node --env-file .env pages/databases/firebase/cli.ts searchByValue todos
 ```
 
-`after` and `before` can't be used together, `limit` has to be a positive integer.
+`"section"` in stdin wins over `FB_SECTION`, so it also works as a one-off override.
 
-### D. Number of children (`count`)
+## 4. Errors
 
-```bash
-NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts count todos
-# 2
-
-NODE_OPTIONS= FB_SECTION=my_section node --env-file .env pages/databases/firebase/cli.ts count todos/-Nxi98AbCdEf12345/text
-# 0   (primitive has no children)
+```text
+Error: Section is not specified: provide it via FB_SECTION env var or in stdin JSON { "section": "..." }
+Error: Method "push" requires JSON data on stdin
+Error: Method "searchbykey" requires stdin JSON { "pattern": "..." }
+Error: Invalid JSON on stdin: ...
+Unknown method "x". Available methods: get, set, push, del, fetchMultiple, ...        (exit code 1)
 ```
-
----
 
 ## 5. Caveats
 
-- **Top level fields `section`, `key`, `data` of a bare payload** piped to `set` / `push` are taken out as arguments.
+- **Bare payload of `set` / `push`**: top level fields `section`, `key`, `data` are taken out as arguments.
   When your data has such fields wrap it: `{ "data": { "key": "..." } }`.
 - **Dots in keys** are replaced with commas (`settings/v1.2` -> `settings/v1,2`) - firebase keys can't contain dots.
   The browser side (`useCustomState`) doesn't do it.
+- **Writing `{}` or `null`** removes the node in firebase.
+- **Service account bypasses security rules** - a typo in section or key writes wherever it points.
+- `set` / `push` / `del` print the absolute firebase path; the library (`pages/cliCustomState.ts`) returns only the
+  generated key from `push`.
