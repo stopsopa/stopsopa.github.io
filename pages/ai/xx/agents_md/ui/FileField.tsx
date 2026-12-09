@@ -2,7 +2,9 @@
  * Field "file" of a new snippet with suggestions: list of existing directories / files under the field,
  * matching what was typed so far (GET /agents_md/snippet/paths, see ../express/ENDPOINTS.md).
  *
- *   <FileField id="x" value={path} onChange={setPath} disabled={false} />
+ *   <FileField id="x" value={path} onChange={setPath} disabled={false} current={null} />          new snippet
+ *   <FileField id="x" value={path} onChange={setPath} disabled={false} current="css/a.md" />    edited snippet:
+ *       changing the value = moving the snippet, its own path is marked "current" in the list, not "exists"
  *
  * - typing or focusing the field loads suggestions for the current value and opens the list
  * - click (or arrows + Enter) on a directory: puts "dir/" into the field and lists that directory - keep going
@@ -34,9 +36,11 @@ type Props = {
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
+  // path of the edited snippet, null for a new one
+  current: string | null;
 };
 
-export default function FileField({ id, value, onChange, disabled }: Props) {
+export default function FileField({ id, value, onChange, disabled, current }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const [items, setItems] = useState<Suggestion[]>([]);
@@ -164,7 +168,9 @@ export default function FileField({ id, value, onChange, disabled }: Props) {
       />
       <label htmlFor={id}>File *</label>
       <div className="helper-text" id={`${id}-helper`}>
-        path relative to the snippets directory, missing directories are created. Can't be changed later.
+        {current === null || value.trim() === current
+          ? "path relative to the snippets directory, missing directories are created"
+          : `snippet will be moved here from ${current}`}
       </div>
 
       {/* always rendered (togglePopover needs the element), in the top layer when open */}
@@ -190,7 +196,7 @@ export default function FileField({ id, value, onChange, disabled }: Props) {
             data-testid={`agents-md-editor-file-option-${item.path}`}
           >
             {item.path}
-            {item.type === "file" && <span className="taken">exists</span>}
+            {item.type === "file" && <span className="taken">{item.path === current ? "current" : "exists"}</span>}
           </li>
         ))}
       </ul>

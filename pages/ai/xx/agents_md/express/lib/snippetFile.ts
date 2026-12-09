@@ -200,6 +200,23 @@ function normaliseTags(list: string[]): string[] {
 }
 
 /**
+ * Removes directory `dir` and its parents as long as they are empty, never the snippets directory itself.
+ * Reverse of what create does (mkdir recursive) - used after a snippet was deleted or moved somewhere else.
+ */
+export async function removeEmptyDirs(snippetsDir: string, dir: string) {
+  while (isInside(snippetsDir, dir)) {
+    // rmdir fails on not empty directory - that stops the cleanup
+    try {
+      await fs.rmdir(dir);
+    } catch {
+      break;
+    }
+
+    dir = path.dirname(dir);
+  }
+}
+
+/**
  * Validates json payload of create / update: { meta: { description, tags }, body }.
  * From meta only description (mandatory) and tags (optional array of strings) are taken,
  * "created" is managed by the server.

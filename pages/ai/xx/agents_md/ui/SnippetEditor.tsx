@@ -3,7 +3,8 @@
  * (POST / PUT /agents_md/snippet, see ../express/ENDPOINTS.md).
  *
  *   <SnippetEditor open={true} file={null} ... />              new snippet: "file" is editable (directory/another/file.md)
- *   <SnippetEditor open={true} file="css/nesting.md" ... />    edit: snippet is loaded with GET, "file" is read only
+ *   <SnippetEditor open={true} file="css/nesting.md" ... />    edit: snippet is loaded with GET. Changing "file"
+ *                                                              moves the snippet there on save (PUT "new_file")
  *   <SnippetEditor open={false} ... />                         closed
  *
  * Modal: <Modal> of the "popover-react-modal-dialog" skill, the copy of the project: pages/services/url/PopoverModal.tsx.
@@ -102,11 +103,14 @@ export default function SnippetEditor({ open, file, allTags, onSaved, onCancel }
     setError(null);
 
     try {
-      await api<Snippet>(file === null ? "POST" : "PUT", "/snippet", {
-        file: path.trim(),
-        meta: { description, tags: parseTags(tags) },
-        body,
-      });
+      const payload = { meta: { description, tags: parseTags(tags) }, body };
+
+      if (file === null) {
+        await api<Snippet>("POST", "/snippet", { file: path.trim(), ...payload });
+      } else {
+        // "file" field changed = move: api refuses (409) when the new path is taken, nothing is changed then
+        await api<Snippet>("PUT", "/snippet", { file, new_file: path.trim(), ...payload });
+      }
 
       onSaved();
     } catch (e) {
@@ -153,8 +157,8 @@ export default function SnippetEditor({ open, file, allTags, onSaved, onCancel }
         }}
       >
         {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
-        {/* new snippet: suggestions of existing directories / files under the field, see FileField.tsx */}
-        <FileField id={`${id}-file`} value={path} onChange={setPath} disabled={file !== null} />
+        {/* suggestions of existing directories / files under the field, see FileField.tsx */}
+        <FileField id={`${id}-file`} value={path} onChange={setPath} disabled={loading} current={file} />
 
         <div className="input-wrapper">
           <input

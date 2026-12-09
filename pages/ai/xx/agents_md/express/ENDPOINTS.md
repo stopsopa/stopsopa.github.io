@@ -254,7 +254,7 @@ Response `201` - the same form as GET (snippet read back from the disk).
 
 ## PUT /agents_md/snippet
 
-Replaces description and body of an existing snippet.
+Replaces description and body of an existing snippet, optionally moves / renames it.
 
 ```bash
 curl -X PUT "http://localhost:${NODE_API_PORT}/agents_md/snippet" \
@@ -268,14 +268,25 @@ Json body: `file` (has to exist), `meta.description`, `body` - all mandatory, th
 - `meta.tags` (optional, the same rules as in POST): **not sent - tags of the file are kept**, array - replaces them,
   `[]` - removes all tags
 - `descripton` typo key is replaced by `description`, `tag` by `tags`
-- file is not moved / renamed with this endpoint
+- `new_file` (optional) - **move / rename**: `file` is where the snippet is now, `new_file` where it should be.
+  The same rules as `file` in POST: can't exist yet (`409`, nothing is changed then), missing directories are created.
+  The snippet (with the new description / body / tags) is written to `new_file`, then the old file is removed
+  together with directories left empty. `meta.relative_path` of the response is the new path.
+  Not sent, empty or the same as `file` - no move.
+
+  ```bash
+  curl -X PUT "http://localhost:${NODE_API_PORT}/agents_md/snippet" \
+    -H "Content-Type: application/json" \
+    -d '{"file": "directory/another/file.md", "new_file": "other/place.md", "meta": {"description": "New description"}, "body": "new content"}' | jq
+  ```
 
 Response `200` - the same form as GET.
 
 | status | when                                                          |
 | ------ | ------------------------------------------------------------- |
-| `400`  | wrong `file`, `meta.description`, `meta.tags` or `body`       |
+| `400`  | wrong `file`, `new_file`, `meta.description`, `meta.tags` or `body` |
 | `404`  | file doesn't exist / not a file                               |
+| `409`  | `new_file` already exists                                     |
 | `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception |
 
 ## DELETE /agents_md/snippet
