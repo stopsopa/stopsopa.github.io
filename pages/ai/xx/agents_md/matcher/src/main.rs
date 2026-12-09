@@ -26,7 +26,24 @@
  *      then for the rest (body): exact substring check, otherwise Sellers on lines
  *   4. find chunks of the md file the match belongs to
  *   5. print one line of json to stdout, exit 0
+ *
+ * Two more modes, both read the same list of snippets from stdin, no md file (MATCHER.md "Search", "Tags"):
+ *
+ *   find snippets -type f -name '*.md' | AGENTS_MD_SNIPPETS_DIR=snippets matcher --search query.json
+ *   find snippets -type f -name '*.md' | AGENTS_MD_SNIPPETS_DIR=snippets matcher --search <(echo '{"tags":["css"]}')
+ *     -> {"list":[...snippets ranked against the query, see search.rs...],"tags":[...]}
+ *
+ *   find snippets -type f -name '*.md' | AGENTS_MD_SNIPPETS_DIR=snippets matcher --tags
+ *     -> {"tags":[...]}
+ *
+ * Every mode prints "tags": distinct, sorted tags of all snippets given on stdin
+ * (line "tags: a, b" of the metadata section).
  */
+
+mod json;
+mod search;
+
+use std::collections::BTreeSet;
 
 use std::env;
 use std::fs;
@@ -137,6 +154,32 @@ fn relative_to_snippets_dir(dir: &Path, path: &str) -> Result<String, String> {
     }
 }
 
+// what matcher reads from the metadata section of a snippet, see snippet_meta()
+pub struct Meta {
+    description: Option<String>,
+    created: Option<String>,
+    // lowercase, distinct, in the order of the file
+    tags: Vec<String>,
+}
+
+// one snippet from stdin, validated and loaded into memory
+pub struct Snippet {
+    // relative to AGENTS_MD_SNIPPETS_DIR, separator "/"
+    path: String,
+    content: String,
+    meta: Meta,
+}
+
+// what to do, decided by arguments
+enum Mode {
+    // default: find snippets in the md file (the only positional argument)
+    Match,
+    // --search <file with json of the query>
+    Search,
+    // --tags
+    Tags,
+}
+
 // separator of the metadata section: line with only 3 or more dashes (whitespace around is ignored)
 fn is_separator(line: &str) -> bool {
     let trimmed = line.trim();
@@ -213,6 +256,70 @@ fn snippet_body(content: &str) -> Result<Vec<&str>, &'static str> {
     }
 
     Ok(body)
+}
+
+/**
+ * Reads "key: value" lines of the metadata section (the same rules as lib/snippetCodec.ts of the express part:
+ * key = everything before the first ":", both sides trimmed, lines without ":" are ignored, last key wins).
+ *
+ *   ---
+ *   description: Some description      -> description: Some("Some description")
+ *   created: 2025-06-10 12:50:40       -> created: Some("2025-06-10 12:50:40")
+ *   tags: Node, typescript ,, node     -> tags: ["node", "typescript"]
+ *   ---
+ *
+ * "descripton" (typo present in some snippets) is accepted as "description", "tag" as "tags".
+ * Has to be called for a snippet validated with snippet_body().
+ */
+fn snippet_meta(content: &str) -> Meta {
+    let mut meta = Meta {
+        description: None,
+        created: None,
+        tags: Vec::new(),
+    };
+
+    let mut typo: Option<String> = None;
+
+    let lines: Vec<&str> = content.lines().collect();
+
+    let first = lines.iter().position(|l| !l.trim().is_empty()).unwrap_or(0);
+
+    let start = if lines.get(first).map_or(false, |l| is_separator(l)) { first + 1 } else { first };
+
+    for line in lines.iter().skip(start) {
+        if is_separator(line) {
+            break;
+        }
+
+        let (key, value) = match line.split_once(':') {
+            Some((key, value)) => (key.trim(), value.trim()),
+            None => continue,
+        };
+
+        match key {
+            "description" => meta.description = Some(value.to_string()),
+            "descripton" => typo = Some(value.to_string()),
+            "created" => meta.created = Some(value.to_string()),
+            "tags" | "tag" => {
+                meta.tags = Vec::new();
+
+                for tag in value.split(',') {
+                    let tag = tag.trim().to_lowercase();
+
+                    if !tag.is_empty() && !meta.tags.contains(&tag) {
+                        meta.tags.push(tag);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    if meta.description.is_none() {
+        meta.description = typo;
+    }
+
+    meta
 }
 
 // classic levenshtein distance between two lines (two rows of the matrix in memory)
@@ -501,6 +608,9 @@ fn main() {
     let mut positional: Vec<String> = Vec::new();
     let mut min_similarity: usize = 50;
     let mut min_section_coverage: usize = 50;
+    let mut search_file: Option<String> = None;
+    let mut search_mode = false;
+    let mut tags_mode = false;
 
     let mut i = 0;
 
@@ -527,6 +637,19 @@ fn main() {
             }
 
             i += 2;
+        } else if arg == "--search" {
+            search_mode = true;
+
+            match args.get(i + 1) {
+                Some(v) => search_file = Some(v.clone()),
+                None => problems.push("--search needs a path to the file with json of the query, got: nothing".to_string()),
+            }
+
+            i += 2;
+        } else if arg == "--tags" {
+            tags_mode = true;
+
+            i += 1;
         } else if arg.starts_with("--") {
             problems.push(format!("unknown option: {}", arg));
 
@@ -538,18 +661,52 @@ fn main() {
         }
     }
 
-    if positional.len() != 1 {
-        problems.push(format!(
-            "expected exactly one argument (path to the md file), got {}",
-            positional.len()
-        ));
+    let mode = if search_mode {
+        Mode::Search
+    } else if tags_mode {
+        Mode::Tags
+    } else {
+        Mode::Match
+    };
+
+    if search_mode && tags_mode {
+        problems.push("--search and --tags can't be used together".to_string());
+    }
+
+    match mode {
+        Mode::Match => {
+            if positional.len() != 1 {
+                problems.push(format!(
+                    "expected exactly one argument (path to the md file), got {}",
+                    positional.len()
+                ));
+            }
+        }
+        Mode::Search | Mode::Tags => {
+            if !positional.is_empty() {
+                problems.push(format!(
+                    "--search and --tags don't take the md file, unexpected argument: {}",
+                    positional.join(" ")
+                ));
+            }
+        }
+    }
+
+    // ---- query of --search (a file, also what bash gives for <(...): /dev/fd/63)
+    let mut query: Option<search::Query> = None;
+
+    if let Some(file) = &search_file {
+        match fs::read_to_string(file) {
+            Ok(text) => query = search::parse_query(&text, &mut problems),
+            Err(e) => problems.push(format!("search query can't be read: {} ({})", file, e)),
+        }
     }
 
     // ---- md file
     let mut md_path = String::new();
     let mut md_content = String::new();
 
-    if positional.len() == 1 {
+    if matches!(mode, Mode::Match) && positional.len() == 1 {
         md_path = positional[0].clone();
 
         if let Some(content) = read_file("md file", &md_path, &mut problems) {
@@ -582,8 +739,8 @@ fn main() {
     // ---- directory of snippets (AGENTS_MD_SNIPPETS_DIR)
     let dir = snippets_dir(&mut problems);
 
-    // ---- snippets: (path relative to the snippets dir, content)
-    let mut snippets: Vec<(String, String)> = Vec::new();
+    // ---- snippets
+    let mut snippets: Vec<Snippet> = Vec::new();
 
     for path in &snippet_paths {
         if let Some(content) = read_file("snippet", path, &mut problems) {
@@ -596,7 +753,11 @@ fn main() {
             // without the dir the problem is already reported, nothing will be printed anyway
             if let Some(dir) = &dir {
                 match relative_to_snippets_dir(dir, path) {
-                    Ok(relative) => snippets.push((relative, content)),
+                    Ok(relative) => snippets.push(Snippet {
+                        path: relative,
+                        meta: snippet_meta(&content),
+                        content,
+                    }),
                     Err(message) => problems.push(message),
                 }
             }
@@ -618,6 +779,32 @@ fn main() {
     }
 
     // ---- everything is in memory, from here nothing can fail
+
+    // distinct, sorted tags of all snippets: printed in every mode
+    let all_tags: BTreeSet<&str> = snippets.iter().flat_map(|s| s.meta.tags.iter().map(|t| t.as_str())).collect();
+
+    let tags_json = format!(
+        "[{}]",
+        all_tags.iter().map(|t| json_string(t)).collect::<Vec<String>>().join(",")
+    );
+
+    match mode {
+        Mode::Tags => {
+            println!("{{\"tags\":{}}}", tags_json);
+
+            return;
+        }
+        Mode::Search => {
+            // query is always there: without it there is a problem reported above
+            if let Some(query) = &query {
+                println!("{{\"list\":[{}],\"tags\":{}}}", search::run(&snippets, query), tags_json);
+            }
+
+            return;
+        }
+        Mode::Match => {}
+    }
+
     let md_lines: Vec<&str> = md_content.lines().collect();
     let md_joined = md_lines.join("\n");
     let md_chars: Vec<Vec<char>> = md_lines.iter().map(|l| l.trim_end().chars().collect()).collect();
@@ -626,9 +813,9 @@ fn main() {
 
     let mut items: Vec<String> = Vec::new();
 
-    for (path, content) in &snippets {
+    for snippet in &snippets {
         // body = snippet without the metadata section, validated above so it can't fail here
-        let lines: Vec<&str> = snippet_body(content).unwrap_or_default();
+        let lines: Vec<&str> = snippet_body(&snippet.content).unwrap_or_default();
 
         let (similarity, range) = find_match(&lines, &md_joined, &md_chars);
 
@@ -642,7 +829,7 @@ fn main() {
 
         items.push(format!(
             "{{\"snippet\":{},\"similarity\":{},\"similarity_start\":{},\"similarity_end\":{},\"md_section_start\":{},\"md_section_end\":{}}}",
-            json_string(path),
+            json_string(&snippet.path),
             similarity,
             json_number(found.map(|r| r.0)),
             json_number(found.map(|r| r.1)),
@@ -651,5 +838,10 @@ fn main() {
         ));
     }
 
-    println!("{{\"md_file\":{},\"list\":[{}]}}", json_string(&md_path), items.join(","));
+    println!(
+        "{{\"md_file\":{},\"list\":[{}],\"tags\":{}}}",
+        json_string(&md_path),
+        items.join(","),
+        tags_json
+    );
 }

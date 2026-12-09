@@ -1,5 +1,59 @@
+/**
+ * css/main.css gives .inside "margin: auto" - inside of flex .body it centers the content also vertically,
+ * so short content (tab with few rows) floats in the middle of the page and jumps when its height changes.
+ * Here: start from the top, still centered horizontally.
+ * Selector that long on purpose: has to win with "body[wide].layout .inside" of main.css which is loaded later.
+ */
+body[wide].layout .body .inside {
+  margin: 0 auto;
+}
+
 .agents_md {
   font-size: 14px;
+
+  /* main tabs: Matcher / Snippets / Tags */
+  .agents_md_tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid #565656;
+    margin: 10px 0;
+
+    button {
+      padding: 6px 16px;
+      border: 1px solid #ccc;
+      border-bottom: none;
+      background: #eee;
+      cursor: pointer;
+
+      &.active {
+        background: white;
+        border-color: #565656;
+        font-weight: bold;
+      }
+    }
+  }
+
+  /* list of tags as buttons, used in all tabs. "active" = selected */
+  .agents_md_chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+
+    button {
+      padding: 2px 10px;
+      border: 1px solid #999;
+      border-radius: 12px;
+      background: white;
+      font-family: monospace;
+      cursor: pointer;
+
+      &.active {
+        background: #1e6fd9;
+        border-color: #1e6fd9;
+        color: white;
+      }
+    }
+  }
 
   .agents_md_form {
     display: flex;

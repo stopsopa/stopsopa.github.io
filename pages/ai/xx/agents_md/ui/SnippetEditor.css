@@ -1,0 +1,43 @@
+.agents_md_editor {
+  border: 1px solid #1e6fd9;
+  background: white;
+  padding: 10px;
+  margin: 10px 0;
+
+  h3 {
+    margin: 0 0 8px;
+  }
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 8px;
+    font-weight: bold;
+  }
+
+  input,
+  textarea {
+    padding: 6px 8px;
+    font-family: monospace;
+    font-weight: normal;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  .agents_md_chips {
+    margin-bottom: 8px;
+  }
+
+  .buttons {
+    display: flex;
+    gap: 8px;
+
+    button {
+      padding: 6px 14px;
+      cursor: pointer;
+    }
+  }
+}

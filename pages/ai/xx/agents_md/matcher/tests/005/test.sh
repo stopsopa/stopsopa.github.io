@@ -47,6 +47,9 @@ fi
 # cleaning procedure: remove ephemeral files left by the previous run
 rm -f "${_DIR}"/out.*
 
+# snippets are given as paths relative to this directory ("snippets/css.md"), the same form is expected in the output
+export AGENTS_MD_SNIPPETS_DIR="${_DIR}"
+
 # snippets generated here: formatters (prettier) would rewrite these forms of the metadata section
 # (printf --: without it the format starting with "-" is taken as an option of printf)
 
@@ -71,43 +74,43 @@ source "${_ROOT}/bash/test.sh" "${0}"
 # ---- valid forms
 
 COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/with_opening.md\n' | \"${MATCHER}\" AGENTS.md | tee out.with_opening.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"snippets/with_opening.md","similarity":100,"similarity_start":3,"similarity_end":4,"md_section_start":null,"md_section_end":null}]}'
+EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"snippets/with_opening.md","similarity":100,"similarity_start":3,"similarity_end":4,"md_section_start":null,"md_section_end":null}],"tags":[]}'
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "metadata between two separators: only the body is searched for, exact match in lines 3-4"
 
 COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'out.without_opening.md\n' | \"${MATCHER}\" AGENTS.md | tee out.without_opening.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"out.without_opening.md","similarity":100,"similarity_start":3,"similarity_end":4,"md_section_start":null,"md_section_end":null}]}'
+EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"out.without_opening.md","similarity":100,"similarity_start":3,"similarity_end":4,"md_section_start":null,"md_section_end":null}],"tags":[]}'
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "no leading separator: metadata text and one separator is enough"
 
 COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'out.long_dashes.md\n' | \"${MATCHER}\" AGENTS.md | tee out.long_dashes.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"out.long_dashes.md","similarity":100,"similarity_start":3,"similarity_end":3,"md_section_start":null,"md_section_end":null}]}'
+EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"out.long_dashes.md","similarity":100,"similarity_start":3,"similarity_end":3,"md_section_start":null,"md_section_end":null}],"tags":[]}'
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "separators longer than 3 dashes (5 and 10)"
 
 COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'out.blank_before_opening.md\n' | \"${MATCHER}\" AGENTS.md | tee out.blank_before_opening.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"out.blank_before_opening.md","similarity":100,"similarity_start":3,"similarity_end":3,"md_section_start":null,"md_section_end":null}]}'
+EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"out.blank_before_opening.md","similarity":100,"similarity_start":3,"similarity_end":3,"md_section_start":null,"md_section_end":null}],"tags":[]}'
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "empty lines before the leading separator: it is still the leading one"
 
 COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'out.spaces_around_dashes.md\n' | \"${MATCHER}\" AGENTS.md | tee out.spaces_around_dashes.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"out.spaces_around_dashes.md","similarity":100,"similarity_start":3,"similarity_end":3,"md_section_start":null,"md_section_end":null}]}'
+EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"out.spaces_around_dashes.md","similarity":100,"similarity_start":3,"similarity_end":3,"md_section_start":null,"md_section_end":null}],"tags":[]}'
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "spaces and tab around the dashes of a separator are ignored"
 
 COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'out.dashes_in_body.md\n' | \"${MATCHER}\" AGENTS.md | tee out.dashes_in_body.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"out.dashes_in_body.md","similarity":100,"similarity_start":4,"similarity_end":8,"md_section_start":1,"md_section_end":8}]}'
+EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"out.dashes_in_body.md","similarity":100,"similarity_start":4,"similarity_end":8,"md_section_start":1,"md_section_end":8}],"tags":[]}'
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "dashes in the body are part of the body: only the first separator after the metadata cuts (match 4-8)"
 
 COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'out.metadata_is_not_searched.md\n' | \"${MATCHER}\" AGENTS.md | tee out.metadata_is_not_searched.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"out.metadata_is_not_searched.md","similarity":100,"similarity_start":8,"similarity_end":8,"md_section_start":null,"md_section_end":null}]}'
+EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"out.metadata_is_not_searched.md","similarity":100,"similarity_start":8,"similarity_end":8,"md_section_start":null,"md_section_end":null}],"tags":[]}'
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "metadata 'first rule' is in the md file in line 3, but only the body 'third rule' is searched for: line 8"

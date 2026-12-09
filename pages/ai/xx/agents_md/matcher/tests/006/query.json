@@ -1,0 +1,5 @@
+{
+  "tags": ["node", "typescript"],
+  "dir": ["node_js"],
+  "priority": ["dir", "tags"]
+}

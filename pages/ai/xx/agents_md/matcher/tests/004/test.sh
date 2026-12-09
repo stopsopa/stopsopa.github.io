@@ -46,6 +46,9 @@ fi
 # cleaning procedure: remove ephemeral files left by the previous run
 rm -f "${_DIR}"/out.*
 
+# snippets are given as paths relative to this directory ("snippets/css.md"), the same form is expected in the output
+export AGENTS_MD_SNIPPETS_DIR="${_DIR}"
+
 # snippet generated here: formatters (prettier) would turn it into a really empty file
 printf ' \n\t\n  \n' > "${_DIR}/out.whitespace.md"
 
@@ -175,7 +178,7 @@ test "--min-section-coverage without a value"
 # ---- sanity: the same fixed files without any problem
 
 COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/ok.md\n' | \"${MATCHER}\" AGENTS.md | tee out.ok.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"snippets/ok.md","similarity":100,"similarity_start":3,"similarity_end":3,"md_section_start":null,"md_section_end":null}]}'
+EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"snippets/ok.md","similarity":100,"similarity_start":3,"similarity_end":3,"md_section_start":null,"md_section_end":null}],"tags":[]}'
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "sanity check: the valid files of this directory give a result and exit code 0"

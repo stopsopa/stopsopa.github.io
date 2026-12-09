@@ -1,0 +1,88 @@
+.agents_md_search {
+  .query {
+    display: flex;
+    gap: 8px;
+    margin: 10px 0;
+
+    label {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-weight: bold;
+    }
+
+    input {
+      padding: 6px 8px;
+      font-family: monospace;
+      font-weight: normal;
+    }
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0;
+
+    > .label {
+      flex: 0 0 60px;
+      font-weight: bold;
+    }
+
+    > button {
+      padding: 6px 14px;
+      cursor: pointer;
+    }
+
+    .hint,
+    .empty {
+      color: #777;
+    }
+  }
+
+  .priority {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: priority;
+
+    li {
+      counter-increment: priority;
+      border: 1px solid #ccc;
+      background: white;
+      padding: 2px 6px;
+
+      &::before {
+        content: counter(priority) ". ";
+        color: #777;
+      }
+
+      button {
+        margin-left: 4px;
+        cursor: pointer;
+      }
+    }
+  }
+
+  /* rows here are not clickable as in the matcher tab, only buttons are */
+  .agents_md_table tbody tr {
+    cursor: default;
+    background: white;
+
+    &:hover {
+      filter: none;
+    }
+
+    .actions {
+      white-space: nowrap;
+
+      button {
+        margin-right: 4px;
+        cursor: pointer;
+      }
+    }
+  }
+}
