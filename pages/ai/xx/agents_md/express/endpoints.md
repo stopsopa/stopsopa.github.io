@@ -7,6 +7,7 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
 
 - `index.ts` - `express.Router({ caseSensitive: true, strict: true })` with all agents_md routes
 - `matcher.ts` - handler of `/matcher`
+- `snippet.ts` - handler of `/snippet`
 - `server.ts` (project root) mounts the router with one line:
 
   ```ts
@@ -60,7 +61,7 @@ All fields of matcher (see `../matcher/MATCHER.md` "Output") + `description`, `c
   "md_file": "/abs/path/to/AGENTS.md",
   "list": [
     {
-      "snippet": "snippets/node_js/typestripping.md",
+      "snippet": "node_js/typestripping.md",
       "similarity": 100,
       "similarity_start": 120,
       "similarity_end": 152,
@@ -70,7 +71,7 @@ All fields of matcher (see `../matcher/MATCHER.md` "Output") + `description`, `c
       "created": "2025-06-10 12:50:40"
     },
     {
-      "snippet": "snippets/esbuild/esbuild.md",
+      "snippet": "esbuild/esbuild.md",
       "similarity": 12,
       "similarity_start": null,
       "similarity_end": null,
@@ -84,7 +85,8 @@ All fields of matcher (see `../matcher/MATCHER.md` "Output") + `description`, `c
 }
 ```
 
-- `snippet` - path relative to `pages/ai/xx/agents_md`
+- `snippet` - path relative to `../snippets` (matcher prints `snippets/...`, the prefix is cut off),
+  ready to be passed as `path` to `/agents_md/snippet`
 - `similarity_start` = `null` - snippet not found in the md file
 - line numbers are 1-based, inclusive - they index lines of `md_content`
 - `description` / `created` - `null` when missing in the metadata
@@ -99,3 +101,50 @@ All fields of matcher (see `../matcher/MATCHER.md` "Output") + `description`, `c
 | ------ | ------------------------------------------------------------------------------------ |
 | `400`  | `file` missing, not absolute, not `.md`, doesn't exist / not a file                  |
 | `500`  | matcher.sh failed (binary not compiled, invalid snippet, ...) - stderr in `error`    |
+
+## GET /agents_md/snippet (also POST)
+
+Returns content of one snippet from `../snippets`.
+
+```bash
+curl "http://localhost:${NODE_API_PORT}/agents_md/snippet?path=typescript/tsconfig.md" | jq
+
+# the same with POST
+curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/snippet" \
+  -H "Content-Type: application/json" \
+  -d '{"path": "typescript/tsconfig.md"}' | jq
+```
+
+Parameter `path` (query for GET, json body for POST) - path relative to `../snippets`:
+
+- required, has to end with `.md`
+- only characters `A-Z a-z 0-9 _ - . /` (no `\`, `%`, spaces, ...)
+- not absolute, no empty, `.` or `..` segments (`a//b.md`, `./a.md`, `a/../b.md` are rejected)
+- resolved path and its realpath (symlinks resolved) have to stay inside `../snippets`
+- has to exist and be a file
+
+So nothing outside of `../snippets` can be read with this endpoint.
+
+### Response 200
+
+```json
+{
+  "snippet": "typescript/tsconfig.md",
+  "content": "..."
+}
+```
+
+- `snippet` - path relative to `../snippets` (the same as `path` and as `snippet` in `/matcher` response)
+- `content` - whole file as is (metadata section included)
+
+### Errors
+
+```json
+{ "error": "message" }
+```
+
+| status | when                                                                       |
+| ------ | -------------------------------------------------------------------------- |
+| `400`  | `path` missing, not `.md`, not allowed characters/segments, points outside |
+| `404`  | file doesn't exist / not a file                                            |
+| `500`  | any other exception                                                        |
