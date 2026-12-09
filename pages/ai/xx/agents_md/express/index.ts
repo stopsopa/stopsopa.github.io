@@ -10,7 +10,7 @@
 import express from "express";
 
 import matcher from "./matcher.ts";
-import snippet from "./snippet.ts";
+import snippet from "./snippet/index.ts";
 
 const router = express.Router({ caseSensitive: true, strict: true });
 
@@ -18,8 +18,8 @@ const router = express.Router({ caseSensitive: true, strict: true });
 router.get("/matcher", matcher);
 router.post("/matcher", matcher);
 
-// read one snippet from AGENTS_MD_SNIPPETS_DIR (no way out of that directory), see snippet.ts
-router.get("/snippet", snippet);
-router.post("/snippet", snippet);
+// CRUD of snippets from AGENTS_MD_SNIPPETS_DIR (no way out of that directory): GET, POST, PUT, DELETE /snippet,
+// see snippet/index.ts
+router.use(snippet);
 
 export default router;

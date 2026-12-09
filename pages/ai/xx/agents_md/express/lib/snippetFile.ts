@@ -1,0 +1,222 @@
+/**
+ * Shared logic of the snippet CRUD handlers (../snippet/get.ts, post.ts, put.ts, delete.ts):
+ * validation of the "file" parameter, validation of { meta, body } payload, reading a snippet for the response,
+ * error responses.
+ *
+ * "file" is a path relative to AGENTS_MD_SNIPPETS_DIR (see snippetsDir.ts), like "directory/another/file.md".
+ * Nothing outside of that directory can be read / written / deleted. Protection against going up in directories:
+ *   1. whitelist of characters (no "\", "%", NUL, spaces, ...), has to end with .md
+ *   2. no absolute path, no empty / "." / ".." segment
+ *   3. resolved path has to stay inside snippets dir
+ *   4. realpath (symlinks resolved) has to stay inside realpath of snippets dir
+ *      (for not existing file: realpath of the closest existing parent directory)
+ *
+ *   const snippetsDir = getSnippetsDir();
+ *
+ *   const file = await resolveExisting(snippetsDir, "a/b.md"); // realpath, HttpError 400 / 404
+ *   const file = await resolveNew(snippetsDir, "a/b.md");      // not existing yet, HttpError 400 / 409
+ *
+ *   const { description, body } = validatePayload(req.body);   // HttpError 400
+ *
+ *   res.json(await loadSnippet(snippetsDir, file));            // { meta: { description, created, relative_path }, body }
+ *
+ *   catch (e) { sendError(res, e); }                           // HttpError -> its status, anything else -> 500
+ */
+import fs from "node:fs/promises";
+import path from "node:path";
+
+import type { Response } from "express";
+
+import { decodeSnippet } from "./snippetCodec.ts";
+
+// error which should end up as 4xx response
+export class HttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// common catch block of all handlers
+export function sendError(res: Response, e: unknown) {
+  if (e instanceof HttpError) {
+    res.status(e.status).json({ error: e.message });
+  } else {
+    res.status(500).json({ error: String((e as Error)?.message || e) });
+  }
+}
+
+// true if target is anything below dir (dir itself gives false)
+export function isInside(dir: string, target: string): boolean {
+  const rel = path.relative(dir, target);
+
+  return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
+// current local time in the format of "created" in metadata: 2025-06-10 12:50:40
+export function now(): string {
+  const d = new Date();
+
+  const p = (n: number) => String(n).padStart(2, "0");
+
+  return (
+    `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ` +
+    `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+  );
+}
+
+/**
+ * Validates the form of "file" parameter (steps 1-3 from the top comment), nothing is checked on the disk.
+ * Returns absolute path (symlinks not resolved).
+ */
+function validateFile(snippetsDir: string, input: unknown): string {
+  if (typeof input !== "string" || input === "") {
+    throw new HttpError(400, "'file' is required");
+  }
+
+  if (!/^[A-Za-z0-9_\-./]+$/.test(input)) {
+    throw new HttpError(400, "'file' contains not allowed characters");
+  }
+
+  if (!input.endsWith(".md")) {
+    throw new HttpError(400, "'file' has to end with .md");
+  }
+
+  if (input.startsWith("/")) {
+    throw new HttpError(400, "'file' has to be relative to snippets directory");
+  }
+
+  if (input.split("/").some((segment) => segment === "" || segment === "." || segment === "..")) {
+    throw new HttpError(400, "'file' can't contain empty, '.' or '..' segments");
+  }
+
+  const resolved = path.resolve(snippetsDir, input);
+
+  if (!isInside(snippetsDir, resolved)) {
+    throw new HttpError(400, "'file' points outside of snippets directory");
+  }
+
+  return resolved;
+}
+
+/**
+ * Validates "file" parameter and returns absolute, real path of the existing snippet.
+ * snippetsDir - realpath of AGENTS_MD_SNIPPETS_DIR.
+ * Throws HttpError on anything suspicious.
+ */
+export async function resolveExisting(snippetsDir: string, input: unknown): Promise<string> {
+  const resolved = validateFile(snippetsDir, input);
+
+  let real: string;
+  try {
+    real = await fs.realpath(resolved);
+  } catch {
+    throw new HttpError(404, "snippet not found");
+  }
+
+  if (!isInside(snippetsDir, real)) {
+    throw new HttpError(400, "'file' points outside of snippets directory");
+  }
+
+  const stat = await fs.stat(real);
+
+  if (!stat.isFile()) {
+    throw new HttpError(404, "snippet not found");
+  }
+
+  return real;
+}
+
+/**
+ * Validates "file" parameter of a snippet which is going to be created and returns its absolute path.
+ * Nothing is created here. Checks:
+ *   - nothing exists under that path yet (409)
+ *   - the closest existing parent is a directory and its realpath stays inside snippets dir
+ *     (so missing directories can be safely created with mkdir recursive)
+ */
+export async function resolveNew(snippetsDir: string, input: unknown): Promise<string> {
+  const resolved = validateFile(snippetsDir, input);
+
+  const exists = (target: string) =>
+    fs.lstat(target).then(
+      () => true,
+      () => false,
+    );
+
+  if (await exists(resolved)) {
+    throw new HttpError(409, "snippet already exists");
+  }
+
+  // ends on snippetsDir at the latest - it exists
+  let dir = path.dirname(resolved);
+
+  while (!(await exists(dir))) {
+    dir = path.dirname(dir);
+  }
+
+  let real: string;
+  try {
+    real = await fs.realpath(dir);
+  } catch {
+    // broken symlink
+    throw new HttpError(400, "'file' points outside of snippets directory");
+  }
+
+  if (real !== snippetsDir && !isInside(snippetsDir, real)) {
+    throw new HttpError(400, "'file' points outside of snippets directory");
+  }
+
+  if (!(await fs.stat(real)).isDirectory()) {
+    throw new HttpError(400, "'file' - one of parent segments exists and is not a directory");
+  }
+
+  return resolved;
+}
+
+/**
+ * Validates json payload of create / update: { meta: { description }, body }.
+ * Only meta.description is taken from meta ("created" is managed by the server), it is mandatory.
+ */
+export function validatePayload(payload: any): { description: string; body: string } {
+  const description = payload?.meta?.description;
+
+  if (typeof description !== "string" || description.trim() === "") {
+    throw new HttpError(400, "'meta.description' is required");
+  }
+
+  if (/[\r\n]/.test(description)) {
+    throw new HttpError(400, "'meta.description' can't contain new line");
+  }
+
+  const body = payload?.body;
+
+  if (typeof body !== "string" || body.trim() === "") {
+    throw new HttpError(400, "'body' is required");
+  }
+
+  return { description: description.trim(), body };
+}
+
+/**
+ * Reads snippet from the disk and returns it in the form all snippet endpoints respond with.
+ * file - absolute, real path of the snippet (from resolveExisting()).
+ */
+export async function loadSnippet(snippetsDir: string, file: string) {
+  const parsed = decodeSnippet(await fs.readFile(file, "utf8"));
+
+  if (parsed === null) {
+    throw new HttpError(422, "snippet has no metadata section (some text and then a line of 3 or more dashes)");
+  }
+
+  return {
+    meta: {
+      // "descripton" - typo present in some snippets, accepted as fallback (the same as in matcher.ts)
+      description: parsed.meta.description ?? parsed.meta.descripton ?? null,
+      created: parsed.meta.created ?? null,
+      // relative to AGENTS_MD_SNIPPETS_DIR, symlinks resolved - the same format as "snippet" in /matcher response
+      relative_path: path.relative(snippetsDir, file).split(path.sep).join("/"),
+    },
+    body: parsed.body,
+  };
+}
