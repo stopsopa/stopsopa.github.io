@@ -10,7 +10,7 @@
  * Snippets come from env var AGENTS_MD_SNIPPETS_DIR (see snippetsDir.ts), matcher.sh gets it through inherited
  * env, list[].snippet is relative to that directory.
  *
- * Details: endpoints.md, matcher itself: ../matcher/MATCHER.md
+ * Details: ENDPOINTS.md, matcher itself: ../matcher/MATCHER.md
  */
 import path from "path";
 
