@@ -106,6 +106,15 @@ jobs:
             contains(github.event.head_commit.message, ' q '))
         run: |
           /bin/bash test.sh
+      # tests for native node.js test runner (node --test + builtin type stripping), list of files in test__node.sh
+      - name: NODE NATIVE TESTS
+        if: |
+          !(github.event.head_commit.message == 'q' ||
+            startsWith(github.event.head_commit.message, 'q ') ||
+            endsWith(github.event.head_commit.message, ' q') ||
+            contains(github.event.head_commit.message, ' q '))
+        run: |
+          /bin/bash test__node.sh
       # - name: INT TESTS
       #   run: |
       #     TYPE=int /bin/bash test.sh

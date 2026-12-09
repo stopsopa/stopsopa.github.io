@@ -531,7 +531,9 @@ make testall           # Run all test types
 /bin/bash playwright.sh --target docker
 ```
 
-- **Vitest** (unit tests): `tests/`
+- **Vitest** (unit tests): `tests/`, files `*.unit.ts`
+- **Native node.js tests** (`node:test`, builtin type stripping): files `*.test.ts` listed in `test__node.sh`,
+  run `/bin/bash test__node.sh` (`--help` for more). Not picked by vitest.
 - **Jasmine** (integration): `jasmine/`
 - **Playwright** (E2E): verify page functionality across browsers
 
