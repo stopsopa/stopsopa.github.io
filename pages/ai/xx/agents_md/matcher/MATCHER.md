@@ -368,10 +368,10 @@ tags: node, typescript
 ---
 ```
 
-- separated with `,`. Trimmed, lowercased, empty elements ignored, repeated ones taken once
+- trimmed, lowercased, empty elements ignored, repeated ones taken once
   (`tags: Node, typescript,, node` -> `node`, `typescript`)
 - key `tag` is read the same way as `tags`
-- yaml forms (front matter) are read too, all three give the same tags:
+- the metadata section is yaml (see "Metadata section of a snippet"), so all three give the same tags:
 
   ```
   tags: ts, node.js
@@ -387,10 +387,10 @@ tags: node, typescript
     - node.js
   ```
 
-  Quotes (`"`, `'`) around a tag are removed. The list form: `tags:` with nothing behind it, then lines starting
-  with `- `, up to the first other not empty line.
+  A sequence (block or flow) gives its elements, a string is split by `,`.
 - the line is optional: snippet without it has no tags
-- a tag can't contain `,` (separator) - anything else is allowed, also spaces inside (`type stripping`)
+- a tag written in the one line form can't contain `,` (separator) - anything else is allowed, also spaces inside
+  (`type stripping`)
 
 **Every mode prints `"tags"`** at the top level of its json: tags of **all snippets given on stdin**, distinct,
 sorted alphabetically. It costs nothing (all snippets are read anyway) and whoever calls matcher always has the
@@ -428,7 +428,8 @@ Errors:
 - any snippet from stdin outside of `AGENTS_MD_SNIPPETS_DIR` (after resolving `..` and symlinks)
 - md file: doesn't exist, is not a file, can't be read, is empty
 - any snippet from stdin: doesn't exist, is not a file, can't be read, is empty
-  (empty = no characters or only whitespace), has no metadata section, has no body after the metadata section
+  (empty = no characters or only whitespace), has no metadata section, has no body after the metadata section,
+  has invalid yaml in the metadata section
 
 Example:
 
@@ -472,10 +473,13 @@ Rules:
 - then the metadata: some text is required (at least one not empty line)
 - the first separator after that text ends the metadata section
 - everything after it is the body. Next separators are part of the body (e.g. horizontal rule of markdown).
-- for matching the metadata is just cut off (together with the separators), no format is required.
-  But it has to be there.
-- lines `key: value` are read (key = text before the first `:`, both sides trimmed, other lines are ignored):
-  `tags` (or `tag`) in every mode (see "Tags"), `description` (or `descripton`) and `created` in `--search`
+- for matching the metadata is cut off (together with the separators). But it has to be there.
+- **the metadata is yaml** (front matter) and is parsed as regular yaml (YAML 1.2, crate `yaml-rust2`), in every mode.
+  From its top level mapping are read: `tags` (or `tag`, see "Tags"), `description` (or `descripton`) and `created`.
+  Other keys are ignored. Scalars are taken as text (`description: 2025` is the text `2025`).
+- metadata which is valid yaml but not a mapping (just some text) is fine: nothing is read from it
+- **invalid yaml is an error** (see "Errors"). Typical case: `: ` inside of a not quoted value -
+  `description: Rule: use css` has to be `description: "Rule: use css"`
 - empty lines at the beginning and at the end of the body are ignored
 
 Errors (exit `1`, path of the faulty file in the message, see "Errors"):
@@ -486,20 +490,22 @@ Errors (exit `1`, path of the faulty file in the message, see "Errors"):
 | only the leading separator, no closing one                         | the same                                                                                                            |
 | no text before the closing separator (`---` and `---` right after) | the same                                                                                                            |
 | nothing (or only whitespace) after the metadata section            | `snippet has no body after the metadata section: path`                                                              |
+| metadata is not a valid yaml                                       | `snippet has invalid yaml in the metadata section: path (message of the parser with line and column)`               |
 
 WARNING: the form without the leading `---` is read by markdown formatters (prettier) as a header underlined
 with `---` and gets rewritten. In files kept in git prefer the form with the leading `---` (front matter).
 
 ## Implementation
 
-Rust, only the standard library (no dependencies). Everything is loaded into memory, processed, printed, exit.
+Rust, the standard library + one dependency: `yaml-rust2` (parser of the metadata section; without its default
+`encoding` feature). Everything is loaded into memory, processed, printed, exit.
 This directory is the home of the tool: nothing from outside is used, nothing is created outside.
 
 | file           | what it is                                                                                          |
 | -------------- | --------------------------------------------------------------------------------------------------- |
 | `src/main.rs`  | the program: arguments, reading of files, matching, `--tags`                                        |
 | `src/search.rs` | `--search`: query, scores, ranking                                                                 |
-| `src/json.rs`  | minimal json parser for the query of `--search` (no dependencies, so written by hand)               |
+| `src/json.rs`  | minimal json parser for the query of `--search` (written by hand, no dependency for it)             |
 | `compile.sh`   | `xx compile` - cargo build, binary in `target/release/matcher` (gitignored)                         |
 | `path.sh`      | `xx path` - prints path to the binary relative to pwd (no new line), compiles silently when missing |
 | `test.sh`      | `xx test` - compiles and runs all tests from `tests/`                                               |
@@ -526,5 +532,6 @@ find snippets -type f -name '*.md' | AGENTS_MD_SNIPPETS_DIR=snippets "${MATCHER}
   (default order: `description`, `tags`, `dir`, `body`)
 - search: `description` / `body` are fuzzy (word by word), `tags` / `dir` are counting
 - search: snippets with score `0` are dropped, query without criteria lists everything
-- tags: one line `tags: a, b` in the metadata, always lowercase
+- tags: `tags` in the metadata (yaml sequence or one line `tags: a, b`), always lowercase
+- metadata section is parsed as regular yaml, invalid yaml is an error
 - every mode prints top level `tags` (all tags of all snippets from stdin), `--tags` prints only that

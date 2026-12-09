@@ -1,5 +1,6 @@
 ---
-description: yaml list
+# comment of yaml
+description: "yaml list: quoted, with a colon"
 tags:
     - Delta
     - "node.js"

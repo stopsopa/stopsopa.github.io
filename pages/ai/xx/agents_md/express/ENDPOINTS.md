@@ -9,7 +9,8 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
 - `matcher.ts` - handler of `/matcher`
 - `snippet/index.ts` - router of `/snippet` (CRUD), one module per http verb next to it:
   `snippet/get.ts`, `snippet/post.ts`, `snippet/put.ts`, `snippet/delete.ts`,
-  and `snippet/search.ts` (`/snippet/search`), `snippet/tags.ts` (`/snippet/tags`)
+  and `snippet/search.ts` (`/snippet/search`), `snippet/tags.ts` (`/snippet/tags`),
+  `snippet/paths.ts` (`/snippet/paths`)
 - `lib/` - directory for libraries of this express setup: shared modules used by handlers
   (not handlers, not routes - those live next to `index.ts`). New shared logic goes there.
   - `lib/snippetCodec.ts` - snippet file <-> `{ meta, body }`: `decodeSnippet()` (used by both handlers)
@@ -45,8 +46,15 @@ Directory with snippets used by **all** endpoints (usually `pages/ai/xx/agents_m
 
 ## Tags: `tags` in every response which reads all snippets
 
-Snippets can have tags (line `tags: a, b` in the metadata, yaml list forms are read too,
+Snippets can have tags (`tags` in the metadata section, which is yaml: a sequence or one line `tags: a, b`,
 see `../matcher/MATCHER.md` "Tags"). `POST` / `PUT /agents_md/snippet` always write the one line form.
+
+The matcher binary parses the metadata section as regular yaml and fails the whole run (`500` of `/matcher`,
+`/snippet/search`, `/snippet/tags`, parser's message in `error`) when any snippet has invalid yaml there.
+`POST` / `PUT` write values quoted when needed (`description: "Rule: use css"`), so snippets saved through the api
+are always valid. `GET /agents_md/snippet` reads the metadata with its own simple reader (`lib/snippetCodec.ts`,
+no yaml library in node here): `key: value` lines, quoted values, `- item` lists and `[a, b]` of tags -
+enough for what the api writes and for typical hand written front matter, not the whole yaml.
 The matcher binary reads all snippets on every run, so on every run it also prints the list of **all tags of all
 snippets** (distinct, sorted, lowercase). Endpoints pass it through as top level `tags`:
 
@@ -157,8 +165,8 @@ All fields of matcher (see `../matcher/MATCHER.md` "Output", also top level `tag
 | `PUT`    | update | `snippet/put.ts`    | `200`   |
 | `DELETE` | delete | `snippet/delete.ts` | `200`   |
 
-Next to them: `POST /agents_md/snippet/search` (`snippet/search.ts`) and `GET /agents_md/snippet/tags`
-(`snippet/tags.ts`) - sections at the end of this document.
+Next to them: `POST /agents_md/snippet/search` (`snippet/search.ts`), `GET /agents_md/snippet/tags`
+(`snippet/tags.ts`) and `GET /agents_md/snippet/paths` (`snippet/paths.ts`) - sections at the end of this document.
 
 All of them take `file` - path of the snippet relative to `AGENTS_MD_SNIPPETS_DIR` (rules in the GET section below).
 `POST` no longer reads a snippet - it creates one.
@@ -398,3 +406,48 @@ needed only when neither was just called - typically after create / update / del
 | ------ | ------------------------------------------------------------------------------------------- |
 | `500`  | binary not compiled or failed (invalid snippet in the library, ...) - its stderr in `error` |
 | `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception                               |
+
+## GET /agents_md/snippet/paths
+
+Suggestions for `file` of a new snippet: what already exists in `AGENTS_MD_SNIPPETS_DIR` under the path typed so far -
+directories to continue with and files (existing snippets, so names which are taken).
+Used by the field "file" of the "New snippet" form in the UI.
+
+```bash
+curl "http://localhost:${NODE_API_PORT}/agents_md/snippet/paths?q=node_js/ty" | jq
+```
+
+Done in node only (`fs.readdir`), the matcher binary is not involved.
+
+Parameter `q` (query) - what the user typed so far, optional (missing / empty = content of the snippets directory):
+
+- the same characters as in `file`: `A-Z a-z 0-9 _ - . /`, not absolute, no empty, `.` or `..` segment
+  before the last `/`
+- split at the last `/`: directory typed so far + beginning of the next name.
+  `node_js/ty` -> directory `node_js`, beginning `ty`. `node_js/` -> directory `node_js`, everything in it.
+- that one directory is listed, **not recursive**: subdirectories and `*.md` files whose name starts with the
+  beginning (case ignored)
+
+### Response 200
+
+```json
+{
+  "list": [
+    { "path": "node_js/typescript/", "type": "dir" },
+    { "path": "node_js/types.md", "type": "file" }
+  ]
+}
+```
+
+- `path` - relative to `AGENTS_MD_SNIPPETS_DIR`, directory ends with `/` (ready to type the next segment and to be
+  sent as `q` again)
+- directories first, then files, both sorted by name. At most 50 elements.
+- directory from `q` doesn't exist (the user is typing a new one), nothing matches: `"list": []` - not an error
+- names with characters not allowed in `file` and symlinks pointing outside of the snippets directory are skipped
+
+### Errors
+
+| status | when                                                          |
+| ------ | ------------------------------------------------------------- |
+| `400`  | `q` has not allowed characters, is absolute, has `.` / `..` / empty segment |
+| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception |

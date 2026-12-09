@@ -1,10 +1,13 @@
-# matcher - see MATCHER.md. No dependencies on purpose: only the standard library.
+# matcher - see MATCHER.md. As few dependencies as possible: the standard library + yaml parser
+# (metadata section of a snippet is yaml, see MATCHER.md "Metadata section of a snippet").
 [package]
 name = "matcher"
 version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+# default-features = false: without "encoding" (encoding_rs), files are read as utf-8 strings before parsing
+yaml-rust2 = { version = "0.13", default-features = false }
 
 [profile.release]
 opt-level = 3

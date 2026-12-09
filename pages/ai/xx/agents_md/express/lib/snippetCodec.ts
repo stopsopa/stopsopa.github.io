@@ -13,6 +13,10 @@
  *
  *   body
  *
+ * The metadata section is yaml: the matcher binary parses it with a real yaml parser and refuses (error for the
+ * whole run) a snippet with invalid yaml there. This module has no yaml library: it reads only the simple forms
+ * (below) and - more important - writes values so that they are always valid yaml (quoted when needed).
+ *
  * Decoding:
  *   - optional leading separator (line of 3 or more dashes, only whitespace before it)
  *   - some text is required in the metadata, "key: value" lines are read, other lines are ignored
@@ -20,6 +24,13 @@
  *     (that is how tags can be written in the front matter)
  *   - the first separator after that text closes the section, next separators are part of the body
  *   - empty lines at the beginning and at the end of the body are removed
+ *
+ *   - value in quotes is unquoted: "a: b" -> a: b, 'it''s' -> it's
+ *
+ * Encoding writes a value plain when yaml reads it back as the same text, otherwise in double quotes
+ * (e.g. with ": " or " #" inside, starting with a character special for yaml):
+ *
+ *   encodeSnippet({ meta: { description: "Rule: use css" }, body: "x" }) -> '---\ndescription: "Rule: use css"\n---\n\nx\n'
  *
  * Encoding always writes the form with the leading separator (prettier safe, see MATCHER.md WARNING),
  * one empty line after the closing separator and a new line at the end of the file.
@@ -66,6 +77,39 @@ function trimEmptyLines(lines: string[]): string[] {
   return result;
 }
 
+/**
+ * Value of yaml as written in the file -> text: removes quotes of a quoted scalar.
+ *   "a: b \" c"  -> a: b " c     (double quoted: escapes like in json)
+ *   'it''s'      -> it's         (single quoted: '' is ')
+ *   plain        -> plain
+ */
+function unquote(value: string): string {
+  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+    try {
+      return String(JSON.parse(value));
+    } catch {
+      return value.slice(1, -1);
+    }
+  }
+
+  if (value.length >= 2 && value.startsWith("'") && value.endsWith("'")) {
+    return value.slice(1, -1).replaceAll("''", "'");
+  }
+
+  return value;
+}
+
+/**
+ * Text -> value of yaml. Plain when it is safe: starts with a letter or a digit, no ": " and no " #" inside,
+ * no ":" at the end. Anything else in double quotes (json string is a valid double quoted scalar of yaml).
+ * Numbers / true / null stay plain: the binary reads every scalar as text.
+ */
+function quote(value: string): string {
+  const plain = /^[\p{L}\p{N}]/u.test(value) && !value.includes(": ") && !value.includes(" #") && !value.endsWith(":");
+
+  return plain ? value : JSON.stringify(value);
+}
+
 const th = (msg: string) => new Error(`snippetCodec.ts encodeSnippet error: ${msg}`);
 
 /**
@@ -105,7 +149,7 @@ export function decodeSnippet(content: string): Snippet | null {
     const item = lines[i].match(/^\s*-\s+(.*?)\s*$/);
 
     if (item && listKey !== null) {
-      meta[listKey] = meta[listKey] === "" ? item[1] : `${meta[listKey]}, ${item[1]}`;
+      meta[listKey] = meta[listKey] === "" ? unquote(item[1]) : `${meta[listKey]}, ${unquote(item[1])}`;
 
       continue;
     }
@@ -113,7 +157,7 @@ export function decodeSnippet(content: string): Snippet | null {
     const m = lines[i].match(/^\s*([^:]+?)\s*:\s*(.*?)\s*$/);
 
     if (m) {
-      meta[m[1]] = m[2];
+      meta[m[1]] = unquote(m[2]);
 
       listKey = m[2] === "" ? m[1] : null;
     }
@@ -152,7 +196,7 @@ export function encodeSnippet({ meta, body }: SnippetInput): string {
       throw th(`invalid value of meta key >${key}< (can't contain new line)`);
     }
 
-    metaLines.push(`${key}: ${value}`);
+    metaLines.push(`${key}: ${quote(value)}`);
   }
 
   if (metaLines.length === 0) {
