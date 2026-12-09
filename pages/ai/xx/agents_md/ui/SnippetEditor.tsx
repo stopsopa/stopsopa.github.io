@@ -1,11 +1,21 @@
 /**
- * Modal with the form to create a new snippet or edit an existing one
- * (POST / PUT /agents_md/snippet, see ../express/ENDPOINTS.md).
+ * Modal with the form of a snippet (POST / PUT /agents_md/snippet, see ../express/ENDPOINTS.md). Three modes:
  *
- *   <SnippetEditor open={true} file={null} ... />              new snippet: "file" is editable (directory/another/file.md)
- *   <SnippetEditor open={true} file="css/nesting.md" ... />    edit: snippet is loaded with GET. Changing "file"
- *                                                              moves the snippet there on save (PUT "new_file")
- *   <SnippetEditor open={false} ... />                         closed
+ *   <SnippetEditor open={true} mode="new" file={null} ... />
+ *       CREATE: empty form
+ *   <SnippetEditor open={true} mode="clone" file="css/nesting.md" ... />
+ *       CREATE: form filled with that snippet (loaded with GET), also its path - which is taken, so the field
+ *       "file" starts in the error state and has to be changed before saving
+ *   <SnippetEditor open={true} mode="edit" file="css/nesting.md" ... />
+ *       EDIT: that snippet is changed. Changing "file" moves it there on save (PUT "new_file")
+ *   <SnippetEditor open={false} ... />
+ *       closed
+ *
+ * Creating can never overwrite an existing snippet, on two levels:
+ *   - new / clone always send POST - the api only creates, existing path is refused (409). Only edit sends PUT.
+ *   - before that: FileField.tsx marks a taken path as an error and "Create" is disabled
+ * The mode is visible all the time: badge CREATE (green) / EDIT (orange) in the header and the label of the button
+ * ("Create snippet" / "Save changes" / "Move and save").
  *
  * Modal: <Modal> of the "popover-react-modal-dialog" skill, the copy of the project: pages/services/url/PopoverModal.tsx.
  * It has to stay mounted also when closed (do not render it conditionally), so the form is cleared / loaded
@@ -26,9 +36,12 @@ import FileField from "./FileField.tsx";
 
 import "./SnippetEditor.css";
 
+export type EditorMode = "new" | "clone" | "edit";
+
 type Props = {
   open: boolean;
-  // null = new snippet
+  mode: EditorMode;
+  // edit: the edited snippet, clone: the snippet to copy from, new: null
   file: string | null;
   // all known tags, to choose from
   allTags: string[];
@@ -41,7 +54,7 @@ function parseTags(text: string): string[] {
   return [...new Set(text.split(",").map((tag) => tag.trim().toLowerCase()))].filter((tag) => tag !== "");
 }
 
-export default function SnippetEditor({ open, file, allTags, onSaved, onCancel }: Props) {
+export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCancel }: Props) {
   const [path, setPath] = useState("");
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState("");
@@ -49,11 +62,15 @@ export default function SnippetEditor({ open, file, allTags, onSaved, onCancel }
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // "file" is a path of another existing snippet (reported by FileField)
+  const [conflict, setConflict] = useState(false);
 
   // prefix of ids: inputs (label "for") and the form (buttons in the footer of the modal point to it)
   const id = useId();
 
-  // every opening: fresh form, for an existing snippet filled with its current state
+  const editing = mode === "edit" && file !== null;
+
+  // every opening: fresh form, for edit / clone filled with the current state of that snippet
   useEffect(() => {
     if (!open) {
       return;
@@ -96,7 +113,7 @@ export default function SnippetEditor({ open, file, allTags, onSaved, onCancel }
     return () => {
       ignore = true;
     };
-  }, [open, file]);
+  }, [open, mode, file]);
 
   async function save() {
     setSaving(true);
@@ -105,11 +122,12 @@ export default function SnippetEditor({ open, file, allTags, onSaved, onCancel }
     try {
       const payload = { meta: { description, tags: parseTags(tags) }, body };
 
-      if (file === null) {
-        await api<Snippet>("POST", "/snippet", { file: path.trim(), ...payload });
-      } else {
+      if (editing) {
         // "file" field changed = move: api refuses (409) when the new path is taken, nothing is changed then
         await api<Snippet>("PUT", "/snippet", { file, new_file: path.trim(), ...payload });
+      } else {
+        // new and clone: POST only creates, it never overwrites an existing snippet (409)
+        await api<Snippet>("POST", "/snippet", { file: path.trim(), ...payload });
       }
 
       onSaved();
@@ -127,11 +145,29 @@ export default function SnippetEditor({ open, file, allTags, onSaved, onCancel }
     setTags(next.join(", "));
   }
 
+  // what the modal is doing right now, shown in the header
+  const title = {
+    new: "New snippet",
+    clone: `New snippet, copy of ${file}`,
+    edit: `${file}`,
+  }[mode];
+
+  const moving = editing && path.trim() !== file;
+
+  const saveLabel = editing ? (moving ? "Move and save" : "Save changes") : "Create snippet";
+
   return (
     <Modal
       open={open}
       onClose={onCancel}
-      header={file === null ? "New snippet" : `Edit ${file}`}
+      header={
+        <>
+          <span className={`agents_md_mode ${editing ? "edit" : "create"}`} data-testid="agents-md-editor-mode">
+            {editing ? "edit" : "create"}
+          </span>
+          {title}
+        </>
+      }
       width="800px"
       animation="fade"
       className="gcp-css"
@@ -142,8 +178,13 @@ export default function SnippetEditor({ open, file, allTags, onSaved, onCancel }
             Cancel
           </button>
           {/* submits the form in the body of the modal */}
-          <button type="submit" form={`${id}-form`} disabled={loading || saving} data-testid="agents-md-editor-save">
-            {saving ? "Saving..." : "Save"}
+          <button
+            type="submit"
+            form={`${id}-form`}
+            disabled={loading || saving || conflict}
+            data-testid="agents-md-editor-save"
+          >
+            {saving ? "Saving..." : saveLabel}
           </button>
         </>
       }
@@ -153,13 +194,24 @@ export default function SnippetEditor({ open, file, allTags, onSaved, onCancel }
         className="agents_md_editor"
         onSubmit={(e) => {
           e.preventDefault();
-          save();
+
+          // Enter in a field submits also with the button disabled
+          if (!conflict && !loading && !saving) {
+            save();
+          }
         }}
       >
-        {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
-        {/* suggestions of existing directories / files under the field, see FileField.tsx */}
-        <FileField id={`${id}-file`} value={path} onChange={setPath} disabled={loading} current={file} />
+        {/* suggestions of existing directories / files under the field + error when the path is taken */}
+        <FileField
+          id={`${id}-file`}
+          value={path}
+          onChange={setPath}
+          disabled={!open || loading}
+          current={editing ? file : null}
+          onConflict={setConflict}
+        />
 
+        {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
         <div className="input-wrapper">
           <input
             type="text"

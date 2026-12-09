@@ -3,20 +3,27 @@
  *
  * 1. query: description, body (fuzzy), tags (click to select), dir (segments of the path).
  *    Every change runs POST /agents_md/snippet/search (debounced). Empty query lists all snippets.
- * 2. priority: order of the four criteria, changed with arrows - the first one matters the most
+ * 2. priority: order of the four criteria, changed with arrows - the first one matters the most.
+ *    Next to it the formula of the score for the current query and order (formula() below)
  *    (how the score is built: ../matcher/MATCHER.md "Score")
  * 3. table of results with score of every criterion, the best first
- * 4. CRUD: "New snippet", "edit" / "delete" in every row (SnippetEditor.tsx - modal, DELETE /agents_md/snippet).
+ * 4. CRUD: "New snippet", "edit" / "clone" / "delete" in every row (SnippetEditor.tsx - modal,
+ *    DELETE /agents_md/snippet). "clone" = new snippet filled with the data of that row.
  *    After every change the search is executed again.
  *
  * Every response of the search carries the list of all tags - passed up with onTags(), so after CRUD the list
- * is up to date too. Selected tags live in the parent (tags / onTagsChange): tab "Tags" can set them.
+ * is up to date too.
+ *
+ * The query (description, body, dir, selected tags, priority) lives in the url, not in React state: urlState.ts
+ * ("queryparams-react" skill). Reload / shared link open the same search, tab "Tags" sets tags the same way.
  */
 import React, { useEffect, useId, useRef, useState } from "react";
 
 import { api, type Field, type SearchResponse } from "./api.ts";
 
-import SnippetEditor from "./SnippetEditor.tsx";
+import SnippetEditor, { type EditorMode } from "./SnippetEditor.tsx";
+
+import { useSearchParams } from "./urlState.ts";
 
 import "./SearchTab.css";
 
@@ -24,22 +31,47 @@ type Props = {
   // all known tags, to choose from
   allTags: string[];
   onTags: (tags: string[]) => void;
-  // tags selected in the query
-  tags: string[];
-  onTagsChange: (tags: string[]) => void;
 };
 
-// default order of the binary
-const DEFAULT_PRIORITY: Field[] = ["description", "tags", "dir", "body"];
+// "node_js typescript", "node_js/typescript", "node_js, typescript" - all the same
+const segments = (dir: string) => dir.split(/[\s,/]+/).filter((segment) => segment !== "");
 
-// what is edited: undefined = editor closed, null = new snippet, string = existing snippet
-type Editing = undefined | null | string;
+/**
+ * How the binary builds the score for the given order (../matcher/MATCHER.md "Score"), as text:
+ * only criteria which have something to search for count, weight halves with every position.
+ *
+ *   formula(["tags", "description", "dir", "body"], ["description", "tags", "dir"])
+ *     -> "score = (4 × tags + 2 × description + 1 × dir) / 7"
+ *   formula(order, ["tags"]) -> "score = tags"
+ *   formula(order, [])       -> null (nothing to search for: all snippets are listed, no score)
+ */
+function formula(priority: readonly Field[], given: readonly Field[]): string | null {
+  const active = priority.filter((field) => given.includes(field));
 
-export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props) {
-  const [description, setDescription] = useState("");
-  const [body, setBody] = useState("");
-  const [dir, setDir] = useState("");
-  const [priority, setPriority] = useState<Field[]>(DEFAULT_PRIORITY);
+  if (active.length === 0) {
+    return null;
+  }
+
+  if (active.length === 1) {
+    return `score = ${active[0]}`;
+  }
+
+  const weights = active.map((_, index) => 2 ** (active.length - 1 - index));
+
+  const sum = weights.reduce((a, b) => a + b, 0);
+
+  return `score = (${active.map((field, index) => `${weights[index]} × ${field}`).join(" + ")}) / ${sum}`;
+}
+
+// what the editor is doing: undefined = closed. file: edited snippet / snippet to copy from / null for a new one
+type Editing = undefined | { mode: EditorMode; file: string | null };
+
+export default function SearchTab({ allTags, onTags }: Props) {
+  // the query: values straight from the url, setParam writes them there
+  const { params, setParam } = useSearchParams();
+
+  const { description, body, dir, tags, priority } = params;
+
   const [data, setData] = useState<SearchResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(undefined);
@@ -61,8 +93,7 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
           description,
           body,
           tags,
-          // "node_js typescript", "node_js/typescript", "node_js, typescript" - all the same
-          dir: dir.split(/[\s,/]+/).filter((segment) => segment !== ""),
+          dir: segments(dir),
           priority,
         });
 
@@ -82,8 +113,29 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
     return () => clearTimeout(timer);
   }, [description, body, dir, tags, priority, reload]);
 
+  // criteria which have something to search for - only these take part in the score
+  const given: Field[] = [];
+
+  if (/[\p{L}\p{N}_]/u.test(description)) {
+    given.push("description");
+  }
+
+  if (/[\p{L}\p{N}_]/u.test(body)) {
+    given.push("body");
+  }
+
+  if (tags.length > 0) {
+    given.push("tags");
+  }
+
+  if (segments(dir).length > 0) {
+    given.push("dir");
+  }
+
+  const scoreFormula = formula(priority, given);
+
   function toggleTag(tag: string) {
-    onTagsChange(tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag]);
+    setParam("tags", tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag]);
   }
 
   // moves criterion at index one position up (delta -1) or down (delta 1)
@@ -92,7 +144,7 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
 
     [next[index], next[index + delta]] = [next[index + delta], next[index]];
 
-    setPriority(next);
+    setParam("priority", next);
   }
 
   async function remove(file: string) {
@@ -103,7 +155,7 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
     try {
       await api("DELETE", `/snippet?file=${encodeURIComponent(file)}`);
 
-      if (editing === file) {
+      if (editing?.file === file) {
         setEditing(undefined);
       }
 
@@ -122,7 +174,7 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
             type="text"
             id={`${id}-description`}
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => setParam("description", e.target.value)}
             placeholder="e.g. type stripping"
             data-testid="agents-md-search-description"
           />
@@ -134,7 +186,7 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
             type="text"
             id={`${id}-body`}
             value={body}
-            onChange={(e) => setBody(e.target.value)}
+            onChange={(e) => setParam("body", e.target.value)}
             placeholder="e.g. tsconfig strict"
             data-testid="agents-md-search-body"
           />
@@ -146,7 +198,7 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
             type="text"
             id={`${id}-dir`}
             value={dir}
-            onChange={(e) => setDir(e.target.value)}
+            onChange={(e) => setParam("dir", e.target.value)}
             placeholder="e.g. node_js typescript"
             data-testid="agents-md-search-dir"
           />
@@ -201,11 +253,14 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
             </li>
           ))}
         </ol>
-        <span className="hint">first = the most important</span>
+        {/* formula of the score for the current query and order, changes with every reorder */}
+        <code className="formula" data-testid="agents-md-search-formula">
+          {scoreFormula ?? "nothing to search for: all snippets listed, no score"}
+        </code>
       </div>
 
       <div className="row">
-        <button type="button" onClick={() => setEditing(null)} data-testid="agents-md-search-new">
+        <button type="button" onClick={() => setEditing({ mode: "new", file: null })} data-testid="agents-md-search-new">
           New snippet
         </button>
       </div>
@@ -213,7 +268,8 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
       {/* modal: always mounted (closed = hidden by the browser), see SnippetEditor.tsx */}
       <SnippetEditor
         open={editing !== undefined}
-        file={editing ?? null}
+        mode={editing?.mode ?? "new"}
+        file={editing?.file ?? null}
         allTags={allTags}
         onSaved={() => {
           setEditing(undefined);
@@ -245,7 +301,7 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
           </thead>
           <tbody>
             {data.list.map((item) => (
-              <tr key={item.snippet} className={editing === item.snippet ? "selected" : ""}>
+              <tr key={item.snippet} className={editing?.file === item.snippet ? "selected" : ""}>
                 <td>{item.snippet}</td>
                 <td>{item.score ?? "-"}</td>
                 {priority.map((field) => (
@@ -258,10 +314,19 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
                   <button
                     type="button"
                     className="secondary"
-                    onClick={() => setEditing(item.snippet)}
+                    onClick={() => setEditing({ mode: "edit", file: item.snippet })}
                     data-testid={`agents-md-search-edit-${item.snippet}`}
                   >
                     edit
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setEditing({ mode: "clone", file: item.snippet })}
+                    title="new snippet filled with the data of this one"
+                    data-testid={`agents-md-search-clone-${item.snippet}`}
+                  >
+                    clone
                   </button>
                   <button
                     type="button"

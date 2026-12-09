@@ -22,9 +22,18 @@
       font-weight: bold;
     }
 
-    .hint,
     .empty {
       color: #777;
+    }
+
+    /* formula of the score, on the right of the priority list */
+    .formula {
+      margin-left: 8px;
+      padding: 4px 8px;
+      background: #f1f3f4;
+      border-radius: 4px;
+      font-family: monospace;
+      color: #3c4043;
     }
   }
 

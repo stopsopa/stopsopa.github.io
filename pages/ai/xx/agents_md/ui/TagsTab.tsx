@@ -4,19 +4,32 @@
  * The list lives in the parent and is replaced with "tags" of every /matcher and /snippet/search response,
  * so normally it is already up to date. "Refresh" calls GET /agents_md/snippet/tags (see ../express/ENDPOINTS.md).
  *
- * Click on a tag: onPick(tag) - parent opens tab "Snippets" with the search by that tag.
+ * Click on a tag: opens tab "Snippets" with the search by that tag - both are state in the url (urlState.ts),
+ * so it is just setting two params.
  */
 import React, { useState } from "react";
 
 import { api } from "./api.ts";
 
+import { useSearchParams, useTabParams } from "./urlState.ts";
+
 type Props = {
   allTags: string[];
   onTags: (tags: string[]) => void;
-  onPick: (tag: string) => void;
 };
 
-export default function TagsTab({ allTags, onTags, onPick }: Props) {
+export default function TagsTab({ allTags, onTags }: Props) {
+  const { setParam: setTabParam } = useTabParams();
+
+  const { setParam: setSearchParam } = useSearchParams();
+
+  // search by this one tag, in the tab "Snippets"
+  function pick(tag: string) {
+    setSearchParam("tags", [tag]);
+
+    setTabParam("tab", "snippets");
+  }
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,7 +71,7 @@ export default function TagsTab({ allTags, onTags, onPick }: Props) {
 
       <div className="agents_md_chips no-gcp-css" data-testid="agents-md-tags-list">
         {allTags.map((tag) => (
-          <button key={tag} type="button" onClick={() => onPick(tag)} data-testid={`agents-md-tags-tag-${tag}`}>
+          <button key={tag} type="button" onClick={() => pick(tag)} data-testid={`agents-md-tags-tag-${tag}`}>
             {tag}
           </button>
         ))}

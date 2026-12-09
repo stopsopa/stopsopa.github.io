@@ -1,21 +1,26 @@
 /**
- * Field "file" of a new snippet with suggestions: list of existing directories / files under the field,
+ * Field "file" of the snippet form with suggestions: list of existing directories / files under the field,
  * matching what was typed so far (GET /agents_md/snippet/paths, see ../express/ENDPOINTS.md).
  *
- *   <FileField id="x" value={path} onChange={setPath} disabled={false} current={null} />          new snippet
- *   <FileField id="x" value={path} onChange={setPath} disabled={false} current="css/a.md" />    edited snippet:
- *       changing the value = moving the snippet, its own path is marked "current" in the list, not "exists"
+ *   <FileField id="x" value={path} onChange={setPath} disabled={false} current={null} onConflict={setConflict} />
+ *       new snippet (also a clone): value can't be a path of an existing snippet
+ *   <FileField id="x" value={path} onChange={setPath} disabled={false} current="css/a.md" onConflict={setConflict} />
+ *       edited snippet: its own path is fine (marked "current" in the list), changing the value = moving the
+ *       snippet, so again it can't be a path of another existing snippet
  *
- * - typing or focusing the field loads suggestions for the current value and opens the list
- * - click (or arrows + Enter) on a directory: puts "dir/" into the field and lists that directory - keep going
- *   deeper or type a new name
- * - a file in the list is an existing snippet: shown to see which names are taken, choosing it fills the field
- *   (saving will be refused - the snippet already exists)
+ * - every change of the value loads suggestions for it. The list is shown only after the user typed or focused
+ *   the field (not for a value which just came from outside, like the prefilled path of a clone)
+ * - conflict: the value is a path of an existing snippet (other than "current"). The field goes into the error
+ *   state (gcp-css: data-error on the wrapper + .error) and onConflict(true) is called - the form should not
+ *   allow saving. The api refuses it anyway (409), this is only to say it before saving.
+ * - click (or arrow down / up + Enter) on a directory: puts "dir/" into the field and lists that directory - keep
+ *   going deeper or type a new name
+ * - a file in the list is an existing snippet: shown to see which names are taken
  *
  * The list: combobox of the "popover-react-combobox-list" skill - native popover anchored to the input
  * (popover.css, the copy of the project: pages/services/url/popover.css). The browser keeps open / closed
  * (click outside and Esc close it), React keeps the value and the items.
- * The field itself: gcp-css markup (input, label directly after it, helper).
+ * The field itself: gcp-css markup (input, label directly after it, error, helper).
  */
 import React, { useEffect, useRef, useState } from "react";
 
@@ -31,25 +36,72 @@ type Suggestion = {
 };
 
 type Props = {
-  // id of the input, also prefix of ids of the list and the helper
+  // id of the input, also prefix of ids of the list, the error and the helper
   id: string;
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
   // path of the edited snippet, null for a new one
   current: string | null;
+  // called when the value starts / stops being a path of another existing snippet
+  onConflict: (conflict: boolean) => void;
 };
 
-export default function FileField({ id, value, onChange, disabled, current }: Props) {
+export default function FileField({ id, value, onChange, disabled, current, onConflict }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const [items, setItems] = useState<Suggestion[]>([]);
   // item marked with arrow keys, -1 = none
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
+  // path which was found as an existing snippet (compared with the value: stale result never marks another value)
+  const [taken, setTaken] = useState<string | null>(null);
 
   // number of the last request: responses of older ones (still typing) are ignored
   const lastRequest = useRef(0);
+
+  // true after the user typed / focused the field: only then loaded suggestions open the list
+  const wantOpen = useRef(false);
+
+  const path = value.trim();
+
+  const conflict = path !== "" && path === taken && path !== current;
+
+  // loads suggestions for the text, shows the list when the user is working with the field
+  async function suggest(text: string) {
+    const request = ++lastRequest.current;
+
+    let found: Suggestion[] = [];
+    try {
+      const json = await api<{ list: Suggestion[] }>("GET", `/snippet/paths?q=${encodeURIComponent(text)}`);
+
+      found = json.list;
+    } catch {
+      // not allowed character typed and so on: no suggestions, saving will show the real error
+    }
+
+    if (request === lastRequest.current) {
+      setItems(found);
+      setActive(-1);
+      setTaken(found.some((item) => item.type === "file" && item.path === text.trim()) ? text.trim() : null);
+
+      // true: show, false: hide. Safe when it is already in that state
+      list.current?.togglePopover(wantOpen.current && found.length > 0);
+    }
+  }
+
+  // every value, also the one set from outside (form opened, snippet loaded, item chosen from the list)
+  useEffect(() => {
+    if (disabled) {
+      return;
+    }
+
+    suggest(value);
+  }, [value, disabled]);
+
+  useEffect(() => {
+    onConflict(conflict);
+  }, [conflict]);
 
   /**
    * Native listener, not onToggle prop: React 18 attaches "toggle" only to <details>, on a popover the prop
@@ -72,42 +124,18 @@ export default function FileField({ id, value, onChange, disabled, current }: Pr
     }
   }, [active]);
 
-  // loads suggestions for the text and shows the list (hides it when there is nothing to suggest)
-  async function suggest(text: string) {
-    const request = ++lastRequest.current;
-
-    let found: Suggestion[] = [];
-    try {
-      const json = await api<{ list: Suggestion[] }>("GET", `/snippet/paths?q=${encodeURIComponent(text)}`);
-
-      found = json.list;
-    } catch {
-      // not allowed character typed and so on: no suggestions, saving will show the real error
-    }
-
-    if (request === lastRequest.current) {
-      setItems(found);
-      setActive(-1);
-
-      // true: show, false: hide. Safe when it is already in that state
-      list.current?.togglePopover(found.length > 0);
-    }
-  }
-
   function pick(item: Suggestion) {
+    // directory chosen: the list stays to show what is inside. File: nothing more to suggest
+    wantOpen.current = item.type === "dir";
+
+    if (item.type === "file") {
+      list.current?.hidePopover();
+    }
+
+    // new value -> effect above loads suggestions for it
     onChange(item.path);
 
     input.current?.focus();
-
-    if (item.type === "dir") {
-      // directory chosen: show what is inside
-      suggest(item.path);
-    } else {
-      // cancels suggestions requested by the focus above: their response would open the list again
-      lastRequest.current += 1;
-
-      list.current?.hidePopover();
-    }
   }
 
   /**
@@ -121,6 +149,8 @@ export default function FileField({ id, value, onChange, disabled, current }: Pr
     if (!isOpen || items.length === 0) {
       if (e.key === "ArrowDown") {
         e.preventDefault();
+
+        wantOpen.current = true;
 
         suggest(value);
       }
@@ -142,18 +172,26 @@ export default function FileField({ id, value, onChange, disabled, current }: Pr
     }
   }
 
+  const moving = current !== null && path !== current;
+
   return (
-    <div className="input-wrapper agents_md_file_field">
+    // gcp-css: data-error on the wrapper switches the error state on (red field, .error visible)
+    <div className="input-wrapper agents_md_file_field" data-error={conflict ? "" : undefined}>
       <input
         ref={input}
         type="text"
         id={id}
         value={value}
         onChange={(e) => {
+          wantOpen.current = true;
+
           onChange(e.target.value);
-          suggest(e.target.value);
         }}
-        onFocus={() => suggest(value)}
+        onFocus={() => {
+          wantOpen.current = true;
+
+          suggest(value);
+        }}
         onKeyDown={onKeyDown}
         placeholder="directory/another/file.md"
         disabled={disabled}
@@ -163,14 +201,18 @@ export default function FileField({ id, value, onChange, disabled, current }: Pr
         aria-controls={`${id}-list`}
         aria-autocomplete="list"
         aria-activedescendant={active === -1 ? undefined : `${id}-option-${active}`}
-        aria-describedby={`${id}-helper`}
+        aria-invalid={conflict ? true : undefined}
+        aria-describedby={conflict ? `${id}-helper ${id}-error` : `${id}-helper`}
         data-testid="agents-md-editor-file"
       />
       <label htmlFor={id}>File *</label>
+      <div className="error" id={`${id}-error`} data-testid="agents-md-editor-file-conflict">
+        snippet with this path already exists - change the path, nothing will be overwritten
+      </div>
       <div className="helper-text" id={`${id}-helper`}>
-        {current === null || value.trim() === current
-          ? "path relative to the snippets directory, missing directories are created"
-          : `snippet will be moved here from ${current}`}
+        {moving
+          ? `snippet will be moved here from ${current}`
+          : "path relative to the snippets directory, missing directories are created"}
       </div>
 
       {/* always rendered (togglePopover needs the element), in the top layer when open */}
