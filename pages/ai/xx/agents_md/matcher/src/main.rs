@@ -37,7 +37,7 @@
  *     -> {"tags":[...]}
  *
  * Every mode prints "tags": distinct, sorted tags of all snippets given on stdin
- * (line "tags: a, b" of the metadata section).
+ * ("tags" of the metadata section, which is parsed as yaml).
  */
 
 mod json;
@@ -50,6 +50,8 @@ use std::fs;
 use std::io::{self, IsTerminal, Read};
 use std::path::{Path, PathBuf};
 use std::process;
+
+use yaml_rust2::{Yaml, YamlLoader};
 
 // env var with the directory of snippets, "snippet" in the output is relative to it
 const SNIPPETS_DIR_ENV: &str = "AGENTS_MD_SNIPPETS_DIR";
@@ -258,33 +260,41 @@ fn snippet_body(content: &str) -> Result<Vec<&str>, &'static str> {
     Ok(body)
 }
 
+// scalar of yaml as text: also numbers and booleans ("description: 2025" is still a description)
+fn yaml_scalar(value: &Yaml) -> Option<String> {
+    match value {
+        Yaml::String(s) | Yaml::Real(s) => Some(s.trim().to_string()),
+        Yaml::Integer(i) => Some(i.to_string()),
+        Yaml::Boolean(b) => Some(b.to_string()),
+        _ => None,
+    }
+}
+
 /**
- * Reads "key: value" lines of the metadata section (the same rules as lib/snippetCodec.ts of the express part:
- * key = everything before the first ":", both sides trimmed, lines without ":" are ignored, last key wins).
+ * Parses the metadata section as regular yaml (yaml-rust2, YAML 1.2) and reads from its top level mapping:
  *
  *   ---
  *   description: Some description      -> description: Some("Some description")
  *   created: 2025-06-10 12:50:40       -> created: Some("2025-06-10 12:50:40")
- *   tags: Node, typescript ,, node     -> tags: ["node", "typescript"]
+ *   tags:                              -> tags: ["ts", "node.js"]
+ *     - ts
+ *     - Node.js
  *   ---
  *
- * Tags can be written also the yaml way (front matter), all three forms give the same:
- *
- *   tags: ts, node.js          tags: [ts, "node.js"]          tags:
- *                                                                - ts
- *                                                                - node.js
- *
+ * Tags - all forms give the same: a sequence (block as above or flow: tags: [ts, node.js])
+ * or one string with tags separated by "," (tags: ts, node.js). Lowercase, distinct, in the order of the file.
  * "descripton" (typo present in some snippets) is accepted as "description", "tag" as "tags".
+ *
+ * Metadata which is valid yaml but not a mapping (just some text) gives empty Meta - matching doesn't need more.
+ * Err = message of the yaml parser (with line and column inside of the metadata section).
  * Has to be called for a snippet validated with snippet_body().
  */
-fn snippet_meta(content: &str) -> Meta {
+fn snippet_meta(content: &str) -> Result<Meta, String> {
     let mut meta = Meta {
         description: None,
         created: None,
         tags: Vec::new(),
     };
-
-    let mut typo: Option<String> = None;
 
     let lines: Vec<&str> = content.lines().collect();
 
@@ -292,67 +302,56 @@ fn snippet_meta(content: &str) -> Meta {
 
     let start = if lines.get(first).map_or(false, |l| is_separator(l)) { first + 1 } else { first };
 
-    // true after "tags:" with nothing behind it: next "- tag" lines are its elements
-    let mut tags_list = false;
+    // text between the separators
+    let text = lines
+        .iter()
+        .skip(start)
+        .take_while(|l| !is_separator(l))
+        .copied()
+        .collect::<Vec<&str>>()
+        .join("\n");
 
-    // one tag as written in the file -> trimmed, without quotes, lowercase. Empty and repeated ones are skipped
-    fn add_tag(tags: &mut Vec<String>, raw: &str) {
-        let tag = raw.trim().trim_matches(|c| c == '"' || c == '\'').trim().to_lowercase();
+    let docs = YamlLoader::load_from_str(&text).map_err(|e| e.to_string())?;
 
-        if !tag.is_empty() && !tags.contains(&tag) {
-            tags.push(tag);
+    let hash = match docs.first() {
+        Some(Yaml::Hash(hash)) => hash,
+        _ => return Ok(meta),
+    };
+
+    let get = |key: &str| hash.get(&Yaml::String(key.to_string()));
+
+    meta.description = get("description").or_else(|| get("descripton")).and_then(yaml_scalar);
+
+    meta.created = get("created").and_then(yaml_scalar);
+
+    // one tag as written in the file -> trimmed, lowercase. Empty and repeated ones are skipped
+    let mut add_tag = |raw: &str| {
+        let tag = raw.trim().to_lowercase();
+
+        if !tag.is_empty() && !meta.tags.contains(&tag) {
+            meta.tags.push(tag);
         }
-    }
+    };
 
-    for line in lines.iter().skip(start) {
-        if is_separator(line) {
-            break;
-        }
-
-        // checked before "key: value": element of a list can have ":" inside
-        if tags_list {
-            if let Some(item) = line.trim().strip_prefix("- ") {
-                add_tag(&mut meta.tags, item);
-
-                continue;
-            }
-
-            if !line.trim().is_empty() {
-                tags_list = false;
-            }
-        }
-
-        let (key, value) = match line.split_once(':') {
-            Some((key, value)) => (key.trim(), value.trim()),
-            None => continue,
-        };
-
-        match key {
-            "description" => meta.description = Some(value.to_string()),
-            "descripton" => typo = Some(value.to_string()),
-            "created" => meta.created = Some(value.to_string()),
-            "tags" | "tag" => {
-                meta.tags = Vec::new();
-
-                tags_list = value.is_empty();
-
-                // inline yaml list: [a, b]
-                let value = value.strip_prefix('[').unwrap_or(value);
-                let value = value.strip_suffix(']').unwrap_or(value);
-
-                for tag in value.split(',') {
-                    add_tag(&mut meta.tags, tag);
+    match get("tags").or_else(|| get("tag")) {
+        Some(Yaml::Array(items)) => {
+            for item in items {
+                if let Some(tag) = yaml_scalar(item) {
+                    add_tag(&tag);
                 }
             }
-            _ => {}
         }
+        Some(other) => {
+            if let Some(list) = yaml_scalar(other) {
+                for tag in list.split(',') {
+                    add_tag(tag);
+                }
+            }
+        }
+        None => {}
     }
 
-    if meta.description.is_none() {
-        meta.description = typo;
-    }
-
-    meta
+    Ok(meta)
 }
 
 // classic levenshtein distance between two lines (two rows of the matrix in memory)
@@ -785,13 +784,17 @@ fn main() {
 
             // without the dir the problem is already reported, nothing will be printed anyway
             if let Some(dir) = &dir {
-                match relative_to_snippets_dir(dir, path) {
-                    Ok(relative) => snippets.push(Snippet {
+                match (relative_to_snippets_dir(dir, path), snippet_meta(&content)) {
+                    (Ok(relative), Ok(meta)) => snippets.push(Snippet {
                         path: relative,
-                        meta: snippet_meta(&content),
+                        meta,
                         content,
                     }),
-                    Err(message) => problems.push(message),
+                    (Err(message), _) => problems.push(message),
+                    (_, Err(message)) => problems.push(format!(
+                        "snippet has invalid yaml in the metadata section: {} ({})",
+                        path, message
+                    )),
                 }
             }
         }

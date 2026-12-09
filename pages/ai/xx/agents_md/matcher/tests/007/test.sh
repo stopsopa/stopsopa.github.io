@@ -59,10 +59,20 @@ EXPECTED_CODE="0"
 test "--tags: distinct, sorted, lowercase tags of all snippets ('tag' key works too, empty elements ignored)"
 
 COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/yaml.md\nsnippets/inline.md\n' | \"${MATCHER}\" --search <(printf '%s' '{}') | tee out.yaml.json"
-EXPECTED_STDOUT='{"list":[{"snippet":"inline.md","score":null,"scores":{"description":null,"body":null,"tags":null,"dir":null},"description":"yaml inline list","created":null,"tags":["epsilon","zeta"]},{"snippet":"yaml.md","score":null,"scores":{"description":null,"body":null,"tags":null,"dir":null},"description":"yaml list","created":"2025-06-10 12:50:40","tags":["delta","node.js"]}],"tags":["delta","epsilon","node.js","zeta"]}'
+EXPECTED_STDOUT='{"list":[{"snippet":"inline.md","score":null,"scores":{"description":null,"body":null,"tags":null,"dir":null},"description":"yaml inline list","created":null,"tags":["epsilon","zeta"]},{"snippet":"yaml.md","score":null,"scores":{"description":null,"body":null,"tags":null,"dir":null},"description":"yaml list: quoted, with a colon","created":"2025-06-10 12:50:40","tags":["delta","node.js"]}],"tags":["delta","epsilon","node.js","zeta"]}'
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "yaml forms of tags: list of '- tag' lines and inline [a, b], quotes removed, key after the list is still read"
+test "metadata is yaml: block and flow sequence of tags, quoted value with a colon, comment"
+
+# generated here: formatters (prettier) refuse a file with broken front matter
+printf -- '---\ndescription: broken: yaml\ntags: [a\n---\n\nbody\n' > "${_DIR}/out.invalid_yaml.md"
+
+COMMAND="cd \"${_DIR}\" && printf 'snippets/a.md\nout.invalid_yaml.md\n' | AGENTS_MD_SNIPPETS_DIR=\"${_DIR}\" \"${MATCHER}\" --tags 2>&1 | sed -E 's/ \\(.*\\)$//'"
+EXPECTED_STDOUT="matcher error: 1 problem found:
+  snippet has invalid yaml in the metadata section: out.invalid_yaml.md"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "metadata which is not a valid yaml is an error (message of the yaml parser in brackets is cut off here)"
 
 COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/c.md\n' | \"${MATCHER}\" --tags | tee out.no_tags.json"
 EXPECTED_STDOUT='{"tags":[]}'

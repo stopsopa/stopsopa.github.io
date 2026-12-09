@@ -1,0 +1,58 @@
+/*
+  list of suggestions under the field "file" (FileField.tsx). Placement comes from popover.css
+  (data-popover + class bottom-left), here: which element is the anchor and the look of the list.
+*/
+.agents_md_file_field {
+  /* one field = one scope: the same anchor name can repeat on the page */
+  anchor-scope: --agents-md-file;
+
+  /* no invoker button: the field is the anchor, by name */
+  input {
+    anchor-name: --agents-md-file;
+  }
+
+  /* two classes: has to win with "[data-popover] { position-anchor: auto }" of popover.css */
+  .agents_md_file_list {
+    position-anchor: --agents-md-file;
+    /* at least as wide as the field */
+    min-width: anchor-size(width);
+    max-height: 240px;
+    overflow: auto;
+    list-style: none;
+    margin: 0;
+    padding: 4px;
+    border: 1px solid #99999b;
+    border-radius: 4px;
+    background: white;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    font-family: monospace;
+    font-size: 14px;
+    --popover-offset: 2px;
+
+    li {
+      padding: 6px 12px;
+      cursor: pointer;
+
+      &:hover,
+      &.active {
+        background: #f1f3f4;
+      }
+
+      /* directory: something to continue with */
+      &.dir {
+        font-weight: bold;
+      }
+
+      /* existing snippet: name already taken */
+      &.file {
+        color: #777;
+      }
+
+      .taken {
+        margin-left: 8px;
+        font-size: 12px;
+        color: #b00020;
+      }
+    }
+  }
+}

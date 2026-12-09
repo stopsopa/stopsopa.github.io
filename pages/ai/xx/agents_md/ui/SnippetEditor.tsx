@@ -11,6 +11,7 @@
  * on every opening here.
  * Inputs and buttons: gcp-css ("gcp-css" skill, class "gcp-css" on the modal).
  *
+ * File: FileField.tsx - input with the list of existing directories / files matching what was typed.
  * Tags: text input with tags separated by "," + all known tags below it, click adds / removes a tag.
  * onSaved() is called after successful save, onCancel() when the modal asks to close (Esc, x, Cancel).
  */
@@ -19,6 +20,8 @@ import React, { useEffect, useId, useState } from "react";
 import { Modal } from "../../../../services/url/PopoverModal.tsx";
 
 import { api, type Snippet } from "./api.ts";
+
+import FileField from "./FileField.tsx";
 
 import "./SnippetEditor.css";
 
@@ -150,22 +153,8 @@ export default function SnippetEditor({ open, file, allTags, onSaved, onCancel }
         }}
       >
         {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
-        <div className="input-wrapper">
-          <input
-            type="text"
-            id={`${id}-file`}
-            value={path}
-            onChange={(e) => setPath(e.target.value)}
-            placeholder="directory/another/file.md"
-            disabled={file !== null}
-            aria-describedby={`${id}-file-helper`}
-            data-testid="agents-md-editor-file"
-          />
-          <label htmlFor={`${id}-file`}>File *</label>
-          <div className="helper-text" id={`${id}-file-helper`}>
-            path relative to the snippets directory, missing directories are created. Can't be changed later.
-          </div>
-        </div>
+        {/* new snippet: suggestions of existing directories / files under the field, see FileField.tsx */}
+        <FileField id={`${id}-file`} value={path} onChange={setPath} disabled={file !== null} />
 
         <div className="input-wrapper">
           <input
