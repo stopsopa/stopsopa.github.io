@@ -268,6 +268,12 @@ fn snippet_body(content: &str) -> Result<Vec<&str>, &'static str> {
  *   tags: Node, typescript ,, node     -> tags: ["node", "typescript"]
  *   ---
  *
+ * Tags can be written also the yaml way (front matter), all three forms give the same:
+ *
+ *   tags: ts, node.js          tags: [ts, "node.js"]          tags:
+ *                                                                - ts
+ *                                                                - node.js
+ *
  * "descripton" (typo present in some snippets) is accepted as "description", "tag" as "tags".
  * Has to be called for a snippet validated with snippet_body().
  */
@@ -286,9 +292,34 @@ fn snippet_meta(content: &str) -> Meta {
 
     let start = if lines.get(first).map_or(false, |l| is_separator(l)) { first + 1 } else { first };
 
+    // true after "tags:" with nothing behind it: next "- tag" lines are its elements
+    let mut tags_list = false;
+
+    // one tag as written in the file -> trimmed, without quotes, lowercase. Empty and repeated ones are skipped
+    fn add_tag(tags: &mut Vec<String>, raw: &str) {
+        let tag = raw.trim().trim_matches(|c| c == '"' || c == '\'').trim().to_lowercase();
+
+        if !tag.is_empty() && !tags.contains(&tag) {
+            tags.push(tag);
+        }
+    }
+
     for line in lines.iter().skip(start) {
         if is_separator(line) {
             break;
+        }
+
+        // checked before "key: value": element of a list can have ":" inside
+        if tags_list {
+            if let Some(item) = line.trim().strip_prefix("- ") {
+                add_tag(&mut meta.tags, item);
+
+                continue;
+            }
+
+            if !line.trim().is_empty() {
+                tags_list = false;
+            }
         }
 
         let (key, value) = match line.split_once(':') {
@@ -303,12 +334,14 @@ fn snippet_meta(content: &str) -> Meta {
             "tags" | "tag" => {
                 meta.tags = Vec::new();
 
-                for tag in value.split(',') {
-                    let tag = tag.trim().to_lowercase();
+                tags_list = value.is_empty();
 
-                    if !tag.is_empty() && !meta.tags.contains(&tag) {
-                        meta.tags.push(tag);
-                    }
+                // inline yaml list: [a, b]
+                let value = value.strip_prefix('[').unwrap_or(value);
+                let value = value.strip_suffix(']').unwrap_or(value);
+
+                for tag in value.split(',') {
+                    add_tag(&mut meta.tags, tag);
                 }
             }
             _ => {}

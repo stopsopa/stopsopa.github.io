@@ -371,6 +371,24 @@ tags: node, typescript
 - separated with `,`. Trimmed, lowercased, empty elements ignored, repeated ones taken once
   (`tags: Node, typescript,, node` -> `node`, `typescript`)
 - key `tag` is read the same way as `tags`
+- yaml forms (front matter) are read too, all three give the same tags:
+
+  ```
+  tags: ts, node.js
+  ```
+
+  ```
+  tags: [ts, "node.js"]
+  ```
+
+  ```
+  tags:
+    - ts
+    - node.js
+  ```
+
+  Quotes (`"`, `'`) around a tag are removed. The list form: `tags:` with nothing behind it, then lines starting
+  with `- `, up to the first other not empty line.
 - the line is optional: snippet without it has no tags
 - a tag can't contain `,` (separator) - anything else is allowed, also spaces inside (`type stripping`)
 

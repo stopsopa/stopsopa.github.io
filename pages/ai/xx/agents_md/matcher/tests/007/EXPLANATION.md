@@ -10,10 +10,13 @@
 | `a.md`       | `tags: beta, alpha`               | `beta`, `alpha`              |
 | `group/b.md` | `tag: Gamma, alpha, , gamma`      | `gamma`, `alpha` (key `tag`) |
 | `c.md`       | none                              | none                         |
+| `yaml.md`    | `tags:` + lines `- Delta`, `- "node.js"` | `delta`, `node.js`    |
+| `inline.md`  | `tags: [epsilon, 'Zeta']`         | `epsilon`, `zeta`            |
 
 | case                                    | expected                                                                       |
 | --------------------------------------- | ------------------------------------------------------------------------------ |
-| `--tags`, all snippets                  | `{"tags":["alpha","beta","gamma"]}` - distinct, sorted, lowercase              |
+| `--tags`, all snippets                  | all 7 tags - distinct, sorted, lowercase                                       |
+| `--search` `{}` for the two yaml snippets | both yaml forms are read, quotes removed, `created` after the list still read |
 | `--tags`, only `c.md` / empty stdin     | `{"tags":[]}`                                                                  |
 | matching `AGENTS.md` with 2 snippets    | the old output + `"tags":[...]` of all snippets from stdin, found or not       |
 | `--search` by tag `GAMMA`               | row has its own `tags` (order of the file), top level `tags` = all tags        |

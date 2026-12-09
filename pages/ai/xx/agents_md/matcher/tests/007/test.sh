@@ -53,10 +53,16 @@ export AGENTS_MD_SNIPPETS_DIR="${_DIR}/snippets"
 source "${_ROOT}/bash/test.sh" "${0}"
 
 COMMAND="cd \"${_DIR}\" && set -o pipefail && find snippets -type f -name '*.md' | \"${MATCHER}\" --tags | tee out.tags.json"
-EXPECTED_STDOUT='{"tags":["alpha","beta","gamma"]}'
+EXPECTED_STDOUT='{"tags":["alpha","beta","delta","epsilon","gamma","node.js","zeta"]}'
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "--tags: distinct, sorted, lowercase tags of all snippets ('tag' key works too, empty elements ignored)"
+
+COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/yaml.md\nsnippets/inline.md\n' | \"${MATCHER}\" --search <(printf '%s' '{}') | tee out.yaml.json"
+EXPECTED_STDOUT='{"list":[{"snippet":"inline.md","score":null,"scores":{"description":null,"body":null,"tags":null,"dir":null},"description":"yaml inline list","created":null,"tags":["epsilon","zeta"]},{"snippet":"yaml.md","score":null,"scores":{"description":null,"body":null,"tags":null,"dir":null},"description":"yaml list","created":"2025-06-10 12:50:40","tags":["delta","node.js"]}],"tags":["delta","epsilon","node.js","zeta"]}'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "yaml forms of tags: list of '- tag' lines and inline [a, b], quotes removed, key after the list is still read"
 
 COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/c.md\n' | \"${MATCHER}\" --tags | tee out.no_tags.json"
 EXPECTED_STDOUT='{"tags":[]}'
@@ -77,7 +83,7 @@ EXPECTED_CODE="0"
 test "matching: 'tags' of all snippets from stdin are printed next to 'list' (also of not found snippets)"
 
 COMMAND="cd \"${_DIR}\" && set -o pipefail && find snippets -type f -name '*.md' | \"${MATCHER}\" --search <(printf '%s' '{\"tags\":[\"GAMMA\"]}') | tee out.search.json"
-EXPECTED_STDOUT='{"list":[{"snippet":"group/b.md","score":100,"scores":{"description":null,"body":null,"tags":100,"dir":null},"description":"second","created":null,"tags":["gamma","alpha"]}],"tags":["alpha","beta","gamma"]}'
+EXPECTED_STDOUT='{"list":[{"snippet":"group/b.md","score":100,"scores":{"description":null,"body":null,"tags":100,"dir":null},"description":"second","created":null,"tags":["gamma","alpha"]}],"tags":["alpha","beta","delta","epsilon","gamma","node.js","zeta"]}'
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "search: tags of a snippet are lowercase, distinct, in the order of the file; top level 'tags' are all tags"

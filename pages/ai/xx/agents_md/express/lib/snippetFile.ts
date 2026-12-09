@@ -178,14 +178,25 @@ export async function resolveNew(snippetsDir: string, input: unknown): Promise<s
 
 /**
  * Tags from the metadata of a snippet: line "tags: a, b" ("tag" is accepted too) -> lowercase, distinct, without
- * empty ones, in the order of the file. The same rules as in the matcher binary (../../matcher/MATCHER.md "Tags").
+ * empty ones, in the order of the file. Yaml forms work too: "tags: [a, "b"]" and a list of "- a" lines
+ * (the list is joined to "a, b" by decodeSnippet()). The same rules as in the matcher binary (../../matcher/MATCHER.md "Tags").
  */
 export function tagsOf(meta: Record<string, string>): string[] {
-  return normaliseTags((meta.tags ?? meta.tag ?? "").split(","));
+  const value = (meta.tags ?? meta.tag ?? "").replace(/^\[/, "").replace(/\]$/, "");
+
+  return normaliseTags(value.split(","));
 }
 
+// trimmed, without quotes around, lowercase, distinct, without empty ones
 function normaliseTags(list: string[]): string[] {
-  return [...new Set(list.map((tag) => tag.trim().toLowerCase()).filter((tag) => tag !== ""))];
+  const clean = (tag: string) =>
+    tag
+      .trim()
+      .replace(/^["']+|["']+$/g, "")
+      .trim()
+      .toLowerCase();
+
+  return [...new Set(list.map(clean).filter((tag) => tag !== ""))];
 }
 
 /**
