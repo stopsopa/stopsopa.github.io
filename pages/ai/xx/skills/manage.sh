@@ -13,7 +13,11 @@
 #        [x] global | [x] local | name | path to global SKILL.md (with ~) | path to local SKILL.md (relative)
 #      Rows of skills ticked in both places (duplicated) are red.
 #      Keys: up / down / left / right move between checkboxes, space toggles, home / end first / last row,
-#            enter confirms, esc or q aborts
+#            enter confirms, esc aborts (with not empty filter: first esc clears the filter)
+#      Filter: just type - list is narrowed to skills with name matching typed phrase
+#              (case insensitive fuzzy search: letters in the same order, not necessarily next to each other,
+#              e.g. "pvtip" finds "popover-vanilla-tooltip"), matching letters are in REVERSE, backspace removes
+#              last letter. Ticks of rows hidden by the filter are kept - enter applies changes of all rows.
 #   3. plan: list of commands needed to get from the current state to the ticked state, question: continue?
 #   4. commands are executed (operations from pages/ai/xx/skills/skills/CRUD.md):
 #        unticked, was present -> NODE_OPTIONS= npx -y skills@1.10.1 remove <name> -y [-g]
@@ -171,6 +175,64 @@ const ttyOutFd = fs.openSync("/dev/tty", "w");
 const ttyIn = new tty.ReadStream(ttyInFd);
 const ttyOut = new tty.WriteStream(ttyOutFd);
 
+// phrase typed by the user, list is narrowed to rows with name matching it
+let filter = "";
+// rows passing the filter, currentRow is an index in this list
+let visible = rows;
+
+/**
+ * Fuzzy match: all letters of the phrase have to be in the text in the same order (case insensitive).
+ * Returns positions of matched letters in the text or null when there is no match.
+ *   fuzzy("popover-vanilla-tooltip", "pvtip") -> [0, 3, 16, 20, 22]
+ *   fuzzy("grug", "x")                         -> null
+ *   fuzzy("grug", "")                          -> []
+ */
+function fuzzy(text, phrase) {
+  const t = text.toLowerCase();
+  const positions = [];
+  let from = 0;
+
+  for (const letter of phrase.toLowerCase()) {
+    const found = t.indexOf(letter, from);
+
+    if (found === -1) {
+      return null;
+    }
+
+    positions.push(found);
+
+    from = found + 1;
+  }
+
+  return positions;
+}
+
+/**
+ * Recalculates list of visible rows after change of the filter, cursor goes to the first row.
+ */
+function applyFilter() {
+  visible = rows.filter((r) => fuzzy(r.name, filter) !== null);
+
+  currentRow = 0;
+
+  scrollOffset = 0;
+}
+
+/**
+ * Name padded to nameWidth with letters matching the filter in REVERSE.
+ */
+function highlightName(name) {
+  const positions = fuzzy(name, filter) || [];
+
+  let text = "";
+
+  for (let i = 0; i < name.length; i++) {
+    text += positions.includes(i) ? `${REVERSE}${name[i]}${RESET_REVERSE}` : name[i];
+  }
+
+  return text + " ".repeat(nameWidth - name.length);
+}
+
 // position of the cursor: row and column (0 - global checkbox, 1 - local checkbox)
 let currentRow = 0;
 let currentCol = 0;
@@ -179,8 +241,8 @@ let renderedLineCount = 0;
 // width on the screen of each line of the last render, see handler of SIGWINCH
 let renderedWidths = [];
 
-// rows taken besides the list: title + keys + header of the table + status + line where the cursor rests
-const RESERVED_ROWS = 5;
+// rows taken besides the list: title + keys + filter + header of the table + status + line where the cursor rests
+const RESERVED_ROWS = 6;
 
 /**
  * Current size of the terminal.
@@ -230,7 +292,7 @@ function checkbox(checked, active) {
 function render() {
   const { rows: terminalHeight, columns: terminalWidth } = terminalSize();
   // whole list has to fit on the screen, otherwise moving cursor up to redraw can't reach its first line
-  const maxVisible = Math.max(1, Math.min(rows.length, terminalHeight - RESERVED_ROWS));
+  const maxVisible = Math.max(1, Math.min(visible.length, terminalHeight - RESERVED_ROWS));
 
   if (currentRow < scrollOffset) {
     scrollOffset = currentRow;
@@ -239,32 +301,40 @@ function render() {
   }
 
   // terminal got bigger: don't leave empty space under the last row when there are rows above to show
-  scrollOffset = Math.max(0, Math.min(scrollOffset, rows.length - maxVisible));
+  scrollOffset = Math.max(0, Math.min(scrollOffset, visible.length - maxVisible));
 
   const lines = [];
 
   lines.push(`${BOLD}Skills - tick where each skill should be present${RESET} ${GRAY}(local: ${process.cwd()})${RESET}`);
 
   lines.push(
-    `${GRAY}arrows: move | space: toggle | home/end | enter: apply | esc: abort | ${RESET}${RED}red: present in both places${RESET}`
+    `${GRAY}type: filter | arrows: move | space: toggle | home/end | enter: apply | esc: clear filter / abort | ${RESET}${RED}red: present in both places${RESET}`
   );
+
+  lines.push(`${BOLD}filter:${RESET} ${filter}${REVERSE} ${RESET_REVERSE}`);
 
   lines.push(`${BOLD}  glo loc  ${"name".padEnd(nameWidth)}  ${"global SKILL.md".padEnd(globalWidth)}  ${"local SKILL.md".padEnd(localWidth)}  change${RESET}`);
 
-  for (let i = scrollOffset; i < scrollOffset + maxVisible; i++) {
-    const r = rows[i];
+  if (visible.length === 0) {
+    lines.push(`${GRAY}  no skill matches the filter${RESET}`);
+  }
+
+  for (let i = scrollOffset; i < Math.min(visible.length, scrollOffset + maxVisible); i++) {
+    const r = visible[i];
     const active = i === currentRow;
     const color = r.global && r.local ? RED : "";
 
     lines.push(
       `${color}${active ? ">" : " "} ${checkbox(r.global, active && currentCol === 0)} ${checkbox(r.local, active && currentCol === 1)}  ` +
-        `${r.name.padEnd(nameWidth)}  ${r.globalPath.padEnd(globalWidth)}  ${r.localPath.padEnd(localWidth)}  ${RESET}${YELLOW}${changes(r)}${RESET}`
+        `${highlightName(r.name)}  ${r.globalPath.padEnd(globalWidth)}  ${r.localPath.padEnd(localWidth)}  ${RESET}${YELLOW}${changes(r)}${RESET}`
     );
   }
 
   const changed = rows.filter((r) => changes(r) !== "").length;
 
-  lines.push(`${GRAY}(${currentRow + 1}/${rows.length}) skills to change: ${changed}${RESET}`);
+  lines.push(
+    `${GRAY}(${visible.length === 0 ? 0 : currentRow + 1}/${visible.length}) shown: ${visible.length} of ${rows.length}, skills to change: ${changed}${RESET}`
+  );
 
   let buf = "\x1b[?7l\x1b[?25l"; // autowrap off, cursor hidden
 
@@ -373,9 +443,33 @@ ttyIn.setEncoding("utf8");
 render();
 
 ttyIn.on("data", (chunk) => {
-  // Ctrl+C, Ctrl+D, Esc, q: abort
-  if (chunk === "\u0003" || chunk === "\u0004" || chunk === "\u001b" || chunk === "q") {
+  // Esc with not empty filter: only clear the filter
+  if (chunk === "\u001b" && filter !== "") {
+    filter = "";
+    applyFilter();
+    render();
+    return;
+  }
+
+  // Ctrl+C, Ctrl+D, Esc: abort (letters like q are not shortcuts, they go to the filter)
+  if (chunk === "\u0003" || chunk === "\u0004" || chunk === "\u001b") {
     cleanupAndExit("", 2);
+    return;
+  }
+
+  // Backspace: remove last letter of the filter
+  if (chunk === "\u007f" || chunk === "\b") {
+    filter = filter.slice(0, -1);
+    applyFilter();
+    render();
+    return;
+  }
+
+  // Printable characters except space (also pasted text): extend the filter
+  if (/^[\x21-\x7e]+$/.test(chunk)) {
+    filter += chunk;
+    applyFilter();
+    render();
     return;
   }
 
@@ -388,8 +482,8 @@ ttyIn.on("data", (chunk) => {
   // Space: toggle the checkbox under the cursor.
   // A skill can be installed only from its other copy, so ticking is possible
   // only when the skill exists on disk in the other place.
-  if (chunk === " ") {
-    const r = rows[currentRow];
+  if (chunk === " " && visible.length > 0) {
+    const r = visible[currentRow];
 
     if (currentCol === 0) {
       if (r.global || r.wasGlobal || r.wasLocal) r.global = !r.global;
@@ -398,21 +492,24 @@ ttyIn.on("data", (chunk) => {
     }
   }
 
+  // index of the last visible row (0 when the filter hides everything)
+  const last = Math.max(0, visible.length - 1);
+
   // Up / Down (no wrapping around)
-  if (chunk === "\u001b[A" || chunk === "\u001bOA" || chunk === "k") currentRow = Math.max(0, currentRow - 1);
-  if (chunk === "\u001b[B" || chunk === "\u001bOB" || chunk === "j") currentRow = Math.min(rows.length - 1, currentRow + 1);
+  if (chunk === "\u001b[A" || chunk === "\u001bOA") currentRow = Math.max(0, currentRow - 1);
+  if (chunk === "\u001b[B" || chunk === "\u001bOB") currentRow = Math.min(last, currentRow + 1);
 
   // Left / Right: between two columns of checkboxes
-  if (chunk === "\u001b[D" || chunk === "\u001bOD" || chunk === "h") currentCol = 0;
-  if (chunk === "\u001b[C" || chunk === "\u001bOC" || chunk === "l") currentCol = 1;
+  if (chunk === "\u001b[D" || chunk === "\u001bOD") currentCol = 0;
+  if (chunk === "\u001b[C" || chunk === "\u001bOC") currentCol = 1;
 
   // Home / End
   if (chunk === "\u001b[H" || chunk === "\u001bOH" || chunk === "\u001b[1~" || chunk === "\u001b[7~") currentRow = 0;
-  if (chunk === "\u001b[F" || chunk === "\u001bOF" || chunk === "\u001b[4~" || chunk === "\u001b[8~") currentRow = rows.length - 1;
+  if (chunk === "\u001b[F" || chunk === "\u001bOF" || chunk === "\u001b[4~" || chunk === "\u001b[8~") currentRow = last;
 
   // Page Up / Page Down
   if (chunk === "\u001b[5~") currentRow = Math.max(0, currentRow - 10);
-  if (chunk === "\u001b[6~") currentRow = Math.min(rows.length - 1, currentRow + 10);
+  if (chunk === "\u001b[6~") currentRow = Math.min(last, currentRow + 10);
 
   render();
 });
