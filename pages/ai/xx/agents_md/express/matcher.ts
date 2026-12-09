@@ -1,8 +1,10 @@
 /**
  * Express handler: runs ../matcher.sh (matcher binary over all snippets found by ../find_snippets.sh)
  * against one *.md file (AGENTS.md, CLAUDE.md, ...) and returns matcher's json extended with:
- *   - list[].description, list[].created - read from the metadata section of each snippet
+ *   - list[].description, list[].created, list[].tags - read from the metadata section of each snippet
  *   - md_content                         - content of the md file
+ *
+ * "tags" (all tags of all snippets, printed by matcher itself) is passed through.
  *
  *   POST /agents_md/matcher   body: {"file": "/abs/path/AGENTS.md"}
  *   GET  /agents_md/matcher?file=/abs/path/AGENTS.md
@@ -24,6 +26,8 @@ import { cli } from "../../../../../lib/cli.ts";
 
 import { decodeSnippet } from "./lib/snippetCodec.ts";
 
+import { tagsOf } from "./lib/snippetFile.ts";
+
 import { getSnippetsDir } from "./lib/snippetsDir.ts";
 
 // one element of "list" printed by the matcher binary (see ../matcher/MATCHER.md "Output")
@@ -39,6 +43,8 @@ type MatcherItem = {
 type MatcherOutput = {
   md_file: string;
   list: MatcherItem[];
+  // distinct, sorted tags of all snippets
+  tags: string[];
 };
 
 const th = (msg: string) => new Error(`agents_md matcher.ts error: ${msg}`);
@@ -124,6 +130,7 @@ export default async function matcher(req: Request, res: Response) {
         // "descripton" - typo present in some snippets, accepted as fallback
         description: meta.description ?? meta.descripton ?? null,
         created: meta.created ?? null,
+        tags: tagsOf(meta),
       };
     });
 

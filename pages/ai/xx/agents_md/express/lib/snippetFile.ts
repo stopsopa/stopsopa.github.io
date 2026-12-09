@@ -16,9 +16,11 @@
  *   const file = await resolveExisting(snippetsDir, "a/b.md"); // realpath, HttpError 400 / 404
  *   const file = await resolveNew(snippetsDir, "a/b.md");      // not existing yet, HttpError 400 / 409
  *
- *   const { description, body } = validatePayload(req.body);   // HttpError 400
+ *   const { description, tags, body } = validatePayload(req.body); // HttpError 400, tags undefined when not sent
  *
- *   res.json(await loadSnippet(snippetsDir, file));            // { meta: { description, created, relative_path }, body }
+ *   res.json(await loadSnippet(snippetsDir, file));  // { meta: { description, created, tags, relative_path }, body }
+ *
+ *   tagsOf({ tags: "Node, typescript,, node" })      // ["node", "typescript"]
  *
  *   catch (e) { sendError(res, e); }                           // HttpError -> its status, anything else -> 500
  */
@@ -175,10 +177,24 @@ export async function resolveNew(snippetsDir: string, input: unknown): Promise<s
 }
 
 /**
- * Validates json payload of create / update: { meta: { description }, body }.
- * Only meta.description is taken from meta ("created" is managed by the server), it is mandatory.
+ * Tags from the metadata of a snippet: line "tags: a, b" ("tag" is accepted too) -> lowercase, distinct, without
+ * empty ones, in the order of the file. The same rules as in the matcher binary (../../matcher/MATCHER.md "Tags").
  */
-export function validatePayload(payload: any): { description: string; body: string } {
+export function tagsOf(meta: Record<string, string>): string[] {
+  return normaliseTags((meta.tags ?? meta.tag ?? "").split(","));
+}
+
+function normaliseTags(list: string[]): string[] {
+  return [...new Set(list.map((tag) => tag.trim().toLowerCase()).filter((tag) => tag !== ""))];
+}
+
+/**
+ * Validates json payload of create / update: { meta: { description, tags }, body }.
+ * From meta only description (mandatory) and tags (optional array of strings) are taken,
+ * "created" is managed by the server.
+ * tags: undefined when not sent (update keeps tags of the file), [] = no tags.
+ */
+export function validatePayload(payload: any): { description: string; tags: string[] | undefined; body: string } {
   const description = payload?.meta?.description;
 
   if (typeof description !== "string" || description.trim() === "") {
@@ -189,13 +205,30 @@ export function validatePayload(payload: any): { description: string; body: stri
     throw new HttpError(400, "'meta.description' can't contain new line");
   }
 
+  const rawTags = payload?.meta?.tags;
+
+  let tags: string[] | undefined;
+
+  if (rawTags !== undefined && rawTags !== null) {
+    if (!Array.isArray(rawTags) || rawTags.some((tag) => typeof tag !== "string")) {
+      throw new HttpError(400, "'meta.tags' has to be an array of strings");
+    }
+
+    // "," separates tags in the file, new line would break the metadata section
+    if (rawTags.some((tag) => /[,\r\n]/.test(tag))) {
+      throw new HttpError(400, "'meta.tags' - tag can't contain ',' or new line");
+    }
+
+    tags = normaliseTags(rawTags);
+  }
+
   const body = payload?.body;
 
   if (typeof body !== "string" || body.trim() === "") {
     throw new HttpError(400, "'body' is required");
   }
 
-  return { description: description.trim(), body };
+  return { description: description.trim(), tags, body };
 }
 
 /**
@@ -214,6 +247,7 @@ export async function loadSnippet(snippetsDir: string, file: string) {
       // "descripton" - typo present in some snippets, accepted as fallback (the same as in matcher.ts)
       description: parsed.meta.description ?? parsed.meta.descripton ?? null,
       created: parsed.meta.created ?? null,
+      tags: tagsOf(parsed.meta),
       // relative to AGENTS_MD_SNIPPETS_DIR, symlinks resolved - the same format as "snippet" in /matcher response
       relative_path: path.relative(snippetsDir, file).split(path.sep).join("/"),
     },

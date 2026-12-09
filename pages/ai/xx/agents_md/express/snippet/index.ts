@@ -7,6 +7,9 @@
  *   PUT    /agents_md/snippet   update  put.ts
  *   DELETE /agents_md/snippet   delete  delete.ts
  *
+ *   POST   /agents_md/snippet/search   ranking against a query  search.ts
+ *   GET    /agents_md/snippet/tags     all tags                 tags.ts
+ *
  * Shared logic: ../lib/snippetFile.ts. Documented in ../ENDPOINTS.md
  */
 import express from "express";
@@ -15,6 +18,8 @@ import get from "./get.ts";
 import post from "./post.ts";
 import put from "./put.ts";
 import del from "./delete.ts";
+import search from "./search.ts";
+import tags from "./tags.ts";
 
 const router = express.Router({ caseSensitive: true, strict: true });
 
@@ -25,5 +30,9 @@ router.post("/snippet", post);
 router.put("/snippet", put);
 
 router.delete("/snippet", del);
+
+router.post("/snippet/search", search);
+
+router.get("/snippet/tags", tags);
 
 export default router;
