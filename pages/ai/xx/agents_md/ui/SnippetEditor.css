@@ -41,3 +41,29 @@
     white-space: pre-wrap;
   }
 }
+
+/*
+  badge in the header of the modal: which mode the form is in. Not inside of .agents_md_editor - the header is
+  another slot of the modal.
+*/
+.agents_md_mode {
+  display: inline-block;
+  margin-right: 10px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: bold;
+  text-transform: uppercase;
+  vertical-align: middle;
+  color: white;
+
+  /* a new file will be created, nothing existing is touched */
+  &.create {
+    background: #188038;
+  }
+
+  /* an existing snippet will be changed */
+  &.edit {
+    background: #e37400;
+  }
+}

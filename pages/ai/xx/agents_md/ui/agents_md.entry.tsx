@@ -5,10 +5,11 @@
  *   Snippets (SearchTab.tsx)  - search in the library of snippets + create / edit / delete
  *   Tags     (TagsTab.tsx)    - all tags of the library, click on a tag opens Snippets with the search by it
  *
- * Kept here, shared by the tabs:
- *   - list of all tags: replaced with "tags" of every response which carries it (matcher, search, tags),
- *     so it follows the library without extra requests
- *   - tags selected in the search (tab Tags sets them)
+ * Kept here, shared by the tabs: list of all tags - replaced with "tags" of every response which carries it
+ * (matcher, search, tags), so it follows the library without extra requests.
+ *
+ * Kept in the url (urlState.ts, "queryparams-react" skill): opened tab and the query of the search -
+ * reload, shared link and back button restore them.
  *
  * All tabs stay mounted (not active ones are only hidden), so their state survives switching.
  *
@@ -26,9 +27,9 @@ import SearchTab from "./SearchTab.tsx";
 
 import TagsTab from "./TagsTab.tsx";
 
-import "./agents_md.entry.css";
+import { useTabParams, type Tab } from "./urlState.ts";
 
-type Tab = "matcher" | "snippets" | "tags";
+import "./agents_md.entry.css";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "matcher", label: "Matcher" },
@@ -37,9 +38,12 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 function App() {
-  const [tab, setTab] = useState<Tab>("matcher");
+  // opened tab lives in the url (?t=snippets)
+  const { params, setParam } = useTabParams();
+
+  const tab = params.tab;
+
   const [allTags, setAllTags] = useState<string[]>([]);
-  const [searchTags, setSearchTags] = useState<string[]>([]);
 
   return (
     <div className="agents_md gcp-css">
@@ -49,7 +53,7 @@ function App() {
             key={id}
             type="button"
             className={tab === id ? "active" : ""}
-            onClick={() => setTab(id)}
+            onClick={() => setParam("tab", id)}
             data-testid={`agents-md-tab-${id}`}
           >
             {label}
@@ -63,18 +67,11 @@ function App() {
       </div>
 
       <div hidden={tab !== "snippets"}>
-        <SearchTab allTags={allTags} onTags={setAllTags} tags={searchTags} onTagsChange={setSearchTags} />
+        <SearchTab allTags={allTags} onTags={setAllTags} />
       </div>
 
       <div hidden={tab !== "tags"}>
-        <TagsTab
-          allTags={allTags}
-          onTags={setAllTags}
-          onPick={(tag) => {
-            setSearchTags([tag]);
-            setTab("snippets");
-          }}
-        />
+        <TagsTab allTags={allTags} onTags={setAllTags} />
       </div>
     </div>
   );
