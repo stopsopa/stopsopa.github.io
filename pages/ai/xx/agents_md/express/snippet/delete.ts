@@ -18,7 +18,7 @@ import path from "node:path";
 import type { Request, Response } from "express";
 
 import { getSnippetsDir } from "../lib/snippetsDir.ts";
-import { isInside, resolveExisting, sendError } from "../lib/snippetFile.ts";
+import { removeEmptyDirs, resolveExisting, sendError } from "../lib/snippetFile.ts";
 
 export default async function del(req: Request, res: Response) {
   try {
@@ -29,18 +29,7 @@ export default async function del(req: Request, res: Response) {
 
     await fs.unlink(file);
 
-    // rmdir fails on not empty directory - that stops the cleanup
-    let dir = path.dirname(file);
-
-    while (isInside(snippetsDir, dir)) {
-      try {
-        await fs.rmdir(dir);
-      } catch {
-        break;
-      }
-
-      dir = path.dirname(dir);
-    }
+    await removeEmptyDirs(snippetsDir, path.dirname(file));
 
     res.json({ deleted: path.relative(snippetsDir, file).split(path.sep).join("/") });
   } catch (e) {
