@@ -3,6 +3,8 @@
  *
  *   app.use("/agents_md", agentsMdRouter);
  *
+ * All endpoints work on snippets from env var AGENTS_MD_SNIPPETS_DIR (see snippetsDir.ts).
+ *
  * Endpoints are documented in endpoints.md
  */
 import express from "express";
@@ -16,7 +18,7 @@ const router = express.Router({ caseSensitive: true, strict: true });
 router.get("/matcher", matcher);
 router.post("/matcher", matcher);
 
-// read one snippet from ../snippets (no way out of that directory), see snippet.ts
+// read one snippet from AGENTS_MD_SNIPPETS_DIR (no way out of that directory), see snippet.ts
 router.get("/snippet", snippet);
 router.post("/snippet", snippet);
 
