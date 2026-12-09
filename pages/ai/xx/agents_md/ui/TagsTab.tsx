@@ -39,7 +39,13 @@ export default function TagsTab({ allTags, onTags, onPick }: Props) {
     <div className="agents_md_tags">
       <p>
         All tags of all snippets: {allTags.length}. Click a tag to search snippets by it.{" "}
-        <button type="button" onClick={refresh} disabled={loading} data-testid="agents-md-tags-refresh">
+        <button
+          type="button"
+          className="secondary"
+          onClick={refresh}
+          disabled={loading}
+          data-testid="agents-md-tags-refresh"
+        >
           {loading ? "Loading..." : "Refresh"}
         </button>
       </p>
@@ -50,7 +56,7 @@ export default function TagsTab({ allTags, onTags, onPick }: Props) {
         </pre>
       )}
 
-      <div className="agents_md_chips" data-testid="agents-md-tags-list">
+      <div className="agents_md_chips no-gcp-css" data-testid="agents-md-tags-list">
         {allTags.map((tag) => (
           <button key={tag} type="button" onClick={() => onPick(tag)} data-testid={`agents-md-tags-tag-${tag}`}>
             {tag}

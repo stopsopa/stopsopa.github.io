@@ -11,6 +11,10 @@
  *   - tags selected in the search (tab Tags sets them)
  *
  * All tabs stay mounted (not active ones are only hidden), so their state survives switching.
+ *
+ * Buttons and inputs: gcp-css (/css/gcp-css.css loaded in index.html, "gcp-css" skill) - class "gcp-css" on the
+ * root styles all of them. Excluded with "no-gcp-css": main tabs and lists of tags (.agents_md_chips) -
+ * these are switches with their own look, not action buttons.
  */
 import React, { useState } from "react";
 
@@ -38,8 +42,8 @@ function App() {
   const [searchTags, setSearchTags] = useState<string[]>([]);
 
   return (
-    <div className="agents_md">
-      <div className="agents_md_tabs">
+    <div className="agents_md gcp-css">
+      <div className="agents_md_tabs no-gcp-css">
         {TABS.map(({ id, label }) => (
           <button
             key={id}

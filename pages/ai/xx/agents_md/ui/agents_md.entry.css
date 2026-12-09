@@ -10,6 +10,9 @@ body[wide].layout .body .inside {
 
 .agents_md {
   font-size: 14px;
+  /* white panel: gcp-css floating labels cover the border of a field with --gcp-css-bg (white) */
+  background: white;
+  padding: 4px 12px 12px;
 
   /* main tabs: Matcher / Snippets / Tags */
   .agents_md_tabs {
@@ -55,20 +58,15 @@ body[wide].layout .body .inside {
     }
   }
 
+  /* path to the md file + "Run matcher": input and button are styled by gcp-css, here only layout */
   .agents_md_form {
     display: flex;
+    align-items: flex-start;
     gap: 8px;
-    margin: 10px 0;
+    margin: 16px 0 0;
 
-    input {
+    .input-wrapper {
       flex: 1;
-      padding: 6px 8px;
-      font-family: monospace;
-    }
-
-    button {
-      padding: 6px 14px;
-      cursor: pointer;
     }
   }
 

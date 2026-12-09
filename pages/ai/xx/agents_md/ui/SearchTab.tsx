@@ -6,13 +6,13 @@
  * 2. priority: order of the four criteria, changed with arrows - the first one matters the most
  *    (how the score is built: ../matcher/MATCHER.md "Score")
  * 3. table of results with score of every criterion, the best first
- * 4. CRUD: "New snippet", "edit" / "delete" in every row (SnippetEditor.tsx, DELETE /agents_md/snippet).
+ * 4. CRUD: "New snippet", "edit" / "delete" in every row (SnippetEditor.tsx - modal, DELETE /agents_md/snippet).
  *    After every change the search is executed again.
  *
  * Every response of the search carries the list of all tags - passed up with onTags(), so after CRUD the list
  * is up to date too. Selected tags live in the parent (tags / onTagsChange): tab "Tags" can set them.
  */
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 
 import { api, type Field, type SearchResponse } from "./api.ts";
 
@@ -48,6 +48,9 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
 
   // number of the last request: responses of older ones (still typing) are ignored
   const lastRequest = useRef(0);
+
+  // prefix of ids of the inputs (label "for")
+  const id = useId();
 
   useEffect(() => {
     const timer = setTimeout(async () => {
@@ -113,43 +116,47 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
   return (
     <div className="agents_md_search">
       <div className="query">
-        <label>
-          description
+        {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
+        <div className="input-wrapper">
           <input
             type="text"
+            id={`${id}-description`}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="fuzzy, e.g. type stripping"
+            placeholder="e.g. type stripping"
             data-testid="agents-md-search-description"
           />
-        </label>
+          <label htmlFor={`${id}-description`}>Description (fuzzy)</label>
+        </div>
 
-        <label>
-          body
+        <div className="input-wrapper">
           <input
             type="text"
+            id={`${id}-body`}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder="fuzzy, e.g. tsconfig strict"
+            placeholder="e.g. tsconfig strict"
             data-testid="agents-md-search-body"
           />
-        </label>
+          <label htmlFor={`${id}-body`}>Body (fuzzy)</label>
+        </div>
 
-        <label>
-          dir
+        <div className="input-wrapper">
           <input
             type="text"
+            id={`${id}-dir`}
             value={dir}
             onChange={(e) => setDir(e.target.value)}
-            placeholder="segments of the path, e.g. node_js typescript"
+            placeholder="e.g. node_js typescript"
             data-testid="agents-md-search-dir"
           />
-        </label>
+          <label htmlFor={`${id}-dir`}>Dir (segments of the path)</label>
+        </div>
       </div>
 
       <div className="row">
         <span className="label">tags</span>
-        <div className="agents_md_chips">
+        <div className="agents_md_chips no-gcp-css">
           {allTags.map((tag) => (
             <button
               key={tag}
@@ -173,6 +180,7 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
               {field}
               <button
                 type="button"
+                className="secondary"
                 onClick={() => move(index, -1)}
                 disabled={index === 0}
                 title="more important"
@@ -182,6 +190,7 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
               </button>
               <button
                 type="button"
+                className="secondary"
                 onClick={() => move(index, 1)}
                 disabled={index === priority.length - 1}
                 title="less important"
@@ -201,19 +210,17 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
         </button>
       </div>
 
-      {editing !== undefined && (
-        <SnippetEditor
-          // new key = fresh form when another snippet is opened
-          key={editing ?? "new"}
-          file={editing}
-          allTags={allTags}
-          onSaved={() => {
-            setEditing(undefined);
-            setReload(reload + 1);
-          }}
-          onCancel={() => setEditing(undefined)}
-        />
-      )}
+      {/* modal: always mounted (closed = hidden by the browser), see SnippetEditor.tsx */}
+      <SnippetEditor
+        open={editing !== undefined}
+        file={editing ?? null}
+        allTags={allTags}
+        onSaved={() => {
+          setEditing(undefined);
+          setReload(reload + 1);
+        }}
+        onCancel={() => setEditing(undefined)}
+      />
 
       {error && (
         <pre className="agents_md_error" data-testid="agents-md-search-error">
@@ -250,6 +257,7 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
                 <td className="actions">
                   <button
                     type="button"
+                    className="secondary"
                     onClick={() => setEditing(item.snippet)}
                     data-testid={`agents-md-search-edit-${item.snippet}`}
                   >
@@ -257,6 +265,7 @@ export default function SearchTab({ allTags, onTags, tags, onTagsChange }: Props
                   </button>
                   <button
                     type="button"
+                    className="secondary"
                     onClick={() => remove(item.snippet)}
                     data-testid={`agents-md-search-delete-${item.snippet}`}
                   >

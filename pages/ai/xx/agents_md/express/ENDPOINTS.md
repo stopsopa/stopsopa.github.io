@@ -45,7 +45,8 @@ Directory with snippets used by **all** endpoints (usually `pages/ai/xx/agents_m
 
 ## Tags: `tags` in every response which reads all snippets
 
-Snippets can have tags (line `tags: a, b` in the metadata, see `../matcher/MATCHER.md` "Tags").
+Snippets can have tags (line `tags: a, b` in the metadata, yaml list forms are read too,
+see `../matcher/MATCHER.md` "Tags"). `POST` / `PUT /agents_md/snippet` always write the one line form.
 The matcher binary reads all snippets on every run, so on every run it also prints the list of **all tags of all
 snippets** (distinct, sorted, lowercase). Endpoints pass it through as top level `tags`:
 

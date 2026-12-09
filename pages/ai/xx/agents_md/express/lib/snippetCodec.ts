@@ -16,6 +16,8 @@
  * Decoding:
  *   - optional leading separator (line of 3 or more dashes, only whitespace before it)
  *   - some text is required in the metadata, "key: value" lines are read, other lines are ignored
+ *   - yaml list: "key:" with nothing behind it followed by "- item" lines is read as "key: item, item"
+ *     (that is how tags can be written in the front matter)
  *   - the first separator after that text closes the section, next separators are part of the body
  *   - empty lines at the beginning and at the end of the body are removed
  *
@@ -27,6 +29,8 @@
  *   decodeSnippet("---\ndescription: x\ncreated: 2025-06-10\n---\n\nbody\n")
  *     -> { meta: { description: "x", created: "2025-06-10" }, body: "body" }
  *   decodeSnippet("just text") -> null
+ *   decodeSnippet("---\ntags:\n  - ts\n  - node.js\n---\nbody")
+ *     -> { meta: { tags: "ts, node.js" }, body: "body" }
  *
  *   encodeSnippet({ meta: { description: "x", created: null }, body: "body" })
  *     -> "---\ndescription: x\n---\n\nbody\n"
@@ -85,6 +89,9 @@ export function decodeSnippet(content: string): Snippet | null {
 
   let hasText = false;
 
+  // key which had no value: "- item" lines which follow are its elements
+  let listKey: string | null = null;
+
   for (; i < lines.length; i += 1) {
     if (isSeparator(lines[i])) {
       break;
@@ -94,10 +101,21 @@ export function decodeSnippet(content: string): Snippet | null {
       hasText = true;
     }
 
+    // checked before "key: value": element of a list can have ":" inside
+    const item = lines[i].match(/^\s*-\s+(.*?)\s*$/);
+
+    if (item && listKey !== null) {
+      meta[listKey] = meta[listKey] === "" ? item[1] : `${meta[listKey]}, ${item[1]}`;
+
+      continue;
+    }
+
     const m = lines[i].match(/^\s*([^:]+?)\s*:\s*(.*?)\s*$/);
 
     if (m) {
       meta[m[1]] = m[2];
+
+      listKey = m[2] === "" ? m[1] : null;
     }
   }
 

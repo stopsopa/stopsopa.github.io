@@ -9,7 +9,7 @@
  *
  * Every response carries the list of all tags - passed up with onTags() to keep the list in the UI up to date.
  */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 
 import { api } from "./api.ts";
 
@@ -48,6 +48,8 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<MatcherResponse | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
+
+  const fileId = useId();
 
   // calls the endpoint and stores the result
   async function run() {
@@ -92,13 +94,18 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
           run();
         }}
       >
-        <input
-          type="text"
-          value={file}
-          onChange={(e) => setFile(e.target.value)}
-          placeholder="/absolute/path/to/AGENTS.md"
-          data-testid="agents-md-file-input"
-        />
+        {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
+        <div className="input-wrapper">
+          <input
+            type="text"
+            id={fileId}
+            value={file}
+            onChange={(e) => setFile(e.target.value)}
+            placeholder="/absolute/path/to/AGENTS.md"
+            data-testid="agents-md-file-input"
+          />
+          <label htmlFor={fileId}>Absolute path to *.md file (AGENTS.md, CLAUDE.md, ...)</label>
+        </div>
         <button type="submit" disabled={loading || !file.trim()} data-testid="agents-md-run-button">
           {loading ? "Running..." : "Run matcher"}
         </button>
