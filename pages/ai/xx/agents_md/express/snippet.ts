@@ -11,7 +11,7 @@
  *   3. resolved path has to stay inside snippets dir
  *   4. realpath (symlinks resolved) has to stay inside realpath of snippets dir
  *
- * Documented in endpoints.md
+ * Documented in ENDPOINTS.md
  */
 import fs from "node:fs/promises";
 import path from "node:path";

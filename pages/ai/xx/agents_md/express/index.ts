@@ -5,7 +5,7 @@
  *
  * All endpoints work on snippets from env var AGENTS_MD_SNIPPETS_DIR (see snippetsDir.ts).
  *
- * Endpoints are documented in endpoints.md
+ * Endpoints are documented in ENDPOINTS.md
  */
 import express from "express";
 
