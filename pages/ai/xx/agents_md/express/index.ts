@@ -3,7 +3,7 @@
  *
  *   app.use("/agents_md", agentsMdRouter);
  *
- * All endpoints work on snippets from env var AGENTS_MD_SNIPPETS_DIR (see snippetsDir.ts).
+ * All endpoints work on snippets from env var AGENTS_MD_SNIPPETS_DIR (see lib/snippetsDir.ts).
  *
  * Endpoints are documented in ENDPOINTS.md
  */

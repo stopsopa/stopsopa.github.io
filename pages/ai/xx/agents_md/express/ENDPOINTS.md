@@ -8,11 +8,11 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
 - `index.ts` - `express.Router({ caseSensitive: true, strict: true })` with all agents_md routes
 - `matcher.ts` - handler of `/matcher`
 - `snippet.ts` - handler of `/snippet`
-- `snippetsDir.ts` - `getSnippetsDir()`: reads and validates env var `AGENTS_MD_SNIPPETS_DIR`
 - `lib/` - directory for libraries of this express setup: shared modules used by handlers
   (not handlers, not routes - those live next to `index.ts`). New shared logic goes there.
   - `lib/snippetCodec.ts` - snippet file <-> `{ meta, body }`: `decodeSnippet()` (used by both handlers)
     and `encodeSnippet()`
+  - `lib/snippetsDir.ts` - `getSnippetsDir()`: reads and validates env var `AGENTS_MD_SNIPPETS_DIR`
 - `server.ts` (project root) mounts the router with one line:
 
   ```ts

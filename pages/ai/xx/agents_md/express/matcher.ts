@@ -7,7 +7,7 @@
  *   POST /agents_md/matcher   body: {"file": "/abs/path/AGENTS.md"}
  *   GET  /agents_md/matcher?file=/abs/path/AGENTS.md
  *
- * Snippets come from env var AGENTS_MD_SNIPPETS_DIR (see snippetsDir.ts), matcher.sh gets it through inherited
+ * Snippets come from env var AGENTS_MD_SNIPPETS_DIR (see lib/snippetsDir.ts), matcher.sh gets it through inherited
  * env, list[].snippet is relative to that directory.
  *
  * Details: ENDPOINTS.md, matcher itself: ../matcher/MATCHER.md
@@ -24,7 +24,7 @@ import { cli } from "../../../../../lib/cli.ts";
 
 import { decodeSnippet } from "./lib/snippetCodec.ts";
 
-import { getSnippetsDir } from "./snippetsDir.ts";
+import { getSnippetsDir } from "./lib/snippetsDir.ts";
 
 // one element of "list" printed by the matcher binary (see ../matcher/MATCHER.md "Output")
 type MatcherItem = {
