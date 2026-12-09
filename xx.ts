@@ -226,10 +226,19 @@ export NODE_OPTIONS=""
 cat <<EEE
 
 /bin/bash test.sh --help
+/bin/bash test__node.sh --help
 
 EEE
+
+${enter}
+
+# 1. vitest (*.unit.ts)
+/bin/bash test.sh "\${@}"
+
+# 2. native node.js tests (*.test.ts, node --test with builtin type stripping)
+/bin/bash test__node.sh
 `,
-      description: `helper script running all unit jest tests`,
+      description: `runs unit tests: vitest (test.sh, arguments are passed to it) and then native node.js tests (test__node.sh)`,
       confirm: false,
     },
     [`jasmine`]: {
