@@ -1,10 +1,11 @@
 /**
- * Handler of /agents_md/snippet - returns content of one snippet from ../snippets
+ * Handler of /agents_md/snippet - returns one snippet from AGENTS_MD_SNIPPETS_DIR (see snippetsDir.ts),
+ * parsed into metadata and body (see lib/snippetCodec.ts)
  *
  *   GET  /agents_md/snippet?path=typescript/tsconfig.md
  *   POST /agents_md/snippet  {"path": "typescript/tsconfig.md"}
  *
- * Only files inside ../snippets can be read. Protection against going up in directories:
+ * Only files inside AGENTS_MD_SNIPPETS_DIR can be read. Protection against going up in directories:
  *   1. whitelist of characters (no "\", "%", NUL, spaces, ...), has to end with .md
  *   2. no absolute path, no empty / "." / ".." segment
  *   3. resolved path has to stay inside snippets dir
@@ -14,11 +15,11 @@
  */
 import fs from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import type { Request, Response } from "express";
 
-const snippetsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "snippets");
+import { decodeSnippet } from "./lib/snippetCodec.ts";
+import { getSnippetsDir } from "./snippetsDir.ts";
 
 // error which should end up as 4xx response
 class HttpError extends Error {
@@ -38,9 +39,10 @@ function isInside(dir: string, target: string): boolean {
 
 /**
  * Validates "path" parameter and returns absolute, real path of the snippet.
+ * snippetsDir - realpath of AGENTS_MD_SNIPPETS_DIR.
  * Throws HttpError on anything suspicious.
  */
-async function resolveSnippet(input: unknown): Promise<string> {
+async function resolveSnippet(snippetsDir: string, input: unknown): Promise<string> {
   if (typeof input !== "string" || input === "") {
     throw new HttpError(400, "'path' is required");
   }
@@ -74,7 +76,7 @@ async function resolveSnippet(input: unknown): Promise<string> {
     throw new HttpError(404, "snippet not found");
   }
 
-  if (!isInside(await fs.realpath(snippetsDir), real)) {
+  if (!isInside(snippetsDir, real)) {
     throw new HttpError(400, "'path' points outside of snippets directory");
   }
 
@@ -91,14 +93,26 @@ export default async function snippet(req: Request, res: Response) {
   const input = req.method === "POST" ? req.body?.path : req.query.path;
 
   try {
-    const file = await resolveSnippet(input);
+    // realpath, throws (-> 500) when AGENTS_MD_SNIPPETS_DIR is not configured properly
+    const snippetsDir = getSnippetsDir();
 
-    const content = await fs.readFile(file, "utf8");
+    const file = await resolveSnippet(snippetsDir, input);
+
+    const parsed = decodeSnippet(await fs.readFile(file, "utf8"));
+
+    if (parsed === null) {
+      throw new HttpError(422, "snippet has no metadata section (some text and then a line of 3 or more dashes)");
+    }
 
     res.json({
-      // relative to ../snippets - the same format as "snippet" in /matcher response
-      snippet: input,
-      content,
+      meta: {
+        // "descripton" - typo present in some snippets, accepted as fallback (the same as in matcher.ts)
+        description: parsed.meta.description ?? parsed.meta.descripton ?? null,
+        created: parsed.meta.created ?? null,
+        // relative to AGENTS_MD_SNIPPETS_DIR, symlinks resolved - the same format as "snippet" in /matcher response
+        relative_path: path.relative(snippetsDir, file).split(path.sep).join("/"),
+      },
+      body: parsed.body,
     });
   } catch (e) {
     if (e instanceof HttpError) {

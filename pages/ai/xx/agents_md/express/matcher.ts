@@ -7,6 +7,9 @@
  *   POST /agents_md/matcher   body: {"file": "/abs/path/AGENTS.md"}
  *   GET  /agents_md/matcher?file=/abs/path/AGENTS.md
  *
+ * Snippets come from env var AGENTS_MD_SNIPPETS_DIR (see snippetsDir.ts), matcher.sh gets it through inherited
+ * env, list[].snippet is relative to that directory.
+ *
  * Details: endpoints.md, matcher itself: ../matcher/MATCHER.md
  */
 import path from "path";
@@ -18,6 +21,10 @@ import { fileURLToPath } from "url";
 import type { Request, Response } from "express";
 
 import { cli } from "../../../../../lib/cli.ts";
+
+import { decodeSnippet } from "./lib/snippetCodec.ts";
+
+import { getSnippetsDir } from "./snippetsDir.ts";
 
 // one element of "list" printed by the matcher binary (see ../matcher/MATCHER.md "Output")
 type MatcherItem = {
@@ -38,7 +45,7 @@ const th = (msg: string) => new Error(`agents_md matcher.ts error: ${msg}`);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// pages/ai/xx/agents_md - matcher.sh cds there, so snippet paths in its output are relative to this directory
+// pages/ai/xx/agents_md - matcher.sh lives there (snippet paths in its output are relative to AGENTS_MD_SNIPPETS_DIR)
 const agentsMdDir = path.resolve(__dirname, "..");
 
 const matcherSh = path.join(agentsMdDir, "matcher.sh");
@@ -83,37 +90,10 @@ async function runMatcherSh(file: string): Promise<string> {
  * Section rules are the same as in matcher (../matcher/MATCHER.md "Metadata section of a snippet"):
  * optional leading separator, some text, closing separator (line of 3 or more dashes).
  * Returns {} when there is no closing separator.
+ * Parsing itself is shared with snippet.ts: lib/snippetCodec.ts
  */
 function readMetadata(file: string): Record<string, string> {
-  const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
-
-  const isSeparator = (line: string) => /^\s*-{3,}\s*$/.test(line);
-
-  let i = 0;
-
-  while (i < lines.length && lines[i].trim() === "") {
-    i += 1;
-  }
-
-  if (i < lines.length && isSeparator(lines[i])) {
-    i += 1;
-  }
-
-  const meta: Record<string, string> = {};
-
-  for (; i < lines.length; i += 1) {
-    if (isSeparator(lines[i])) {
-      return meta;
-    }
-
-    const m = lines[i].match(/^\s*([^:]+?)\s*:\s*(.*?)\s*$/);
-
-    if (m) {
-      meta[m[1]] = m[2];
-    }
-  }
-
-  return {};
+  return decodeSnippet(fs.readFileSync(file, "utf8"))?.meta ?? {};
 }
 
 export default async function matcher(req: Request, res: Response) {
@@ -129,15 +109,18 @@ export default async function matcher(req: Request, res: Response) {
   const mdFile = file as string;
 
   try {
+    // validated before running matcher.sh - clear error instead of matcher's stderr
+    const snippetsDir = getSnippetsDir();
+
     const output: MatcherOutput = JSON.parse(await runMatcherSh(mdFile));
 
     const list = output.list.map((item) => {
-      const meta = readMetadata(path.resolve(agentsMdDir, item.snippet));
+      // item.snippet is relative to AGENTS_MD_SNIPPETS_DIR (normalised by matcher) - the same format
+      // /snippet endpoint takes in "path"
+      const meta = readMetadata(path.resolve(snippetsDir, item.snippet));
 
       return {
         ...item,
-        // relative to ../snippets (prefix "snippets/" cut off) - the same format /snippet endpoint takes in "path"
-        snippet: item.snippet.replace(/^snippets\//, ""),
         // "descripton" - typo present in some snippets, accepted as fallback
         description: meta.description ?? meta.descripton ?? null,
         created: meta.created ?? null,

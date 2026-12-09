@@ -4,14 +4,24 @@
  *
  * Only reports, never modifies any file.
  *
- * Calling:
+ * Calling (env var AGENTS_MD_SNIPPETS_DIR is required - directory with snippets):
  *
- *   find snippets -type f -name '*.md' | matcher path/to/AGENTS.md
- *   cat list.txt | matcher --min-similarity 70 --min-section-coverage 30 path/to/AGENTS.md
+ *   find snippets -type f -name '*.md' | AGENTS_MD_SNIPPETS_DIR=snippets matcher path/to/AGENTS.md
+ *   cat list.txt | AGENTS_MD_SNIPPETS_DIR=/abs/snippets matcher --min-similarity 70 --min-section-coverage 30 path/to/AGENTS.md
+ *
+ * Paths on stdin can be in any form (relative to cwd, with "..", absolute, through symlinks), in the output
+ * "snippet" is always the path relative to AGENTS_MD_SNIPPETS_DIR:
+ *
+ *   AGENTS_MD_SNIPPETS_DIR=/abs/snippets, cwd /abs/other, stdin "../snippets/typescript/tsconfig.md"
+ *     -> "snippet": "typescript/tsconfig.md"
+ *   stdin "/abs/snippets/typescript/tsconfig.md" -> "snippet": "typescript/tsconfig.md"
+ *   stdin "/abs/elsewhere/x.md"                  -> error: snippet outside of AGENTS_MD_SNIPPETS_DIR
  *
  * Steps:
- *   1. parse arguments, read the md file and all snippets listed on stdin into memory
- *   2. any problem (missing / empty file, wrong option) -> all problems on stderr, exit 1, nothing on stdout
+ *   1. parse arguments, read the md file and all snippets listed on stdin into memory,
+ *      normalise paths of snippets to paths relative to AGENTS_MD_SNIPPETS_DIR
+ *   2. any problem (missing / empty file, wrong option, env var missing, snippet outside of the snippets dir)
+ *      -> all problems on stderr, exit 1, nothing on stdout
  *   3. for every snippet: cut its metadata section (everything up to the first "---" line),
  *      then for the rest (body): exact substring check, otherwise Sellers on lines
  *   4. find chunks of the md file the match belongs to
@@ -21,8 +31,11 @@
 use std::env;
 use std::fs;
 use std::io::{self, IsTerminal, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process;
+
+// env var with the directory of snippets, "snippet" in the output is relative to it
+const SNIPPETS_DIR_ENV: &str = "AGENTS_MD_SNIPPETS_DIR";
 
 /**
  * Two lines which differ more than this (levenshtein / length of the longer line) are not
@@ -69,6 +82,58 @@ fn read_file(kind: &str, path: &str, problems: &mut Vec<String>) -> Option<Strin
             problems.push(format!("{} can't be read: {} ({})", kind, path, e));
             None
         }
+    }
+}
+
+/**
+ * Reads AGENTS_MD_SNIPPETS_DIR and returns its canonical path (absolute, symlinks resolved).
+ * Relative value is resolved against the current working directory.
+ * On any problem adds a message to `problems` and returns None.
+ */
+fn snippets_dir(problems: &mut Vec<String>) -> Option<PathBuf> {
+    let value = env::var(SNIPPETS_DIR_ENV).unwrap_or_default();
+
+    if value.trim().is_empty() {
+        problems.push(format!(
+            "env var {} is not set (directory with snippets, paths in the output are relative to it)",
+            SNIPPETS_DIR_ENV
+        ));
+        return None;
+    }
+
+    match fs::canonicalize(&value) {
+        Ok(dir) if dir.is_dir() => Some(dir),
+        Ok(_) => {
+            problems.push(format!("{} is not a directory: >{}<", SNIPPETS_DIR_ENV, value));
+            None
+        }
+        Err(e) => {
+            problems.push(format!("{} doesn't exist: >{}< ({})", SNIPPETS_DIR_ENV, value, e));
+            None
+        }
+    }
+}
+
+/**
+ * Normalises path of a snippet (any form: relative to cwd, with "..", absolute, through symlinks)
+ * to the path relative to `dir` (canonical snippets dir). Separator is always "/".
+ * Err when the snippet is not inside `dir`.
+ */
+fn relative_to_snippets_dir(dir: &Path, path: &str) -> Result<String, String> {
+    let real = fs::canonicalize(path).map_err(|e| format!("snippet can't be resolved: {} ({})", path, e))?;
+
+    match real.strip_prefix(dir) {
+        Ok(rel) if !rel.as_os_str().is_empty() => Ok(rel
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect::<Vec<String>>()
+            .join("/")),
+        _ => Err(format!(
+            "snippet is outside of {} ({}): {}",
+            SNIPPETS_DIR_ENV,
+            dir.display(),
+            path
+        )),
     }
 }
 
@@ -514,17 +579,26 @@ fn main() {
         }
     }
 
-    // ---- snippets: (path, content)
+    // ---- directory of snippets (AGENTS_MD_SNIPPETS_DIR)
+    let dir = snippets_dir(&mut problems);
+
+    // ---- snippets: (path relative to the snippets dir, content)
     let mut snippets: Vec<(String, String)> = Vec::new();
 
     for path in &snippet_paths {
         if let Some(content) = read_file("snippet", path, &mut problems) {
             // only validation here, the body is cut again below when everything is known to be fine
-            let problem = snippet_body(&content).err();
+            if let Some(message) = snippet_body(&content).err() {
+                problems.push(format!("snippet {}: {}", message, path));
+                continue;
+            }
 
-            match problem {
-                Some(message) => problems.push(format!("snippet {}: {}", message, path)),
-                None => snippets.push((path.clone(), content)),
+            // without the dir the problem is already reported, nothing will be printed anyway
+            if let Some(dir) = &dir {
+                match relative_to_snippets_dir(dir, path) {
+                    Ok(relative) => snippets.push((relative, content)),
+                    Err(message) => problems.push(message),
+                }
             }
         }
     }

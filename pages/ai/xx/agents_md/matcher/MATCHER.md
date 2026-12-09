@@ -17,13 +17,22 @@ Algorithm: **Sellers run on lines, with a fuzzy cost per line** - described in [
 ## Calling
 
 ```bash
+export AGENTS_MD_SNIPPETS_DIR=snippets
+
 cat list_of_snippets.txt | ./matcher path/to/AGENTS.md
 
 find snippets -type f -name '*.md' | ./matcher path/to/AGENTS.md
 
 # custom thresholds (both default 50)
 find snippets -type f -name '*.md' | ./matcher --min-similarity 70 --min-section-coverage 30 path/to/AGENTS.md
+
+# any form of paths on stdin - in the output always relative to AGENTS_MD_SNIPPETS_DIR ("typescript/tsconfig.md")
+echo "/abs/path/snippets/typescript/tsconfig.md" | AGENTS_MD_SNIPPETS_DIR=/abs/path/snippets ./matcher AGENTS.md
+echo "../../snippets/typescript/tsconfig.md" | AGENTS_MD_SNIPPETS_DIR=/abs/path/snippets ./matcher AGENTS.md
 ```
+
+- env var `AGENTS_MD_SNIPPETS_DIR` (required): directory with snippets. Relative value is resolved against
+  the current working directory. Every snippet from stdin has to be inside it (after resolving `..` and symlinks).
 
 - argument: path to the md file (exactly one)
 - options (both integer `0`-`100`, percent):
@@ -34,6 +43,8 @@ find snippets -type f -name '*.md' | ./matcher --min-similarity 70 --min-section
 - stdin: list of paths to snippets, one path per line
   - leading and trailing whitespace of a line is trimmed, empty lines are ignored
   - relative paths are resolved against the current working directory
+  - any form is fine: relative, with `..`, absolute, through symlinks - in the output it is always
+    normalised to the path relative to `AGENTS_MD_SNIPPETS_DIR` (symlinks resolved, separator `/`)
   - empty list is valid: the output has `"list": []`
 
 ## Output (stdout)
@@ -54,7 +65,7 @@ Example below is formatted only for readability:
   "md_file": "path/to/AGENTS.md",
   "list": [
     {
-      "snippet": "snippets/css.md",
+      "snippet": "css.md",
       "similarity": 100,
       "similarity_start": 120,
       "similarity_end": 152,
@@ -62,7 +73,7 @@ Example below is formatted only for readability:
       "md_section_end": 152
     },
     {
-      "snippet": "snippets/react.md",
+      "snippet": "react.md",
       "similarity": 87,
       "similarity_start": 154,
       "similarity_end": 161,
@@ -70,7 +81,7 @@ Example below is formatted only for readability:
       "md_section_end": 163
     },
     {
-      "snippet": "snippets/not-there.md",
+      "snippet": "not-there.md",
       "similarity": 12,
       "similarity_start": null,
       "similarity_end": null,
@@ -85,7 +96,7 @@ Example below is formatted only for readability:
 | ------------------ | -------------------------------------------------------------------------- |
 | `md_file`          | path to the md file, exactly as given in the argument                      |
 | `list`             | one element per snippet, in the same order as on stdin                     |
-| `snippet`          | path to the snippet, exactly as given on stdin                             |
+| `snippet`          | path to the snippet relative to `AGENTS_MD_SNIPPETS_DIR`                   |
 | `similarity`       | integer `0`-`100`, percent. `100` only for the exact substring (see below) |
 | `similarity_start` | first line of the match in the md file                                     |
 | `similarity_end`   | last line of the match in the md file                                      |
@@ -207,6 +218,8 @@ Errors:
 
 - wrong number of arguments, unknown option, `--min-similarity` or `--min-section-coverage` is not an integer `0`-`100`
 - stdin is not piped (tool started directly from the terminal without a list)
+- env var `AGENTS_MD_SNIPPETS_DIR` not set, doesn't exist, is not a directory
+- any snippet from stdin outside of `AGENTS_MD_SNIPPETS_DIR` (after resolving `..` and symlinks)
 - md file: doesn't exist, is not a file, can't be read, is empty
 - any snippet from stdin: doesn't exist, is not a file, can't be read, is empty
   (empty = no characters or only whitespace), has no metadata section, has no body after the metadata section
@@ -286,7 +299,7 @@ This directory is the home of the tool: nothing from outside is used, nothing is
 
 ```bash
 MATCHER="$(/bin/bash path.sh)"
-find snippets -type f -name '*.md' | "${MATCHER}" AGENTS.md | jq
+find snippets -type f -name '*.md' | AGENTS_MD_SNIPPETS_DIR=snippets "${MATCHER}" AGENTS.md | jq
 ```
 
 ## Decisions (confirmed)

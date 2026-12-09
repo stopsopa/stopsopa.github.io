@@ -8,6 +8,9 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
 - `index.ts` - `express.Router({ caseSensitive: true, strict: true })` with all agents_md routes
 - `matcher.ts` - handler of `/matcher`
 - `snippet.ts` - handler of `/snippet`
+- `snippetsDir.ts` - `getSnippetsDir()`: reads and validates env var `AGENTS_MD_SNIPPETS_DIR`
+- `lib/snippetCodec.ts` - snippet file <-> `{ meta, body }`: `decodeSnippet()` (used by both handlers)
+  and `encodeSnippet()`
 - `server.ts` (project root) mounts the router with one line:
 
   ```ts
@@ -21,9 +24,20 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
 - UI: `../ui/index.html` + `../ui/agents_md.entry.tsx` (bundled to `/dist/agents_md.entry.bundle.js` + `.css`),
   open `/pages/ai/xx/agents_md/ui/index.html` on the dev server.
 
+## Env var AGENTS_MD_SNIPPETS_DIR
+
+Directory with snippets used by **all** endpoints (usually `pages/ai/xx/agents_md/snippets`, but can be any directory).
+
+- absolute path, has to exist and be a directory
+- read on every request: when missing / wrong every endpoint returns `500` with the reason in `error`
+  (server still starts)
+- passed to `matcher.sh` -> `find_snippets.sh` + matcher binary through inherited env of the server process
+- every path of a snippet returned by endpoints (`/matcher` `list[].snippet`, `/snippet` `meta.relative_path`)
+  is relative to this directory (symlinks resolved), and that is the form `/snippet` takes in `path`
+
 ## POST /agents_md/matcher (also GET)
 
-Runs matcher for all snippets from `../snippets` against one md file.
+Runs matcher for all snippets from `AGENTS_MD_SNIPPETS_DIR` against one md file.
 
 ```bash
 curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/matcher" \
@@ -42,10 +56,11 @@ Parameter `file` (json body for POST, query for GET):
 
 ### What happens
 
-1. `file` is validated - on error `400`
+1. `file` is validated - on error `400`, `AGENTS_MD_SNIPPETS_DIR` is validated - on error `500`
 2. `/bin/bash ../matcher.sh <file>` is executed (cwd: `pages/ai/xx/agents_md`):
-   - `find_snippets.sh` lists `snippets/**/*.md` (subdirectories are just groups)
-   - the list is piped to `matcher/target/release/matcher <file>` (has to be compiled: `xx compile` in `../matcher`)
+   - `find_snippets.sh` lists `${AGENTS_MD_SNIPPETS_DIR}/**/*.md` (subdirectories are just groups)
+   - the list is piped to `matcher/target/release/matcher <file>` (has to be compiled: `xx compile` in `../matcher`),
+     matcher normalises every path to the path relative to `AGENTS_MD_SNIPPETS_DIR`
 3. json printed by matcher is parsed
 4. for every element of `list` the metadata section of the snippet is read and `description` and `created`
    are added (`descripton` typo in metadata is accepted as `description`)
@@ -85,7 +100,7 @@ All fields of matcher (see `../matcher/MATCHER.md` "Output") + `description`, `c
 }
 ```
 
-- `snippet` - path relative to `../snippets` (matcher prints `snippets/...`, the prefix is cut off),
+- `snippet` - path relative to `AGENTS_MD_SNIPPETS_DIR` (normalised by matcher),
   ready to be passed as `path` to `/agents_md/snippet`
 - `similarity_start` = `null` - snippet not found in the md file
 - line numbers are 1-based, inclusive - they index lines of `md_content`
@@ -101,10 +116,11 @@ All fields of matcher (see `../matcher/MATCHER.md` "Output") + `description`, `c
 | ------ | ------------------------------------------------------------------------------------ |
 | `400`  | `file` missing, not absolute, not `.md`, doesn't exist / not a file                  |
 | `500`  | matcher.sh failed (binary not compiled, invalid snippet, ...) - stderr in `error`    |
+| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set, not absolute, not a directory                      |
 
 ## GET /agents_md/snippet (also POST)
 
-Returns content of one snippet from `../snippets`.
+Returns one snippet from `AGENTS_MD_SNIPPETS_DIR`, parsed into metadata and body.
 
 ```bash
 curl "http://localhost:${NODE_API_PORT}/agents_md/snippet?path=typescript/tsconfig.md" | jq
@@ -115,27 +131,35 @@ curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/snippet" \
   -d '{"path": "typescript/tsconfig.md"}' | jq
 ```
 
-Parameter `path` (query for GET, json body for POST) - path relative to `../snippets`:
+Parameter `path` (query for GET, json body for POST) - path relative to `AGENTS_MD_SNIPPETS_DIR`:
 
 - required, has to end with `.md`
 - only characters `A-Z a-z 0-9 _ - . /` (no `\`, `%`, spaces, ...)
 - not absolute, no empty, `.` or `..` segments (`a//b.md`, `./a.md`, `a/../b.md` are rejected)
-- resolved path and its realpath (symlinks resolved) have to stay inside `../snippets`
+- resolved path and its realpath (symlinks resolved) have to stay inside `AGENTS_MD_SNIPPETS_DIR`
 - has to exist and be a file
 
-So nothing outside of `../snippets` can be read with this endpoint.
+So nothing outside of `AGENTS_MD_SNIPPETS_DIR` can be read with this endpoint.
 
 ### Response 200
 
 ```json
 {
-  "snippet": "typescript/tsconfig.md",
-  "content": "..."
+  "meta": {
+    "description": "Some description of this snippet",
+    "created": "2025-06-10 12:50:40",
+    "relative_path": "typescript/tsconfig.md"
+  },
+  "body": "..."
 }
 ```
 
-- `snippet` - path relative to `../snippets` (the same as `path` and as `snippet` in `/matcher` response)
-- `content` - whole file as is (metadata section included)
+- metadata section is parsed with the same rules as in matcher (`../matcher/MATCHER.md`
+  "Metadata section of a snippet"), see `lib/snippetCodec.ts`
+- `meta.description` / `meta.created` - `null` when missing (`descripton` typo is accepted as `description`)
+- `meta.relative_path` - path relative to `AGENTS_MD_SNIPPETS_DIR`, symlinks resolved
+  (the same form as `snippet` in `/matcher` response)
+- `body` - everything after the metadata section, without empty lines at the beginning and at the end
 
 ### Errors
 
@@ -147,4 +171,5 @@ So nothing outside of `../snippets` can be read with this endpoint.
 | ------ | -------------------------------------------------------------------------- |
 | `400`  | `path` missing, not `.md`, not allowed characters/segments, points outside |
 | `404`  | file doesn't exist / not a file                                            |
-| `500`  | any other exception                                                        |
+| `422`  | snippet has no valid metadata section                                      |
+| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception              |
