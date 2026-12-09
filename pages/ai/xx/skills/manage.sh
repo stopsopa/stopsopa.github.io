@@ -18,6 +18,11 @@
 #              (case insensitive fuzzy search: letters in the same order, not necessarily next to each other,
 #              e.g. "pvtip" finds "popover-vanilla-tooltip"), matching letters are in REVERSE, backspace removes
 #              last letter. Ticks of rows hidden by the filter are kept - enter applies changes of all rows.
+#      Modes: tab cycles through: regular (all skills) -> only ticked global -> only ticked local ->
+#             only ticked in both places -> regular ... Current mode is shown as two checkboxes in the row
+#             under the header of the table (regular: none ticked). Works together with the filter.
+#             The list is recalculated on change of mode / filter only, so a row unticked in given mode
+#             stays visible (can be ticked back) until then.
 #   3. plan: list of commands needed to get from the current state to the ticked state, question: continue?
 #   4. commands are executed (operations from pages/ai/xx/skills/skills/CRUD.md):
 #        unticked, was present -> NODE_OPTIONS= npx -y skills@1.10.1 remove <name> -y [-g]
@@ -177,8 +182,23 @@ const ttyOut = new tty.WriteStream(ttyOutFd);
 
 // phrase typed by the user, list is narrowed to rows with name matching it
 let filter = "";
-// rows passing the filter, currentRow is an index in this list
+// rows passing the filter and the mode, currentRow is an index in this list
 let visible = rows;
+
+/**
+ * Modes of the list, tab switches to the next one (after the last back to the first).
+ * global / local: state of checkboxes in the row under the header of the table,
+ * test: which rows are shown in given mode
+ */
+const modes = [
+  { label: "all skills", global: false, local: false, test: () => true },
+  { label: "only ticked global", global: true, local: false, test: (r) => r.global },
+  { label: "only ticked local", global: false, local: true, test: (r) => r.local },
+  { label: "only ticked in both places", global: true, local: true, test: (r) => r.global && r.local },
+];
+
+// index in modes
+let mode = 0;
 
 /**
  * Fuzzy match: all letters of the phrase have to be in the text in the same order (case insensitive).
@@ -208,10 +228,10 @@ function fuzzy(text, phrase) {
 }
 
 /**
- * Recalculates list of visible rows after change of the filter, cursor goes to the first row.
+ * Recalculates list of visible rows after change of the filter or the mode, cursor goes to the first row.
  */
 function applyFilter() {
-  visible = rows.filter((r) => fuzzy(r.name, filter) !== null);
+  visible = rows.filter((r) => modes[mode].test(r) && fuzzy(r.name, filter) !== null);
 
   currentRow = 0;
 
@@ -241,8 +261,8 @@ let renderedLineCount = 0;
 // width on the screen of each line of the last render, see handler of SIGWINCH
 let renderedWidths = [];
 
-// rows taken besides the list: title + keys + filter + header of the table + status + line where the cursor rests
-const RESERVED_ROWS = 6;
+// rows taken besides the list: title + keys + filter + header of the table + mode + status + line where the cursor rests
+const RESERVED_ROWS = 7;
 
 /**
  * Current size of the terminal.
@@ -308,15 +328,20 @@ function render() {
   lines.push(`${BOLD}Skills - tick where each skill should be present${RESET} ${GRAY}(local: ${process.cwd()})${RESET}`);
 
   lines.push(
-    `${GRAY}type: filter | arrows: move | space: toggle | home/end | enter: apply | esc: clear filter / abort | ${RESET}${RED}red: present in both places${RESET}`
+    `${GRAY}type: filter | tab: mode | arrows: move | space: toggle | home/end | enter: apply | esc: clear filter / abort | ${RESET}${RED}red: present in both places${RESET}`
   );
 
   lines.push(`${BOLD}filter:${RESET} ${filter}${REVERSE} ${RESET_REVERSE}`);
 
   lines.push(`${BOLD}  glo loc  ${"name".padEnd(nameWidth)}  ${"global SKILL.md".padEnd(globalWidth)}  ${"local SKILL.md".padEnd(localWidth)}  change${RESET}`);
 
+  // state of the mode: checkboxes in the same columns as checkboxes of skills
+  lines.push(
+    `${YELLOW}  ${checkbox(modes[mode].global, false)} ${checkbox(modes[mode].local, false)}  mode (tab): ${modes[mode].label}${RESET}`
+  );
+
   if (visible.length === 0) {
-    lines.push(`${GRAY}  no skill matches the filter${RESET}`);
+    lines.push(`${GRAY}  no skill matches the filter / mode${RESET}`);
   }
 
   for (let i = scrollOffset; i < Math.min(visible.length, scrollOffset + maxVisible); i++) {
@@ -454,6 +479,14 @@ ttyIn.on("data", (chunk) => {
   // Ctrl+C, Ctrl+D, Esc: abort (letters like q are not shortcuts, they go to the filter)
   if (chunk === "\u0003" || chunk === "\u0004" || chunk === "\u001b") {
     cleanupAndExit("", 2);
+    return;
+  }
+
+  // Tab: next mode, after the last one back to the first
+  if (chunk === "\t") {
+    mode = (mode + 1) % modes.length;
+    applyFilter();
+    render();
     return;
   }
 
