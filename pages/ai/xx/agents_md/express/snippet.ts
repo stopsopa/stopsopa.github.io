@@ -1,5 +1,5 @@
 /**
- * Handler of /agents_md/snippet - returns one snippet from AGENTS_MD_SNIPPETS_DIR (see snippetsDir.ts),
+ * Handler of /agents_md/snippet - returns one snippet from AGENTS_MD_SNIPPETS_DIR (see lib/snippetsDir.ts),
  * parsed into metadata and body (see lib/snippetCodec.ts)
  *
  *   GET  /agents_md/snippet?path=typescript/tsconfig.md
@@ -19,7 +19,7 @@ import path from "node:path";
 import type { Request, Response } from "express";
 
 import { decodeSnippet } from "./lib/snippetCodec.ts";
-import { getSnippetsDir } from "./snippetsDir.ts";
+import { getSnippetsDir } from "./lib/snippetsDir.ts";
 
 // error which should end up as 4xx response
 class HttpError extends Error {
