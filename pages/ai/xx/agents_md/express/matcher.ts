@@ -136,6 +136,8 @@ export default async function matcher(req: Request, res: Response) {
 
       return {
         ...item,
+        // relative to ../snippets (prefix "snippets/" cut off) - the same format /snippet endpoint takes in "path"
+        snippet: item.snippet.replace(/^snippets\//, ""),
         // "descripton" - typo present in some snippets, accepted as fallback
         description: meta.description ?? meta.descripton ?? null,
         created: meta.created ?? null,
