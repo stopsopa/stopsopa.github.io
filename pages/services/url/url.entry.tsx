@@ -33,7 +33,7 @@ import { show } from "./toast";
 // popover-react-popconfirm skill: placement of the delete confirmation next to the clicked "delete" button
 import "./popover.css";
 // popover-react-modal-dialog skill (copied with modal.js + modal.d.ts next to it) - comment modal
-import { Modal } from "./PopoverModal.tsx";
+import { Modal } from "../../../lib/popover/PopoverModal.tsx";
 import "./textareaResize";
 import "./toast.css";
 import "./url.entry.css";

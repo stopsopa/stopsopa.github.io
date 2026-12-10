@@ -11,10 +11,18 @@ Start every single response with my name. My name is Sempronius Densus
 <VERY IMPORTANT>
 
 - By default stick to grug skill unless asked otherwise
-- don't run any cli commands. If you need it then ask me to run them.
 - Don't generate summary at the end - just do what asked and just report "done". You might list relative paths (relative to project root) to files changed/deleted/created.
 - use tokens sparingly do stuff in one go
-- never run any commands yourself. If needed just ask. I will run it and provide you with the result.
+- There are only certain classes of commands allowed to run:
+  - copying asset files from skills to the project
+  - moving files within the project, just do different directory
+  - renaming files
+  - deleting files which are restorable with git (I will be able to moderate it with git status and git diff, to make decision if that is or not to remove this or that file)
+  - you can run `find` as you wish (just be careful to skip entering node_module and .git directoris if you don't need to, also always skip searching __linked and generally)
+  - you can run any version of `grep` search as you wish (rules regarding excluding the same as for `find`)
+  - you can `wget` and `curl` files into project
+  - you can interact with package mangers as you see fit
+... about rest of this kind of commands. ask first if you can run them.
 
 VERY IMPORTANT:
 VERY IMPORTANT:
@@ -28,10 +36,6 @@ VERY IMPORTANT:
 
 </VERY IMPORTANT>
 
-<READING-FILE>
-When reading files specified in the context read them whole into the context, don't come and read them chunk by chunk.
-Just read in one go given file and then continue with reasoning. 
-</READING-FILE>
 
 <general code logic>
 avoid negated conditions where else is present:

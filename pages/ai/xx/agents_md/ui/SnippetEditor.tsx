@@ -17,7 +17,7 @@
  * The mode is visible all the time: badge CREATE (green) / EDIT (orange) in the header and the label of the button
  * ("Create snippet" / "Save changes" / "Move and save").
  *
- * Modal: <Modal> of the "popover-react-modal-dialog" skill, the copy of the project: pages/services/url/PopoverModal.tsx.
+ * Modal: <Modal> of the "popover-react-modal-dialog" skill, the copy of the project: lib/popover/PopoverModal.tsx.
  * It has to stay mounted also when closed (do not render it conditionally), so the form is cleared / loaded
  * on every opening here.
  * Inputs and buttons: gcp-css ("gcp-css" skill, class "gcp-css" on the modal).
@@ -28,7 +28,7 @@
  */
 import React, { useEffect, useId, useState } from "react";
 
-import { Modal } from "../../../../services/url/PopoverModal.tsx";
+import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
 import { api, type Snippet } from "./api.ts";
 
