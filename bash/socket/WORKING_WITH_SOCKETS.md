@@ -1,7 +1,6 @@
 # go back
 
-
-[/viewer.html?file=%2Fbash%2Fsocket%2FWORKING_WITH_SOCKETS.md&t=l](/viewer.html?file=%2Fbash%2Fsocket%2FWORKING_WITH_SOCKETS.md&t=l)
+[/viewer.html?file=%2Fbash%2Fsocket%2FWORKING_WITH_SOCKETS.md&t=l](/viewer.html?file=%2Fbash%2Fsocket%2FREADME.md)
 
 # Working with unix sockets
 
@@ -59,34 +58,75 @@ recreated, lock file stays forever so everybody always locks the same inode.
 ### Safe startup sequence of a server
 
 1. `mkdir -p` the directory
-2. take exclusive, non blocking lock on `lock` file
+2. take exclusive, non blocking `flock` on `lock` file
    - not acquired: other server is starting or running - exit
-3. try to connect to `sock`
-   - connected: other server is alive - exit (lock released automatically)
-   - `ECONNREFUSED`: stale file, and we hold the lock, so nobody else can be in the middle of creating it -
-     safe to `unlink`
-   - `ENOENT`: nothing there - fine
+   - acquired: **never release it**, hold it for the whole life of the server
+3. remove `sock` if it exists - we hold the lock, so no server is alive, so whatever is there is stale
 4. `bind` + `listen`
-5. release the lock - only in "lock only during startup" variant, in "whole life" variant keep it until process exits
-   (see "How long to hold the lock" below)
-6. on exit (`trap ... EXIT`) remove `sock`
+5. on exit (`trap ... EXIT`) remove `sock`. Lock needs no cleanup - kernel releases it when the process dies
 
-Lock makes steps 3-4 atomic: without it two servers started at the same moment both see "stale", both remove,
-both bind - and one of them ends up unreachable.
+The lock is the "server is alive" signal:
 
-### How long to hold the lock
+- held = server alive (or just starting) - second server exits at once, touches nothing
+- free = no server - `sock` is garbage, safe to remove
 
-- **Only during startup** (release after `listen`): step 3 (connect probe) is what detects living server.
-- **Whole life of the server** (simpler, recommended): lock itself means "server alive". Then step 3 is not needed:
-  lock acquired = no server alive = whatever is under `sock` is stale = remove it. Works because kernel releases
-  `flock` automatically when process dies, also on crash and `kill -9` - lock can't go stale.
+Works because kernel releases `flock` exactly when the process dies, also on crash and `kill -9` - lock can't go
+stale, unlike the socket file. No connect probe needed, no guessing.
+
+Non blocking is important: blocking `flock` would make second server wait until the first one dies (sometimes used
+on purpose as cheap hot standby - second server takes over after crash of the first).
+
+```bash
+DIR="${HOME}/.cache/myapp"
+mkdir -p "${DIR}"
+
+# fd 9 stays open until the script exits = lock held for whole life of the server
+exec 9>"${DIR}/lock"
+flock -n 9 || { echo "server already running"; exit 1; }
+
+rm -f "${DIR}/sock"
+trap 'rm -f "${DIR}/sock"' EXIT
+
+# ... bind + listen on "${DIR}/sock"
+```
+
+NOTICE: the lock belongs to the open file, and child processes inherit open files. Child which outlives the server
+(background job, detached handler) keeps the lock held and blocks next server from starting. Close the descriptor
+for such children: `./child.sh 9>&- &`.
 
 ### Which lock
 
-- `flock` (syscall, or `flock` cli on Linux) - released by kernel on process death. Best choice.
-  NOTICE: `flock` cli is not preinstalled on macOS (`brew install flock`), from node / python the syscall is available.
+- `flock` (syscall, or `flock` cli on Linux) - released by kernel on process death. This is what the procedure needs.
+  NOTICE: `flock` cli is not preinstalled on macOS (`brew install flock`). Python has it builtin
+  (`fcntl.flock(fd, LOCK_EX | LOCK_NB)`), node needs native package (e.g. `fs-ext`).
 - lock dir (`mkdir "$DIR/lock.d"` - atomic, portable, pure shell) - **not** released on crash, goes stale the same way
-  as the socket file. Usable only together with the connect probe from step 3 or with pid file check.
+  as the socket file. Can't be held for whole life, so it works only with the alternative below.
+
+### Alternative: lock only during startup (not used in this document)
+
+Described only because it is common in the wild. Lock is released right after `listen`, so it can't tell if a server
+is alive. The listening socket becomes the "alive" signal and has to be probed:
+
+1. take the lock
+2. try to connect to `sock`
+   - connected: other server is alive - release lock, exit
+   - `ECONNREFUSED`: stale file - remove it
+   - `ENOENT`: nothing there - fine
+3. `bind` + `listen`
+4. release the lock
+
+Second server started later: gets the lock (it is free), connects successfully, exits. Safe - but only thanks to the
+probe. Lock protects just the short "check + remove + bind" window against two servers starting at the same moment.
+
+Why it is worse:
+
+- release **and** no probe = second server removes `sock` of living server. First one keeps running but is
+  unreachable - the same damage as blind `rm -f`
+- probe can be wrong: alive but overloaded server (full backlog) may refuse or time out the connect and is taken
+  for dead
+- more steps, more code
+
+Use it only when the lock can't be held for long, e.g. `mkdir` lock dir.
 
 ## What happens when server crashes?
 
@@ -115,7 +155,8 @@ Three techniques:
 2. **Client spawns the server lazily** - no supervisor needed. Used by tmux, `ssh -o ControlMaster=auto`, gpg-agent,
    `emacsclient -a ''`.
    1. client tries to connect
-   2. on `ENOENT` / `ECONNREFUSED`: take lock, start server detached (`nohup ... &`)
+   2. on `ENOENT` / `ECONNREFUSED`: start server detached (`nohup ... &`). No lock on client side - server takes
+      its own lock, so when many clients spawn it at once, all but one server exit immediately
    3. retry connect in a loop until it works or timeout
    4. server optionally exits itself after idle time
 3. **inetd style** - small generic listener forks a handler per connection:
@@ -143,8 +184,8 @@ fi
 echo "request" | nc -U "${SOCK}"
 ```
 
-Notice: the probe opens and closes empty connection - server has to tolerate that. Add locking when many clients can
-start at the same time.
+Notice: the probe opens and closes empty connection - server has to tolerate that. Many clients starting at the same
+time need no extra locking - lock held by the server (see "Safe startup sequence of a server") lets only one survive.
 
 ## How much can be sent? Can I send before server starts?
 
@@ -176,7 +217,7 @@ Log file is not the only way. Layers:
 - socket in private directory with `0700` (`$XDG_RUNTIME_DIR`, `~/.cache/app/`), not world writable `/tmp` -
   permissions of directory and file are the access control
 - short path (104 bytes limit)
-- lock + stale check on start, cleanup on exit (see above)
+- `flock` held for whole life of the server, stale socket removed under that lock, cleanup on exit (see above)
 - run server under supervisor, prefer socket activation - removes stale file and startup race problems altogether
 - simple text protocol, line based, with version and explicit status in response
 - one request per connection unless performance matters - simplest to debug and to recover
