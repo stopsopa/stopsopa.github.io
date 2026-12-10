@@ -1,3 +1,8 @@
+# go back
+
+
+[/viewer.html?file=%2Fbash%2Fsocket%2FWORKING_WITH_SOCKETS.md&t=l](/viewer.html?file=%2Fbash%2Fsocket%2FWORKING_WITH_SOCKETS.md&t=l)
+
 # Working with unix sockets
 
 Compact notes about unix domain sockets (`AF_UNIX`), focused on lifecycle and usage from shell scripts.

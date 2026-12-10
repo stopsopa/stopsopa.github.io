@@ -1,3 +1,7 @@
+# more details how to work with sockets overall
+
+[/viewer.html?file=%2Fbash%2Fsocket%2FREADME.md&t=l](/viewer.html?file=%2Fbash%2Fsocket%2FREADME.md&t=l)
+
 # mental model - livecycle
 
 The idea is that you run a broker and keep it running, this keeps alive Unix domain socket.
