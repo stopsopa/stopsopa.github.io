@@ -33,7 +33,7 @@ NODE_OPTIONS= SOCKET=var/socket.sock node bash/socket/broker.ts
 ```bash
 
 # you can run server listening to that socket in another terminal
-NODE_OPTIONS= HOST=0.0.0.0 PORT=8080 SOCKET=var/socket.sock node bash/socket/server.ts
+NODE_OPTIONS= HOST=0.0.0.0 PORT=8080 SOCKET=var/socket.sock node --watch bash/socket/server.ts
 
 # we can also subscribe in another terminal
 NODE_OPTIONS= SOCKET=var/socket.sock node bash/socket/subscribe.ts
