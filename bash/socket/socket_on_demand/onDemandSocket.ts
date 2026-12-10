@@ -99,6 +99,8 @@ export type Served = {
   publish: (data: any) => void;
   // graceful stop, the same as after keepAliveSec
   stop: () => void;
+  // how many ms are left to the idle stop (0 when already stopping) - e.g. to show a countdown
+  remainingMs: () => number;
 };
 
 export type ClientConfig = {
@@ -202,6 +204,8 @@ export async function serve(config: ServeConfig): Promise<Served | null> {
   const subscribers = new Set<net.Socket>();
   let timer: NodeJS.Timeout | undefined;
   let stopping = false;
+  // when the idle countdown fires, only for remainingMs()
+  let deadline = 0;
 
   // socket file and lock always go together, safe to call many times
   function freeAddress() {
@@ -218,6 +222,7 @@ export async function serve(config: ServeConfig): Promise<Served | null> {
       return;
     }
     clearTimeout(timer);
+    deadline = Date.now() + keepAliveMs;
     timer = setTimeout(() => {
       log(`idle for ${keepAliveMs / 1000} sec`);
       stop();
@@ -254,7 +259,10 @@ export async function serve(config: ServeConfig): Promise<Served | null> {
         socket.destroy();
       }
     });
-    readline.createInterface({ input: socket }).on("line", async (line) => {
+    const lines = readline.createInterface({ input: socket });
+    // readline re-emits errors of the socket - unhandled would crash the process
+    lines.on("error", () => {});
+    lines.on("line", async (line) => {
       touch();
       let msg: any;
       try {
@@ -310,6 +318,12 @@ export async function serve(config: ServeConfig): Promise<Served | null> {
       }
     },
     stop,
+    remainingMs() {
+      if (stopping) {
+        return 0;
+      }
+      return Math.max(0, deadline - Date.now());
+    },
   };
 }
 
@@ -493,7 +507,10 @@ export function createClient(config: ClientConfig): Client {
             c.write(JSON.stringify({ type: "subscribe" }) + "\n");
             hooks.onConnect?.();
           });
-          readline.createInterface({ input: c }).on("line", (line) => {
+          const lines = readline.createInterface({ input: c });
+          // readline re-emits errors of the socket (e.g. ENOENT on connect) - unhandled would crash the consumer
+          lines.on("error", () => {});
+          lines.on("line", (line) => {
             let data: any;
             try {
               data = JSON.parse(line);
