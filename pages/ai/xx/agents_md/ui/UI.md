@@ -25,10 +25,11 @@ is the matcher process (`../matcher/MATCHER.md` "Process") running in the backgr
   for the terminal to watch the process, `Copy` button:
 
   ```bash
-  watch -n 1 "ps aux | grep '[/]abs/path/pages/ai/xx/agents_md/matcher/target/release/matcher'"
+  watch -n 1 "ps -axo pid,rss,etime,command | grep '[/]abs/path/.../matcher/target/release/matcher' | awk '{printf \"pid %s   mem %.1f MB   up %s   %s\n\", \$1, \$2/1024, \$3, \$4}'"
+  # pid 48606   mem 3.2 MB   up 00:12   /abs/path/.../matcher/target/release/matcher
   ```
 
-  (`[/]`: grep doesn't find itself. `watch` on macOS: `brew install watch`)
+  (memory = rss of the process in MB, `up` = how long it lives. `[/]`: grep doesn't find itself. `watch` on macOS: `brew install watch`)
 
 How long the process stays in the background: env var `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` (seconds, `.env`,
 default `60`). Every request to matcher restarts the countdown. New value needs restart of the server and stop of

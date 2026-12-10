@@ -42,7 +42,14 @@
 }
 
 .agents_md_matcher_status_modal {
+  .command {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
   pre {
+    flex: 1;
     margin: 0;
     padding: 10px;
     border-radius: 4px;
@@ -50,6 +57,20 @@
     font-size: 12px;
     white-space: pre-wrap;
     word-break: break-all;
-    user-select: all;
+  }
+
+  /* copy icon next to the command */
+  button {
+    padding: 6px 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: white;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+
+    &:hover {
+      background: #eee;
+    }
   }
 }

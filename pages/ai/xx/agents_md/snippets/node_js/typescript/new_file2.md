@@ -1,7 +1,6 @@
 ---
 description: New file
 created: 2026-12-09 05:03:22
-tags: node.js, ts
 ---
 
 # snippet
