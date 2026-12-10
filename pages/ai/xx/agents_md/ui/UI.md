@@ -40,3 +40,16 @@ is the matcher process (`../matcher/MATCHER.md` "Process") running in the backgr
 How long the process stays in the background: env var `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` (seconds, `.env`,
 default `60`). Every request to matcher restarts the countdown. New value needs restart of the server and stop of
 the running process (`../express/ENDPOINTS.md` "Matcher process").
+
+## config.json
+
+`../config.json` (`../CONTEXT.md` "config.json") is loaded by the browser live - `config.ts`, plain `fetch` of
+`/pages/ai/xx/agents_md/config.json`, not bundled, no cache.
+
+Tab "Matcher" loads it with every "Run matcher" (edit the file, run again - new value is used, no build, no reload):
+
+- `similarity_threshold_percentage` - snippet is **matching** the md file when its `similarity` is equal or higher.
+  Matching rows are green with `yes` in the column "matching", the rest grey with `no` - also snippets for which
+  matcher found a position, but with lower similarity (click on the row still shows that position).
+- above the table: the threshold used and how many snippets match (`data-testid="agents-md-threshold"`)
+- file missing / not a json / value not an integer 0 - 100: error instead of the result
