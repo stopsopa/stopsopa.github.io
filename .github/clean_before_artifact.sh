@@ -30,3 +30,6 @@ rm -rf .vscode
 rm -rf .github
 rm -rf .env*
 rm -rf package.json
+rm -rf bash/hardlink/tests
+rm -rf bash/tests
+rm -rf Knots.xcf
