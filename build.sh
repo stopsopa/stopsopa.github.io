@@ -114,6 +114,32 @@ fi
 
 mkdir -p public
 
+# Runs given command with stdout redirected to var/<name>/stdout.log (stderr is not touched).
+# Content of that file is printed only when the command exits with non zero code,
+# then build.sh exits with the same code.
+# Reason: some steps print thousands of lines, which is slow in github actions.
+#   _quiet urlwizzard /bin/bash .github/urlwizzard.sh
+#     -> stdout in var/urlwizzard/stdout.log
+function _quiet {
+  local NAME="${1}"
+  shift
+  local LOG="var/${NAME}/stdout.log"
+  local CODE="0"
+
+  mkdir -p "var/${NAME}"
+
+  "${@}" > "${LOG}" || CODE="${?}"
+
+  if [[ "${CODE}" != "0" ]]; then
+
+    cat "${LOG}"
+
+    echo "${0} error: step NAME=>${NAME}< failed, exit code CODE=>${CODE}<, stdout above is from LOG=>${LOG}<"
+
+    exit "${CODE}"
+  fi
+}
+
 # transpile all "module*.ts" right next in the same directoris but as *.js
 npx tsc
 _timing_mark "npx tsc"
@@ -153,7 +179,8 @@ _timing_mark "substitute-variables-bash.sh gitstorage-core.sh"
 
 # NOTICE: remember it will not process if --run not passed or CI env var is not present
 # I'm deliberately suppressing error to continue if above is not provided for local dev environment
-time /bin/bash .github/urlwizzard.sh
+# stdout in var/urlwizzard/stdout.log, printed only on failure (see _quiet above)
+time _quiet urlwizzard /bin/bash .github/urlwizzard.sh
 _timing_mark ".github/urlwizzard.sh"
 
 time /bin/bash .github/injector.sh
@@ -209,7 +236,8 @@ _timing_mark ".github/sha384.sh"
 # inject special blocking code
 # NOTICE: remember it will not process if --run not passed or CI env var is not present
 # I'm deliberately suppressing error to continue if above is not provided for local dev environment
-time /bin/bash .github/clicksecure.sh
+# stdout in var/clicksecure/stdout.log, printed only on failure (see _quiet above)
+time _quiet clicksecure /bin/bash .github/clicksecure.sh
 _timing_mark ".github/clicksecure.sh"
 
 if [ -n "${CI}" ]; then
