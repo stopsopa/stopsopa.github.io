@@ -96,21 +96,12 @@ do
 echo "${0}: found: ${FILE}"
 done <<< "${LIST}"
 
-MATCHING=()
-
 MATCH="<body[^>]*>"
 
-while read -r FILE
-do
-    if grep -Eq "${MATCH}" "$FILE"; then
-
-        # add to the end of array
-        MATCHING+=("${FILE}") 
-    fi
-done <<< "${LIST}"
-
-# to new line separated list
-MATCHING=$(printf "%s\n" "${MATCHING[@]}")
+# new line separated list of files containing MATCH
+# one grep for all files (through xargs) instead of one grep process per file - faster
+# tr + xargs -0: to handle paths with spaces
+MATCHING="$(tr '\n' '\0' <<< "${LIST}" | xargs -0 grep -El "${MATCH}")"
 
 cat <<EEE
 
@@ -150,17 +141,21 @@ EEE
 EEE
     else
 
-        while read -r MATCHINGFILE
-        do
-            if [ "${MATCHINGFILE}" != "" ]; then
-                echo "${0}: processing ${MATCHINGFILE}"    
+        # this still replaces all <body> elements not just first despite the fact that I've removed g swtich ///g
+        # perl -pi -e "s/${MATCH}/${REPLACEMENT}/" "${MATCHINGFILE}"
 
-                # this still replaces all <body> elements not just first despite the fact that I've removed g swtich ///g
-                # perl -pi -e "s/${MATCH}/${REPLACEMENT}/" "${MATCHINGFILE}"
+        # all files processed by one node process (list passed through stdin, one path per line).
+        # Before it was one node process per file and that was taking ~10s in github actions.
+        # clicksecure.ts is executed directly by node (native type stripping)
+        node "${_DIR}/clicksecure.ts" "${REPLACEMENT}" <<< "${MATCHING}"
+        NODE_CODE="${?}"
 
-                node "${_DIR}/clicksecure.mjs" "${MATCHINGFILE}" "${REPLACEMENT}"                
-            fi        
-        done <<< "${MATCHING}"
+        if [[ "${NODE_CODE}" != "0" ]]; then
+
+            echo "${0} error: clicksecure.ts failed, exit code NODE_CODE=>${NODE_CODE}<"
+
+            exit "${NODE_CODE}"
+        fi
 
         cat <<EEE
 
