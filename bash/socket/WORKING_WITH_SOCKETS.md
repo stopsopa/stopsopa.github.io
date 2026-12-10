@@ -1,6 +1,6 @@
 # go back
 
-[/viewer.html?file=%2Fbash%2Fsocket%2FWORKING_WITH_SOCKETS.md&t=l](/viewer.html?file=%2Fbash%2Fsocket%2FREADME.md)
+[/viewer.html?file=%2Fbash%2Fsocket%2FWORKING_WITH_SOCKETS.md](/viewer.html?file=%2Fbash%2Fsocket%2FREADME.md)
 
 # Working with unix sockets
 
