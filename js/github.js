@@ -63,8 +63,17 @@ import linkPopup from "./mobileLinks/link-popup.js";
  *
  * Current logic is the same as default of the component (when no filter is defined):
  * show for urls in plain text, don't show for real <a> (they just navigate).
+ *
+ * UPDATE: now the popup is shown only on hover (for plain text urls and for real <a>),
+ * click never shows it and event.preventDefault() is never called - click on <a> always just navigates.
+ * Exclusions below only decide where the popup is not shown.
  */
 linkPopup().filter = ({ eventType, url, element, anchor, event, rect }) => {
+  // popup only on hover, click is never touched (no event.preventDefault())
+  if (eventType !== "hover") {
+    return false;
+  }
+
   // <div data-no-link-popup> switches the popup off for that element and everything inside of it
   if (element.closest("[data-no-link-popup]")) {
     // if (element.closest("[data-no-link-popup]") || element.matches('[data-no-link-popup]')) {
@@ -83,11 +92,6 @@ linkPopup().filter = ({ eventType, url, element, anchor, event, rect }) => {
     return false;
   }
 
-  if (eventType === "hover") {
-    // change to "return anchor === null;" to show popup also on hover
-    return false;
-  }
-
   // console.log({
   //   url,
   //   element,
@@ -95,19 +99,9 @@ linkPopup().filter = ({ eventType, url, element, anchor, event, rect }) => {
   //   event,
   //   rect,
   // });
-  // if (element && element.matches("a.anchorjs-link")) {
-  if (element && element.matches("a")) {
-    // console.log("show", {
-    //   url,
-    //   element,
-    //   anchor,
-    //   event,
-    //   rect,
-    // });
-    event.preventDefault();
-    return true;
-  }
-  return anchor === null;
+
+  // not excluded above: show on hover, for plain text urls and for real <a>
+  return true;
 };
 
 import doace from "./doace.js";
