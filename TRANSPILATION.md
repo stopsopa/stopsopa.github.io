@@ -10,7 +10,7 @@ project, sources are processed in their own location. It is excluded in every co
 - [transpile.ignore](transpile.ignore): `/cdn/`
 - [es.ignore](es.ignore): covered by `/*` on top (everything in the root is ignored unless un-ignored)
 - [bundle.ignore](bundle.ignore): `/cdn/`
-- [tsconfig.json](tsconfig.json): `"cdn"` in `exclude`
+- [tsconfig.json](tsconfig.json): not excluded - tsc only type checks there (`noEmit`), it doesn't produce files
 
 When adding new transpiler / config exclude `/cdn` there too.
 

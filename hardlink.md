@@ -1,6 +1,6 @@
 ```sh
 
-NODE_OPTIONS= node bash/hardlink/hardlink.ts hardlink.md --gitignore .gitignore
+NODE_OPTIONS= node bash/hardlink/hardlink.ts hardlink.md
 NODE_OPTIONS= node bash/hardlink/hardlink.ts --help
 
 ```
