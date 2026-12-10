@@ -1,0 +1,271 @@
+<!doctype html>
+<!--
+  Dashboard of the demo from SERVER_AND_PROCESS.md, served by demoServer.ts under /
+  Standalone on purpose (no /js/github.js): it is served by the demo server, not by the server of the project.
+
+  Shows live if the process behind the socket is alive (through /events), and sends requests to it (through /ask).
+
+  Controls are styled with gcp-css in cdn mode (see gcp-css skill): the stylesheet is loaded from its demo page,
+  nothing is copied to the project. Everything inside of <div class="gcp-css"> follows the rules of that skill
+  (order of elements in wrappers matters). Own css here is only for the status box, the log and the layout.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>socket on demand - demo</title>
+    <link rel="stylesheet" href="https://stopsopa.github.io/gcp-css/gcp-css/gcp-css.css" />
+    <style>
+      body {
+        font-family: "Google Sans", Roboto, Arial, sans-serif;
+        color: #3c4043;
+        max-width: 900px;
+        margin: 20px auto;
+        padding: 0 15px;
+      }
+
+      h1 {
+        font-size: 22px;
+        font-weight: 500;
+      }
+
+      .status {
+        padding: 15px;
+        border-radius: 8px;
+        color: white;
+        background: #d93025;
+
+        &.alive {
+          background: #188038;
+        }
+
+        .state {
+          font-size: 22px;
+          font-weight: 500;
+        }
+
+        .details {
+          margin-top: 6px;
+          font-family: monospace;
+          min-height: 1.2em;
+        }
+
+        .bar {
+          margin-top: 10px;
+          height: 6px;
+          border-radius: 3px;
+          overflow: hidden;
+          background: rgba(255, 255, 255, 0.3);
+
+          > div {
+            height: 100%;
+            width: 0;
+            background: white;
+            transition: width 0.5s linear;
+          }
+        }
+      }
+
+      .controls {
+        margin-top: 20px;
+
+        .row {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+          align-items: center;
+          margin-bottom: 19px;
+        }
+
+        .auto {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 20px;
+          align-items: flex-start;
+
+          .input-wrapper {
+            width: 220px;
+          }
+        }
+      }
+
+      .log {
+        font-family: monospace;
+        font-size: 13px;
+        border: 1px solid #dadce0;
+        border-radius: 8px;
+        height: 400px;
+        overflow: auto;
+        padding: 8px 12px;
+
+        > div {
+          white-space: pre-wrap;
+          border-bottom: 1px solid #f1f3f4;
+          padding: 3px 0;
+
+          &.error {
+            color: #d93025;
+          }
+
+          &.info {
+            color: #80868b;
+          }
+
+          &.slow {
+            font-weight: bold;
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Process behind the socket</h1>
+
+    <div class="status" data-testid="status">
+      <div class="state" data-testid="status-state">connecting to the server ...</div>
+      <div class="details" data-testid="status-details"></div>
+      <div class="bar"><div data-testid="status-bar"></div></div>
+    </div>
+
+    <div class="gcp-css controls">
+      <p>
+        Nobody starts the process by hand. First request starts it (bold line in the log = slow request, it includes
+        the start), every request restarts the countdown, after <b data-testid="keep-alive">?</b> sec of silence it
+        stops. Next request starts new one (new pid, count from 1).
+      </p>
+
+      <div class="row">
+        <button type="button" data-testid="send" data-msg="hello">Send request</button>
+        <button type="button" class="secondary" data-testid="send-parallel">20 parallel requests</button>
+        <button type="button" class="secondary" data-testid="send-error" data-msg="error">
+          Request which throws in the process
+        </button>
+        <button type="button" class="secondary" data-testid="send-crash" data-msg="crash">
+          Crash the process (kill -9)
+        </button>
+        <button type="button" class="secondary" data-testid="clear">Clear log</button>
+      </div>
+
+      <div class="auto">
+        <div class="checkbox-wrapper">
+          <input type="checkbox" id="auto" data-testid="auto" />
+          <label for="auto">Send request automatically</label>
+          <div class="helper-text">The process lives as long as this is on.</div>
+        </div>
+
+        <div class="input-wrapper">
+          <input
+            type="number"
+            id="auto-sec"
+            data-testid="auto-sec"
+            placeholder=" "
+            value="3"
+            min="0.2"
+            step="0.1"
+            aria-describedby="auto-sec-helper"
+          />
+          <label for="auto-sec">Automatic request: every (sec)</label>
+          <div class="helper-text" id="auto-sec-helper">Bigger than keep alive = process stops in between</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="log" data-testid="log"></div>
+
+    <script type="module">
+      const $ = (testid) => document.querySelector(`[data-testid="${testid}"]`);
+
+      let keepAliveSec = 0;
+      let seq = 0;
+
+      function log(text, cls = "") {
+        const div = document.createElement("div");
+        div.className = cls;
+        div.textContent = `${new Date().toLocaleTimeString()}  ${text}`;
+        $("log").prepend(div);
+      }
+
+      function setStatus(alive, details = "", stopsInSec = 0) {
+        $("status").classList.toggle("alive", alive);
+        $("status-state").textContent = alive ? "process is ALIVE" : "process is NOT RUNNING";
+        $("status-details").textContent = details;
+        $("status-bar").style.width = alive && keepAliveSec ? `${(100 * stopsInSec) / keepAliveSec}%` : "0";
+      }
+
+      // sends one request through the server to the process and logs the result
+      async function ask(msg) {
+        seq += 1;
+        const label = `#${seq} ${msg}`;
+        try {
+          const res = await fetch(`/ask?msg=${encodeURIComponent(msg)}`);
+          const json = await res.json();
+          if (res.ok) {
+            const r = json.response;
+            // slow = this request had to start the process
+            log(`${label} -> ${json.tookMs} ms, pid ${r.pid}, count ${r.count}`, json.tookMs > 40 ? "slow" : "");
+          } else {
+            log(`${label} -> ${json.tookMs} ms, ERROR: ${json.error}`, "error");
+          }
+        } catch (e) {
+          log(`${label} -> can't reach the demo server: ${e.message}`, "error");
+        }
+      }
+
+      // live state: pushed by the server, which is subscribed to the process
+      const events = new EventSource("/events");
+
+      events.onmessage = (e) => {
+        const msg = JSON.parse(e.data);
+        if (msg.type === "config") {
+          keepAliveSec = msg.keepAliveSec;
+          $("keep-alive").textContent = keepAliveSec;
+        }
+        if (msg.type === "subscribed") {
+          setStatus(true);
+          log("process started", "info");
+        }
+        if (msg.type === "unsubscribed") {
+          setStatus(false);
+          log("process stopped", "info");
+        }
+        if (msg.type === "event") {
+          const d = msg.data;
+          setStatus(
+            true,
+            `pid ${d.pid} | handled requests ${d.count} | uptime ${d.uptimeSec} sec | stops in ${d.stopsInSec} sec`,
+            d.stopsInSec,
+          );
+        }
+      };
+
+      events.onerror = () => {
+        $("status").classList.remove("alive");
+        $("status-state").textContent = "demo server is not reachable";
+        $("status-details").textContent = "";
+      };
+
+      for (const button of document.querySelectorAll("button[data-msg]")) {
+        button.addEventListener("click", () => ask(button.dataset.msg));
+      }
+
+      $("send-parallel").addEventListener("click", () => {
+        for (let i = 1; i <= 20; i += 1) {
+          ask(`parallel_${i}`);
+        }
+      });
+
+      $("clear").addEventListener("click", () => ($("log").textContent = ""));
+
+      // auto sending: keeps the process alive as long as the checkbox is on
+      (async function auto() {
+        while (true) {
+          if ($("auto").checked) {
+            ask("auto");
+          }
+          const sec = Math.max(0.2, Number($("auto-sec").value) || 3);
+          await new Promise((resolve) => setTimeout(resolve, sec * 1000));
+        }
+      })();
+    </script>
+  </body>
+</html>

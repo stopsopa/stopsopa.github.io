@@ -5,6 +5,7 @@
 | `onDemandSocket.ts` | **the reusable library**, no dependencies. `createClient()` + `serve()`                 |
 | `demoServer.ts`     | consumer: http server, talks to the process only through `createClient()`               |
 | `demoProcess.ts`    | the process behind the socket, built with `serve()`. Stops after `KEEP_ALIVE_SEC`       |
+| `demoDashboard.html` | page served by `demoServer.ts`: live state of the process + buttons to send requests   |
 
 # mental model - livecycle
 
@@ -26,22 +27,50 @@ curl -> demoServer.ts (lives long) --- unix socket ---> demoProcess.ts (lives on
 
 ```bash
 
-# terminal 1: log of the process (its start / stop messages and handled requests)
+# terminal 1: the server. Only this one we start by hand
+NODE_OPTIONS= SOCKET=var/server_and_process.sock KEEP_ALIVE_SEC=10 PORT=8089 node --watch bash/socket/socket_on_demand/demoServer.ts
+
+# browser: open the dashboard
+open http://localhost:8089/
+  # red box "process is NOT RUNNING" - nothing was started yet
+
+# terminal 2: independent live check if the process is alive
+# [d] trick: grep doesn't match itself. Empty screen = not running
+watch -n 1 "ps aux | grep '[d]emoProcess.ts'"
+  # watch is not preinstalled on macOS: brew install watch
+
+# terminal 3 (optional): log of the process (its start / stop messages and handled requests)
 # -F: file doesn't have to exist yet
 tail -F var/server_and_process.sock.log
 
-# terminal 2: the server. Only this one we start by hand
-NODE_OPTIONS= SOCKET=var/server_and_process.sock KEEP_ALIVE_SEC=10 PORT=8089 node bash/socket/socket_on_demand/demoServer.ts
-  # here we will also see events published by the process ("event: ...", every 2 sec when the process lives)
+```
 
-# terminal 3: talk to the server
+Now in the dashboard:
+
+1. click **send request** - the process starts: box turns green, terminal 2 shows the process.
+   The line in the log is bold = slow request, it includes start of the process
+2. click again a few times - the same pid, count grows, requests take ~1 ms, countdown bar is refilled by each one
+3. stop clicking and watch the bar - after `KEEP_ALIVE_SEC` (10) box turns red, terminal 2 is empty again
+4. click **send request** again - new process: new pid, count from 1. Nothing was lost, the request was only slower
+5. switch on **Send request automatically** (every 3 sec) - the process lives as long as the checkbox is on.
+   Switch it off - it stops 10 sec later
+6. **request which throws in the process** - error comes back, no retry, the process stays alive
+7. **crash the process (kill -9)** - box turns red at once, stale socket file stays
+   (`ls -la var/server_and_process.sock`). Next request: new process takes the lock, removes the stale file, binds
+8. wait until the process stops, click **20 parallel requests** - all answered by one pid
+9. restart the server (ctrl+c in terminal 1, start again) within 10 sec from the last request -
+   the process survives: the same pid, count continues
+
+The same without the browser:
+
+```bash
 
 # process is not running - this request starts it
 curl "localhost:8089/ask?msg=hello"
   # {"tookMs":150,"response":{"pid":1234,"count":1,"uptimeSec":0,"echo":{"msg":"hello"}}}
   # tookMs: includes start of the process
-  # terminal 1: "[process 1234] ... listening on ..."
-  # terminal 2: "spawning: ...", "subscribed", then events
+  # terminal 3: "[process 1234] ... listening on ..."
+  # terminal 1: "spawning: ...", "subscribed (process is alive)"
 
 # again within 10 sec - the same process (the same pid, count grows = state lives), tookMs ~1
 curl "localhost:8089/ask?msg=hello"
@@ -54,8 +83,8 @@ ps aux | grep socket_on_demand/demoProcess.ts | grep -v grep
 for i in $(seq 1 15); do curl "localhost:8089/ask?msg=${i}"; sleep 1; done
 
 # wait 10 sec
-  # terminal 1: "idle for 10 sec", "stopping", "stopped"
-  # terminal 2: "subscription closed (process stopped), waiting for the next one"
+  # terminal 3: "idle for 10 sec", "stopping", "stopped"
+  # terminal 1: "subscription closed (process stopped)"
   # socket file is gone, process is gone, the server still runs
 
 # first request after the stop - new process (new pid, count from 1), nothing lost, only tookMs is bigger
@@ -79,13 +108,13 @@ NODE_OPTIONS= SOCKET=var/server_and_process.sock KEEP_ALIVE_SEC=10 node bash/soc
   # "[process ...] lock=>var/server_and_process.sock.lock< is taken, other instance runs"
 
 # drop test: 100 requests with pauses around KEEP_ALIVE_SEC, so they hit all stop / start races
-# restart the server (terminal 2) with KEEP_ALIVE_SEC=1 first. Should print 100
+# restart the server (terminal 1) with KEEP_ALIVE_SEC=1 first. Should print 100
 for i in $(seq 1 100); do
   curl -s "localhost:8089/ask?msg=drop_test_${i}"
   sleep "0.$((RANDOM % 10))"; sleep 0.6
 done | grep -c '"response"'
 
-# restart of the server doesn't kill the process: ctrl+c in terminal 2, start it again, ask within 10 sec
+# restart of the server doesn't kill the process: ctrl+c in terminal 1, start it again, ask within 10 sec
 #   -> the same pid, count continues
 
 ```

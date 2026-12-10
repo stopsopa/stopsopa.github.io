@@ -16,7 +16,7 @@
  *   anything else - responds with { pid, count, uptimeSec, echo }. pid + count show that the state lives
  *                   between requests as long as it is the same instance
  *
- * Every 2 sec publishes an event to subscribers.
+ * Every 0.5 sec publishes an event to subscribers (with countdown to the idle stop).
  */
 import { serve } from "./onDemandSocket.ts";
 
@@ -43,7 +43,18 @@ const server = await serve({
 });
 
 if (server) {
-  setInterval(() => server.publish({ event: "tick", pid: process.pid, count, uptimeSec: uptimeSec() }), 2000);
+  setInterval(
+    () =>
+      server.publish({
+        event: "tick",
+        pid: process.pid,
+        count,
+        uptimeSec: uptimeSec(),
+        // countdown to the idle stop, for the dashboard
+        stopsInSec: Math.ceil(server.remainingMs() / 1000),
+      }),
+    500,
+  );
 } else {
   // other instance already runs
   process.exit(0);

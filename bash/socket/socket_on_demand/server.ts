@@ -117,7 +117,10 @@ function shutdown() {
 const server = net.createServer((socket) => {
   socket.on("error", () => {});
   // readline emits also the last line without trailing newline
-  readline.createInterface({ input: socket }).on("line", (line) => {
+  const lines = readline.createInterface({ input: socket });
+  // readline re-emits errors of the socket - unhandled would crash the server
+  lines.on("error", () => {});
+  lines.on("line", (line) => {
     handleLine(line);
     armTimer();
   });
