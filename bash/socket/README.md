@@ -53,10 +53,11 @@ printf "
 first line
 \e[32msecond\e[0m line
 \e[33mthird\e[0m line
+abc some stuff
 \e[35mfourth\e[0m line
 \e[31mfifth\e[0m line
 last line
-" | perl -pe "system 'sleep .03'" | SOCKET=var/socket.sock /bin/bash bash/socket/pipe.sh
+" | SOCKET=var/socket.sock /bin/bash bash/socket/pipe.sh --raw
 
 
 # so now when we have script which emits some lines we can use sed to prefix and pass down to the socket
