@@ -9,6 +9,7 @@
  *
  *   POST   /agents_md/snippet/search   ranking against a query  search.ts
  *   GET    /agents_md/snippet/tags     all tags                 tags.ts
+ *   GET    /agents_md/snippet/dirs     directories by a phrase  dirs.ts
  *   GET    /agents_md/snippet/paths    suggestions of "file"    paths.ts
  *
  * Shared logic: ../lib/snippetFile.ts. Documented in ../ENDPOINTS.md
@@ -21,6 +22,7 @@ import put from "./put.ts";
 import del from "./delete.ts";
 import search from "./search.ts";
 import tags from "./tags.ts";
+import dirs from "./dirs.ts";
 import paths from "./paths.ts";
 
 const router = express.Router({ caseSensitive: true, strict: true });
@@ -36,6 +38,8 @@ router.delete("/snippet", del);
 router.post("/snippet/search", search);
 
 router.get("/snippet/tags", tags);
+
+router.get("/snippet/dirs", dirs);
 
 router.get("/snippet/paths", paths);
 

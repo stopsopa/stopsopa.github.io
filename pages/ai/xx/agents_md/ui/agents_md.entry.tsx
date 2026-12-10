@@ -35,6 +35,12 @@ import { useTabParams, type Tab } from "./urlState.ts";
 
 import "./agents_md.entry.css";
 
+// "popover-react-tooltip" skill: placement of popovers next to their anchor + popoverTarget / data-popover-hover
+// on any element (SearchTab.tsx: body of a snippet next to its cell). Loaded once, here.
+import "../../../../../lib/popover/popover.css";
+
+import "../../../../../lib/popover/popover.js";
+
 const TABS: { id: Tab; label: string }[] = [
   { id: "matcher", label: "Matcher" },
   { id: "snippets", label: "Snippets" },

@@ -1,15 +1,19 @@
 /**
  * Badge: is the matcher process running in the background right now (see UI.md "Status of the matcher process").
  *
- * Asks GET /agents_md/matcher/status every POLL_MS. That endpoint never starts the process and doesn't
- * prolong its life, so the badge shows the real lifecycle: "running" after any request of the tabs,
- * "stopped" AGENTS_MD_MATCHER_KEEP_ALIVE_SEC seconds after the last one.
- *
- * When running it shows also the countdown to the idle stop of the process ("stops in 4 min 12 sec"):
- * left_sec of the endpoint, between the polls counted down here every second.
+ * No polling. Every response of an endpoint which talks to matcher carries "left_sec" (seconds to the idle stop
+ * of the process, ../express/ENDPOINTS.md), api.ts passes it here (onLeftSec):
+ *   - the last "left_sec" restarts the countdown ("running, stops in 4 min 12 sec"), counted down every second
+ *   - countdown reached 0 -> "stopped". The next request of any tab starts the process and the countdown again.
+ * GET /agents_md/matcher/status is asked once, when the page is opened (data for the modal + the first state).
+ * Not seen here: requests made by somebody else (other tab of the browser, request.sh) - they prolong the life
+ * of the process, the badge can show "stopped" too early then.
  *
  * Click on the badge opens a modal (/lib/popover/PopoverModal.tsx, "popover-react-modal-dialog" skill) with a command for the
  * terminal to watch the process: watch ... ps aux | grep ...
+ *
+ * Next to the badge, only while running: button "stop" - POST /agents_md/matcher/stop, the process ends now
+ * (exit 1). The next request of any tab starts it again.
  *
  *   <MatcherStatus />
  */
@@ -17,9 +21,9 @@ import React, { useEffect, useState } from "react";
 
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
-import "./MatcherStatus.css";
+import { onLeftSec } from "./api.ts";
 
-const POLL_MS = 3000;
+import "./MatcherStatus.css";
 
 type Status = {
   running: boolean;
@@ -88,6 +92,10 @@ export default function MatcherStatus() {
   useEffect(() => {
     let active = true;
 
+    /**
+     * Once, when the page is opened: static data for the modal (binary, socket) and the state before the first
+     * answer of any tab. Not repeated: from now on the countdown follows "left_sec" of the responses.
+     */
     async function check() {
       try {
         const res = await fetch("/agents_md/matcher/status");
@@ -100,7 +108,10 @@ export default function MatcherStatus() {
 
         if (res.ok) {
           setStatus(json);
-          setStopAt(typeof json.left_sec === "number" ? Date.now() + json.left_sec * 1000 : null);
+          // a response of a tab might have come first - it is newer
+          setStopAt((current) =>
+            current === null && typeof json.left_sec === "number" ? Date.now() + json.left_sec * 1000 : current,
+          );
           setError(null);
         } else {
           setError(json?.error ?? `status ${res.status}`);
@@ -114,18 +125,25 @@ export default function MatcherStatus() {
 
     check();
 
-    const poll = setInterval(check, POLL_MS);
+    // every response of matcher (any tab) restarts the countdown with its "left_sec"
+    const off = onLeftSec((left_sec) => {
+      setStopAt(Date.now() + left_sec * 1000);
+      setError(null);
+    });
 
     const tick = setInterval(() => setNow(Date.now()), 1000);
 
     return () => {
       active = false;
 
-      clearInterval(poll);
+      off();
 
       clearInterval(tick);
     };
   }, []);
+
+  // running = countdown of the last "left_sec" didn't reach 0 yet
+  const running = stopAt !== null && now < stopAt;
 
   let state = "unknown";
   let label = "matcher: ...";
@@ -135,15 +153,13 @@ export default function MatcherStatus() {
     state = "error";
     label = "matcher: status unknown";
     title = error;
-  } else if (status?.running) {
+  } else if (running) {
     state = "running";
-    label = "matcher: running";
+    label = `matcher: running, stops in ${human((stopAt - now) / 1000)}`;
 
-    if (stopAt !== null) {
-      label += `, stops in ${human((stopAt - now) / 1000)}`;
+    if (status) {
+      title = `process listens on ${status.socket}, it stops ${human(status.keep_alive_sec)} after the last request (AGENTS_MD_MATCHER_KEEP_ALIVE_SEC)`;
     }
-
-    title = `process listens on ${status.socket}, it stops ${human(status.keep_alive_sec)} after the last request (AGENTS_MD_MATCHER_KEEP_ALIVE_SEC)`;
   } else if (status) {
     state = "stopped";
     label = "matcher: stopped";
@@ -151,6 +167,25 @@ export default function MatcherStatus() {
   }
 
   const command = status ? watchCommand(status.binary) : "";
+
+  // "stop" button: the countdown is dropped, so the badge turns to "stopped" at once
+  async function stop() {
+    try {
+      const res = await fetch("/agents_md/matcher/stop", { method: "POST" });
+
+      const json = await res.json();
+
+      if (res.ok) {
+        setStatus((current) => current && { ...current, running: false, left_sec: null, pid: null });
+        setStopAt(null);
+        setError(null);
+      } else {
+        setError(json?.error ?? `status ${res.status}`);
+      }
+    } catch (e) {
+      setError(String(e));
+    }
+  }
 
   async function copy() {
     await navigator.clipboard.writeText(command);
@@ -162,16 +197,30 @@ export default function MatcherStatus() {
 
   return (
     <>
-      <button
-        type="button"
-        className={`agents_md_matcher_status no-gcp-css ${state}`}
-        title={title}
-        onClick={() => setOpen(true)}
-        data-testid="agents-md-matcher-status"
-      >
-        <span className="dot" />
-        {label}
-      </button>
+      <div className="agents_md_matcher_bar no-gcp-css">
+        <button
+          type="button"
+          className={`agents_md_matcher_status ${state}`}
+          title={title}
+          onClick={() => setOpen(true)}
+          data-testid="agents-md-matcher-status"
+        >
+          <span className="dot" />
+          {label}
+        </button>
+
+        {state === "running" && (
+          <button
+            type="button"
+            className="stop"
+            title="stop the matcher process now (the next request starts it again)"
+            onClick={stop}
+            data-testid="agents-md-matcher-stop"
+          >
+            stop
+          </button>
+        )}
+      </div>
 
       <Modal
         open={open}

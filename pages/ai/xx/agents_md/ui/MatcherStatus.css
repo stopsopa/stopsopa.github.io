@@ -1,9 +1,32 @@
+/* the badge + "stop" button, on the right above the tabs */
+.agents_md_matcher_bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 0 0 6px;
+
+  .stop {
+    padding: 1px 8px;
+    border: 1px solid #c62828;
+    border-radius: 4px;
+    background: white;
+    font: inherit;
+    font-size: 12px;
+    color: #c62828;
+    cursor: pointer;
+
+    &:hover {
+      background: #fdecea;
+    }
+  }
+}
+
 .agents_md_matcher_status {
   display: flex;
   align-items: center;
   gap: 6px;
   width: fit-content;
-  margin: 0 0 6px auto;
   padding: 2px 6px;
   border: 0;
   border-radius: 4px;

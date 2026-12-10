@@ -17,6 +17,10 @@
  * Every answer of matcher has "tags" (all tags of all snippets, current) and "errors" (invalid snippets of the
  * library) - handlers pass both to the browser.
  *
+ * Added here to every answer (also to the one with "error"): "left_sec" - seconds to the idle stop of the process.
+ * The request just restarted its countdown, so it is the whole AGENTS_MD_MATCHER_KEEP_ALIVE_SEC (60 when not set).
+ * The UI counts down from the last one it got instead of asking /matcher/status again and again.
+ *
  * Throws:
  *   - HttpError(status of matcher) when matcher answered with "error" (wrong parameter, not found ...),
  *     "tags" and "errors" of that answer go to the response too (see sendError() in snippetFile.ts)
@@ -215,6 +219,73 @@ export function matcherStatus(): Promise<MatcherStatus> {
   });
 }
 
+/**
+ * Stops the matcher process now, it ends with exit 1. Used by POST /agents_md/matcher/stop ("stop" in the UI).
+ *
+ * Like matcherStatus() it connects to the socket directly and sends {"type":"kill"}
+ * (../../matcher/MATCHER.md "Protocol"), so it never starts the process only to stop it.
+ *
+ *   const { stopped, pid } = await matcherKill();
+ *
+ * stopped - true: the process answered and is stopping. false: nobody listens on the socket (nothing to stop)
+ * pid     - of the stopped process, null when it was not running
+ *
+ * Throws Error (-> 500) when AGENTS_MD_MATCHER_SOCKET is not set.
+ */
+export type MatcherKill = {
+  stopped: boolean;
+  pid: number | null;
+};
+
+export function matcherKill(): Promise<MatcherKill> {
+  const socket = env(SOCKET_ENV);
+
+  if (socket === undefined) {
+    throw th(`env var ${SOCKET_ENV} is not set (path to the unix socket of the matcher process)`);
+  }
+
+  return new Promise((resolve) => {
+    const connection = net.connect(socket);
+
+    let buffer = "";
+
+    const done = (result: MatcherKill) => {
+      connection.destroy();
+
+      resolve(result);
+    };
+
+    const nothing: MatcherKill = { stopped: false, pid: null };
+
+    connection.setTimeout(1000, () => done(nothing));
+
+    connection.once("connect", () => connection.write('{"type":"kill"}\n'));
+
+    connection.on("data", (chunk) => {
+      buffer += chunk;
+
+      const end = buffer.indexOf("\n");
+
+      if (end === -1) {
+        return;
+      }
+
+      let pid: number | null = null;
+
+      try {
+        pid = JSON.parse(buffer.slice(0, end))?.data?.pid ?? null;
+      } catch (e) {}
+
+      done({ stopped: true, pid });
+    });
+
+    // no socket file (ENOENT) or nobody listens on it (ECONNREFUSED): not running
+    connection.once("error", () => done(nothing));
+
+    connection.once("close", () => done(nothing));
+  });
+}
+
 export async function matcherRequest(data: Record<string, unknown>): Promise<any> {
   // realpath, throws (-> 500) when AGENTS_MD_SNIPPETS_DIR is not configured properly
   const snippetsDir = getSnippetsDir();
@@ -226,9 +297,16 @@ export async function matcherRequest(data: Record<string, unknown>): Promise<any
 
   const answer = await getClient(snippetsDir).request(data);
 
+  // the process got a message right now = its countdown starts from the beginning
+  const left_sec = Number(env(KEEP_ALIVE_ENV) ?? 60);
+
   if (typeof answer?.error === "string") {
-    throw new HttpError(Number(answer.status) || 500, answer.error, { tags: answer.tags, errors: answer.errors });
+    throw new HttpError(Number(answer.status) || 500, answer.error, {
+      tags: answer.tags,
+      errors: answer.errors,
+      left_sec,
+    });
   }
 
-  return answer;
+  return { ...answer, left_sec };
 }

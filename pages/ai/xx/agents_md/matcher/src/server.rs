@@ -12,6 +12,9 @@
  *   status:     client connects, sends {"type":"status"}  (matcher only, not part of onDemandSocket.ts)
  *               process replies {"ok":true,"data":{"pid":..,"idle_ms":..,"keep_alive_ms":..,"left_ms":..}}
  *               and closes the connection. Doesn't restart the countdown.
+ *   kill:       client connects, sends {"type":"kill"}  (matcher only, not part of onDemandSocket.ts)
+ *               process replies {"ok":true,"data":{"pid":..}}, closes the connection and stops
+ *               the same way as in 5. below, but with exit 1 (stopped by hand, not by itself)
  *
  * Lifecycle:
  *   1. exclusive non blocking flock on the lock file (AGENTS_MD_MATCHER_LOCK, default `${socket}.lock`).
@@ -22,7 +25,7 @@
  *   5. countdown fires (or cmd "stop"):
  *        a) remove the socket file (only when it is still ours) and release the lock
  *        b) for GRACE still accept connections made just before a)
- *        c) close subscribers, wait for responses in progress, exit 0
+ *        c) close subscribers, wait for responses in progress, exit 0 (exit 1 after {"type":"kill"})
  *   SIGINT / SIGTERM: remove the socket file, exit 0.
  *   Crash / kill -9: socket file stays (stale), lock is released by the kernel -> next instance cleans up in 2.
  */
@@ -37,7 +40,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::process;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -97,6 +100,8 @@ pub struct Shared {
     stopping: AtomicBool,
     // set after cmd "stop" was answered
     stop_requested: AtomicBool,
+    // exit code of the stop: 0, or 1 after {"type":"kill"}
+    exit_code: AtomicI32,
     // requests being handled right now
     in_flight: AtomicUsize,
 }
@@ -185,6 +190,28 @@ fn connection(mut stream: UnixStream, shared: &Shared) {
                 shared.keep_alive.saturating_sub(idle).as_millis()
             ),
         );
+
+        return;
+    }
+
+    /*
+     * {"type":"kill"}: stop now, with exit 1 ("stop" button of the UI). Like "status" it is answered here,
+     * without the state, and it is sent straight to the socket: on demand clients would start the process
+     * only to stop it. The stop itself is the normal one (thread in run()): responses in progress are finished.
+     */
+    let is_kill = match &parsed {
+        Ok(message) => message.get("type").and_then(|v| v.as_str()) == Some("kill"),
+        Err(_) => false,
+    };
+
+    if is_kill {
+        log("kill requested");
+
+        respond(&mut stream, &format!("{{\"ok\":true,\"data\":{{\"pid\":{}}}}}", process::id()));
+
+        shared.exit_code.store(1, Ordering::SeqCst);
+
+        shared.stop_requested.store(true, Ordering::SeqCst);
 
         return;
     }
@@ -326,6 +353,7 @@ pub fn run(config: Config) -> i32 {
         keep_alive: config.keep_alive,
         stopping: AtomicBool::new(false),
         stop_requested: AtomicBool::new(false),
+        exit_code: AtomicI32::new(0),
         in_flight: AtomicUsize::new(0),
     });
 
@@ -423,7 +451,7 @@ pub fn run(config: Config) -> i32 {
 
             log("stopped");
 
-            process::exit(0);
+            process::exit(shared.exit_code.load(Ordering::SeqCst));
         });
     }
 

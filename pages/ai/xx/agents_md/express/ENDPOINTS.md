@@ -8,9 +8,10 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
 - `index.ts` - `express.Router({ caseSensitive: true, strict: true })` with all agents_md routes
 - `matcher.ts` - handler of `/matcher`
 - `matcherStatus.ts` - handler of `/matcher/status`
+- `matcherStop.ts` - handler of `/matcher/stop`
 - `snippet/index.ts` - router of `/snippet` (CRUD), one module per http verb next to it:
   `snippet/get.ts`, `snippet/post.ts`, `snippet/put.ts`, `snippet/delete.ts`,
-  and `snippet/search.ts` (`/snippet/search`), `snippet/tags.ts` (`/snippet/tags`),
+  and `snippet/search.ts` (`/snippet/search`), `snippet/tags.ts` (`/snippet/tags`), `snippet/dirs.ts` (`/snippet/dirs`),
   `snippet/paths.ts` (`/snippet/paths`)
 - `lib/` - directory for libraries of this express setup: shared modules used by handlers
   (not handlers, not routes - those live next to `index.ts`). New shared logic goes there.
@@ -95,6 +96,7 @@ and return its answer. Matcher keeps all snippets parsed in memory, in sync with
   | `DELETE /agents_md/snippet`      | `delete` |
   | `POST /agents_md/snippet/search` | `search` |
   | `GET /agents_md/snippet/tags`    | `tags`   |
+  | `GET /agents_md/snippet/dirs`    | `dirs`   |
 
 - answer of matcher with `error` + `status` becomes a response with that http status
 - after `xx compile` the running process is still the old binary. Stop it (or wait `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC`):
@@ -103,6 +105,15 @@ and return its answer. Matcher keeps all snippets parsed in memory, in sync with
   # with the env vars above exported, from the root of the project
   echo '{"cmd":"stop"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh
   ```
+
+## `left_sec` in every response
+
+Every response of an endpoint which talks to matcher (all except `/snippet/paths`, `/matcher/status`,
+`/matcher/stop`), also the ones with `error`, has top level `left_sec`: seconds to the idle stop of the matcher
+process. The request just restarted the countdown of the process, so it is the whole
+`AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` (`60` when not set). Added by `matcherRequest()` of `lib/matcherClient.ts`.
+
+The UI counts down from the last `left_sec` it received (`../ui/UI.md`) instead of polling `/matcher/status`.
 
 ## `tags` and `errors` in every response
 
@@ -241,8 +252,32 @@ curl "http://localhost:${NODE_API_PORT}/agents_md/matcher/status" | jq
 - `pid` - of the process, `null` when not running
 - the check connects to the socket directly and sends `{"type":"status"}` (`../matcher/MATCHER.md` "Protocol"):
   the only message which doesn't restart the countdown. So it **never starts the process and doesn't prolong its
-  life** - safe to poll (the UI does, `../ui/UI.md`)
+  life**. The UI calls it once, when the page is opened (`../ui/UI.md`)
 - no `tags` / `errors` (matcher is not asked)
+
+| status | when                                   |
+| ------ | -------------------------------------- |
+| `500`  | `AGENTS_MD_MATCHER_SOCKET` is not set  |
+
+## POST /agents_md/matcher/stop
+
+Stops the matcher process now ("stop" button next to the status badge in the UI). Module `matcherStop.ts`,
+`matcherKill()` of `lib/matcherClient.ts`.
+
+```bash
+curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/matcher/stop" | jq
+```
+
+```json
+{ "stopped": true, "pid": 4242 }
+```
+
+- connects to the socket directly and sends `{"type":"kill"}` (`../matcher/MATCHER.md` "Protocol"): the process
+  answers, finishes responses in progress, removes its socket file and lock, and ends with **exit 1**
+  (idle stop and cmd `stop` end with `0`)
+- never starts the process: not running -> `{ "stopped": false, "pid": null }`, not an error
+- the next request of any endpoint starts a new process as usual
+- no `tags` / `errors`
 
 | status | when                                   |
 | ------ | -------------------------------------- |
@@ -504,6 +539,40 @@ Answered by the matcher process (`../matcher/MATCHER.md` "Tags"), request `{"cmd
 
 The same `tags` (and `errors`) come with every response of the other endpoints which talk to matcher
 (see "`tags` and `errors` in every response"), so this endpoint is needed only when none of them was just called.
+
+| status | when                                                                                |
+| ------ | ----------------------------------------------------------------------------------- |
+| `500`  | matcher binary not compiled, no answer from the matcher process - reason in `error` |
+| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception                       |
+
+## GET /agents_md/snippet/dirs
+
+Directories of `AGENTS_MD_SNIPPETS_DIR` (the ones with snippets) which match a typed phrase, the best match first.
+Used by the field "Dir" of the tab "Snippets" in the UI (suggestions while typing).
+
+```bash
+curl "http://localhost:${NODE_API_PORT}/agents_md/snippet/dirs?q=no" | jq
+```
+
+Answered by the matcher process (`../matcher/MATCHER.md` "Dirs"), request `{"cmd":"dirs","query":"no"}`.
+
+Parameter `q` (query) - the phrase, optional (missing / empty = all directories).
+
+```json
+{
+  "list": ["fild/no/directory/", "node_js/", "node_js/test/", "abc/banano/"],
+  "tags": ["config", "css", "node", "typescript"],
+  "errors": []
+}
+```
+
+- `list` - paths relative to `AGENTS_MD_SNIPPETS_DIR`, each ends with `/`. Directories which contain the phrase
+  anywhere in the path (case ignored). Order: first the ones where a whole segment is the phrase
+  (`fild/no/directory/`), then the ones where the phrase is found closer to the left. Nothing found: `[]`.
+- `tags` / `errors` - see "`tags` and `errors` in every response"
+
+Not to confuse with `/snippet/paths` below: that one lists one directory from the disk (files too, also empty
+directories) for the field "file" of a new snippet.
 
 | status | when                                                                                |
 | ------ | ----------------------------------------------------------------------------------- |
