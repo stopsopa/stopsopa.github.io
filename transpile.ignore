@@ -99,7 +99,6 @@ pages/services/ascii/*
 !pages/services/ascii/index.ts
 # --- END: ascii editor index.ts ---
 
-transpile_prettier_pipe_old.ts
 root.ts
 es.ts
 bash/socket/*

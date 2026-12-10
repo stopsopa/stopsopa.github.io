@@ -71,7 +71,14 @@ Output:
   process.exit(0);
 }
 
-const BATCH_SIZE = 3;
+/**
+ * Every batch is separate prettier process (~0.5s of startup each).
+ * Small batch is good for --watch mode (files trickle in one by one).
+ * For one-off run (build.sh) pass big number to format all files with single prettier process:
+ *
+ *   PRETTIER_BATCH_SIZE=1000 node transpile_prettier_pipe.ts --forward-stdin-to-stdout
+ */
+const BATCH_SIZE = parseInt(process.env.PRETTIER_BATCH_SIZE || "3", 10);
 const DEBOUNCE_MS = 100;
 const PADDING = 4;
 
@@ -168,3 +175,6 @@ rl.on("line", (line) => {
 
   scheduleFlush();
 });
+
+// end of stdin (no watch mode): don't wait DEBOUNCE_MS, format what is left right away
+rl.on("close", flush);
