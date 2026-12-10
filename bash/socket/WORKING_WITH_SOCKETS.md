@@ -62,7 +62,9 @@ recreated, lock file stays forever so everybody always locks the same inode.
      safe to `unlink`
    - `ENOENT`: nothing there - fine
 4. `bind` + `listen`
-5. on exit (`trap ... EXIT`) remove `sock`
+5. release the lock - only in "lock only during startup" variant, in "whole life" variant keep it until process exits
+   (see "How long to hold the lock" below)
+6. on exit (`trap ... EXIT`) remove `sock`
 
 Lock makes steps 3-4 atomic: without it two servers started at the same moment both see "stale", both remove,
 both bind - and one of them ends up unreachable.
