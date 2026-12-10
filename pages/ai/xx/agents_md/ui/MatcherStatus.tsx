@@ -56,10 +56,18 @@ function human(sec: number): string {
 /**
  * Command which shows every second if the process is there.
  * First character of the path in [] - so grep doesn't find its own process.
- *   /abs/matcher -> watch -n 1 "ps aux | grep '[/]abs/matcher'"
+ * ps prints memory (rss) in KB, awk turns it into MB. etime = how long the process lives.
+ *   /abs/matcher ->
+ *     watch -n 1 "ps -axo pid,rss,etime,command | grep '[/]abs/matcher' | awk '{printf \"pid %s   mem %.1f MB   up %s   %s\n\", \$1, \$2/1024, \$3, \$4}'"
+ *   prints:
+ *     pid 48606   mem 3.2 MB   up 00:12   /abs/matcher
  */
 function watchCommand(binary: string): string {
-  return `watch -n 1 "ps aux | grep '[${binary[0]}]${binary.slice(1)}'"`;
+  const pattern = `[${binary[0]}]${binary.slice(1)}`;
+
+  const awk = `{printf \\"pid %s   mem %.1f MB   up %s   %s\\n\\", \\$1, \\$2/1024, \\$3, \\$4}`;
+
+  return `watch -n 1 "ps -axo pid,rss,etime,command | grep '${pattern}' | awk '${awk}'"`;
 }
 
 export default function MatcherStatus() {
@@ -176,9 +184,6 @@ export default function MatcherStatus() {
         data-testid="agents-md-matcher-status-modal"
         footer={
           <>
-            <button type="button" onClick={copy} disabled={command === ""} data-testid="agents-md-matcher-status-copy">
-              {copied ? "Copied" : "Copy"}
-            </button>
             <button
               type="button"
               className="secondary"
@@ -196,7 +201,19 @@ export default function MatcherStatus() {
             {status?.pid != null && ` (pid ${status.pid})`}
           </p>
           <p>Run in the terminal to see if the process is there:</p>
-          <pre data-testid="agents-md-matcher-status-command">{command}</pre>
+          <div className="command">
+            <pre data-testid="agents-md-matcher-status-command">{command}</pre>
+            <button
+              type="button"
+              className="no-gcp-css"
+              title="Copy to clipboard"
+              onClick={copy}
+              disabled={command === ""}
+              data-testid="agents-md-matcher-status-copy"
+            >
+              {copied ? "✅" : "📋"}
+            </button>
+          </div>
         </div>
       </Modal>
     </>
