@@ -114,6 +114,11 @@
           &.slow {
             font-weight: bold;
           }
+
+          /* message which the process sent on its own */
+          &.incoming {
+            color: #1a73e8;
+          }
         }
       }
     </style>
@@ -144,6 +149,21 @@
           Crash the process (kill -9)
         </button>
         <button type="button" class="secondary" data-testid="clear">Clear log</button>
+      </div>
+
+      <div class="input-wrapper">
+        <textarea id="json" data-testid="json" placeholder=" " rows="3" aria-describedby="json-helper">
+{ "msg": "hello", "items": [1, 2, 3], "nested": { "a": true } }</textarea
+        >
+        <label for="json">Json to send to the process</label>
+        <div class="error" id="json-error">This is not a valid json object</div>
+        <div class="helper-text" id="json-helper">
+          Browser, server and process each decode it, add something of their own and encode it again
+        </div>
+      </div>
+
+      <div class="row">
+        <button type="button" data-testid="send-json">Send json</button>
       </div>
 
       <div class="auto">
@@ -192,17 +212,27 @@
         $("status-bar").style.width = alive && keepAliveSec ? `${(100 * stopsInSec) / keepAliveSec}%` : "0";
       }
 
-      // sends one request through the server to the process and logs the result
-      async function ask(msg) {
+      /**
+       * Sends one json object through the server to the process and logs what came back.
+       * Json both ways: the browser adds `addedByBrowser` before sending and `addedByBrowserOnTheWayBack` after
+       * decoding the response - the server and the process do the same on their side.
+       */
+      async function ask(obj) {
         seq += 1;
-        const label = `#${seq} ${msg}`;
+        const label = `#${seq}`;
+        const out = { ...obj, addedByBrowser: { seq } };
+        log(`${label} sent      ${JSON.stringify(out)}`, "info");
         try {
-          const res = await fetch(`/ask?msg=${encodeURIComponent(msg)}`);
+          const res = await fetch(`/ask`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(out),
+          });
           const json = await res.json();
           if (res.ok) {
-            const r = json.response;
+            const back = { ...json.response, addedByBrowserOnTheWayBack: { tookMs: json.tookMs } };
             // slow = this request had to start the process
-            log(`${label} -> ${json.tookMs} ms, pid ${r.pid}, count ${r.count}`, json.tookMs > 40 ? "slow" : "");
+            log(`${label} received  ${JSON.stringify(back)}`, json.tookMs > 40 ? "slow" : "");
           } else {
             log(`${label} -> ${json.tookMs} ms, ERROR: ${json.error}`, "error");
           }
@@ -230,11 +260,17 @@
         }
         if (msg.type === "event") {
           const d = msg.data;
-          setStatus(
-            true,
-            `pid ${d.pid} | handled requests ${d.count} | uptime ${d.uptimeSec} sec | stops in ${d.stopsInSec} sec`,
-            d.stopsInSec,
-          );
+          if (d.event === "tick") {
+            setStatus(
+              true,
+              `pid ${d.pid} | handled requests ${d.count} | uptime ${d.uptimeSec} sec | stops in ${d.stopsInSec} sec`,
+              d.stopsInSec,
+            );
+          } else {
+            // the process talks on its own: decoded here, something added by the browser too
+            const got = { ...d, addedByBrowser: { receivedAt: new Date().toLocaleTimeString() } };
+            log(`from process  ${JSON.stringify(got)}`, "incoming");
+          }
         }
       };
 
@@ -245,12 +281,33 @@
       };
 
       for (const button of document.querySelectorAll("button[data-msg]")) {
-        button.addEventListener("click", () => ask(button.dataset.msg));
+        button.addEventListener("click", () => ask({ msg: button.dataset.msg }));
       }
 
       $("send-parallel").addEventListener("click", () => {
         for (let i = 1; i <= 20; i += 1) {
-          ask(`parallel_${i}`);
+          ask({ msg: `parallel_${i}` });
+        }
+      });
+
+      // json from the textarea: has to be an object, error state of gcp-css otherwise
+      $("send-json").addEventListener("click", () => {
+        const textarea = $("json");
+        let obj;
+        try {
+          obj = JSON.parse(textarea.value);
+        } catch (e) {
+          obj = null;
+        }
+        const valid = obj !== null && typeof obj === "object" && !Array.isArray(obj);
+        textarea.closest(".input-wrapper").toggleAttribute("data-error", !valid);
+        if (valid) {
+          textarea.removeAttribute("aria-invalid");
+          textarea.setAttribute("aria-describedby", "json-helper");
+          ask(obj);
+        } else {
+          textarea.setAttribute("aria-invalid", "true");
+          textarea.setAttribute("aria-describedby", "json-helper json-error");
         }
       });
 
@@ -260,7 +317,7 @@
       (async function auto() {
         while (true) {
           if ($("auto").checked) {
-            ask("auto");
+            ask({ msg: "auto" });
           }
           const sec = Math.max(0.2, Number($("auto-sec").value) || 3);
           await new Promise((resolve) => setTimeout(resolve, sec * 1000));

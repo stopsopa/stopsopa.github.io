@@ -22,6 +22,9 @@
  *   GET /               - dashboard (demoDashboard.html)
  *   GET /ask?msg=hello  - sends { msg } to the process, returns its response and how long it took
  *                         msg=error and msg=crash: see demoProcess.ts
+ *   POST /ask           - the same, but the body is any json object (used by the dashboard).
+ *                         Json both ways: the server decodes it, adds `addedByServer`, sends to the process,
+ *                         the process adds `addedByProcess`, the server adds `addedByServerOnTheWayBack`
  *   GET /events         - Server-Sent Events for the dashboard: state of the subscription to the process
  *                         ({type: "config" | "subscribed" | "unsubscribed"}) and events published by the process
  *                         ({type: "event", data})
@@ -36,13 +39,24 @@ const SOCKET = process.env.SOCKET || "var/server_and_process.sock";
 const KEEP_ALIVE_SEC = process.env.KEEP_ALIVE_SEC || "60";
 const PORT = Number(process.env.PORT || 8089);
 
+// stdout + stderr of the process land here (tail -F it), through onStdout / onStderr of cli()
+const LOG = `${SOCKET}.log`;
+
+fs.mkdirSync(path.dirname(LOG), { recursive: true });
+
 const client = createClient({
   socket: SOCKET,
+  // passed to cli(program, args, options) from lib/cli.ts
   spawn: {
-    command: process.execPath,
+    program: process.execPath,
     args: [path.join(import.meta.dirname, "demoProcess.ts")],
-    env: { SOCKET, KEEP_ALIVE_SEC, NODE_OPTIONS: "" },
-    log: `${SOCKET}.log`,
+    options: {
+      // undefined = removed from env of the process
+      env: { SOCKET, KEEP_ALIVE_SEC, NODE_OPTIONS: undefined },
+      onStdout: (chunk) => fs.appendFileSync(LOG, chunk),
+      onStderr: (chunk) => fs.appendFileSync(LOG, chunk),
+    },
+    onExit: ({ code, signal }) => console.log(`process ended: code=>${code}< signal=>${signal}<`),
   },
   timeoutMs: 10000,
   backoff: { initialMs: 25, maxMs: 1000, factor: 2 },
@@ -63,8 +77,19 @@ function broadcast(data: object) {
   }
 }
 
-// process talks to us: forward everything to dashboards
-client.subscribe((event) => broadcast({ type: "event", data: event }), {
+/**
+ * Process talks to us on its own: `event` is already decoded json. Ticks are forwarded as they are,
+ * to "message" the server adds something before it goes (encoded again) to the browsers.
+ */
+function onProcessEvent(event: any) {
+  if (event?.event === "message") {
+    broadcast({ type: "event", data: { ...event, addedByServer: { serverPid: process.pid } } });
+  } else {
+    broadcast({ type: "event", data: event });
+  }
+}
+
+client.subscribe(onProcessEvent, {
   onConnect: () => {
     subscribed = true;
     console.log(`subscribed (process is alive)`);
@@ -99,8 +124,32 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === "/ask") {
     const start = Date.now();
+
+    // browser: POST with json body. curl: GET ?msg=hello is enough
+    let fromBrowser: any = { msg: url.searchParams.get("msg") ?? "" };
+    if (req.method === "POST") {
+      try {
+        let body = "";
+        for await (const chunk of req) {
+          body += chunk;
+        }
+        fromBrowser = JSON.parse(body);
+      } catch (e: any) {
+        res
+          .writeHead(400, { "Content-Type": "application/json" })
+          .end(JSON.stringify({ tookMs: 0, error: `body is not a valid json: ${e.message}` }) + "\n");
+        return;
+      }
+    }
+
     try {
-      const response = await client.request({ msg: url.searchParams.get("msg") ?? "" });
+      // decoded json from the browser -> server adds something -> process (the library encodes / decodes)
+      const fromProcess = await client.request({
+        ...fromBrowser,
+        addedByServer: { serverPid: process.pid, direction: "browser -> process" },
+      });
+      // ... and on the way back the same
+      const response = { ...fromProcess, addedByServerOnTheWayBack: { direction: "process -> browser" } };
       res
         .writeHead(200, { "Content-Type": "application/json" })
         .end(JSON.stringify({ tookMs: Date.now() - start, response }) + "\n");

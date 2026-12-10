@@ -10,19 +10,26 @@
  *   SOCKET          - (required) path to unix socket
  *   KEEP_ALIVE_SEC  - (default 60) stops that many seconds after the last incoming message
  *
- * Requests ({ msg: string }):
- *   "error"       - handler throws -> client gets an error (no retry, the process stays alive)
- *   "crash"       - responds and then dies without cleanup (like kill -9): stale socket file stays
- *   anything else - responds with { pid, count, uptimeSec, echo }. pid + count show that the state lives
- *                   between requests as long as it is the same instance
+ * Json both ways:
+ *   incoming: request is any json object (already decoded by the library). The process adds `addedByProcess`
+ *             to it and sends the whole object back (the library encodes it again).
+ *             Special values of `msg` in the object:
+ *               "error" - handler throws -> client gets an error (no retry, the process stays alive)
+ *               "crash" - responds and then dies without cleanup (like kill -9): stale socket file stays
+ *   outgoing: the process talks on its own, nobody asked:
+ *               every 0.5 sec {event: "tick"}    - state + countdown to the idle stop (for the status box)
+ *               every 4 sec   {event: "message"} - "occasional" message from the process
+ *             Outgoing messages do NOT restart KEEP_ALIVE_SEC countdown - only incoming ones do.
  *
- * Every 0.5 sec publishes an event to subscribers (with countdown to the idle stop).
+ * pid + count in `addedByProcess` show that the state lives between requests as long as it is the same instance.
  */
 import { serve } from "./onDemandSocket.ts";
 
 const started = Date.now();
 // the "expensive state" of this demo
 let count = 0;
+// number of messages the process sent on its own
+let said = 0;
 
 const uptimeSec = () => Math.round((Date.now() - started) / 1000);
 
@@ -38,7 +45,8 @@ const server = await serve({
     if (data?.msg === "crash") {
       setTimeout(() => process.kill(process.pid, "SIGKILL"), 50);
     }
-    return { pid: process.pid, count, uptimeSec: uptimeSec(), echo: data };
+    // decoded object in -> something added -> object out
+    return { ...data, addedByProcess: { pid: process.pid, count, uptimeSec: uptimeSec() } };
   },
 });
 
@@ -55,6 +63,12 @@ if (server) {
       }),
     500,
   );
+
+  // the process talks on its own
+  setInterval(() => {
+    said += 1;
+    server.publish({ event: "message", text: `process says hello ${said}`, fromProcess: { pid: process.pid, said } });
+  }, 4000);
 } else {
   // other instance already runs
   process.exit(0);
