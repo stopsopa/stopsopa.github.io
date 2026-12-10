@@ -1,6 +1,11 @@
 # more details how to work with sockets overall
 
-[/viewer.html?file=%2Fbash%2Fsocket%2FREADME.md](/viewer.html?file=%2Fbash%2Fsocket%2FWORKING_WITH_SOCKETS.md)
+[/viewer.html?file=bash/socket/WORKING_WITH_SOCKETS.md](/viewer.html?file=bash/socket/WORKING_WITH_SOCKETS.md)
+
+- I have explored the basic examples from this file
+- then I ran investigation in bash/socket/socket_on_demand/README.md how to run socket on demand
+- then I've asked how we could have such process listening on socket launchig on first request from the server bash/socket/socket_on_demand/NODE_AND_SERVER_WITH_SOCKET_ON_DEMAND.md
+- then I've tried to come out with particular solution (a library) to handle this case: bash/socket/socket_on_demand/SERVER_AND_PROCESS.md
 
 # mental model - livecycle
 
