@@ -135,7 +135,8 @@ _timing_mark "envprocessor"
 time /bin/bash bundle.sh bundle.ignore
 _timing_mark "bundle.sh"
 
-time /bin/bash transpile.sh transpile.ignore
+# PRETTIER_BATCH_SIZE=1000 - transpile_prettier_pipe.ts formats all files with one prettier process instead of one per 3 files
+time PRETTIER_BATCH_SIZE=1000 /bin/bash transpile.sh transpile.ignore
 _timing_mark "transpile.sh"
 
 time /bin/bash .github/ytlinksfix.sh

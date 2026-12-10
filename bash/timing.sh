@@ -70,6 +70,11 @@ EEE
   if [[ -n "${1}" ]]; then
     mkdir -p "$(dirname "${1}")"
     echo "${REPORT}" > "${1}"
+    # show on the screen where the report was saved
+    cat <<EEE
+  timing report saved to: ${1}
+
+EEE
   fi
 }
 
