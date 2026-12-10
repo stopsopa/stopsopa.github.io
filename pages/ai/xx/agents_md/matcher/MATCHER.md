@@ -154,6 +154,19 @@ request (one per connection):
 subscribe (connection stays open):
   client:  {"type":"subscribe"}
   matcher: {"event":"changed","tags":[...],"errors":[...]}     every time the state changed
+
+status (one per connection, the only message which doesn't restart AGENTS_MD_MATCHER_KEEP_ALIVE_SEC):
+  client:  {"type":"status"}
+  matcher: {"ok":true,"data":{"pid":4242,"idle_ms":12000,"keep_alive_ms":300000,"left_ms":288000}}
+  matcher closes the connection
+```
+
+`status`: `idle_ms` - time since the last incoming message, `left_ms` - time to the idle stop. It is not sent
+through the on demand clients (they would start the process): express connects to the socket directly
+(`matcherStatus()` of `../express/lib/matcherClient.ts`, endpoint `GET /agents_md/matcher/status`).
+
+```bash
+echo '{"type":"status"}' | nc -U "${AGENTS_MD_MATCHER_SOCKET}"
 ```
 
 - `data` of the request is always an object with `cmd` (see "Requests")

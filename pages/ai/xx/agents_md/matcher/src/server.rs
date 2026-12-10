@@ -9,13 +9,16 @@
  *               process replies {"ok":true,"data":...} or {"ok":false,"error":"..."} and closes the connection.
  *   subscribe:  client connects, sends {"type":"subscribe"}, connection stays open,
  *               every line from the process is one event.
+ *   status:     client connects, sends {"type":"status"}  (matcher only, not part of onDemandSocket.ts)
+ *               process replies {"ok":true,"data":{"pid":..,"idle_ms":..,"keep_alive_ms":..,"left_ms":..}}
+ *               and closes the connection. Doesn't restart the countdown.
  *
  * Lifecycle:
  *   1. exclusive non blocking flock on the lock file (AGENTS_MD_MATCHER_LOCK, default `${socket}.lock`).
  *      Taken -> other instance lives -> exit 0
  *   2. remove stale socket file, bind + listen
  *   3. load all snippets into memory (connections made in the meantime wait in the backlog), start the watcher
- *   4. one thread per connection, every incoming line restarts the AGENTS_MD_MATCHER_KEEP_ALIVE_SEC countdown
+ *   4. one thread per connection, every incoming line (except "status") restarts the AGENTS_MD_MATCHER_KEEP_ALIVE_SEC countdown
  *   5. countdown fires (or cmd "stop"):
  *        a) remove the socket file (only when it is still ours) and release the lock
  *        b) for GRACE still accept connections made just before a)
@@ -89,6 +92,8 @@ pub struct Shared {
     next_id: AtomicU64,
     // moment of the last incoming line
     last_touch: Mutex<Instant>,
+    // AGENTS_MD_MATCHER_KEEP_ALIVE_SEC, here only to answer {"type":"status"}
+    keep_alive: Duration,
     stopping: AtomicBool,
     // set after cmd "stop" was answered
     stop_requested: AtomicBool,
@@ -155,9 +160,38 @@ fn connection(mut stream: UnixStream, shared: &Shared) {
         Ok(_) => {}
     }
 
+    let parsed = json::parse(line.trim());
+
+    /*
+     * {"type":"status"}: how long the process is idle and how long it is going to live.
+     * The only message which doesn't restart the countdown: asking about the status must not keep the
+     * process alive (the UI polls it). Answered here, without the state: it never waits for a request in progress.
+     */
+    let is_status = match &parsed {
+        Ok(message) => message.get("type").and_then(|v| v.as_str()) == Some("status"),
+        Err(_) => false,
+    };
+
+    if is_status {
+        let idle = lock(&shared.last_touch).elapsed();
+
+        respond(
+            &mut stream,
+            &format!(
+                "{{\"ok\":true,\"data\":{{\"pid\":{},\"idle_ms\":{},\"keep_alive_ms\":{},\"left_ms\":{}}}}}",
+                process::id(),
+                idle.as_millis(),
+                shared.keep_alive.as_millis(),
+                shared.keep_alive.saturating_sub(idle).as_millis()
+            ),
+        );
+
+        return;
+    }
+
     shared.touch();
 
-    let message = match json::parse(line.trim()) {
+    let message = match parsed {
         Ok(message) => message,
         Err(_) => {
             respond(&mut stream, "{\"ok\":false,\"error\":\"invalid json\"}");
@@ -289,6 +323,7 @@ pub fn run(config: Config) -> i32 {
         subscribers: Mutex::new(Vec::new()),
         next_id: AtomicU64::new(1),
         last_touch: Mutex::new(Instant::now()),
+        keep_alive: config.keep_alive,
         stopping: AtomicBool::new(false),
         stop_requested: AtomicBool::new(false),
         in_flight: AtomicUsize::new(0),

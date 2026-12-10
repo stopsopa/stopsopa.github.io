@@ -220,16 +220,28 @@ curl "http://localhost:${NODE_API_PORT}/agents_md/matcher/status" | jq
 ```
 
 ```json
-{ "running": true, "socket": "var/matcher/matcher.sock", "keep_alive_sec": 300 }
+{
+  "running": true,
+  "socket": "var/matcher/matcher.sock",
+  "binary": "/abs/path/pages/ai/xx/agents_md/matcher/target/release/matcher",
+  "keep_alive_sec": 300,
+  "left_sec": 288.2,
+  "pid": 4242
+}
 ```
 
 - `running` - somebody listens on `AGENTS_MD_MATCHER_SOCKET`. `false`: no socket file, or a stale one
-  (process crashed), or no connection within 1 sec
+  (process crashed), or no answer within 1 sec
 - `socket` - value of `AGENTS_MD_MATCHER_SOCKET`
-- `keep_alive_sec` - value of `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` (`60` when not set): what a process started by
-  express gets. A process already running keeps the value it was started with.
-- the check only connects to the socket and closes the connection, no message is sent. So it **never starts the
-  process and doesn't restart its countdown** - safe to poll (the UI does, `../ui/UI.md`)
+- `binary` - path of the matcher binary express starts (to find the process: `ps aux | grep ...`)
+- `keep_alive_sec` - running: value the process was started with. Not running: value of
+  `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` (`60` when not set) - what a process started by express gets
+- `left_sec` - seconds to the idle stop of the process (every request to matcher sets it back to `keep_alive_sec`),
+  `null` when not running
+- `pid` - of the process, `null` when not running
+- the check connects to the socket directly and sends `{"type":"status"}` (`../matcher/MATCHER.md` "Protocol"):
+  the only message which doesn't restart the countdown. So it **never starts the process and doesn't prolong its
+  life** - safe to poll (the UI does, `../ui/UI.md`)
 - no `tags` / `errors` (matcher is not asked)
 
 | status | when                                   |
