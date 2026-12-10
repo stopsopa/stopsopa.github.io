@@ -6,20 +6,27 @@
  * running, and the process stops itself after KEEP_ALIVE_SEC without incoming messages.
  * Theory: bash/socket/WORKING_WITH_SOCKETS.md, demo and reasoning: SERVER_AND_PROCESS.md in this directory.
  *
- * No dependencies, both sides in this one file:
+ * Only dependency: lib/cli.ts (wrapper of child_process.spawn) - the process is started with cli().
+ * Both sides in this one file:
  *
  * 1. createClient() - for the consumer (e.g. express server). Never fails only because the process is not running.
  *
- *      import { createClient } from "./onDemandSocket.ts";
+ *      import { createClient, sub } from "./onDemandSocket.ts";
  *
  *      const client = createClient({
  *        socket: "var/my.sock",
- *        // what to run when nobody listens on the socket (started detached, survives restart of the consumer)
+ *        // what to run when nobody listens on the socket. These three are passed as they are to
+ *        // cli(program, args, options) from lib/cli.ts - everything described there works here
  *        spawn: {
- *          command: process.execPath,
+ *          program: process.execPath,
  *          args: ["path/to/process.ts"],
- *          env: { SOCKET: "var/my.sock", KEEP_ALIVE_SEC: "60" }, // merged over process.env
- *          log: "var/my.log", // stdout + stderr of the process, default `${socket}.log`
+ *          options: {
+ *            env: { SOCKET: "var/my.sock", KEEP_ALIVE_SEC: "60", NODE_OPTIONS: undefined }, // undefined = removed
+ *            onStdout: (chunk) => process.stdout.write(chunk), // live output of the process
+ *            onStderr: (chunk) => process.stderr.write(chunk),
+ *          },
+ *          // optional: result of cli() every time an instance of the process ends
+ *          onExit: ({ code, signal, stdout, stderr }) => {},
  *        },
  *        timeoutMs: 10000, // total time for one request(), with all retries
  *        backoff: { initialMs: 25, maxMs: 1000, factor: 2 }, // pause between attempts: 25, 50, 100 ... 1000
@@ -28,6 +35,28 @@
  *      const data = await client.request({ any: "json" }); // throws after timeoutMs or on error from the process
  *
  *      const unsubscribe = client.subscribe((event) => console.log(event)); // process can talk to us
+ *
+ *    More of cli() in spawn (each start of the process gets it again):
+ *
+ *      // find snippets -name '*.md' | matcher --serve var/my.sock --config <(echo '{"a":1}')
+ *      spawn: {
+ *        program: "matcher",
+ *        args: ["--serve", "var/my.sock", "--config", sub(JSON.stringify({ a: 1 }))], // process substitution
+ *        options: {
+ *          stdin: listOfSnippets, // string written to stdin of the process
+ *          pwd: "/some/dir", // working directory of the process
+ *          env: { PATH: "/usr/bin" },
+ *          inheritEnv: false, // ONLY given env
+ *        },
+ *      }
+ *
+ *    NOTICE: the process is a regular child of the consumer (that is how cli() works: its stdout / stderr are
+ *            pipes to the consumer, it is in the same process group). So it does NOT outlive the consumer cleanly:
+ *            ctrl+c in the terminal stops both, and after a restart of the consumer alone the old process dies
+ *            on its first write to stdout / stderr (broken pipe). Nothing is lost then either: the rule below
+ *            (no response -> spawn, send again) covers it, the process just loses its state.
+ *    NOTICE: cli() keeps whole stdout and stderr of the process in memory until it ends (it returns them),
+ *            so a process which prints a lot should have reasonable KEEP_ALIVE_SEC.
  *
  * 2. serve() - for the process, when it is written in node. Process in other language (rust ...) has to
  *    implement the same lifecycle and protocol (both described below) - then createClient() works with it as is.
@@ -73,8 +102,13 @@ import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
-import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
+
+import { cli, type CliOptions, type CliResult, type Substitution } from "../../../lib/cli.ts";
+
+// so the consumer needs only this one import
+export { sub } from "../../../lib/cli.ts";
+export type { CliOptions, CliResult, Substitution } from "../../../lib/cli.ts";
 
 // how long serve() still accepts connections after its socket file was removed
 const GRACE_MS = 200;
@@ -105,14 +139,15 @@ export type Served = {
 
 export type ClientConfig = {
   socket: string;
+  // program, args and options go as they are to cli(program, args, options) from lib/cli.ts
   spawn: {
-    command: string;
-    args?: string[];
-    // merged over process.env
-    env?: Record<string, string>;
-    cwd?: string;
-    // stdout + stderr of the process are appended here, default `${socket}.log`
-    log?: string;
+    program: string;
+    // sub("content") = process substitution, see lib/cli.ts
+    args?: (string | Substitution)[];
+    // env, inheritEnv, pwd, stdin, onStdout, onStderr - see CliOptions in lib/cli.ts
+    options?: CliOptions;
+    // called with the result of cli() every time an instance of the process ends
+    onExit?: (result: CliResult) => void;
   };
   // total time for one request() including all retries, default 10000
   timeoutMs?: number;
@@ -341,12 +376,14 @@ export function createClient(config: ClientConfig): Client {
   const log = config.log ?? ((msg) => console.error(`[onDemandSocket client] ${msg}`));
 
   let lastSpawn = 0;
-  let spawnError: Error | null = null;
+  // why the last instance of the process failed (couldn't start / not zero exit code) - for the timeout error
+  let spawnError: string | null = null;
   // functions which end pauses of subscribers earlier, see wakeableWait()
   const wakers = new Set<() => void>();
 
   /**
-   * Starts the process detached: own session, no stdio shared with us - it survives our exit.
+   * Starts the process with cli() from lib/cli.ts and doesn't wait for it: the promise of cli() settles when
+   * that instance ends (idle stop, crash, extra instance which lost the lock).
    * No lock here: extra instances exit themselves (lock inside the process). Rate limit only saves resources,
    * e.g. 20 parallel requests to not running process spawn one instance, not 20.
    */
@@ -355,26 +392,25 @@ export function createClient(config: ClientConfig): Client {
       return;
     }
     lastSpawn = Date.now();
-    const logPath = config.spawn.log ?? `${socketPath}.log`;
-    fs.mkdirSync(path.dirname(logPath), { recursive: true });
-    const fd = fs.openSync(logPath, "a");
-    try {
-      log(`spawning: ${config.spawn.command} ${(config.spawn.args ?? []).join(" ")}`);
-      const child = spawn(config.spawn.command, config.spawn.args ?? [], {
-        cwd: config.spawn.cwd,
-        env: { ...process.env, ...config.spawn.env },
-        detached: true,
-        stdio: ["ignore", fd, fd],
-      });
-      // e.g. command not found - without this handler it would crash the consumer
-      child.on("error", (e) => {
-        spawnError = e;
-        log(`spawn error: ${e.message}`);
-      });
-      child.unref();
-    } finally {
-      fs.closeSync(fd);
-    }
+    const { program, args = [], options, onExit } = config.spawn;
+    log(`spawning: ${program} ${args.map((a) => (typeof a === "string" ? a : "<(...)")).join(" ")}`);
+    cli(program, args, options).then(
+      (result) => {
+        if (result.code === 0) {
+          spawnError = null;
+        } else {
+          // last lines of stderr usually say why
+          spawnError = `exit code=>${result.code}< signal=>${result.signal}< stderr: ${result.stderr.trim().slice(-500)}`;
+          log(`process ended: ${spawnError}`);
+        }
+        onExit?.(result);
+      },
+      // e.g. program not found
+      (e) => {
+        spawnError = String(e?.message ?? e);
+        log(`spawn error: ${spawnError}`);
+      },
+    );
   }
 
   /**
@@ -462,7 +498,7 @@ export function createClient(config: ClientConfig): Client {
           throw e;
         }
         if (Date.now() + delay > deadline) {
-          const spawnInfo = spawnError ? `, last spawn error: ${spawnError.message}` : "";
+          const spawnInfo = spawnError ? `, last spawn error: ${spawnError}` : "";
           throw new Error(
             `onDemandSocket error: no response from socket=>${socketPath}< in ${timeoutMs} ms, last error: ${e.message}${spawnInfo}`,
           );

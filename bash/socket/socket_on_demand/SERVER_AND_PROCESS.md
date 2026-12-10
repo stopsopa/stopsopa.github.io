@@ -2,7 +2,7 @@
 
 | file                | what it is                                                                              |
 | ------------------- | --------------------------------------------------------------------------------------- |
-| `onDemandSocket.ts` | **the reusable library**, no dependencies. `createClient()` + `serve()`                 |
+| `onDemandSocket.ts` | **the reusable library**, uses `lib/cli.ts`. `createClient()` + `serve()`                 |
 | `demoServer.ts`     | consumer: http server, talks to the process only through `createClient()`               |
 | `demoProcess.ts`    | the process behind the socket, built with `serve()`. Stops after `KEEP_ALIVE_SEC`       |
 | `demoDashboard.html` | page served by `demoServer.ts`: live state of the process + buttons to send requests   |
@@ -15,7 +15,7 @@ curl -> demoServer.ts (lives long) --- unix socket ---> demoProcess.ts (lives on
 ```
 
 - server never starts the process explicitly and never asks "is it running?". It just calls `client.request(data)`
-- `request()` tries to connect. Nobody listens -> library spawns the process (detached) and tries again
+- `request()` tries to connect. Nobody listens -> library spawns the process (with `cli()` from `lib/cli.ts`) and tries again
   with exponential backoff (25, 50, 100 ... max 1000 ms) until the response arrives or `timeoutMs` passes
 - process takes a lock for the whole time its socket exists, so only one instance can live, no matter how many
   were spawned at the same moment
@@ -58,8 +58,18 @@ Now in the dashboard:
 7. **crash the process (kill -9)** - box turns red at once, stale socket file stays
    (`ls -la var/server_and_process.sock`). Next request: new process takes the lock, removes the stale file, binds
 8. wait until the process stops, click **20 parallel requests** - all answered by one pid
-9. restart the server (ctrl+c in terminal 1, start again) within 10 sec from the last request -
-   the process survives: the same pid, count continues
+9. restart the server (ctrl+c in terminal 1, start again) - the process is a child of the server (started with
+   `cli()` from `lib/cli.ts`), so it stops together with it. Next request starts new one
+
+Json both ways:
+
+10. **Send json** - edit the textarea, send. In the log: `sent` line (browser added `addedByBrowser`) and
+    `received` line: the same object with `addedByServer`, `addedByProcess`, `addedByServerOnTheWayBack`,
+    `addedByBrowserOnTheWayBack`. Everybody on the way decodes json, adds own key, encodes again
+11. blue `from process` lines - the process talks on its own every 4 sec (`server.publish()` -> `client.subscribe()`
+    -> SSE -> browser), also decoded and extended by the server (`addedByServer`) and the browser (`addedByBrowser`)
+12. don't send anything and watch: blue lines keep coming, but the countdown bar goes down and the process stops.
+    Messages **from** the process don't restart `KEEP_ALIVE_SEC`, only messages **to** it do
 
 The same without the browser:
 
@@ -67,7 +77,10 @@ The same without the browser:
 
 # process is not running - this request starts it
 curl "localhost:8089/ask?msg=hello"
-  # {"tookMs":150,"response":{"pid":1234,"count":1,"uptimeSec":0,"echo":{"msg":"hello"}}}
+  # {"tookMs":150,"response":{"msg":"hello","addedByServer":{...},"addedByProcess":{"pid":1234,"count":1,"uptimeSec":0},"addedByServerOnTheWayBack":{...}}}
+
+# any json object: POST
+curl -X POST -d '{"msg":"hello","items":[1,2,3]}' "localhost:8089/ask"
   # tookMs: includes start of the process
   # terminal 3: "[process 1234] ... listening on ..."
   # terminal 1: "spawning: ...", "subscribed (process is alive)"
@@ -114,8 +127,8 @@ for i in $(seq 1 100); do
   sleep "0.$((RANDOM % 10))"; sleep 0.6
 done | grep -c '"response"'
 
-# restart of the server doesn't kill the process: ctrl+c in terminal 1, start it again, ask within 10 sec
-#   -> the same pid, count continues
+# restart of the server (ctrl+c in terminal 1, start it again) stops also the process - it is its child.
+#   -> next request starts new one
 
 ```
 
@@ -191,11 +204,17 @@ import { createClient } from "./onDemandSocket.ts";
 
 const client = createClient({
   socket: "var/my.sock",
+  // program, args, options: passed as they are to cli() from lib/cli.ts - everything from there works
+  // (env, inheritEnv, pwd, stdin, sub() in args, onStdout, onStderr)
   spawn: {
-    command: "path/to/binary", // anything: node, rust binary, shell script
+    program: "path/to/binary", // anything: node, rust binary, shell script
     args: ["--serve", "var/my.sock"],
-    env: { KEEP_ALIVE_SEC: "60" }, // merged over process.env
-    log: "var/my.log", // default `${socket}.log`
+    options: {
+      env: { KEEP_ALIVE_SEC: "60" }, // merged over process.env, undefined value = removed
+      onStdout: (chunk) => process.stdout.write(chunk),
+      onStderr: (chunk) => process.stderr.write(chunk),
+    },
+    onExit: ({ code, signal, stdout, stderr }) => {}, // result of cli() when an instance ends
   },
   timeoutMs: 10000,
   backoff: { initialMs: 25, maxMs: 1000, factor: 2 },
