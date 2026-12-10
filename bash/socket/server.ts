@@ -1,5 +1,5 @@
 /**
- * NODE_OPTIONS= HOST=0.0.0.0 PORT=8080 SOCKET=var/socket.sock node bash/socket/server.ts
+ * NODE_OPTIONS= HOST=0.0.0.0 PORT=8080 SOCKET=var/socket.sock node --watch bash/socket/server.ts
  */
 
 import http from "node:http";
@@ -71,12 +71,15 @@ const html = `
 
 <title>Event Stream</title>
 
+<!-- gcp-css: styles everything inside elements with class "gcp-css" (https://stopsopa.github.io/gcp-css/) -->
+<link rel="stylesheet" href="https://stopsopa.github.io/gcp-css/gcp-css/gcp-css.css">
+
 <style>
 body {
     margin: 0;
     height: 100vh;
     display: flex;
-    font-family: monospace;
+    font-family: sans-serif;
 }
 
 .panel {
@@ -89,14 +92,27 @@ body {
     border-right: 1px solid #ccc;
 }
 
-textarea {
-    width: 100%;
-    height: 100px;
+textarea,
+#log {
     font-family: monospace;
 }
 
-button {
-    margin-top: 10px;
+/* row: send | checkbox (send immediately) | example buttons */
+#form .actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+
+    /* #form to win with gcp-css margins (field gap below wrapper), which push elements out of the line */
+    > * {
+        margin: 0;
+    }
+
+    /* gcp-css shifts the box 2px down (top: 2px), in single line row it puts it below the center */
+    .checkbox-wrapper input {
+        top: 0;
+    }
 }
 
 #log {
@@ -142,18 +158,25 @@ button {
 
 <div class="panel left">
 
-<h3>Emit event</h3>
+<form id="form" class="gcp-css">
 
-<form id="form">
+<div class="input-wrapper">
+    <textarea id="input" rows="5" data-testid="input"
+    placeholder="event path/to/file.ts"></textarea>
+    <label for="input">Event to emit</label>
+</div>
 
-<textarea id="input"
-placeholder="event path/to/file.ts"></textarea>
+<div class="actions">
+    <button type="submit" data-testid="send">Send</button>
 
-<br>
+    <div class="checkbox-wrapper">
+        <input type="checkbox" id="send-immediately" name="send-immediately" data-testid="send-immediately">
+        <label for="send-immediately">send immediately</label>
+    </div>
 
-<button>
-Send
-</button>
+    <button type="button" class="secondary" data-example="file" data-testid="example-file">file</button>
+    <button type="button" class="secondary" data-example="time" data-testid="example-time">time</button>
+</div>
 
 </form>
 
@@ -206,27 +229,65 @@ source.onmessage = event => {
 };
 
 
-document
-.getElementById("form")
-.addEventListener("submit", async e => {
-
-    e.preventDefault();
-
+// sends content of the textarea, textarea is never cleared
+async function send() {
     const value = input.value.trim();
 
     if (!value) {
         return;
     }
 
-
     await fetch("/emit", {
         method: "POST",
         body: value
     });
+}
 
+function pad(n) {
+    return String(n).padStart(2, "0");
+}
 
-    input.value = "";
+// local time in format YYYY-MM-DD HH:MM:SS
+function now() {
+    const d = new Date();
 
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate())
+        + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+}
+
+/**
+ * Snippets for example buttons: key matches data-example attribute of the button.
+ * To add new example add function here and button with data-example="key" in .actions
+ */
+const examples = {
+    file: () => "event path/to/file.ts",
+    time: () => "event " + now(),
+};
+
+const form = document.getElementById("form");
+
+form.addEventListener("submit", e => {
+    e.preventDefault();
+
+    send();
+});
+
+/**
+ * Example button: puts snippet into the textarea
+ * and when checkbox "send immediately" is checked also sends it immediately
+ */
+form.addEventListener("click", e => {
+    const button = e.target.closest("[data-example]");
+
+    if (!button) {
+        return;
+    }
+
+    input.value = examples[button.dataset.example]();
+
+    if (document.getElementById("send-immediately").checked) {
+        send();
+    }
 });
 
 </script>
