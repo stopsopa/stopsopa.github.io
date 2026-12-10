@@ -176,6 +176,7 @@ textarea,
 
     <button type="button" class="secondary" data-example="file" data-testid="example-file">file</button>
     <button type="button" class="secondary" data-example="time" data-testid="example-time">time</button>
+    <button type="button" class="secondary" data-example="multiline" data-testid="example-multiline">multiline</button>
 </div>
 
 </form>
@@ -265,6 +266,22 @@ function now() {
 const examples = {
     file: () => "event path/to/file.ts",
     time: () => "event " + now(),
+    /**
+     * Demonstrates the trick from libs/lineEncoding.ts (used by conn.send() and on receive in libs/createConnection.ts):
+     * the transport is line based (one message = one line), so before sending
+     *   1. every backslash is doubled
+     *   2. every real new line is replaced with two characters: backslash + n
+     * and the receiver reverses it. Thanks to step 1 a text which already contains backslash + n
+     * is not confused with an encoded new line - message arrives in "Events" exactly as typed here:
+     * still multiline and with literal backslash + n untouched.
+     *
+     * NOTICE: this html is a template literal in server.ts, so backslashes are doubled once more in the source.
+     */
+    multiline: () => [
+        "event multiline: this message has real new lines",
+        "literal \\\\n here is two characters (backslash + n), not a new line",
+        "windows path C:\\\\new\\\\temp",
+    ].join("\\n"),
 };
 
 const form = document.getElementById("form");
