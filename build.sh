@@ -180,7 +180,7 @@ mkdir -p var
 #   SKIP_PRETTIER=1 /bin/bash build.sh
 if [[ -n "${SKIP_PRETTIER}" ]]; then
   echo "${0}: SKIP_PRETTIER=>${SKIP_PRETTIER}< - prettier skipped"
-  _timing_mark "prettier --write . (SKIPPED by SKIP_PRETTIER=>${SKIP_PRETTIER}<, pipeline sets it in quick mode: 'q' in git message)"
+  _timing_mark "SKIPPED: prettier --write . (SKIP_PRETTIER=>${SKIP_PRETTIER}<, pipeline sets it in quick mode: 'q' in git message)"
 else
   # stdout goes through a pipe (not through process substitution ">(...)" like before) deliberately:
   # process substitution is async - bash doesn't wait for dlogger.sh, so thousands of prettier lines
