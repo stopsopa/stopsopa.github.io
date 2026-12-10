@@ -1,6 +1,6 @@
 # more details how to work with sockets overall
 
-[/viewer.html?file=%2Fbash%2Fsocket%2FREADME.md&t=l](/viewer.html?file=%2Fbash%2Fsocket%2FREADME.md&t=l)
+[/viewer.html?file=%2Fbash%2Fsocket%2FREADME.md&t=l](/viewer.html?file=%2Fbash%2Fsocket%2FWORKING_WITH_SOCKETS.md&t=l)
 
 # mental model - livecycle
 
