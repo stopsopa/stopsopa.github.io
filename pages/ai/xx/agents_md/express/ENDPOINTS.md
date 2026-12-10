@@ -13,12 +13,9 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
   `snippet/paths.ts` (`/snippet/paths`)
 - `lib/` - directory for libraries of this express setup: shared modules used by handlers
   (not handlers, not routes - those live next to `index.ts`). New shared logic goes there.
-  - `lib/snippetCodec.ts` - snippet file <-> `{ meta, body }`: `decodeSnippet()` (used by both handlers)
-    and `encodeSnippet()`
-  - `lib/snippetFile.ts` - shared by `snippet/*.ts`: validation of `file` and of `{ meta, body }` payload,
-    `loadSnippet()` (response form), `HttpError` + `sendError()`
-  - `lib/matcherCli.ts` - `runMatcher()`: calls the matcher binary directly (list of snippets on stdin, query through
-    `sub()` of `/lib/cli.ts` - equivalent of bash `<(...)`), used by `/snippet/search` and `/snippet/tags`
+  - `lib/matcherClient.ts` - `matcherRequest()`: **the only way handlers talk to matcher** - json over a unix
+    socket to the matcher process (see "Matcher process" below). Used by all endpoints except `/snippet/paths`.
+  - `lib/snippetFile.ts` - `HttpError` + `sendError()` (common catch block of handlers), helpers of `/snippet/paths`
   - `lib/snippetsDir.ts` - `getSnippetsDir()`: reads and validates env var `AGENTS_MD_SNIPPETS_DIR`
 - `server.ts` (project root) mounts the router with one line:
 
@@ -40,33 +37,80 @@ Directory with snippets used by **all** endpoints (usually `pages/ai/xx/agents_m
 - absolute path, has to exist and be a directory
 - read on every request: when missing / wrong every endpoint returns `500` with the reason in `error`
   (server still starts)
-- passed to `matcher.sh` -> `find_snippets.sh` + matcher binary through inherited env of the server process
+- given to the matcher process (env var of the same name) when it is started. The process reads it only on its
+  start, so after changing the value restart the server **and** stop the process (see "Matcher process")
 - every path of a snippet returned by endpoints (`/matcher` `list[].snippet`, `/snippet` `meta.relative_path`)
-  is relative to this directory (symlinks resolved), and that is the form `/snippet` takes in `file`
+  is relative to this directory, and that is the form `/snippet` takes in `file`
 
-## Tags: `tags` in every response which reads all snippets
+## Matcher process
+
+Handlers don't execute any command. They send json to the **matcher process** over a unix socket
+(`lib/matcherClient.ts`, built on `createClient()` of `/bash/socket/socket_on_demand/onDemandSocket.ts`)
+and return its answer. Matcher keeps all snippets parsed in memory, in sync with the disk
+(`../matcher/MATCHER.md` "State in memory"), so nothing is read again on every request.
+
+- nobody starts the process by hand: the first request starts the binary `../matcher/target/release/matcher`
+  (has to be compiled: `xx compile` in `../matcher`, otherwise `500` with that hint), it stops itself after
+  300 sec without requests, the next request starts it again
+- where the files of the process are - env vars (`.env`), read on every request like `AGENTS_MD_SNIPPETS_DIR`.
+  The matcher binary and `../matcher/request.sh` read the very same ones, so everybody talks to the same process:
+
+  | env var                    |                                                                              |
+  | -------------------------- | ---------------------------------------------------------------------------- |
+  | `AGENTS_MD_MATCHER_SOCKET` | required (`500` when not set). Unix socket                                   |
+  | `AGENTS_MD_MATCHER_LOCK`   | default `${AGENTS_MD_MATCHER_SOCKET}.lock`. Lock file of the process         |
+  | `AGENTS_MD_MATCHER_LOG`    | default `${AGENTS_MD_MATCHER_SOCKET}.log`. Log of the process: start / stop, |
+  |                            | invalid snippets, changes seen by its watcher                                |
+
+  ```bash
+  AGENTS_MD_MATCHER_SOCKET="var/matcher/matcher.sock"
+  AGENTS_MD_MATCHER_LOCK="var/matcher/matcher.lock"
+  AGENTS_MD_MATCHER_LOG="var/matcher/matcher.log"
+  ```
+
+  Relative values are relative to the working directory of `server.ts` (root of the project). Keep the path of the
+  socket short: the system limits it to ~100 characters.
+- **matcher is the one who writes snippets** (`POST` / `PUT` / `DELETE /agents_md/snippet` only forward),
+  and it watches the directory for changes made by hand
+- endpoint -> request sent to matcher (`cmd`, described in `../matcher/MATCHER.md` "Requests"):
+
+  | endpoint                         | `cmd`    |
+  | -------------------------------- | -------- |
+  | `GET/POST /agents_md/matcher`    | `match`  |
+  | `GET /agents_md/snippet`         | `get`    |
+  | `POST /agents_md/snippet`        | `create` |
+  | `PUT /agents_md/snippet`         | `update` |
+  | `DELETE /agents_md/snippet`      | `delete` |
+  | `POST /agents_md/snippet/search` | `search` |
+  | `GET /agents_md/snippet/tags`    | `tags`   |
+
+- answer of matcher with `error` + `status` becomes a response with that http status
+- after `xx compile` the running process is still the old binary. Stop it (or wait 300 sec):
+
+  ```bash
+  # with the env vars above exported, from the root of the project
+  echo '{"cmd":"stop"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh
+  ```
+
+## `tags` and `errors` in every response
 
 Snippets can have tags (`tags` in the metadata section, which is yaml: a sequence or one line `tags: a, b`,
-see `../matcher/MATCHER.md` "Tags"). `POST` / `PUT /agents_md/snippet` always write the one line form.
+see `../matcher/MATCHER.md` "Tags"). `POST` / `PUT /agents_md/snippet` always write the one line form, with values
+quoted when needed (`description: "Rule: use css"`), so snippets saved through the api are always valid yaml.
 
-The matcher binary parses the metadata section as regular yaml and fails the whole run (`500` of `/matcher`,
-`/snippet/search`, `/snippet/tags`, parser's message in `error`) when any snippet has invalid yaml there.
-`POST` / `PUT` write values quoted when needed (`description: "Rule: use css"`), so snippets saved through the api
-are always valid. `GET /agents_md/snippet` reads the metadata with its own simple reader (`lib/snippetCodec.ts`,
-no yaml library in node here): `key: value` lines, quoted values, `- item` lists and `[a, b]` of tags -
-enough for what the api writes and for typical hand written front matter, not the whole yaml.
-The matcher binary reads all snippets on every run, so on every run it also prints the list of **all tags of all
-snippets** (distinct, sorted, lowercase). Endpoints pass it through as top level `tags`:
+Every answer of matcher ends with two fields and endpoints pass them through, **also in error responses
+(next to `error`) and in responses of create / update / delete** (already with the change they made):
 
-| endpoint                         | `tags` in the response |
-| -------------------------------- | ---------------------- |
-| `GET/POST /agents_md/matcher`    | yes                    |
-| `POST /agents_md/snippet/search` | yes                    |
-| `GET /agents_md/snippet/tags`    | yes (only that)        |
+- `tags` - all tags of all valid snippets: distinct, sorted, lowercase
+- `errors` - `string[]`, one message per invalid snippet of the library (no metadata section, invalid yaml, empty
+  file ... see `../matcher/MATCHER.md` "Errors"). Invalid snippets don't break anything: they are skipped by
+  `/matcher`, `/snippet/search` and `/snippet/tags`, and listed here (and in the log of the process) until fixed.
 
-UI should replace its list of tags (to choose from) with `tags` of every such response - it is always the full,
-current list, so it stays in sync without extra requests. After create / update / delete of a snippet
-(these don't run the binary) call `GET /agents_md/snippet/tags`.
+UI should replace its list of tags (to choose from) with `tags` of every response - it is always the full,
+current list, so it stays in sync without extra requests. Not empty `errors` is worth showing to the user.
+
+Exception: `GET /agents_md/snippet/paths` (doesn't talk to matcher) and errors raised before matcher is asked
+(`AGENTS_MD_SNIPPETS_DIR` not configured, wrong `file` of `/matcher`) have neither.
 
 ## POST /agents_md/matcher (also GET)
 
@@ -90,20 +134,15 @@ Parameter `file` (json body for POST, query for GET):
 ### What happens
 
 1. `file` is validated - on error `400`, `AGENTS_MD_SNIPPETS_DIR` is validated - on error `500`
-2. `/bin/bash ../matcher.sh <file>` is executed (cwd: `pages/ai/xx/agents_md`):
-   - `find_snippets.sh` lists `${AGENTS_MD_SNIPPETS_DIR}/**/*.md` (subdirectories are just groups)
-   - the list is piped to `matcher/target/release/matcher <file>` (has to be compiled: `xx compile` in `../matcher`),
-     matcher normalises every path to the path relative to `AGENTS_MD_SNIPPETS_DIR`
-3. json printed by matcher is parsed
-4. for every element of `list` the metadata section of the snippet is read and `description`, `created`
-   and `tags` (tags of that snippet) are added (`descripton` typo in metadata is accepted as `description`)
-5. `md_content` - content of the md file - is added
-6. non zero exit code of matcher.sh (or any other exception) - `500` with stderr in `error`
+2. `{"cmd":"match","file":<file>}` is sent to the matcher process (see "Matcher process"). It compares the md file
+   with all valid snippets it has in memory (`${AGENTS_MD_SNIPPETS_DIR}/**/*.md`, subdirectories are just groups)
+3. `md_content` - content of the md file - is added to its answer
+4. no answer from the process (binary not compiled, ...) or any other exception - `500` with the reason in `error`
 
 ### Response 200
 
-All fields of matcher (see `../matcher/MATCHER.md` "Output", also top level `tags`) + `description`, `created`,
-`tags` of every snippet, `md_content`:
+All fields of matcher (see `../matcher/MATCHER.md` "match": positions + `description`, `created`, `tags` of every
+snippet, top level `tags` and `errors`) + `md_content`:
 
 ```json
 {
@@ -133,16 +172,19 @@ All fields of matcher (see `../matcher/MATCHER.md` "Output", also top level `tag
     }
   ],
   "tags": ["esbuild", "node", "typescript"],
+  "errors": [],
   "md_content": "# Language\n\nSpeak English\n..."
 }
 ```
 
-- `snippet` - path relative to `AGENTS_MD_SNIPPETS_DIR` (normalised by matcher),
+- `list` - all valid snippets, sorted by `snippet`
+- `snippet` - path relative to `AGENTS_MD_SNIPPETS_DIR`,
   ready to be passed as `file` to `/agents_md/snippet`
 - `similarity_start` = `null` - snippet not found in the md file
 - line numbers are 1-based, inclusive - they index lines of `md_content`
 - `description` / `created` - `null` when missing in the metadata
 - `list[].tags` - tags of that snippet (`[]` when none), top level `tags` - all tags of all snippets
+- `errors` - invalid snippets of the library (they are not in `list`), see "`tags` and `errors` in every response"
 
 ### Errors
 
@@ -150,11 +192,11 @@ All fields of matcher (see `../matcher/MATCHER.md` "Output", also top level `tag
 { "error": "message" }
 ```
 
-| status | when                                                                              |
-| ------ | --------------------------------------------------------------------------------- |
-| `400`  | `file` missing, not absolute, not `.md`, doesn't exist / not a file               |
-| `500`  | matcher.sh failed (binary not compiled, invalid snippet, ...) - stderr in `error` |
-| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set, not absolute, not a directory                   |
+| status | when                                                                                |
+| ------ | ----------------------------------------------------------------------------------- |
+| `400`  | `file` missing, not absolute, not `.md`, doesn't exist / not a file, is empty       |
+| `500`  | matcher binary not compiled, no answer from the matcher process - reason in `error` |
+| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set, not absolute, not a directory                     |
 
 ## Snippet CRUD: /agents_md/snippet
 
@@ -170,6 +212,11 @@ Next to them: `POST /agents_md/snippet/search` (`snippet/search.ts`), `GET /agen
 
 All of them take `file` - path of the snippet relative to `AGENTS_MD_SNIPPETS_DIR` (rules in the GET section below).
 `POST` no longer reads a snippet - it creates one.
+
+All four are executed by the matcher process (validation, reading, writing of files), the modules only forward
+the request (see "Matcher process"). Every response has also top level `tags` and `errors`
+(see "`tags` and `errors` in every response") - after create / update / delete already with the change,
+so no extra `GET /agents_md/snippet/tags` is needed.
 
 ## GET /agents_md/snippet
 
@@ -199,16 +246,18 @@ So nothing outside of `AGENTS_MD_SNIPPETS_DIR` can be read / written / deleted w
     "tags": ["typescript", "config"],
     "relative_path": "typescript/tsconfig.md"
   },
-  "body": "..."
+  "body": "...",
+  "tags": ["config", "css", "typescript"],
+  "errors": []
 }
 ```
 
-- metadata section is parsed with the same rules as in matcher (`../matcher/MATCHER.md`
-  "Metadata section of a snippet"), see `lib/snippetCodec.ts`
+- metadata section is parsed by matcher as regular yaml (`../matcher/MATCHER.md` "Metadata section of a snippet")
 - `meta.description` / `meta.created` - `null` when missing (`descripton` typo is accepted as `description`)
 - `meta.tags` - tags of the snippet: lowercase, distinct, `[]` when the snippet has none (`tag` key is read too)
-- `meta.relative_path` - path relative to `AGENTS_MD_SNIPPETS_DIR`, symlinks resolved
+- `meta.relative_path` - path relative to `AGENTS_MD_SNIPPETS_DIR`
   (the same form as `snippet` in `/matcher` response)
+- top level `tags` / `errors` - of the whole library
 - `body` - everything after the metadata section, without empty lines at the beginning and at the end
 
 ### Errors
@@ -221,7 +270,7 @@ So nothing outside of `AGENTS_MD_SNIPPETS_DIR` can be read / written / deleted w
 | ------ | -------------------------------------------------------------------------- |
 | `400`  | `file` missing, not `.md`, not allowed characters/segments, points outside |
 | `404`  | file doesn't exist / not a file                                            |
-| `422`  | snippet has no valid metadata section                                      |
+| `422`  | file is not a valid snippet (no metadata section, invalid yaml, no body)   |
 | `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception              |
 
 ## POST /agents_md/snippet
@@ -244,7 +293,7 @@ Json body:
 - `meta.created` - not accepted, generated by the server (`YYYY-MM-DD HH:MM:SS`, local time). Other keys of `meta` are ignored.
 - `body` - mandatory, not empty
 
-Response `201` - the same form as GET (snippet read back from the disk).
+Response `201` - the same form as GET (also top level `tags` with tags of the new snippet already in).
 
 | status | when                                                                                       |
 | ------ | ------------------------------------------------------------------------------------------ |
@@ -305,7 +354,7 @@ curl -X DELETE "http://localhost:${NODE_API_PORT}/agents_md/snippet" \
 Response `200`:
 
 ```json
-{ "deleted": "directory/another/file.md" }
+{ "deleted": "directory/another/file.md", "tags": ["css", "node"], "errors": [] }
 ```
 
 | status | when                                                          |
@@ -325,17 +374,13 @@ curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/snippet/search" \
   -d '{"description": "type stripping", "tags": ["node", "typescript"], "dir": ["node_js"], "priority": ["tags"]}' | jq
 ```
 
-**The search itself is done by the matcher binary**, the endpoint only passes the query and returns the answer.
+**The search itself is done by the matcher process**, the endpoint only passes the query and returns the answer.
 Everything about how it searches is documented in `../matcher/MATCHER.md` "Search": fuzzy and counting rules,
-how `priority` builds the final `score`, format of the output. The endpoint calls it this way:
+how `priority` builds the final `score`, format of the answer. The endpoint sends (see "Matcher process"):
 
-```bash
-find "${AGENTS_MD_SNIPPETS_DIR}" -type f -name '*.md' | "${MATCHER}" --search <(echo "${JSON_BODY_OF_THE_REQUEST}")
+```json
+{ "cmd": "search", "query": <json body of the request> }
 ```
-
-done from node without a shell (`lib/matcherCli.ts`): the list comes from `../find_snippets.sh`, goes to stdin of the
-binary (`stdin` option of `/lib/cli.ts`), the query is given with `sub()` of `/lib/cli.ts` (equivalent of `<(...)`).
-The binary has to be compiled: `xx compile` in `../matcher`.
 
 Json body, every key optional:
 
@@ -362,7 +407,7 @@ In short (details in MATCHER.md):
 
 ### Response 200
 
-Output of the binary as it is:
+Answer of matcher as it is (+ top level `errors`, see "`tags` and `errors` in every response"):
 
 ```json
 {
@@ -389,7 +434,8 @@ Output of the binary as it is:
 | status | when                                                                                                    |
 | ------ | ------------------------------------------------------------------------------------------------------- |
 | `400`  | body is not a json object, unknown key, wrong type of a value, unknown / repeated element of `priority` |
-| `500`  | binary not compiled or failed (invalid snippet in the library, ...) - its stderr in `error`             |
+|        | (all problems in one message, refused by matcher itself)                                                |
+| `500`  | matcher binary not compiled, no answer from the matcher process - reason in `error`                     |
 | `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception                                           |
 
 ## GET /agents_md/snippet/tags
@@ -401,22 +447,18 @@ curl "http://localhost:${NODE_API_PORT}/agents_md/snippet/tags" | jq
 ```
 
 ```json
-{ "tags": ["config", "css", "node", "typescript"] }
+{ "tags": ["config", "css", "node", "typescript"], "errors": [] }
 ```
 
-Done by the matcher binary (`../matcher/MATCHER.md` "Tags"), called from `lib/matcherCli.ts`:
+Answered by the matcher process (`../matcher/MATCHER.md` "Tags"), request `{"cmd":"tags"}`.
 
-```bash
-find "${AGENTS_MD_SNIPPETS_DIR}" -type f -name '*.md' | "${MATCHER}" --tags
-```
+The same `tags` (and `errors`) come with every response of the other endpoints which talk to matcher
+(see "`tags` and `errors` in every response"), so this endpoint is needed only when none of them was just called.
 
-The same list comes with every `/matcher` and `/snippet/search` response (see "Tags" above), so this endpoint is
-needed only when neither was just called - typically after create / update / delete of a snippet.
-
-| status | when                                                                                        |
-| ------ | ------------------------------------------------------------------------------------------- |
-| `500`  | binary not compiled or failed (invalid snippet in the library, ...) - its stderr in `error` |
-| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception                               |
+| status | when                                                                                |
+| ------ | ----------------------------------------------------------------------------------- |
+| `500`  | matcher binary not compiled, no answer from the matcher process - reason in `error` |
+| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception                       |
 
 ## GET /agents_md/snippet/paths
 
@@ -428,7 +470,7 @@ Used by the field "file" of the "New snippet" form in the UI.
 curl "http://localhost:${NODE_API_PORT}/agents_md/snippet/paths?q=node_js/ty" | jq
 ```
 
-Done in node only (`fs.readdir`), the matcher binary is not involved.
+Done in node only (`fs.readdir`), the matcher process is not involved (so no `tags` / `errors` in the response).
 
 Parameter `q` (query) - what the user typed so far, optional (missing / empty = content of the snippets directory):
 

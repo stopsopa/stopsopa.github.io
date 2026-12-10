@@ -12,6 +12,8 @@
 #   /bin/bash pages/ai/xx/agents_md/matcher/tests/002/test.sh
 #
 # Env var MATCHER (path to the binary to test) is exported from here for all tests.
+# Every test talks to its own matcher process (socket tests/NNN/out.sock, started on demand by request.sh,
+# stops itself 3 sec after the last request, log in tests/NNN/out.sock.log). Needs nc (netcat).
 # Tests need the library bash/test.sh (next to this script) from the "bash-tests" skill.
 # When it is missing this script copies it from ~/.claude/skills/bash-tests/test.sh (once, then commit it).
 #
@@ -118,6 +120,12 @@ echo "${REVERSE}tests/006/test.sh${RESET}"
 
 echo "${REVERSE}tests/007/test.sh${RESET}"
 /bin/bash "${_DIR}/tests/007/test.sh"
+
+echo "${REVERSE}tests/008/test.sh${RESET}"
+/bin/bash "${_DIR}/tests/008/test.sh"
+
+echo "${REVERSE}tests/009/test.sh${RESET}"
+/bin/bash "${_DIR}/tests/009/test.sh"
 
 cat <<EEE
 

@@ -12,8 +12,10 @@
 #   pwd = tests/001 of this directory    ->  ../../target/release/matcher
 #
 #   # typical use
+#   # the binary is a process behind a unix socket (see MATCHER.md), normally started by request.sh / express.
+#   # By hand, for debugging:
 #   MATCHER="$(/bin/bash pages/ai/xx/agents_md/matcher/path.sh)"
-#   find snippets -type f -name '*.md' | "${MATCHER}" AGENTS.md | jq
+#   AGENTS_MD_MATCHER_SOCKET=var/agents_md_matcher.sock AGENTS_MD_SNIPPETS_DIR=snippets "${MATCHER}"
 #
 # Steps:
 #   1. binary exists -> print its path, exit 0

@@ -1,5 +1,5 @@
 #
-# Test 002: not exact matches (Sellers on lines): value of similarity, found range, --min-similarity.
+# Test 002: cmd "match" - not exact matches (Sellers on lines): value of similarity, found range, min_similarity.
 # Details: EXPLANATION.md
 #
 # usage (pwd doesn't matter):
@@ -9,9 +9,13 @@
 #   # with explicit binary
 #   MATCHER="/path/to/matcher" /bin/bash pages/ai/xx/agents_md/matcher/tests/002/test.sh
 #
-# Env var MATCHER: path to the binary to test. Not defined -> taken from path.sh (compiles when binary is missing).
+# Env var MATCHER: path to the binary to test. Not defined -> request.sh takes it from path.sh
+# (compiles when binary is missing).
 #
-# Ephemeral files (gitignored in ../../.gitignore): out.*
+# The matcher process is started by the first request (request.sh) on socket out.sock of this directory
+# and stops itself 3 sec after the last one. Its log: out.sock.log
+#
+# Ephemeral files (gitignored in ../../.gitignore): out.* and snippets/out.*
 #
 
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
@@ -31,99 +35,127 @@ esac
 # directory of matcher
 _ROOT="$(cd "${_DIR}/../.." && pwd)"
 
-if [[ -z "${MATCHER}" ]]; then
+# cleaning procedure: remove ephemeral files left by the previous run (also the socket: new process for this run)
+rm -f "${_DIR}"/out.* "${_DIR}"/snippets/out.*
 
-  # path.sh prints path relative to pwd, absolute one is needed (tests "cd" to this directory)
-  MATCHER="${_ROOT}/$(cd "${_ROOT}" && /bin/bash path.sh)"
+export AGENTS_MD_SNIPPETS_DIR="${_DIR}/snippets"
+export AGENTS_MD_MATCHER_SOCKET="${_DIR}/out.sock"
+export AGENTS_MD_MATCHER_LOCK="${_DIR}/out.sock.lock"
+export AGENTS_MD_MATCHER_LOG="${_DIR}/out.sock.log"
+export KEEP_ALIVE_SEC="3"
 
-  if [[ "${?}" != "0" ]]; then
-
-    echo "${0} error: can't get path to the matcher binary, output of path.sh: >${MATCHER}<"
-
-    exit 1
-  fi
-fi
-
-# cleaning procedure: remove ephemeral files left by the previous run
-rm -f "${_DIR}"/out.*
-
-# snippets are given as paths relative to this directory ("snippets/css.md"), the same form is expected in the output
-export AGENTS_MD_SNIPPETS_DIR="${_DIR}"
+MD="${_DIR}/AGENTS.md"
 
 # snippet generated here: formatters (prettier) would remove the whitespace from the end of lines
 # (printf --: without it the format starting with "-" is taken as an option of printf)
-printf -- '---\ndescription: trailing whitespace\n---\nalways use double brackets  \nquote every variable\t\n' > "${_DIR}/out.trailing_whitespace.md"
+printf -- '---\ndescription: trailing whitespace\n---\nalways use double brackets  \nquote every variable\t\n' > "${_DIR}/snippets/out.trailing_whitespace.md"
 
 source "${_ROOT}/bash/test.sh" "${0}"
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/line_missing_in_md.md\n' | \"${MATCHER}\" AGENTS.md | tee out.line_missing_in_md.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"snippets/line_missing_in_md.md","similarity":80,"similarity_start":5,"similarity_end":8,"md_section_start":3,"md_section_end":9}],"tags":[]}'
+# ---- helpers (COMMAND is executed by eval in a subshell, so functions of this script are available in it)
+
+# req <json of the request>
+function req {
+  printf '%s' "${1}" | /bin/bash "${_ROOT}/request.sh"
+}
+
+# match <json array of snippets> [more fields of the request, starting with ","]
+function match {
+  req "{\"cmd\":\"match\",\"file\":\"${MD}\",\"snippets\":${1}${2}}"
+}
+
+# ---- builders of the expected json
+
+# item <snippet> <description> <created as json> <similarity> <start> <end> <section start> <section end>
+function item {
+  printf '{"snippet":"%s","similarity":%s,"similarity_start":%s,"similarity_end":%s,"md_section_start":%s,"md_section_end":%s,"description":"%s","created":%s,"tags":[]}' \
+    "${1}" "${4}" "${5}" "${6}" "${7}" "${8}" "${2}" "${3}"
+}
+
+CREATED='"2025-06-10 12:50:40"'
+
+function line_missing_in_md { item "line_missing_in_md.md" "5 lines, the third one is not in AGENTS.md" "${CREATED}" "${@}"; }
+function line_extra_in_md { item "line_extra_in_md.md" "3 lines, AGENTS.md has one more line between the first and the second" "${CREATED}" "${@}"; }
+function line_changed { item "line_changed.md" "3 lines, the second one has one character more than in AGENTS.md" "${CREATED}" "${@}"; }
+function not_there { item "not_there.md" "nothing similar is in AGENTS.md" "${CREATED}" "${@}"; }
+function one_of_four { item "one_of_four.md" "4 lines, only the first one is in AGENTS.md" "${CREATED}" "${@}"; }
+function trailing_whitespace { item "out.trailing_whitespace.md" "trailing whitespace" "null" "${@}"; }
+
+# ok <elements of the list>
+function ok {
+  printf '{"ok":true,"data":{"md_file":"%s","list":[%s],"tags":[],"errors":[]}}' "${MD}" "${1}"
+}
+
+# ---- tests
+
+COMMAND="match '[\"line_missing_in_md.md\"]'"
+EXPECTED_STDOUT="$(ok "$(line_missing_in_md 80 5 8 3 9)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "snippet has 5 lines, md has only 4 of them: distance 1 of 5 -> 80"
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/line_extra_in_md.md\n' | \"${MATCHER}\" AGENTS.md | tee out.line_extra_in_md.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"snippets/line_extra_in_md.md","similarity":66,"similarity_start":5,"similarity_end":8,"md_section_start":3,"md_section_end":9}],"tags":[]}'
+COMMAND="match '[\"line_extra_in_md.md\"]'"
+EXPECTED_STDOUT="$(ok "$(line_extra_in_md 66 5 8 3 9)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "md has one extra line inside of the snippet: distance 1 of 3 -> 66, the extra line is part of the range"
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/line_changed.md\n' | \"${MATCHER}\" AGENTS.md | tee out.line_changed.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"snippets/line_changed.md","similarity":98,"similarity_start":5,"similarity_end":7,"md_section_start":null,"md_section_end":null}],"tags":[]}'
+COMMAND="match '[\"line_changed.md\"]'"
+EXPECTED_STDOUT="$(ok "$(line_changed 98 5 7 null null)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "one character added in one line: 98. Match covers 3 of 7 lines of the chunk (42%) -> no section"
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/line_changed.md\n' | \"${MATCHER}\" --min-section-coverage 40 AGENTS.md | tee out.line_changed_coverage_40.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"snippets/line_changed.md","similarity":98,"similarity_start":5,"similarity_end":7,"md_section_start":3,"md_section_end":9}],"tags":[]}'
+COMMAND="match '[\"line_changed.md\"]' ',\"min_section_coverage\":40'"
+EXPECTED_STDOUT="$(ok "$(line_changed 98 5 7 3 9)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "the same with --min-section-coverage 40: 42% is enough -> section 3-9"
+test "the same with min_section_coverage 40: 42% is enough -> section 3-9"
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'out.trailing_whitespace.md\n' | \"${MATCHER}\" AGENTS.md | tee out.trailing_whitespace.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"out.trailing_whitespace.md","similarity":99,"similarity_start":5,"similarity_end":6,"md_section_start":null,"md_section_end":null}],"tags":[]}'
+COMMAND="match '[\"out.trailing_whitespace.md\"]'"
+EXPECTED_STDOUT="$(ok "$(trailing_whitespace 99 5 6 null null)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "difference only in whitespace at the end of lines: 99, because 100 is only for the exact substring"
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/not_there.md\n' | \"${MATCHER}\" AGENTS.md | tee out.not_there.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"snippets/not_there.md","similarity":0,"similarity_start":null,"similarity_end":null,"md_section_start":null,"md_section_end":null}],"tags":[]}'
+COMMAND="match '[\"not_there.md\"]'"
+EXPECTED_STDOUT="$(ok "$(not_there 0 null null null null)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "snippet which is not in the md file at all: 0 and no positions, exit code still 0"
+test "snippet which is not in the md file at all: 0 and no positions, still a valid answer"
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/not_there.md\n' | \"${MATCHER}\" --min-similarity 0 AGENTS.md | tee out.not_there_min_0.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"snippets/not_there.md","similarity":0,"similarity_start":null,"similarity_end":null,"md_section_start":null,"md_section_end":null}],"tags":[]}'
+COMMAND="match '[\"not_there.md\"]' ',\"min_similarity\":0'"
+EXPECTED_STDOUT="$(ok "$(not_there 0 null null null null)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "the same with --min-similarity 0: still no positions, no line of the md file was matched"
+test "the same with min_similarity 0: still no positions, no line of the md file was matched"
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/one_of_four.md\n' | \"${MATCHER}\" AGENTS.md | tee out.one_of_four.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"snippets/one_of_four.md","similarity":25,"similarity_start":null,"similarity_end":null,"md_section_start":null,"md_section_end":null}],"tags":[]}'
+COMMAND="match '[\"one_of_four.md\"]'"
+EXPECTED_STDOUT="$(ok "$(one_of_four 25 null null null null)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "1 line of 4 is in the md file: 25 is below default --min-similarity 50 -> similarity stays, positions are null"
+test "1 line of 4 is in the md file: 25 is below default min_similarity 50 -> similarity stays, positions are null"
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/one_of_four.md\n' | \"${MATCHER}\" --min-similarity 25 AGENTS.md | tee out.one_of_four_min_25.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"snippets/one_of_four.md","similarity":25,"similarity_start":5,"similarity_end":5,"md_section_start":null,"md_section_end":null}],"tags":[]}'
+COMMAND="match '[\"one_of_four.md\"]' ',\"min_similarity\":25'"
+EXPECTED_STDOUT="$(ok "$(one_of_four 25 5 5 null null)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "the same with --min-similarity 25: found, range is only the one matching line"
+test "the same with min_similarity 25: found, range is only the one matching line"
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/line_missing_in_md.md\n' | \"${MATCHER}\" --min-similarity 80 AGENTS.md | tee out.min_80.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"snippets/line_missing_in_md.md","similarity":80,"similarity_start":5,"similarity_end":8,"md_section_start":3,"md_section_end":9}],"tags":[]}'
+COMMAND="match '[\"line_missing_in_md.md\"]' ',\"min_similarity\":80'"
+EXPECTED_STDOUT="$(ok "$(line_missing_in_md 80 5 8 3 9)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "border: similarity 80 with --min-similarity 80 is found"
+test "border: similarity 80 with min_similarity 80 is found"
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/line_missing_in_md.md\n' | \"${MATCHER}\" --min-similarity 81 AGENTS.md | tee out.min_81.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"snippets/line_missing_in_md.md","similarity":80,"similarity_start":null,"similarity_end":null,"md_section_start":null,"md_section_end":null}],"tags":[]}'
+COMMAND="match '[\"line_missing_in_md.md\"]' ',\"min_similarity\":81'"
+EXPECTED_STDOUT="$(ok "$(line_missing_in_md 80 null null null null)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "border: similarity 80 with --min-similarity 81 is not found"
+test "border: similarity 80 with min_similarity 81 is not found"
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/line_changed.md\nsnippets/not_there.md\nsnippets/line_missing_in_md.md\n' | \"${MATCHER}\" AGENTS.md | tee out.all.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"snippets/line_changed.md","similarity":98,"similarity_start":5,"similarity_end":7,"md_section_start":null,"md_section_end":null},{"snippet":"snippets/not_there.md","similarity":0,"similarity_start":null,"similarity_end":null,"md_section_start":null,"md_section_end":null},{"snippet":"snippets/line_missing_in_md.md","similarity":80,"similarity_start":5,"similarity_end":8,"md_section_start":3,"md_section_end":9}],"tags":[]}'
+COMMAND="match '[\"line_changed.md\",\"not_there.md\",\"line_missing_in_md.md\"]'"
+EXPECTED_STDOUT="$(ok "$(line_changed 98 5 7 null null),$(not_there 0 null null null null),$(line_missing_in_md 80 5 8 3 9)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "found and not found snippets in one call: every snippet judged separately"
+test "found and not found snippets in one request: every snippet judged separately"

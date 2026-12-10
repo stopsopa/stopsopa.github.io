@@ -7,6 +7,8 @@
  *   xx compile
  *   xx path
  *   xx test
+ *   # needs env vars AGENTS_MD_MATCHER_SOCKET and AGENTS_MD_SNIPPETS_DIR (.env of the project), see request.sh
+ *   echo '{"cmd":"tags"}' | xx request
  *
  *   # from another directory
  *   xx --config pages/ai/xx/agents_md/matcher path
@@ -57,6 +59,12 @@ export default (setup: Commands, ctx: Ctx): Commands => {
 /bin/bash "${ctx.configDir}/test.sh" "\${@}"
 `,
       description: `compile and run all tests from tests/  [./test.sh]`,
+    },
+    [`request`]: {
+      command: `
+/bin/bash "${ctx.configDir}/request.sh" "\${@}"
+`,
+      description: `send json from stdin to the matcher process (started when not running), needs env AGENTS_MD_MATCHER_SOCKET and AGENTS_MD_SNIPPETS_DIR: echo '{"cmd":"tags"}' | xx request  [./request.sh]`,
     },
     ...setup,
   };

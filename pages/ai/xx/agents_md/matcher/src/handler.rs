@@ -1,0 +1,196 @@
+/*
+ * One request ("data" of the line received on the socket) -> json of the answer. Full spec: MATCHER.md "Requests".
+ *
+ *   {"cmd":"tags"}                                   -> {"tags":[...],"errors":[...]}
+ *   {"cmd":"match","file":"/abs/AGENTS.md"}          -> {"md_file":"...","list":[...],"tags":[...],"errors":[...]}
+ *   {"cmd":"search","query":{"tags":["css"]}}        -> {"list":[...],"tags":[...],"errors":[...]}
+ *   {"cmd":"get" | "create" | "update" | "delete"}   -> see crud.rs
+ *   {"cmd":"sync"}                                   -> the whole directory is read again
+ *   {"cmd":"stop"}                                   -> the process stops after this response
+ *
+ * EVERY answer ends with:
+ *   "tags"   - distinct, sorted tags of all valid snippets, as they are AFTER the request was executed
+ *   "errors" - messages of all invalid snippets of the directory (they are skipped by match / search / tags)
+ *
+ * Request which can't be executed (wrong parameter, file not found ...) is an answer too, not an error of the
+ * protocol: {"error":"message","status":404,"tags":[...],"errors":[...]} (status = http status for express).
+ */
+
+use std::fs;
+
+use crate::crud::{self, fail, Failure};
+use crate::json::{self, Json};
+use crate::matching;
+use crate::search;
+use crate::snippet::Snippet;
+use crate::state::State;
+
+const COMMANDS: &str = "match, search, tags, get, create, update, delete, sync, stop";
+
+// optional integer 0-100 of cmd "match", default 50
+fn percent(data: &Json, key: &str, problems: &mut Vec<String>) -> usize {
+    match data.get(key) {
+        None | Some(Json::Null) => 50,
+        Some(Json::Num(n)) if n.fract() == 0.0 && *n >= 0.0 && *n <= 100.0 => *n as usize,
+        Some(_) => {
+            problems.push(format!("'{}' needs an integer 0-100", key));
+
+            50
+        }
+    }
+}
+
+// md file of cmd "match" -> its content, or a message for the list of problems
+fn read_md(file: &str) -> Result<String, String> {
+    match fs::metadata(file) {
+        Err(_) => return Err(format!("md file doesn't exist: {}", file)),
+        Ok(metadata) if !metadata.is_file() => return Err(format!("md file is not a file: {}", file)),
+        Ok(_) => {}
+    }
+
+    match fs::read_to_string(file) {
+        Ok(content) if content.trim().is_empty() => Err(format!("md file is empty: {}", file)),
+        Ok(content) => Ok(content),
+        Err(e) => Err(format!("md file can't be read: {} ({})", file, e)),
+    }
+}
+
+/**
+ * {"cmd":"match","file":"/abs/AGENTS.md","min_similarity":50,"min_section_coverage":50,"snippets":["css.md"]}
+ * Only "file" is required. Without "snippets": all valid snippets, sorted by path.
+ * With "snippets": only these, in the given order (invalid ones are skipped - they are in "errors").
+ * All problems of the request are collected and returned together.
+ */
+fn match_md(state: &State, data: &Json) -> Result<String, Failure> {
+    let mut problems: Vec<String> = Vec::new();
+
+    let min_similarity = percent(data, "min_similarity", &mut problems);
+    let min_section_coverage = percent(data, "min_section_coverage", &mut problems);
+
+    let file = data.get("file").and_then(|v| v.as_str()).unwrap_or("");
+
+    let mut md_content = String::new();
+
+    if file.trim().is_empty() {
+        problems.push("'file' is required (path to the md file)".to_string());
+    } else {
+        match read_md(file) {
+            Ok(content) => md_content = content,
+            Err(message) => problems.push(message),
+        }
+    }
+
+    let mut selected: Vec<&Snippet> = Vec::new();
+
+    match data.get("snippets") {
+        None | Some(Json::Null) => selected = state.snippets(),
+        Some(Json::Arr(items)) => {
+            for item in items {
+                match item.as_str().map(|s| s.trim()) {
+                    Some(rel) => match state.get(rel) {
+                        Some(Ok(snippet)) => selected.push(snippet),
+                        Some(Err(_)) => {}
+                        None => problems.push(format!("snippet doesn't exist: {}", rel)),
+                    },
+                    None => problems.push(format!(
+                        "'snippets' has to be an array of strings, it has {} inside",
+                        item.kind()
+                    )),
+                }
+            }
+        }
+        Some(other) => problems.push(format!("'snippets' has to be an array of strings, got {}", other.kind())),
+    }
+
+    if !problems.is_empty() {
+        return Err(fail(400, &problems.join("; ")));
+    }
+
+    Ok(format!(
+        "\"md_file\":{},\"list\":[{}]",
+        json::string(file),
+        matching::run(&selected, &md_content, min_similarity, min_section_coverage)
+    ))
+}
+
+// {"cmd":"search","query":{...}} - no "query" is the same as {}: all snippets
+fn search_snippets(state: &State, data: &Json) -> Result<String, Failure> {
+    let empty = Json::Obj(Vec::new());
+
+    let query = match data.get("query") {
+        None | Some(Json::Null) => &empty,
+        Some(query) => query,
+    };
+
+    let mut problems: Vec<String> = Vec::new();
+
+    match search::parse_query(query, &mut problems) {
+        Some(query) => Ok(format!("\"list\":[{}]", search::run(&state.snippets(), &query))),
+        None => Err(fail(400, &problems.join("; "))),
+    }
+}
+
+// Ok = fields of the answer ("key":value,"key":value - can be empty), Err = why it can't be executed
+fn dispatch(state: &mut State, data: &Json) -> Result<String, Failure> {
+    if !matches!(data, Json::Obj(_)) {
+        return Err(fail(
+            400,
+            &format!("request has to be a json object with 'cmd', got {}", data.kind()),
+        ));
+    }
+
+    match data.get("cmd").and_then(|v| v.as_str()) {
+        Some("match") => match_md(state, data),
+        Some("search") => search_snippets(state, data),
+        Some("tags") => Ok(String::new()),
+        Some("get") => crud::get(state, data),
+        Some("create") => crud::create(state, data),
+        Some("update") => crud::update(state, data),
+        Some("delete") => crud::delete(state, data),
+        Some("sync") => {
+            state.sync_all();
+
+            Ok(String::new())
+        }
+        Some("stop") => {
+            state.stop_requested = true;
+
+            Ok(String::new())
+        }
+        Some(other) => Err(fail(400, &format!("unknown cmd '{}' (allowed: {})", other, COMMANDS))),
+        None => Err(fail(400, &format!("'cmd' is required (allowed: {})", COMMANDS))),
+    }
+}
+
+// "tags":[...],"errors":[...] of the current state
+fn tail(state: &State) -> String {
+    format!(
+        "\"tags\":{},\"errors\":{}",
+        json::string_list(&state.tags()),
+        json::string_list(&state.errors())
+    )
+}
+
+// request -> json object of the answer ("data" of the response line)
+pub fn handle(state: &mut State, data: &Json) -> String {
+    let result = dispatch(state, data);
+
+    // after dispatch: create / update / delete / sync already changed the state
+    let tail = tail(state);
+
+    match result {
+        Ok(fields) if fields.is_empty() => format!("{{{}}}", tail),
+        Ok(fields) => format!("{{{},{}}}", fields, tail),
+        Err(failure) => format!(
+            "{{\"error\":{},\"status\":{},{}}}",
+            json::string(&failure.message),
+            failure.status,
+            tail
+        ),
+    }
+}
+
+// event sent to subscribers when the state changed (by a request or by the watcher)
+pub fn changed_event(state: &State) -> String {
+    format!("{{\"event\":\"changed\",{}}}", tail(state))
+}

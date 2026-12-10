@@ -1,5 +1,7 @@
 #
-# Test 004: errors: exit code 1, clear message on stderr, nothing on stdout. Details: EXPLANATION.md
+# Test 004: errors - invalid snippets in the library don't stop anything (they are listed in "errors" of every
+# answer), wrong requests are answered with "error" + "status", broken json with "ok":false.
+# Details: EXPLANATION.md
 #
 # usage (pwd doesn't matter):
 #
@@ -8,9 +10,13 @@
 #   # with explicit binary
 #   MATCHER="/path/to/matcher" /bin/bash pages/ai/xx/agents_md/matcher/tests/004/test.sh
 #
-# Env var MATCHER: path to the binary to test. Not defined -> taken from path.sh (compiles when binary is missing).
+# Env var MATCHER: path to the binary to test. Not defined -> request.sh takes it from path.sh
+# (compiles when binary is missing).
 #
-# Ephemeral files (gitignored in ../../.gitignore): out.*
+# The matcher process is started by the first request (request.sh) on socket out.sock of this directory
+# and stops itself 3 sec after the last one. Its log: out.sock.log
+#
+# Ephemeral files (gitignored in ../../.gitignore): out.* and snippets/out.*
 #
 
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
@@ -30,155 +36,180 @@ esac
 # directory of matcher
 _ROOT="$(cd "${_DIR}/../.." && pwd)"
 
-if [[ -z "${MATCHER}" ]]; then
+# cleaning procedure: remove ephemeral files left by the previous run (also the socket: new process for this run)
+rm -f "${_DIR}"/out.* "${_DIR}"/snippets/out.*
 
-  # path.sh prints path relative to pwd, absolute one is needed (tests "cd" to this directory)
-  MATCHER="${_ROOT}/$(cd "${_ROOT}" && /bin/bash path.sh)"
+export AGENTS_MD_SNIPPETS_DIR="${_DIR}/snippets"
+export AGENTS_MD_MATCHER_SOCKET="${_DIR}/out.sock"
+export AGENTS_MD_MATCHER_LOCK="${_DIR}/out.sock.lock"
+export AGENTS_MD_MATCHER_LOG="${_DIR}/out.sock.log"
+export KEEP_ALIVE_SEC="3"
 
-  if [[ "${?}" != "0" ]]; then
-
-    echo "${0} error: can't get path to the matcher binary, output of path.sh: >${MATCHER}<"
-
-    exit 1
-  fi
-fi
-
-# cleaning procedure: remove ephemeral files left by the previous run
-rm -f "${_DIR}"/out.*
-
-# snippets are given as paths relative to this directory ("snippets/css.md"), the same form is expected in the output
-export AGENTS_MD_SNIPPETS_DIR="${_DIR}"
+MD="${_DIR}/AGENTS.md"
 
 # snippet generated here: formatters (prettier) would turn it into a really empty file
-printf ' \n\t\n  \n' > "${_DIR}/out.whitespace.md"
+printf ' \n\t\n  \n' > "${_DIR}/snippets/out.whitespace.md"
 
 source "${_ROOT}/bash/test.sh" "${0}"
 
-# ---- snippets
+# ---- helpers (COMMAND is executed by eval in a subshell, so functions of this script are available in it)
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/ok.md\nsnippets/missing.md\n' | \"${MATCHER}\" AGENTS.md | tee out.snippet_missing.json"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 1 problem found:
-  snippet doesn't exist: snippets/missing.md"
-EXPECTED_CODE="1"
-test "one snippet doesn't exist: no result at all, also for the snippet which is fine"
+# req <json of the request>
+function req {
+  printf '%s' "${1}" | /bin/bash "${_ROOT}/request.sh"
+}
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/empty.md\n' | \"${MATCHER}\" AGENTS.md | tee out.snippet_empty.json"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 1 problem found:
-  snippet is empty: snippets/empty.md"
-EXPECTED_CODE="1"
-test "snippet is an empty file (0 bytes)"
+# match <path of the md file> <json array of snippets> [more fields of the request, starting with ","]
+function match {
+  req "{\"cmd\":\"match\",\"file\":\"${1}\",\"snippets\":${2}${3}}"
+}
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'out.whitespace.md\n' | \"${MATCHER}\" AGENTS.md | tee out.snippet_whitespace.json"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 1 problem found:
-  snippet is empty: out.whitespace.md"
-EXPECTED_CODE="1"
-test "snippet with only spaces, tabs and new lines is empty too"
+# ---- builders of the expected json
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets\n' | \"${MATCHER}\" AGENTS.md | tee out.snippet_directory.json"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 1 problem found:
-  snippet is not a file: snippets"
-EXPECTED_CODE="1"
-test "path of a snippet is a directory"
+# two invalid files of the library (snippets/empty.md has 0 bytes), present in every answer
+TAIL='"tags":[],"errors":["snippet is empty: empty.md","snippet is empty: out.whitespace.md"]'
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/missing.md\nsnippets/ok.md\nsnippets/empty.md\nsnippets\n' | \"${MATCHER}\" AGENTS.md | tee out.snippet_many.json"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 3 problems found:
-  snippet doesn't exist: snippets/missing.md
-  snippet is empty: snippets/empty.md
-  snippet is not a file: snippets"
-EXPECTED_CODE="1"
-test "three wrong snippets: all listed at once, in the order of stdin"
+OK_ITEM='{"snippet":"ok.md","similarity":100,"similarity_start":3,"similarity_end":3,"md_section_start":null,"md_section_end":null,"description":"valid snippet","created":"2025-06-10 12:50:40","tags":[]}'
+
+# failure <message> - answer to a request which can't be executed
+function failure {
+  printf '{"ok":true,"data":{"error":"%s","status":400,%s}}' "${1}" "${TAIL}"
+}
+
+# ---- invalid snippets in the library
+
+COMMAND="req '{\"cmd\":\"tags\"}'"
+EXPECTED_STDOUT="{\"ok\":true,\"data\":{${TAIL}}}"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "empty file (0 bytes) and file with only spaces, tabs and new lines: both reported in 'errors'"
+
+COMMAND="match '${MD}' '[\"ok.md\"]'"
+EXPECTED_STDOUT="{\"ok\":true,\"data\":{\"md_file\":\"${MD}\",\"list\":[${OK_ITEM}],${TAIL}}}"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "valid snippet is matched as usual, invalid ones don't stop anything"
+
+COMMAND="req '{\"cmd\":\"match\",\"file\":\"${MD}\"}'"
+EXPECTED_STDOUT="{\"ok\":true,\"data\":{\"md_file\":\"${MD}\",\"list\":[${OK_ITEM}],${TAIL}}}"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "all snippets: invalid ones are skipped"
+
+COMMAND="match '${MD}' '[\"empty.md\",\"ok.md\"]'"
+EXPECTED_STDOUT="{\"ok\":true,\"data\":{\"md_file\":\"${MD}\",\"list\":[${OK_ITEM}],${TAIL}}}"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "invalid snippet named in 'snippets' is skipped too (it is in 'errors')"
+
+# ---- snippets of the request
+
+COMMAND="match '${MD}' '[\"ok.md\",\"missing.md\"]'"
+EXPECTED_STDOUT="$(failure "snippet doesn't exist: missing.md")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "one snippet of 'snippets' doesn't exist: no list at all, also for the snippet which is fine"
+
+COMMAND="match '${MD}' '[\"missing.md\",\"snippets\",7]'"
+EXPECTED_STDOUT="$(failure "snippet doesn't exist: missing.md; snippet doesn't exist: snippets; 'snippets' has to be an array of strings, it has number inside")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "three wrong elements of 'snippets': all problems listed at once"
+
+COMMAND="match '${MD}' '\"ok.md\"'"
+EXPECTED_STDOUT="$(failure "'snippets' has to be an array of strings, got string")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "'snippets' is not an array"
 
 # ---- md file
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/ok.md\n' | \"${MATCHER}\" MISSING.md | tee out.md_missing.json"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 1 problem found:
-  md file doesn't exist: MISSING.md"
-EXPECTED_CODE="1"
-test "md file doesn't exist"
-
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/ok.md\n' | \"${MATCHER}\" snippets/empty.md | tee out.md_empty.json"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 1 problem found:
-  md file is empty: snippets/empty.md"
-EXPECTED_CODE="1"
-test "md file is empty"
-
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/ok.md\n' | \"${MATCHER}\" snippets | tee out.md_directory.json"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 1 problem found:
-  md file is not a file: snippets"
-EXPECTED_CODE="1"
-test "md file is a directory"
-
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/missing.md\n' | \"${MATCHER}\" MISSING.md | tee out.md_and_snippet.json"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 2 problems found:
-  md file doesn't exist: MISSING.md
-  snippet doesn't exist: snippets/missing.md"
-EXPECTED_CODE="1"
-test "wrong md file and wrong snippet: both listed"
-
-# ---- arguments
-
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/ok.md\n' | \"${MATCHER}\" | tee out.no_argument.json"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 1 problem found:
-  expected exactly one argument (path to the md file), got 0"
-EXPECTED_CODE="1"
-test "no md file given"
-
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/ok.md\n' | \"${MATCHER}\" AGENTS.md AGENTS.md | tee out.two_arguments.json"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 1 problem found:
-  expected exactly one argument (path to the md file), got 2"
-EXPECTED_CODE="1"
-test "two md files given"
-
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/ok.md\n' | \"${MATCHER}\" --foo AGENTS.md | tee out.unknown_option.json"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 1 problem found:
-  unknown option: --foo"
-EXPECTED_CODE="1"
-test "unknown option"
-
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/ok.md\n' | \"${MATCHER}\" AGENTS.md --min-similarity abc | tee out.min_similarity_abc.json"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 1 problem found:
-  --min-similarity needs an integer 0-100, got: abc"
-EXPECTED_CODE="1"
-test "--min-similarity is not a number"
-
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/ok.md\n' | \"${MATCHER}\" AGENTS.md --min-similarity 101 | tee out.min_similarity_101.json"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 1 problem found:
-  --min-similarity needs an integer 0-100, got: 101"
-EXPECTED_CODE="1"
-test "--min-similarity over 100"
-
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/ok.md\n' | \"${MATCHER}\" AGENTS.md --min-section-coverage -1 | tee out.min_section_coverage_negative.json"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 1 problem found:
-  --min-section-coverage needs an integer 0-100, got: -1"
-EXPECTED_CODE="1"
-test "--min-section-coverage below 0"
-
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/ok.md\n' | \"${MATCHER}\" AGENTS.md --min-section-coverage | tee out.min_section_coverage_no_value.json"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 1 problem found:
-  --min-section-coverage needs an integer 0-100, got: nothing"
-EXPECTED_CODE="1"
-test "--min-section-coverage without a value"
-
-# ---- sanity: the same fixed files without any problem
-
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/ok.md\n' | \"${MATCHER}\" AGENTS.md | tee out.ok.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"snippets/ok.md","similarity":100,"similarity_start":3,"similarity_end":3,"md_section_start":null,"md_section_end":null}],"tags":[]}'
+COMMAND="match '${_DIR}/MISSING.md' '[\"ok.md\"]'"
+EXPECTED_STDOUT="$(failure "md file doesn't exist: ${_DIR}/MISSING.md")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "sanity check: the valid files of this directory give a result and exit code 0"
+test "md file doesn't exist"
+
+COMMAND="match '${_DIR}/snippets/empty.md' '[\"ok.md\"]'"
+EXPECTED_STDOUT="$(failure "md file is empty: ${_DIR}/snippets/empty.md")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "md file is empty"
+
+COMMAND="match '${_DIR}/snippets' '[\"ok.md\"]'"
+EXPECTED_STDOUT="$(failure "md file is not a file: ${_DIR}/snippets")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "md file is a directory"
+
+COMMAND="match '${_DIR}/MISSING.md' '[\"missing.md\"]'"
+EXPECTED_STDOUT="$(failure "md file doesn't exist: ${_DIR}/MISSING.md; snippet doesn't exist: missing.md")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "wrong md file and wrong snippet: both listed"
+
+COMMAND="req '{\"cmd\":\"match\"}'"
+EXPECTED_STDOUT="$(failure "'file' is required (path to the md file)")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "no md file given"
+
+# ---- options
+
+COMMAND="match '${MD}' '[\"ok.md\"]' ',\"min_similarity\":\"abc\"'"
+EXPECTED_STDOUT="$(failure "'min_similarity' needs an integer 0-100")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "min_similarity is not a number"
+
+COMMAND="match '${MD}' '[\"ok.md\"]' ',\"min_similarity\":101'"
+EXPECTED_STDOUT="$(failure "'min_similarity' needs an integer 0-100")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "min_similarity over 100"
+
+COMMAND="match '${MD}' '[\"ok.md\"]' ',\"min_section_coverage\":-1'"
+EXPECTED_STDOUT="$(failure "'min_section_coverage' needs an integer 0-100")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "min_section_coverage below 0"
+
+COMMAND="match '${MD}' '[\"ok.md\"]' ',\"min_section_coverage\":50.5'"
+EXPECTED_STDOUT="$(failure "'min_section_coverage' needs an integer 0-100")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "min_section_coverage is not an integer"
+
+# ---- request itself
+
+COMMAND="req '{\"cmd\":\"foo\"}'"
+EXPECTED_STDOUT="$(failure "unknown cmd 'foo' (allowed: match, search, tags, get, create, update, delete, sync, stop)")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "unknown cmd"
+
+COMMAND="req '{}'"
+EXPECTED_STDOUT="$(failure "'cmd' is required (allowed: match, search, tags, get, create, update, delete, sync, stop)")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "no cmd"
+
+COMMAND="req '[1,2]'"
+EXPECTED_STDOUT="$(failure "request has to be a json object with 'cmd', got array")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "request is a json, but not an object"
+
+COMMAND="req '{\"cmd\":'"
+EXPECTED_STDOUT='{"ok":false,"error":"invalid json"}'
+EXPECTED_STDERR=""
+EXPECTED_CODE="1"
+test "request is not a valid json: error of the protocol, exit code 1 of request.sh"
+
+# ---- sanity: the process is still alive and fine after all of the above
+
+COMMAND="match '${MD}' '[\"ok.md\"]'"
+EXPECTED_STDOUT="{\"ok\":true,\"data\":{\"md_file\":\"${MD}\",\"list\":[${OK_ITEM}],${TAIL}}}"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "sanity check: valid request after all wrong ones gives a result"

@@ -3,6 +3,7 @@
 | file                | what it is                                                                              |
 | ------------------- | --------------------------------------------------------------------------------------- |
 | `onDemandSocket.ts` | **the reusable library**, uses `lib/cli.ts`. `createClient()` + `serve()`                 |
+| `onDemandSocket.sh` | shell equivalent of `createClient().request()`: json on stdin -> process -> one line out |
 | `demoServer.ts`     | consumer: http server, talks to the process only through `createClient()`               |
 | `demoProcess.ts`    | the process behind the socket, built with `serve()`. Stops after `KEEP_ALIVE_SEC`       |
 | `demoDashboard.html` | page served by `demoServer.ts`: live state of the process + buttons to send requests   |
@@ -245,6 +246,20 @@ if (server) {
 
 Process in other language (rust ...): implement the lifecycle (lock, stale socket removal, idle stop) and the
 protocol below, then `createClient()` works with it as it is.
+Real example: `pages/ai/xx/agents_md/matcher/src/server.rs` (described in `MATCHER.md` next to it).
+
+Consumer in shell: `onDemandSocket.sh` - the same idea as `client.request()` (no response -> start the process,
+send again with backoff), one request per call. Json of the request on stdin, command which starts the process
+as arguments, the response line (`{"ok":true,"data":...}`) on stdout, exit code `0` only for `"ok":true`:
+
+```bash
+echo '{"msg":"hello"}' | SOCKET=var/server_and_process.sock KEEP_ALIVE_SEC=10 NODE_OPTIONS= \
+  /bin/bash bash/socket/socket_on_demand/onDemandSocket.sh node bash/socket/socket_on_demand/demoProcess.ts
+  # {"ok":true,"data":{"msg":"hello","addedByProcess":{"pid":1234,"count":1,"uptimeSec":0}}}
+```
+
+Differences to `createClient()`: needs `nc`, the process is started detached (`nohup`, it outlives the script,
+output appended to `${SOCKET}.log`), no subscribe. Details at the top of the script.
 
 ## Protocol
 

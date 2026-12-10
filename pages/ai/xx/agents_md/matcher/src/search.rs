@@ -1,8 +1,7 @@
 /*
- * --search mode of matcher: ranks snippets against a query. Full spec: MATCHER.md "Search".
+ * cmd "search": ranks snippets against a query. Full spec: MATCHER.md "Search".
  *
- *   find snippets -type f -name '*.md' | AGENTS_MD_SNIPPETS_DIR=snippets matcher --search query.json
- *   find snippets -type f -name '*.md' | AGENTS_MD_SNIPPETS_DIR=snippets matcher --search <(echo '{"tags":["css"]}')
+ *   echo '{"cmd":"search","query":{"tags":["css"]}}' | /bin/bash request.sh
  *
  * Query (every key optional):
  *
@@ -18,10 +17,15 @@
  *   1. every criterion given in the query gives a score 0-100 for every snippet
  *   2. scores are joined into one "score" 0-100: weighted average, weight halves with every position in priority
  *   3. snippets with score 0 are dropped, the rest is sorted: the best first
+ *
+ * Words of the description and of the body of every snippet are split once, when the snippet is loaded
+ * (snippet.rs), here only words of the query are split.
  */
 
-use crate::json::{self, Json};
-use crate::{json_string, levenshtein, snippet_body, Snippet};
+use crate::json::Json;
+use crate::json;
+use crate::matching::levenshtein;
+use crate::snippet::Snippet;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Field {
@@ -60,7 +64,7 @@ pub struct Query {
 }
 
 // text -> lowercase distinct words (letters, digits and "_", everything else separates words)
-fn words(text: &str) -> Vec<Vec<char>> {
+pub fn words(text: &str) -> Vec<Vec<char>> {
     let mut list: Vec<Vec<char>> = Vec::new();
 
     for word in text.to_lowercase().split(|c: char| !c.is_alphanumeric() && c != '_') {
@@ -129,21 +133,16 @@ fn list_value(key: &str, value: &Json, problems: &mut Vec<String>) -> Vec<String
 }
 
 /**
- * Json text of the query -> Query. On any problem adds messages to `problems` and returns None.
+ * Json of the query ("query" of the request) -> Query. On any problem adds messages to `problems` and returns None.
  * Unknown keys are errors: a typo in a key ("descripton") would silently search for nothing.
  */
-pub fn parse_query(text: &str, problems: &mut Vec<String>) -> Option<Query> {
+pub fn parse_query(value: &Json, problems: &mut Vec<String>) -> Option<Query> {
     let before = problems.len();
 
-    let entries = match json::parse(text) {
-        Ok(Json::Obj(entries)) => entries,
-        Ok(other) => {
+    let entries = match value {
+        Json::Obj(entries) => entries,
+        other => {
             problems.push(format!("search query: json has to be an object, got {}", other.kind()));
-
-            return None;
-        }
-        Err(message) => {
-            problems.push(format!("search query: invalid json: {}", message));
 
             return None;
         }
@@ -157,7 +156,7 @@ pub fn parse_query(text: &str, problems: &mut Vec<String>) -> Option<Query> {
         order: Vec::new(),
     };
 
-    for (key, value) in &entries {
+    for (key, value) in entries {
         match key.as_str() {
             "description" => query.description = words(&string_value(key, value, problems)),
             "body" => query.body = words(&string_value(key, value, problems)),
@@ -277,18 +276,11 @@ fn json_score(score: Option<f64>) -> String {
     }
 }
 
-fn json_optional_string(value: &Option<String>) -> String {
-    match value {
-        Some(s) => json_string(s),
-        None => "null".to_string(),
-    }
-}
-
 /**
  * Ranks snippets and returns json of "list" (without the brackets).
  * Query without any criterion (everything empty): all snippets, "score": null, sorted by path.
  */
-pub fn run(snippets: &[Snippet], query: &Query) -> String {
+pub fn run(snippets: &[&Snippet], query: &Query) -> String {
     // criteria present in the query, the most important first
     let active: Vec<Field> = query
         .order
@@ -303,7 +295,7 @@ pub fn run(snippets: &[Snippet], query: &Query) -> String {
         .collect();
 
     // (score, path, json of the row)
-    let mut rows: Vec<(f64, &str, String)> = Vec::new();
+    let mut rows: Vec<(f64, String, String)> = Vec::new();
 
     for snippet in snippets {
         let mut scores: [Option<f64>; 4] = [None; 4];
@@ -313,14 +305,8 @@ pub fn run(snippets: &[Snippet], query: &Query) -> String {
 
         for (position, field) in active.iter().enumerate() {
             let score = match field {
-                Field::Description => text_score(
-                    &query.description,
-                    &words(snippet.meta.description.as_deref().unwrap_or("")),
-                ),
-                Field::Body => text_score(
-                    &query.body,
-                    &words(&snippet_body(&snippet.content).unwrap_or_default().join("\n")),
-                ),
+                Field::Description => text_score(&query.description, &snippet.description_words),
+                Field::Body => text_score(&query.body, &snippet.body_words),
                 Field::Tags => count_score(&query.tags, &snippet.meta.tags),
                 Field::Dir => {
                     // directories of the path relative to the snippets dir, without the file name
@@ -348,28 +334,26 @@ pub fn run(snippets: &[Snippet], query: &Query) -> String {
             continue;
         }
 
-        let tags: Vec<String> = snippet.meta.tags.iter().map(|t| json_string(t)).collect();
-
         rows.push((
             total.unwrap_or(0.0),
-            snippet.path.as_str(),
+            snippet.path.clone(),
             format!(
-                "{{\"snippet\":{},\"score\":{},\"scores\":{{\"description\":{},\"body\":{},\"tags\":{},\"dir\":{}}},\"description\":{},\"created\":{},\"tags\":[{}]}}",
-                json_string(&snippet.path),
+                "{{\"snippet\":{},\"score\":{},\"scores\":{{\"description\":{},\"body\":{},\"tags\":{},\"dir\":{}}},\"description\":{},\"created\":{},\"tags\":{}}}",
+                json::string(&snippet.path),
                 json_score(total),
                 json_score(scores[Field::Description as usize]),
                 json_score(scores[Field::Body as usize]),
                 json_score(scores[Field::Tags as usize]),
                 json_score(scores[Field::Dir as usize]),
-                json_optional_string(&snippet.meta.description),
-                json_optional_string(&snippet.meta.created),
-                tags.join(","),
+                json::optional_string(&snippet.meta.description),
+                json::optional_string(&snippet.meta.created),
+                json::string_list(&snippet.meta.tags),
             ),
         ));
     }
 
-    // the best first, the same score: by path, so the order never depends on the order of stdin
-    rows.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal).then(a.1.cmp(b.1)));
+    // the best first, the same score: by path
+    rows.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal).then(a.1.cmp(&b.1)));
 
     rows.into_iter().map(|row| row.2).collect::<Vec<String>>().join(",")
 }

@@ -1,29 +1,26 @@
 /**
  * GET /agents_md/snippet/tags - all tags used in snippets from AGENTS_MD_SNIPPETS_DIR: distinct, sorted, lowercase
  *
- *   GET /agents_md/snippet/tags   ->   { "tags": ["config", "css", "node"] }
+ *   GET /agents_md/snippet/tags   ->   { "tags": ["config", "css", "node"], "errors": [] }
  *
- * The same list comes as "tags" with every response of /agents_md/matcher and /agents_md/snippet/search,
- * this endpoint is for the moments when neither of them is called (e.g. after create / update / delete of a snippet).
+ * The same "tags" (and "errors": invalid snippets of the library) come with every response of the other
+ * agents_md endpoints which talk to matcher (matcher, search, snippet create / read / update / delete),
+ * this endpoint is for the moments when none of them is called.
  *
- * Done by the matcher binary (../../matcher/MATCHER.md "Tags"), see ../lib/matcherCli.ts:
+ * Answered by the matcher process (../../matcher/MATCHER.md "Tags"), see ../lib/matcherClient.ts:
  *
- *   find "${AGENTS_MD_SNIPPETS_DIR}" -type f -name '*.md' | matcher --tags
+ *   {"cmd": "tags"}
  *
  * Documented in ../ENDPOINTS.md
  */
 import type { Request, Response } from "express";
 
-import { runMatcher } from "../lib/matcherCli.ts";
-import { getSnippetsDir } from "../lib/snippetsDir.ts";
+import { matcherRequest } from "../lib/matcherClient.ts";
 import { sendError } from "../lib/snippetFile.ts";
 
 export default async function tags(req: Request, res: Response) {
   try {
-    // realpath, throws (-> 500) when AGENTS_MD_SNIPPETS_DIR is not configured properly
-    const snippetsDir = getSnippetsDir();
-
-    res.json(await runMatcher(snippetsDir, ["--tags"]));
+    res.json(await matcherRequest({ cmd: "tags" }));
   } catch (e) {
     sendError(res, e);
   }
