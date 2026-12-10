@@ -45,7 +45,7 @@ cd "${_DIR}"
 # measure duration of each startup step (until server is ready), report printed before log tail and saved to var/timing-dev.log
 source "${_DIR}/bash/timing.sh"
 
-NODE_OPTIONS= node bash/hardlink/hardlink.ts hardlink.md --gitignore .gitignore
+NODE_OPTIONS= node bash/hardlink/hardlink.ts hardlink.md
 _timing_mark "hardlink.ts"
 
 OPENBROWSER="0"

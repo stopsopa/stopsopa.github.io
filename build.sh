@@ -50,7 +50,7 @@ source "${ROOT}/bash/timing.sh"
 # EXIT trap: report + final SUCCESS / FAILURE printed always, also when a step fails (set -e)
 _timing_trap var/timing-build.log
 
-NODE_OPTIONS= node bash/hardlink/hardlink.ts hardlink.md --gitignore .gitignore
+NODE_OPTIONS= node bash/hardlink/hardlink.ts hardlink.md
 _timing_mark "hardlink.ts"
 
 # let's not enable it here
