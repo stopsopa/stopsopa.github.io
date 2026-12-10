@@ -33,6 +33,8 @@
  *   AGENTS_MD_MATCHER_LOCK   - (default `${AGENTS_MD_MATCHER_SOCKET}.lock`) lock file of the process
  *   AGENTS_MD_MATCHER_LOG    - (default `${AGENTS_MD_MATCHER_SOCKET}.log`) log of the process: start / stop,
  *                              invalid snippets, watcher
+ *   AGENTS_MD_MATCHER_CONFIG - (required) config.json of agents_md read by the process, relative to the root of
+ *                              the project (the process is always started with pwd = root of the project)
  *   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - (default of the process: 60) how many seconds the process lives after the
  *                              last request. Passed to the process only when it is started, so a new value
  *                              needs: restart of server.ts + stop of the running process
@@ -71,7 +73,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // pages/ai/xx/agents_md
 const agentsMdDir = path.resolve(__dirname, "..", "..");
 
-const matcherBinary = path.join(agentsMdDir, "matcher", "target", "release", "matcher");
+// root of the project: working directory of the matcher process, relative AGENTS_MD_MATCHER_* paths point from here
+const projectRoot = path.resolve(agentsMdDir, "..", "..", "..", "..");
+
+// config.json of agents_md read by the process (../../matcher/src/config.rs), relative to the root of the project
+const CONFIG_ENV = "AGENTS_MD_MATCHER_CONFIG";
+
+const matcherBinary =path.join(agentsMdDir, "matcher", "target", "release", "matcher");
 
 // trimmed value of an env var, undefined when not set or empty
 function env(name: string): string | undefined {
@@ -90,6 +98,14 @@ function getClient(snippetsDir: string): Client {
     throw th(`env var ${SOCKET_ENV} is not set (path to the unix socket of the matcher process)`);
   }
 
+  const config = env(CONFIG_ENV);
+
+  if (config === undefined) {
+    throw th(
+      `env var ${CONFIG_ENV} is not set (path to config.json of agents_md relative to the root of the project, e.g. pages/ai/xx/agents_md/config.json)`,
+    );
+  }
+
   let client = clients.get(socket);
 
   if (client === undefined) {
@@ -105,6 +121,9 @@ function getClient(snippetsDir: string): Client {
       spawn: {
         program: matcherBinary,
         options: {
+          // always the root of the project, no matter where the server was started: relative paths in env vars
+          // below (AGENTS_MD_MATCHER_CONFIG especially) are relative to it
+          pwd: projectRoot,
           // undefined = removed from env of the process: it uses its default then
           env: {
             [SOCKET_ENV]: socket,
@@ -112,6 +131,7 @@ function getClient(snippetsDir: string): Client {
             [LOG_ENV]: log,
             [SNIPPETS_DIR_ENV]: snippetsDir,
             [KEEP_ALIVE_ENV]: env(KEEP_ALIVE_ENV),
+            [CONFIG_ENV]: config,
           },
           onStdout: append,
           onStderr: append,

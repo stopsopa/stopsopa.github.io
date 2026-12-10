@@ -1,3 +1,4 @@
 {
-  "similarity_threshold_percentage": 77
+  "similarity_threshold_percentage": 77,
+  "min_section_coverage": 50
 }

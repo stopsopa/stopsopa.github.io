@@ -63,6 +63,7 @@ export AGENTS_MD_SNIPPETS_DIR="${S}"
 export AGENTS_MD_MATCHER_SOCKET="${_DIR}/out.sock"
 export AGENTS_MD_MATCHER_LOCK="${_DIR}/out.sock.lock"
 export AGENTS_MD_MATCHER_LOG="${_DIR}/out.sock.log"
+export AGENTS_MD_MATCHER_CONFIG="${_DIR}/../config.json"
 
 # shorter name for the checks below
 SOCKET="${AGENTS_MD_MATCHER_SOCKET}"
