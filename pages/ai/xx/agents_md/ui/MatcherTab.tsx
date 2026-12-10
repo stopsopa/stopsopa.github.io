@@ -2,8 +2,12 @@
  * Tab "Matcher": UI for the /agents_md/matcher endpoint (see ../express/ENDPOINTS.md).
  *
  * 1. enter absolute path to *.md file (AGENTS.md, CLAUDE.md, ...) - remembered in localStorage
- * 2. "Run matcher" calls POST /agents_md/matcher
- * 3. table of all snippets: found / not found, similarity, line ranges, description, created
+ * 2. "Run matcher" calls POST /agents_md/matcher and loads ../config.json (config.ts - live, not bundled,
+ *    so the file can be edited between runs)
+ * 3. table of all snippets: matching / not matching, similarity, line ranges, description, created.
+ *    Matching (green row, "yes"): similarity >= "similarity_threshold_percentage" of the config
+ *    (../CONTEXT.md "config.json"). Position found by matcher but similarity below it: not matching,
+ *    the row can still be clicked to see what was found.
  * 4. click on a row highlights its match (similarity_start-end) and section (md_section_start-end)
  *    in the content of the md file and scrolls to it
  *
@@ -12,6 +16,8 @@
 import React, { useEffect, useId, useState } from "react";
 
 import { api } from "./api.ts";
+
+import { loadConfig, CONFIG_URL, type Config } from "./config.ts";
 
 type MatchItem = {
   snippet: string;
@@ -47,6 +53,8 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<MatcherResponse | null>(null);
+  // ../config.json as it was when the current result was loaded
+  const [config, setConfig] = useState<Config | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
 
   const fileId = useId();
@@ -59,7 +67,13 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
     setSelected(null);
 
     try {
-      const json = await api<MatcherResponse>("POST", "/matcher", { file: file.trim() });
+      // config with every run: a change of the file works without reloading the page
+      const [json, loaded] = await Promise.all([
+        api<MatcherResponse>("POST", "/matcher", { file: file.trim() }),
+        loadConfig(),
+      ]);
+
+      setConfig(loaded);
 
       setData(json);
 
@@ -82,6 +96,11 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
       document.getElementById(`agents-md-line-${line}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
     }
   }, [item]);
+
+  // acceptance threshold of ../config.json: snippet with similarity equal or higher matches the md file
+  const threshold = config?.similarity_threshold_percentage ?? 100;
+
+  const matching = (m: MatchItem) => m.similarity_start !== null && m.similarity >= threshold;
 
   const lines = data ? data.md_content.replace(/\r?\n$/, "").split(/\r?\n/) : [];
 
@@ -119,10 +138,25 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
 
       {data && (
         <>
+          <p className="agents_md_threshold" data-testid="agents-md-threshold">
+            matching: similarity ≥ {threshold}% (<code>similarity_threshold_percentage</code> of{" "}
+            <a
+              href={CONFIG_URL}
+              target="_blank"
+              rel="noreferrer"
+              data-testid="agents-md-threshold-config-link"
+            >
+              config.json
+            </a>
+            ),{" "}
+            {data.list.filter(matching).length} of {data.list.length} snippets
+          </p>
+
           <table className="agents_md_table" data-testid="agents-md-table">
             <thead>
               <tr>
                 <th>snippet</th>
+                <th>matching</th>
                 <th>similarity</th>
                 <th>match lines</th>
                 <th>section lines</th>
@@ -135,13 +169,14 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
                 <tr
                   key={m.snippet}
                   className={[
-                    m.similarity_start === null ? "not_found" : "found",
+                    matching(m) ? "found" : "not_found",
                     selected === i ? "selected" : "",
                   ].join(" ")}
                   onClick={() => setSelected(selected === i ? null : i)}
                   data-testid={`agents-md-row-${i}`}
                 >
                   <td>{m.snippet}</td>
+                  <td data-testid={`agents-md-row-${i}-matching`}>{matching(m) ? "yes" : "no"}</td>
                   <td>{m.similarity}%</td>
                   <td>{range(m.similarity_start, m.similarity_end)}</td>
                   <td>{range(m.md_section_start, m.md_section_end)}</td>

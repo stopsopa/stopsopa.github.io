@@ -113,6 +113,13 @@ body[wide].layout .body .inside {
     }
   }
 
+  /* MatcherTab.tsx: threshold of config.json used for the table below */
+  .agents_md_threshold {
+    margin: 0 0 6px;
+    font-size: 12px;
+    color: #666;
+  }
+
   .agents_md_file {
     font-family: monospace;
     font-weight: bold;
