@@ -16,6 +16,7 @@
     "chokidar-cli": "^3.0.0",
     "classnames": "^2.3.2",
     "colors": "^1.4.0",
+    "composite-select": "^1.1.0",
     "cross-fetch": "^4.0.0",
     "dotenv": "^16.4.7",
     "dotenv-up": "^1.0.32",

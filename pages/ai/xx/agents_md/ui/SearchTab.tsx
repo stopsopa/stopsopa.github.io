@@ -2,6 +2,7 @@
  * Tab "Snippets": search in the library of snippets + CRUD (see ../express/ENDPOINTS.md).
  *
  * 1. query: description, body (fuzzy), tags (click to select), dir (segments of the path).
+ *    dir: segments of directories picked from suggestions (DirSelect.tsx), one tag per segment.
  *    Every change runs POST /agents_md/snippet/search (debounced). Empty query lists all snippets.
  * 2. priority: order of the four criteria, changed with arrows - the first one matters the most.
  *    Next to it the formula of the score for the current query and order (formula() below)
@@ -10,6 +11,10 @@
  * 4. CRUD: "New snippet", "edit" / "clone" / "delete" in every row (SnippetEditor.tsx - modal,
  *    DELETE /agents_md/snippet). "clone" = new snippet filled with the data of that row.
  *    After every change the search is executed again.
+ * 5. hover over a cell of the column "snippet": full body of that snippet in a tooltip on the right of the cell
+ *    ("popover-react-tooltip" skill, files in /lib/popover, loaded in agents_md.entry.tsx).
+ *    The search doesn't return bodies: fetched with GET /agents_md/snippet on the first hover, then kept
+ *    until the next search. Size of the tooltip: SearchTab.css (.agents_md_snippet_tip).
  *
  * Every response of the search carries the list of all tags - passed up with onTags(), so after CRUD the list
  * is up to date too.
@@ -19,7 +24,9 @@
  */
 import React, { useEffect, useId, useRef, useState } from "react";
 
-import { api, type Field, type SearchResponse } from "./api.ts";
+import { api, type Field, type SearchResponse, type Snippet } from "./api.ts";
+
+import DirSelect from "./DirSelect.tsx";
 
 import SnippetEditor, { type EditorMode } from "./SnippetEditor.tsx";
 
@@ -84,9 +91,49 @@ export default function SearchTab({ allTags, onTags }: Props) {
   // prefix of ids of the inputs (label "for")
   const id = useId();
 
+  // id of the one tooltip shared by all cells of the column "snippet"
+  const tipId = `${id}-tip`;
+
+  // bodies fetched for the tooltip: file -> body. Emptied with every search (CRUD might have changed them)
+  const bodies = useRef(new Map<string, string>());
+
+  // what the tooltip shows: text null = still loading
+  const [tip, setTip] = useState<{ file: string; text: string | null } | null>(null);
+
+  /**
+   * Pointer entered a cell of the column "snippet": put the body of that snippet into the tooltip.
+   * Showing / hiding / placing is not done here: popover.js does it (popoverTarget + data-popover-hover).
+   */
+  async function showBody(file: string) {
+    const cached = bodies.current.get(file);
+
+    setTip({ file, text: cached ?? null });
+
+    if (cached !== undefined) {
+      return;
+    }
+
+    let text: string;
+
+    try {
+      const snippet = await api<Snippet>("GET", `/snippet?file=${encodeURIComponent(file)}`);
+
+      text = snippet.body;
+
+      bodies.current.set(file, text);
+    } catch (e) {
+      text = `error: ${(e as Error).message}`;
+    }
+
+    // ignored when the pointer is already over another cell
+    setTip((current) => (current?.file === file ? { file, text } : current));
+  }
+
   useEffect(() => {
     const timer = setTimeout(async () => {
       const request = ++lastRequest.current;
+
+      bodies.current.clear();
 
       try {
         const json = await api<SearchResponse>("POST", "/snippet/search", {
@@ -169,40 +216,58 @@ export default function SearchTab({ allTags, onTags }: Props) {
     <div className="agents_md_search">
       <div className="query">
         {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
-        <div className="input-wrapper">
-          <input
-            type="text"
-            id={`${id}-description`}
-            value={description}
-            onChange={(e) => setParam("description", e.target.value)}
-            placeholder="e.g. type stripping"
-            data-testid="agents-md-search-description"
-          />
-          <label htmlFor={`${id}-description`}>Description (fuzzy)</label>
+        {/* .field: the input + button clearing it, on its right */}
+        <div className="field">
+          <div className="input-wrapper">
+            <input
+              type="text"
+              id={`${id}-description`}
+              value={description}
+              onChange={(e) => setParam("description", e.target.value)}
+              placeholder="e.g. type stripping"
+              data-testid="agents-md-search-description"
+            />
+            <label htmlFor={`${id}-description`}>Description (fuzzy)</label>
+          </div>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setParam("description", "")}
+            disabled={description === ""}
+            title="clear"
+            data-testid="agents-md-search-description-clear"
+          >
+            ✕
+          </button>
         </div>
 
-        <div className="input-wrapper">
-          <input
-            type="text"
-            id={`${id}-body`}
-            value={body}
-            onChange={(e) => setParam("body", e.target.value)}
-            placeholder="e.g. tsconfig strict"
-            data-testid="agents-md-search-body"
-          />
-          <label htmlFor={`${id}-body`}>Body (fuzzy)</label>
+        <div className="field">
+          <div className="input-wrapper">
+            <input
+              type="text"
+              id={`${id}-body`}
+              value={body}
+              onChange={(e) => setParam("body", e.target.value)}
+              placeholder="e.g. tsconfig strict"
+              data-testid="agents-md-search-body"
+            />
+            <label htmlFor={`${id}-body`}>Body (fuzzy)</label>
+          </div>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setParam("body", "")}
+            disabled={body === ""}
+            title="clear"
+            data-testid="agents-md-search-body-clear"
+          >
+            ✕
+          </button>
         </div>
 
-        <div className="input-wrapper">
-          <input
-            type="text"
-            id={`${id}-dir`}
-            value={dir}
-            onChange={(e) => setParam("dir", e.target.value)}
-            placeholder="e.g. node_js typescript"
-            data-testid="agents-md-search-dir"
-          />
-          <label htmlFor={`${id}-dir`}>Dir (segments of the path)</label>
+        {/* suggestions of directories from the server, own clear button: DirSelect.tsx */}
+        <div className="field">
+          <DirSelect value={dir} onChange={(value) => setParam("dir", value)} />
         </div>
       </div>
 
@@ -282,6 +347,19 @@ export default function SearchTab({ allTags, onTags }: Props) {
         onCancel={() => setEditing(undefined)}
       />
 
+      {/* one tooltip for all cells of the column "snippet": placed next to the hovered one */}
+      <div
+        id={tipId}
+        popover="hint"
+        data-popover
+        // loading: not visible until the body is here - shown with "loading..." first it was placed for
+        // that one line and then moved when the body came and changed its size
+        className={`right agents_md_snippet_tip${tip?.text == null ? " loading" : ""}`}
+        data-testid="agents-md-search-snippet-tip"
+      >
+        <pre>{tip?.text ?? "loading..."}</pre>
+      </div>
+
       {error && (
         <pre className="agents_md_error" data-testid="agents-md-search-error">
           {error}
@@ -306,7 +384,15 @@ export default function SearchTab({ allTags, onTags }: Props) {
           <tbody>
             {data.list.map((item) => (
               <tr key={item.snippet} className={editing?.file === item.snippet ? "selected" : ""}>
-                <td>{item.snippet}</td>
+                <td
+                  popoverTarget={tipId}
+                  data-popover-hover
+                  aria-describedby={tipId}
+                  onMouseEnter={() => showBody(item.snippet)}
+                  data-testid={`agents-md-search-snippet-${item.snippet}`}
+                >
+                  {item.snippet}
+                </td>
                 <td>{item.score ?? "-"}</td>
                 {priority.map((field) => (
                   <td key={field}>{item.scores[field] ?? "-"}</td>

@@ -15,11 +15,14 @@ is the matcher process (`../matcher/MATCHER.md` "Process") running in the backgr
 | grey, `matcher: stopped`  | nobody listens. Not a problem: the next request of any tab starts it (a bit slow) |
 | red, `status unknown`     | endpoint failed (server down, `AGENTS_MD_MATCHER_SOCKET` not set) - see tooltip   |
 
-- asks `GET /agents_md/matcher/status` every 3 sec (`POLL_MS`)
+- no polling: every response of an endpoint which talks to matcher has `left_sec` (`../express/ENDPOINTS.md`),
+  `api.ts` passes it to the badge (`onLeftSec`) and the countdown starts again from it. Countdown at 0 = `stopped`.
+- `GET /agents_md/matcher/status` is asked once, when the page is opened (data for the modal, the first state)
 - that endpoint sends `{"type":"status"}` to the process - the only message which doesn't restart its countdown,
   so the badge **doesn't start the process and doesn't keep it alive** - it shows the real lifecycle
 - running: countdown to the idle stop next to it (`matcher: running, stops in 4 min 12 sec`) - `left_sec` of the
-  endpoint, counted down in the browser between the polls. Any request of a tab sets it back to the full time.
+  last response, counted down in the browser. Any request of a tab sets it back to the full time.
+  Requests of somebody else (other browser tab, `request.sh`) are not seen: badge can say `stopped` too early.
 - tooltip: path of the socket and how long the process lives after the last request
 - click: modal (`/lib/popover/PopoverModal.tsx` + `modal.js`, copied from the `popover-react-modal-dialog` skill) with a command
   for the terminal to watch the process, `Copy` button:
@@ -30,6 +33,9 @@ is the matcher process (`../matcher/MATCHER.md` "Process") running in the backgr
   ```
 
   (memory = rss of the process in MB, `up` = how long it lives. `[/]`: grep doesn't find itself. `watch` on macOS: `brew install watch`)
+
+- button `stop` next to the badge (`data-testid="agents-md-matcher-stop"`, only while running):
+  `POST /agents_md/matcher/stop` - the process ends now, with exit 1. The next request of any tab starts it again.
 
 How long the process stays in the background: env var `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` (seconds, `.env`,
 default `60`). Every request to matcher restarts the countdown. New value needs restart of the server and stop of

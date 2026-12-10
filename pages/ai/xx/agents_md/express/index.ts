@@ -11,6 +11,7 @@ import express from "express";
 
 import matcher from "./matcher.ts";
 import matcherStatus from "./matcherStatus.ts";
+import matcherStop from "./matcherStop.ts";
 import snippet from "./snippet/index.ts";
 
 const router = express.Router({ caseSensitive: true, strict: true });
@@ -21,6 +22,9 @@ router.post("/matcher", matcher);
 
 // is the matcher process running in the background, see matcherStatus.ts
 router.get("/matcher/status", matcherStatus);
+
+// stop the matcher process now (it ends with exit 1), see matcherStop.ts
+router.post("/matcher/stop", matcherStop);
 
 // CRUD of snippets from AGENTS_MD_SNIPPETS_DIR (no way out of that directory): GET, POST, PUT, DELETE /snippet,
 // see snippet/index.ts

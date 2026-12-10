@@ -4,6 +4,7 @@
  *   {"cmd":"tags"}                                   -> {"tags":[...],"errors":[...]}
  *   {"cmd":"match","file":"/abs/AGENTS.md"}          -> {"md_file":"...","list":[...],"tags":[...],"errors":[...]}
  *   {"cmd":"search","query":{"tags":["css"]}}        -> {"list":[...],"tags":[...],"errors":[...]}
+ *   {"cmd":"dirs","query":"no"}                     -> {"list":["fild/no/directory/",...],"tags":[...],"errors":[...]}
  *   {"cmd":"get" | "create" | "update" | "delete"}   -> see crud.rs
  *   {"cmd":"sync"}                                   -> the whole directory is read again
  *   {"cmd":"stop"}                                   -> the process stops after this response
@@ -19,13 +20,14 @@
 use std::fs;
 
 use crate::crud::{self, fail, Failure};
+use crate::dirs;
 use crate::json::{self, Json};
 use crate::matching;
 use crate::search;
 use crate::snippet::Snippet;
 use crate::state::State;
 
-const COMMANDS: &str = "match, search, tags, get, create, update, delete, sync, stop";
+const COMMANDS: &str = "match, search, dirs, tags, get, create, update, delete, sync, stop";
 
 // optional integer 0-100 of cmd "match", default 50
 fn percent(data: &Json, key: &str, problems: &mut Vec<String>) -> usize {
@@ -130,6 +132,17 @@ fn search_snippets(state: &State, data: &Json) -> Result<String, Failure> {
     }
 }
 
+// {"cmd":"dirs","query":"no"} - no "query" is the same as "": all directories
+fn search_dirs(state: &State, data: &Json) -> Result<String, Failure> {
+    let query = match data.get("query") {
+        None | Some(Json::Null) => "",
+        Some(Json::Str(query)) => query.as_str(),
+        Some(other) => return Err(fail(400, &format!("'query' has to be a string, got {}", other.kind()))),
+    };
+
+    Ok(format!("\"list\":[{}]", dirs::run(&state.snippets(), query)))
+}
+
 // Ok = fields of the answer ("key":value,"key":value - can be empty), Err = why it can't be executed
 fn dispatch(state: &mut State, data: &Json) -> Result<String, Failure> {
     if !matches!(data, Json::Obj(_)) {
@@ -142,6 +155,7 @@ fn dispatch(state: &mut State, data: &Json) -> Result<String, Failure> {
     match data.get("cmd").and_then(|v| v.as_str()) {
         Some("match") => match_md(state, data),
         Some("search") => search_snippets(state, data),
+        Some("dirs") => search_dirs(state, data),
         Some("tags") => Ok(String::new()),
         Some("get") => crud::get(state, data),
         Some("create") => crud::create(state, data),

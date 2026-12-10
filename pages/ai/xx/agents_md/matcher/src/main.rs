@@ -38,6 +38,7 @@
  *   handler.rs   "cmd" of a request -> one of the modules below, adds "tags" + "errors" to every answer
  *   matching.rs  cmd "match"
  *   search.rs    cmd "search"
+ *   dirs.rs      cmd "dirs"
  *   crud.rs      cmd "get" / "create" / "update" / "delete": writes files, then refreshes the state
  *   state.rs     all snippets in memory + methods which bring it in sync with the disk
  *   snippet.rs   one file <-> Snippet (metadata is yaml)
@@ -48,6 +49,7 @@
 
 mod clock;
 mod crud;
+mod dirs;
 mod handler;
 mod json;
 mod matching;

@@ -159,6 +159,20 @@ status (one per connection, the only message which doesn't restart AGENTS_MD_MAT
   client:  {"type":"status"}
   matcher: {"ok":true,"data":{"pid":4242,"idle_ms":12000,"keep_alive_ms":300000,"left_ms":288000}}
   matcher closes the connection
+
+kill (one per connection, the process stops with exit 1):
+  client:  {"type":"kill"}
+  matcher: {"ok":true,"data":{"pid":4242}}
+  matcher closes the connection and stops
+```
+
+`kill`: stop now, by hand ("stop" button of the UI). The same graceful stop as cmd `stop` and the idle stop
+(socket file and lock removed, responses in progress finished), only the exit code is `1` instead of `0`.
+Like `status` it is not sent through the on demand clients (they would start the process only to stop it):
+`matcherKill()` of `../express/lib/matcherClient.ts`, endpoint `POST /agents_md/matcher/stop`.
+
+```bash
+echo '{"type":"kill"}' | nc -U "${AGENTS_MD_MATCHER_SOCKET}"
 ```
 
 `status`: `idle_ms` - time since the last incoming message, `left_ms` - time to the idle stop. It is not sent
@@ -191,6 +205,7 @@ with `new_file`: the second delivery answers `409` / `404` although the first on
 | -------- | ----------------------------------------------------------------- | ------------------------------------ |
 | `match`  | `file`, `min_similarity`, `min_section_coverage`, `snippets`      | `md_file`, `list`                    |
 | `search` | `query`                                                           | `list`                               |
+| `dirs`   | `query`                                                           | `list`                               |
 | `tags`   | -                                                                 | -                                    |
 | `get`    | `file`                                                            | `meta`, `body`                       |
 | `create` | `file`, `meta`, `body`                                            | `meta`, `body`                       |
@@ -284,6 +299,14 @@ md file which doesn't exist / is not a file / is empty / can't be read, wrong `s
 ```
 
 See "Search". No `query` is the same as `{}`: all snippets.
+
+### dirs
+
+```json
+{ "cmd": "dirs", "query": "no" }
+```
+
+See "Dirs". No `query` is the same as `""`: all directories. `query` which is not a string: `400`.
 
 ### tags
 
@@ -750,6 +773,34 @@ With `"priority": ["dir"]` weights swap and the order of the result is reversed 
 - query without any criterion (`{}`, or only empty values): **all** snippets, `"score": null`, sorted by `snippet` -
   the way to list the whole library
 
+## Dirs
+
+```bash
+echo '{"cmd":"dirs","query":"no"}' | /bin/bash request.sh | jq
+```
+
+Directories of the library which match a typed phrase - suggestions for the field "dir" of the search in the UI.
+
+```json
+{
+  "list": ["fild/no/directory/", "node_js/", "node_js/test/", "abc/banano/"],
+  "tags": ["config", "css", "node", "typescript"],
+  "errors": []
+}
+```
+
+- directories: every directory on the path of every valid snippet (`a/b/c.md` gives `a/` and `a/b/`), distinct,
+  relative to the snippets directory, each ends with `/`. Directory without a valid snippet anywhere below it
+  is not listed.
+- kept: directories which contain the phrase anywhere in the path, case ignored. `/` around the phrase is ignored,
+  inside it is fine (`node_js/te` finds `node_js/test/`). Empty phrase: all directories, sorted by path.
+- order:
+  1. directories where **a whole segment is the phrase** (`no` in `fild/no/directory/`), the more to the left
+     that segment is the better
+  2. the rest: the more to the left the phrase is found in the path the better (`node_js/` before `abc/banano/`)
+  3. the same position: by path
+- nothing matches: `"list": []`
+
 ## Tags
 
 Tags of a snippet live in its metadata section, in one line:
@@ -861,6 +912,7 @@ adding crates for them: `flock`, `signal`, `localtime_r`. Unix only (macOS, Linu
 | `src/handler.rs`     | `cmd` of a request -> module which executes it. Adds `tags` + `errors` (or `error` + `status`)        |
 | `src/matching.rs`    | `match`: exact check, Sellers on lines, chunks                                                        |
 | `src/search.rs`      | `search`: query, scores, ranking                                                                      |
+| `src/dirs.rs`        | `dirs`: directories of the library matching a phrase                                                  |
 | `src/crud.rs`        | `get` / `create` / `update` / `delete`: validation of `file`, writes, refresh of the state            |
 | `src/state.rs`       | all snippets in memory + methods which bring it in sync with the disk (see "State in memory")         |
 | `src/snippet.rs`     | one file <-> `Snippet`: metadata section, yaml, tags, words for search; writing of a snippet file      |

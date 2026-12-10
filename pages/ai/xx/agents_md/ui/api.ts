@@ -6,7 +6,25 @@
  *   const snippet = await api<Snippet>("GET", `/snippet?file=${encodeURIComponent("css/nesting.md")}`);
  *
  * Not 2xx response -> throws Error with "error" of the response as the message.
+ *
+ * Every response of an endpoint which talks to matcher has "left_sec" (seconds to the idle stop of the matcher
+ * process, ../express/ENDPOINTS.md). api() passes it to whoever listens - MatcherStatus.tsx counts down from it:
+ *
+ *   const off = onLeftSec((left_sec) => console.log(`matcher stops in ${left_sec} sec`));
+ *   off(); // stop listening
  */
+
+type LeftSecListener = (left_sec: number) => void;
+
+const leftSecListeners = new Set<LeftSecListener>();
+
+export function onLeftSec(listener: LeftSecListener): () => void {
+  leftSecListeners.add(listener);
+
+  return () => {
+    leftSecListeners.delete(listener);
+  };
+}
 
 // criteria of the search, also elements of "priority"
 export type Field = "description" | "body" | "tags" | "dir";
@@ -46,6 +64,11 @@ export async function api<T>(method: string, url: string, body?: unknown): Promi
   });
 
   const json = await res.json();
+
+  // also in responses with an error: the process was asked, so its countdown started again
+  if (typeof json?.left_sec === "number") {
+    leftSecListeners.forEach((listener) => listener(json.left_sec));
+  }
 
   if (res.ok) {
     return json;
