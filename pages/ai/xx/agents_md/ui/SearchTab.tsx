@@ -383,7 +383,16 @@ export default function SearchTab({ allTags, onTags }: Props) {
           </thead>
           <tbody>
             {data.list.map((item) => (
-              <tr key={item.snippet} className={editing?.file === item.snippet ? "selected" : ""}>
+              <tr
+                key={item.snippet}
+                // found (green, as in the matcher tab): total score or score of any criterion above 0
+                className={[
+                  [item.score, ...priority.map((field) => item.scores[field])].some((score) => Number(score) > 0)
+                    ? "found"
+                    : "",
+                  editing?.file === item.snippet ? "selected" : "",
+                ].join(" ")}
+              >
                 <td
                   popoverTarget={tipId}
                   data-popover-hover
