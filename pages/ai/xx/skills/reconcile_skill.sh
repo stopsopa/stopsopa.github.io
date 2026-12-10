@@ -145,7 +145,7 @@ if (names.length === 0) {
 
 console.log(`
 
-  NODE_OPTIONS= npx -y skills@1.10.1 update -p -y -g
+  NODE_OPTIONS= npx -y skills update -p -y -g
 
   cd ~/Workspace/SPECIAL_storage/SPECIAL_storage
   gits diff
