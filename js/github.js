@@ -67,7 +67,7 @@ import linkPopup from "./mobileLinks/link-popup.js";
 linkPopup().filter = ({ eventType, url, element, anchor, event, rect }) => {
   // <div data-no-link-popup> switches the popup off for that element and everything inside of it
   if (element.closest("[data-no-link-popup]")) {
-  // if (element.closest("[data-no-link-popup]") || element.matches('[data-no-link-popup]')) {
+    // if (element.closest("[data-no-link-popup]") || element.matches('[data-no-link-popup]')) {
     return false;
   }
 
@@ -251,7 +251,7 @@ window.sasync = {
       var div = document.createElement("div");
 
       div.classList.add("github-link");
-      div.setAttribute("data-no-link-popup", '');
+      div.setAttribute("data-no-link-popup", "");
 
       manipulation.append(document.body, div);
 
@@ -379,7 +379,7 @@ body .github-menu {
       var a = document.createElement("a");
 
       a.classList.add("github-profile");
-      a.setAttribute("data-no-link-popup", '');
+      a.setAttribute("data-no-link-popup", "");
 
       a.innerText = "profile";
 

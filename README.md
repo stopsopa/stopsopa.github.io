@@ -24,12 +24,12 @@ And by the way, I’ve deliberately made it difficult to open to avoid being jud
 - [ci skip](#ci-skip)
 - [skills release](#skills-release)
 - [&lt;script type="editor|syntax" data-eval>](#ltscript-typeeditorsyntax-data-eval)
-  - [window.doEval();](#windowdoeval)
+  * [window.doEval();](#windowdoeval)
 - [manual TOC](#manual-toc)
 - [&lt;body nohead nofoot toc&gt;](#ltbody-nohead-nofoot-tocgt)
 - [&lt;div data-do-sort&gt;](#ltdiv-data-do-sortgt)
 - [TEMPLATE](#template)
-  - [template minimal](#template-minimal)
+  * [template minimal](#template-minimal)
 - [GITHUB_SOURCES_PREFIX || urlwizzard.schema://urlwizzard.hostnegotiated](#github_sources_prefix--urlwizzardschemaurlwizzardhostnegotiated)
 - [tabs](#tabs)
 - [\_.uglify.js](#_uglifyjs)
@@ -39,7 +39,7 @@ And by the way, I’ve deliberately made it difficult to open to avoid being jud
 - [to maintain:](#to-maintain)
 - [cross origin requests:](#cross-origin-requests)
 - [Dev notes](#dev-notes)
-  - [Callout box classes](#callout-box-classes)
+    + [Callout box classes](#callout-box-classes)
 
 <!-- tocstop -->
 

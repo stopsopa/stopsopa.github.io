@@ -47,6 +47,8 @@ cd "${ROOT}"
 
 # measure duration of each step, report printed at the end and saved to var/timing-build.log
 source "${ROOT}/bash/timing.sh"
+# EXIT trap: report + final SUCCESS / FAILURE printed always, also when a step fails (set -e)
+_timing_trap var/timing-build.log
 
 NODE_OPTIONS= node bash/hardlink/hardlink.ts hardlink.md --gitignore .gitignore
 _timing_mark "hardlink.ts"
@@ -174,8 +176,27 @@ _timing_mark "scripts/prettierignore-generated.sh"
 # so without it prettier walks into repositories symlinked in /__linked and never finishes
 # --cache: skip files not changed since last run, cache file kept in var/ (gitignored)
 mkdir -p var
-time /bin/bash node_modules/.bin/prettier --config prettier.config.cjs --cache --cache-location var/prettier-cache.json --write . '!**/__linked' 1> >(/bin/bash bash/dlogger.sh o prettier) 2> >(/bin/bash bash/dlogger.sh e prettier)
-_timing_mark "prettier --write ."
+# SKIP_PRETTIER - set by .github/workflows/pipeline.yml in "q" mode (see "CI skip"), to make the pipeline faster
+#   SKIP_PRETTIER=1 /bin/bash build.sh
+if [[ -n "${SKIP_PRETTIER}" ]]; then
+  echo "${0}: SKIP_PRETTIER=>${SKIP_PRETTIER}< - prettier skipped"
+  _timing_mark "prettier --write . (SKIPPED by SKIP_PRETTIER=>${SKIP_PRETTIER}<, pipeline sets it in quick mode: 'q' in git message)"
+else
+  # stdout goes through a pipe (not through process substitution ">(...)" like before) deliberately:
+  # process substitution is async - bash doesn't wait for dlogger.sh, so thousands of prettier lines
+  # were still being printed after build.sh moved on and the timing report was buried in the middle of them.
+  # Pipe makes bash wait until dlogger.sh prints everything.
+  # Pipe hides exit code of prettier from "set -e", hence PIPESTATUS check below.
+  time /bin/bash node_modules/.bin/prettier --config prettier.config.cjs --cache --cache-location var/prettier-cache.json --write . '!**/__linked' 2> >(/bin/bash bash/dlogger.sh e prettier) | /bin/bash bash/dlogger.sh o prettier
+  PRETTIER_CODE="${PIPESTATUS[0]}"
+  if [[ "${PRETTIER_CODE}" != "0" ]]; then
+
+    echo "${0} error: prettier failed, exit code PRETTIER_CODE=>${PRETTIER_CODE}<"
+
+    exit "${PRETTIER_CODE}"
+  fi
+  _timing_mark "prettier --write . (skipped in pipeline in quick mode: 'q' in git message, skip here: SKIP_PRETTIER=1 /bin/bash build.sh)"
+fi
 
 # this one after prettier, to hash final content of the files (prettier might reformat hashed *.js files)
 # NOTICE: remember it will not process if --run not passed or CI env var is not present
@@ -203,4 +224,4 @@ if [ -n "${CI}" ]; then
   _timing_mark "bash/sync.sh pack (CI only)"
 fi
 
-_timing_report var/timing-build.log
+# timing report is printed by the EXIT trap (_timing_trap above)

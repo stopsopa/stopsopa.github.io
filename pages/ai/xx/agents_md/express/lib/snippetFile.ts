@@ -143,7 +143,7 @@ export async function resolveNew(snippetsDir: string, input: unknown): Promise<s
   const exists = (target: string) =>
     fs.lstat(target).then(
       () => true,
-      () => false,
+      () => false
     );
 
   if (await exists(resolved)) {

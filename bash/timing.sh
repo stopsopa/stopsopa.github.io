@@ -18,6 +18,14 @@
 #   _timing_report                      # prints report to stdout
 #   _timing_report var/timing-build.log # prints and also saves it to the file
 #
+# Or instead of calling _timing_report at the end, install EXIT trap right after source:
+#
+#   source bash/timing.sh
+#   _timing_trap                        # report + "final: SUCCESS" / "final: FAILURE" printed on exit
+#   _timing_trap var/timing-build.log   # the same and also saves the report to the file
+#
+#   then report is printed also when the script fails in the middle (set -e, exit 1)
+#
 # Uses perl for sub-second time because bash 3.2 (macOS) has no EPOCHREALTIME.
 # Background processes (&) are not measured, only time spent in the main script between marks.
 
@@ -62,5 +70,38 @@ EEE
   if [[ -n "${1}" ]]; then
     mkdir -p "$(dirname "${1}")"
     echo "${REPORT}" > "${1}"
+  fi
+}
+
+# Install EXIT trap which prints the report always at the very end of the script,
+# also when the script dies in the middle (set -e, exit 1), and then final verdict: success or failure.
+# Optional first argument: file to save the report to (like _timing_report).
+# Time of the step which failed (no mark reached) is reported under "FAILED step" label.
+# Exit code of the script is not changed.
+_timing_trap() {
+  _TIMING_FILE="${1}"
+  trap '_timing_on_exit "${?}"' EXIT
+}
+
+# handler of the EXIT trap, first argument: exit code of the script
+_timing_on_exit() {
+  local CODE="${1}"
+  local RED=$'\033[31m'
+  local GREEN=$'\033[32m'
+  local RESET=$'\033[0m'
+
+  if [[ "${CODE}" = "0" ]]; then
+    _timing_report "${_TIMING_FILE}"
+    cat <<EEE
+${GREEN}  final: SUCCESS${RESET}
+
+EEE
+  else
+    _timing_mark "FAILED step, after the step above (exit code ${CODE})"
+    _timing_report "${_TIMING_FILE}"
+    cat <<EEE
+${RED}  final: FAILURE (exit code ${CODE})${RESET}
+
+EEE
   fi
 }
