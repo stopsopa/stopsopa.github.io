@@ -1,17 +1,13 @@
-// ".js" extension on purpose: transpile.sh doesn't bundle, so the generated textareaResize.js keeps this import as is
 import { addCss, removeCss } from "./addCss.js";
 
 /**
  * Don't forget to import both
  *
- * import '../components/TextareaResize.css';
+ * import '../components/textareaResize.css';
  * import '../components/textareaResize';
  *
  * To take exclusive control (don't allow user to resize textarea himself) add
  *   resize: none;
- *
- * NOTICE (skill copy): TextareaResize.css in the original project contains only a commented out
- * `field-sizing: content` alternative, so it is not shipped with the skill - import just this file.
  */
 
 let count = 0;
@@ -21,7 +17,7 @@ let resizeObserver: ResizeObserver | null = null;
 
 let originalValueDescriptor: PropertyDescriptor | undefined;
 
-const th = (msg: string) => new Error(`textareaResize.ts error: ${msg}`);
+const th = (msg: string) => new Error(`TextareaResize.ts error: ${msg}`);
 
 function resizeTextarea(target: HTMLTextAreaElement, mode: "update" | "delete") {
   if (target.matches("textarea[data-textareaautoresize]")) {
@@ -47,16 +43,19 @@ function resizeTextarea(target: HTMLTextAreaElement, mode: "update" | "delete") 
     // console.log("triggered", target, mode, log);
 
     if (mode === "update") {
-      addCss(`textarea[data-textareaautoresize="${id}"]{opacity: 0;height: auto;}`, {
+      /**
+       * Measure and apply in the same task (no requestAnimationFrame, no opacity: 0).
+       * Reading scrollHeight forces synchronous reflow, so browser never paints
+       * the intermediate "height: auto" state - no blinking while typing.
+       */
+      addCss(`textarea[data-textareaautoresize="${id}"]{overflow-y: hidden;resize: none;height: auto;}`, {
         id,
       });
 
-      requestAnimationFrame(() => {
-        const height = target.scrollHeight;
+      const height = target.scrollHeight;
 
-        addCss(`textarea[data-textareaautoresize="${id}"]{overflow-y: hidden;resize: none;height:${height}px;}`, {
-          id,
-        });
+      addCss(`textarea[data-textareaautoresize="${id}"]{overflow-y: hidden;resize: none;height:${height}px;}`, {
+        id,
       });
 
       return;
