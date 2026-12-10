@@ -57,6 +57,8 @@ lib/addCss.js
 lib/cli.fixtures/emit.js
 lib/cli.js
 lib/cli.test.js
+lib/popover/modal.d.js
+lib/popover/modal.js
 lib/TextareaResize.js
 libs/drag_v2.js
 libs/drag.js

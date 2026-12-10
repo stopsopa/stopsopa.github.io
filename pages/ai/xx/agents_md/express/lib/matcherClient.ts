@@ -125,42 +125,93 @@ function getClient(snippetsDir: string): Client {
 /**
  * Is the matcher process running in the background right now? Used by GET /agents_md/matcher/status.
  *
- * Only connects to the socket and closes the connection, nothing is sent. So unlike matcherRequest():
+ * Connects to the socket directly (not through createClient()) and sends {"type":"status"}
+ * (../../matcher/MATCHER.md "Protocol"). So unlike matcherRequest():
  *   - it never starts the process
- *   - it doesn't restart the AGENTS_MD_MATCHER_KEEP_ALIVE_SEC countdown (only incoming lines do that),
- *     so asking about the status doesn't keep the process alive
+ *   - it doesn't restart the AGENTS_MD_MATCHER_KEEP_ALIVE_SEC countdown ("status" is the only message
+ *     which doesn't), so asking about the status doesn't keep the process alive
  *
- *   const { running, socket, keep_alive_sec } = await matcherStatus();
+ *   const { running, socket, binary, keep_alive_sec, left_sec, pid } = await matcherStatus();
  *
- * keep_alive_sec - what a process started by express gets (env var, 60 = default of the process when not set).
- * A process which is already running keeps the value it was started with.
+ * running        - somebody listens on the socket
+ * binary         - path of the matcher binary express starts (to find the process with ps)
+ * keep_alive_sec - running: value the process was started with. Not running: what a process started by express
+ *                  gets (env var, 60 = default of the process when not set)
+ * left_sec       - seconds to the idle stop of the process, null when not running
+ * pid            - of the process, null when not running
  *
  * Throws Error (-> 500) when AGENTS_MD_MATCHER_SOCKET is not set.
  */
-export function matcherStatus(): Promise<{ running: boolean; socket: string; keep_alive_sec: number }> {
+export type MatcherStatus = {
+  running: boolean;
+  socket: string;
+  binary: string;
+  keep_alive_sec: number;
+  left_sec: number | null;
+  pid: number | null;
+};
+
+export function matcherStatus(): Promise<MatcherStatus> {
   const socket = env(SOCKET_ENV);
 
   if (socket === undefined) {
     throw th(`env var ${SOCKET_ENV} is not set (path to the unix socket of the matcher process)`);
   }
 
-  const keep_alive_sec = Number(env(KEEP_ALIVE_ENV) ?? 60);
+  const stopped: MatcherStatus = {
+    running: false,
+    socket,
+    binary: matcherBinary,
+    keep_alive_sec: Number(env(KEEP_ALIVE_ENV) ?? 60),
+    left_sec: null,
+    pid: null,
+  };
 
   return new Promise((resolve) => {
     const connection = net.connect(socket);
 
-    const done = (running: boolean) => {
+    let buffer = "";
+
+    const done = (status: MatcherStatus) => {
       connection.destroy();
 
-      resolve({ running, socket, keep_alive_sec });
+      resolve(status);
     };
 
-    connection.setTimeout(1000, () => done(false));
+    connection.setTimeout(1000, () => done(stopped));
 
-    connection.once("connect", () => done(true));
+    connection.once("connect", () => connection.write('{"type":"status"}\n'));
+
+    connection.on("data", (chunk) => {
+      buffer += chunk;
+
+      const end = buffer.indexOf("\n");
+
+      if (end === -1) {
+        return;
+      }
+
+      // somebody answered = running, also when the answer is not what we expect
+      const running: MatcherStatus = { ...stopped, running: true };
+
+      try {
+        const data = JSON.parse(buffer.slice(0, end))?.data;
+
+        if (typeof data?.left_ms === "number") {
+          running.keep_alive_sec = data.keep_alive_ms / 1000;
+          running.left_sec = data.left_ms / 1000;
+          running.pid = data.pid;
+        }
+      } catch (e) {}
+
+      done(running);
+    });
 
     // no socket file (ENOENT) or nobody listens on it (ECONNREFUSED, stale file after a crash)
-    connection.once("error", () => done(false));
+    connection.once("error", () => done(stopped));
+
+    // connection closed without an answer (process is stopping)
+    connection.once("close", () => done(stopped));
   });
 }
 
