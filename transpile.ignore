@@ -6,6 +6,9 @@
 
 /__linked/
 
+# only hardlinks to files living elsewhere in the project (see cdn/README.md), sources are transpiled in their own location
+/cdn/
+
 tsc.ignore.ts
 node_modules
 bundle.ts

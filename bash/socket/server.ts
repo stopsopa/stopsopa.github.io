@@ -161,7 +161,7 @@ textarea,
 <form id="form" class="gcp-css">
 
 <div class="input-wrapper">
-    <textarea id="input" rows="5" data-testid="input"
+    <textarea id="input" rows="2" data-testid="input" data-textareaautoresize="input"
     placeholder="event path/to/file.ts"></textarea>
     <label for="input">Event to emit</label>
 </div>
@@ -194,6 +194,9 @@ textarea,
 
 </div>
 
+
+<!-- textarea-resize skill (cdn mode): auto height of textarea[data-textareaautoresize], imports ./addCss.js itself -->
+<script type="module" src="https://stopsopa.github.io/cdn/textarea-resize/textareaResize.js"></script>
 
 <script>
 

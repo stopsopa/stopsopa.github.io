@@ -4,6 +4,16 @@ NOTE: node runs \*.ts directly (native type stripping), so \*.ts executed only b
 are excluded in [transpile.ignore](transpile.ignore) and are called as `node file.ts` - no \*.js next to them.
 Only \*.ts loaded in the browser are still transpiled to \*.js (list in the "node only" block of transpile.ignore).
 
+NOTE: no transpiler should ever enter [/cdn](cdn/README.md) - it holds only hardlinks to files living elsewhere in the
+project, sources are processed in their own location. It is excluded in every config:
+
+- [transpile.ignore](transpile.ignore): `/cdn/`
+- [es.ignore](es.ignore): covered by `/*` on top (everything in the root is ignored unless un-ignored)
+- [bundle.ignore](bundle.ignore): `/cdn/`
+- [tsconfig.json](tsconfig.json): `"cdn"` in `exclude`
+
+When adding new transpiler / config exclude `/cdn` there too.
+
 # transpile.sh
 
 [transpile.ignore](transpile.ignore)
