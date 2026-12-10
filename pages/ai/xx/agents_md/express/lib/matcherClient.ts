@@ -5,7 +5,7 @@
  * Why: matcher keeps all snippets of AGENTS_MD_SNIPPETS_DIR parsed in memory (and in sync with the disk),
  * so nothing is read again on every request like it was with a cli command executed per request.
  * Nobody manages the process: the library starts the binary when nobody listens on the socket,
- * the process stops itself after KEEP_ALIVE_SEC without requests. Next request starts it again.
+ * the process stops itself after AGENTS_MD_MATCHER_KEEP_ALIVE_SEC without requests. Next request starts it again.
  *
  *   import { matcherRequest } from "./lib/matcherClient.ts";
  *
@@ -29,16 +29,20 @@
  *   AGENTS_MD_MATCHER_LOCK   - (default `${AGENTS_MD_MATCHER_SOCKET}.lock`) lock file of the process
  *   AGENTS_MD_MATCHER_LOG    - (default `${AGENTS_MD_MATCHER_SOCKET}.log`) log of the process: start / stop,
  *                              invalid snippets, watcher
+ *   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - (default of the process: 60) how many seconds the process lives after the
+ *                              last request. Passed to the process only when it is started, so a new value
+ *                              needs: restart of server.ts + stop of the running process
  *
  * Relative values are relative to the working directory of server.ts (root of the project) - the process is
  * started with the same one. Keep the path of the socket short: the system limits it to ~100 characters.
  * Like AGENTS_MD_SNIPPETS_DIR they are read on every request: missing value fails only requests (500).
  *
  * NOTICE: after "xx compile" in ../../matcher the running process is still the old binary.
- *         Wait KEEP_ALIVE_SEC or stop it:
+ *         Wait AGENTS_MD_MATCHER_KEEP_ALIVE_SEC or stop it:
  *         echo '{"cmd":"stop"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh   (with the same env vars)
  */
 import fs from "node:fs";
+import net from "node:net";
 import path from "node:path";
 
 import { fileURLToPath } from "node:url";
@@ -53,6 +57,9 @@ const SOCKET_ENV = "AGENTS_MD_MATCHER_SOCKET";
 const LOCK_ENV = "AGENTS_MD_MATCHER_LOCK";
 const LOG_ENV = "AGENTS_MD_MATCHER_LOG";
 
+// seconds the process lives after the last request, validated by the process itself
+const KEEP_ALIVE_ENV = "AGENTS_MD_MATCHER_KEEP_ALIVE_SEC";
+
 const th = (msg: string) => new Error(`agents_md matcherClient.ts error: ${msg}`);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -61,9 +68,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const agentsMdDir = path.resolve(__dirname, "..", "..");
 
 const matcherBinary = path.join(agentsMdDir, "matcher", "target", "release", "matcher");
-
-// the process stops that long after the last request
-const KEEP_ALIVE_SEC = "300";
 
 // trimmed value of an env var, undefined when not set or empty
 function env(name: string): string | undefined {
@@ -103,7 +107,7 @@ function getClient(snippetsDir: string): Client {
             [LOCK_ENV]: env(LOCK_ENV),
             [LOG_ENV]: log,
             [SNIPPETS_DIR_ENV]: snippetsDir,
-            KEEP_ALIVE_SEC,
+            [KEEP_ALIVE_ENV]: env(KEEP_ALIVE_ENV),
           },
           onStdout: append,
           onStderr: append,
@@ -116,6 +120,48 @@ function getClient(snippetsDir: string): Client {
   }
 
   return client;
+}
+
+/**
+ * Is the matcher process running in the background right now? Used by GET /agents_md/matcher/status.
+ *
+ * Only connects to the socket and closes the connection, nothing is sent. So unlike matcherRequest():
+ *   - it never starts the process
+ *   - it doesn't restart the AGENTS_MD_MATCHER_KEEP_ALIVE_SEC countdown (only incoming lines do that),
+ *     so asking about the status doesn't keep the process alive
+ *
+ *   const { running, socket, keep_alive_sec } = await matcherStatus();
+ *
+ * keep_alive_sec - what a process started by express gets (env var, 60 = default of the process when not set).
+ * A process which is already running keeps the value it was started with.
+ *
+ * Throws Error (-> 500) when AGENTS_MD_MATCHER_SOCKET is not set.
+ */
+export function matcherStatus(): Promise<{ running: boolean; socket: string; keep_alive_sec: number }> {
+  const socket = env(SOCKET_ENV);
+
+  if (socket === undefined) {
+    throw th(`env var ${SOCKET_ENV} is not set (path to the unix socket of the matcher process)`);
+  }
+
+  const keep_alive_sec = Number(env(KEEP_ALIVE_ENV) ?? 60);
+
+  return new Promise((resolve) => {
+    const connection = net.connect(socket);
+
+    const done = (running: boolean) => {
+      connection.destroy();
+
+      resolve({ running, socket, keep_alive_sec });
+    };
+
+    connection.setTimeout(1000, () => done(false));
+
+    connection.once("connect", () => done(true));
+
+    // no socket file (ENOENT) or nobody listens on it (ECONNREFUSED, stale file after a crash)
+    connection.once("error", () => done(false));
+  });
 }
 
 export async function matcherRequest(data: Record<string, unknown>): Promise<any> {

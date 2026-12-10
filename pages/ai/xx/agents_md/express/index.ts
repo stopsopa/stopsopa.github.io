@@ -10,6 +10,7 @@
 import express from "express";
 
 import matcher from "./matcher.ts";
+import matcherStatus from "./matcherStatus.ts";
 import snippet from "./snippet/index.ts";
 
 const router = express.Router({ caseSensitive: true, strict: true });
@@ -17,6 +18,9 @@ const router = express.Router({ caseSensitive: true, strict: true });
 // run matcher against one *.md file, see matcher.ts
 router.get("/matcher", matcher);
 router.post("/matcher", matcher);
+
+// is the matcher process running in the background, see matcherStatus.ts
+router.get("/matcher/status", matcherStatus);
 
 // CRUD of snippets from AGENTS_MD_SNIPPETS_DIR (no way out of that directory): GET, POST, PUT, DELETE /snippet,
 // see snippet/index.ts

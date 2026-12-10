@@ -11,6 +11,8 @@
  * Kept in the url (urlState.ts, "queryparams-react" skill): opened tab and the query of the search -
  * reload, shared link and back button restore them.
  *
+ * Above the tabs: MatcherStatus.tsx - badge showing if the matcher process runs in the background (UI.md).
+ *
  * All tabs stay mounted (not active ones are only hidden), so their state survives switching.
  *
  * Buttons and inputs: gcp-css (/css/gcp-css.css loaded in index.html, "gcp-css" skill) - class "gcp-css" on the
@@ -20,6 +22,8 @@
 import React, { useState } from "react";
 
 import { createRoot } from "react-dom/client";
+
+import MatcherStatus from "./MatcherStatus.tsx";
 
 import MatcherTab from "./MatcherTab.tsx";
 
@@ -47,6 +51,8 @@ function App() {
 
   return (
     <div className="agents_md gcp-css">
+      <MatcherStatus />
+
       <div className="agents_md_tabs no-gcp-css">
         {TABS.map(({ id, label }) => (
           <button

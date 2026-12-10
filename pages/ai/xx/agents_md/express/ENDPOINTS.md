@@ -7,6 +7,7 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
 
 - `index.ts` - `express.Router({ caseSensitive: true, strict: true })` with all agents_md routes
 - `matcher.ts` - handler of `/matcher`
+- `matcherStatus.ts` - handler of `/matcher/status`
 - `snippet/index.ts` - router of `/snippet` (CRUD), one module per http verb next to it:
   `snippet/get.ts`, `snippet/post.ts`, `snippet/put.ts`, `snippet/delete.ts`,
   and `snippet/search.ts` (`/snippet/search`), `snippet/tags.ts` (`/snippet/tags`),
@@ -51,7 +52,7 @@ and return its answer. Matcher keeps all snippets parsed in memory, in sync with
 
 - nobody starts the process by hand: the first request starts the binary `../matcher/target/release/matcher`
   (has to be compiled: `xx compile` in `../matcher`, otherwise `500` with that hint), it stops itself after
-  300 sec without requests, the next request starts it again
+  `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` seconds without requests, the next request starts it again
 - where the files of the process are - env vars (`.env`), read on every request like `AGENTS_MD_SNIPPETS_DIR`.
   The matcher binary and `../matcher/request.sh` read the very same ones, so everybody talks to the same process:
 
@@ -62,11 +63,22 @@ and return its answer. Matcher keeps all snippets parsed in memory, in sync with
   | `AGENTS_MD_MATCHER_LOG`    | default `${AGENTS_MD_MATCHER_SOCKET}.log`. Log of the process: start / stop, |
   |                            | invalid snippets, changes seen by its watcher                                |
 
+  and how long it lives:
+
+  | env var                            |                                                                           |
+  | ---------------------------------- | ------------------------------------------------------------------------- |
+  | `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` | seconds, default `60` (default of the process). The process stops that    |
+  |                                    | long after the last request. Given to the process only when it is started |
+
   ```bash
   AGENTS_MD_MATCHER_SOCKET="var/matcher/matcher.sock"
   AGENTS_MD_MATCHER_LOCK="var/matcher/matcher.lock"
   AGENTS_MD_MATCHER_LOG="var/matcher/matcher.log"
+  AGENTS_MD_MATCHER_KEEP_ALIVE_SEC="300"
   ```
+
+  New value of `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC`: restart the server **and** stop the running process
+  (the running one keeps the value it was started with).
 
   Relative values are relative to the working directory of `server.ts` (root of the project). Keep the path of the
   socket short: the system limits it to ~100 characters.
@@ -85,7 +97,7 @@ and return its answer. Matcher keeps all snippets parsed in memory, in sync with
   | `GET /agents_md/snippet/tags`    | `tags`   |
 
 - answer of matcher with `error` + `status` becomes a response with that http status
-- after `xx compile` the running process is still the old binary. Stop it (or wait 300 sec):
+- after `xx compile` the running process is still the old binary. Stop it (or wait `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC`):
 
   ```bash
   # with the env vars above exported, from the root of the project
@@ -197,6 +209,32 @@ snippet, top level `tags` and `errors`) + `md_content`:
 | `400`  | `file` missing, not absolute, not `.md`, doesn't exist / not a file, is empty       |
 | `500`  | matcher binary not compiled, no answer from the matcher process - reason in `error` |
 | `500`  | `AGENTS_MD_SNIPPETS_DIR` not set, not absolute, not a directory                     |
+
+## GET /agents_md/matcher/status
+
+Is the matcher process running in the background right now. Module `matcherStatus.ts`,
+check itself: `matcherStatus()` of `lib/matcherClient.ts`.
+
+```bash
+curl "http://localhost:${NODE_API_PORT}/agents_md/matcher/status" | jq
+```
+
+```json
+{ "running": true, "socket": "var/matcher/matcher.sock", "keep_alive_sec": 300 }
+```
+
+- `running` - somebody listens on `AGENTS_MD_MATCHER_SOCKET`. `false`: no socket file, or a stale one
+  (process crashed), or no connection within 1 sec
+- `socket` - value of `AGENTS_MD_MATCHER_SOCKET`
+- `keep_alive_sec` - value of `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` (`60` when not set): what a process started by
+  express gets. A process already running keeps the value it was started with.
+- the check only connects to the socket and closes the connection, no message is sent. So it **never starts the
+  process and doesn't restart its countdown** - safe to poll (the UI does, `../ui/UI.md`)
+- no `tags` / `errors` (matcher is not asked)
+
+| status | when                                   |
+| ------ | -------------------------------------- |
+| `500`  | `AGENTS_MD_MATCHER_SOCKET` is not set  |
 
 ## Snippet CRUD: /agents_md/snippet
 
