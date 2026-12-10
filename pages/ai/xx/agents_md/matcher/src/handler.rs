@@ -19,6 +19,7 @@
 
 use std::fs;
 
+use crate::config;
 use crate::crud::{self, fail, Failure};
 use crate::dirs;
 use crate::json::{self, Json};
@@ -29,15 +30,15 @@ use crate::state::State;
 
 const COMMANDS: &str = "match, search, dirs, tags, get, create, update, delete, sync, stop";
 
-// optional integer 0-100 of cmd "match", default 50
-fn percent(data: &Json, key: &str, problems: &mut Vec<String>) -> usize {
+// optional integer 0-100 of cmd "match", `default` when not given
+fn percent(data: &Json, key: &str, default: usize, problems: &mut Vec<String>) -> usize {
     match data.get(key) {
-        None | Some(Json::Null) => 50,
+        None | Some(Json::Null) => default,
         Some(Json::Num(n)) if n.fract() == 0.0 && *n >= 0.0 && *n <= 100.0 => *n as usize,
         Some(_) => {
             problems.push(format!("'{}' needs an integer 0-100", key));
 
-            50
+            default
         }
     }
 }
@@ -61,13 +62,17 @@ fn read_md(file: &str) -> Result<String, String> {
  * {"cmd":"match","file":"/abs/AGENTS.md","min_similarity":50,"min_section_coverage":50,"snippets":["css.md"]}
  * Only "file" is required. Without "snippets": all valid snippets, sorted by path.
  * With "snippets": only these, in the given order (invalid ones are skipped - they are in "errors").
+ * Without "min_section_coverage": the one from config.json (config.rs), read again on every request.
  * All problems of the request are collected and returned together.
  */
 fn match_md(state: &State, data: &Json) -> Result<String, Failure> {
+    // config.json broken after the start of the process: 500 with the reason
+    let config = config::load().map_err(|message| fail(500, &message))?;
+
     let mut problems: Vec<String> = Vec::new();
 
-    let min_similarity = percent(data, "min_similarity", &mut problems);
-    let min_section_coverage = percent(data, "min_section_coverage", &mut problems);
+    let min_similarity = percent(data, "min_similarity", 50, &mut problems);
+    let min_section_coverage = percent(data, "min_section_coverage", config.min_section_coverage, &mut problems);
 
     let file = data.get("file").and_then(|v| v.as_str()).unwrap_or("");
 

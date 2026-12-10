@@ -25,6 +25,7 @@ given **md file** (`AGENTS.md`, `CLAUDE.md`, ...):
 
 | key                               | type           | meaning                                                                                                                                                          |
 | --------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `min_section_coverage` | integer 0 - 100 | read by **matcher** (env var `AGENTS_MD_MATCHER_CONFIG`, `matcher/src/config.rs`): how much of a chunk the match has to cover to report `md_section_start` / `md_section_end` (`matcher/MATCHER.md` "Which chunks the match belongs to"). Required: matcher doesn't start without it |
 | `similarity_threshold_percentage` | integer 0 - 100 | acceptance threshold: a snippet is accepted as **matching** the md file when its `similarity` (`matcher/MATCHER.md` "Similarity") is equal or higher than this |
 
 Who reads it:
@@ -32,6 +33,7 @@ Who reads it:
 - **ui**: loaded live by the browser (plain `fetch` of `/pages/ai/xx/agents_md/config.json`, not bundled, no
   cache) every time "Run matcher" is pressed in the tab "Matcher" - rows of snippets are marked as matching / not
   matching by it (`ui/config.ts`, `ui/UI.md` "config.json"). Change of the file works without a build.
-- **backend** (express, matcher): doesn't read it yet. Matcher has its own, lower limits in the request
-  (`min_similarity`, `min_section_coverage`, default 50): below them it doesn't report a position at all.
+- **matcher**: reads `min_section_coverage` (file from env var `AGENTS_MD_MATCHER_CONFIG`, relative to the root
+  of the project) on start and again on every `match` - change of the file works without restart.
+  `min_similarity` is still only in the request (default 50): below it matcher doesn't report a position at all.
   `similarity_threshold_percentage` is the decision made on top of what matcher reports.

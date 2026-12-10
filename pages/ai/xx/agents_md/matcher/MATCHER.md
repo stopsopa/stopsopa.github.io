@@ -232,7 +232,9 @@ Unknown `cmd`, no `cmd`, `data` which is not an object: `400`.
   an absolute one.
 - `min_similarity` (integer `0`-`100`, default `50`) - how similar the match has to be to the snippet to say that
   the snippet was found, see "Not found"
-- `min_section_coverage` (integer `0`-`100`, default `50`) - how much of a chunk has to be covered by the match to
+- `min_section_coverage` (integer `0`-`100`, default: `min_section_coverage` of `../config.json` - file from env var
+  `AGENTS_MD_MATCHER_CONFIG`, relative to the root of the project = pwd of the process, required, read on start
+  and again on every `match`; missing / broken: no start, or `500` when broken later) - how much of a chunk has to be covered by the match to
   include that chunk in `md_section_start` / `md_section_end`, see "Which chunks the match belongs to"
 - `snippets` (optional): paths relative to `AGENTS_MD_SNIPPETS_DIR`, spaces around are trimmed.
   - not given: all valid snippets of the library, sorted by path

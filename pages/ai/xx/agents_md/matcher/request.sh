@@ -25,6 +25,9 @@
 # Env vars:
 #   AGENTS_MD_MATCHER_SOCKET         - (required) unix socket of the process
 #   AGENTS_MD_SNIPPETS_DIR           - (required) directory with snippets, used only when the process has to be started
+#   AGENTS_MD_MATCHER_CONFIG         - (required) config.json of agents_md (e.g. pages/ai/xx/agents_md/config.json), read by the process.
+#                                      Relative paths of all these env vars are relative to the root of the project:
+#                                      this script does cd there before the process is started
 #   AGENTS_MD_MATCHER_LOCK           - (default ${AGENTS_MD_MATCHER_SOCKET}.lock) lock file of the process, read by the process
 #   AGENTS_MD_MATCHER_LOG            - (optional) log file of the process, read by the process.
 #                                      Not set: the log lands in ${AGENTS_MD_MATCHER_SOCKET}.log
@@ -73,6 +76,13 @@ if [[ -z "${AGENTS_MD_SNIPPETS_DIR}" ]]; then
   exit 1
 fi
 
+if [[ -z "${AGENTS_MD_MATCHER_CONFIG}" ]]; then
+
+  echo "${0} error: env var AGENTS_MD_MATCHER_CONFIG is not defined (config.json of agents_md, relative to the root of the project=>${_ROOT}<), AGENTS_MD_MATCHER_SOCKET=>${AGENTS_MD_MATCHER_SOCKET}<" >&2
+
+  exit 1
+fi
+
 if [[ -z "${MATCHER}" ]]; then
 
   # path.sh prints path relative to pwd, absolute one is needed
@@ -91,6 +101,7 @@ fi
 # read by the process when the bridge has to start it
 export AGENTS_MD_MATCHER_SOCKET
 export AGENTS_MD_SNIPPETS_DIR
+export AGENTS_MD_MATCHER_CONFIG
 
 if [[ -n "${AGENTS_MD_MATCHER_LOCK}" ]]; then
   export AGENTS_MD_MATCHER_LOCK
@@ -106,6 +117,15 @@ fi
 
 # the generic bridge knows the socket under this name
 export SOCKET="${AGENTS_MD_MATCHER_SOCKET}"
+
+# the process (when it has to be started) gets pwd = root of the project: relative paths of env vars above
+# (AGENTS_MD_MATCHER_CONFIG especially) are relative to it, no matter where this script was called from
+cd "${_ROOT}" || {
+
+  echo "${0} error: can't cd to the root of the project _ROOT=>${_ROOT}<" >&2
+
+  exit 1
+}
 
 # stdin (json of the request) goes straight to the bridge
 /bin/bash "${_ROOT}/bash/socket/socket_on_demand/onDemandSocket.sh" "${MATCHER}"

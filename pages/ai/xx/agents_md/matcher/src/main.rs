@@ -27,6 +27,8 @@
  *   AGENTS_MD_MATCHER_LOCK           - (default `${AGENTS_MD_MATCHER_SOCKET}.lock`) lock file, taken before the socket is bound
  *   AGENTS_MD_MATCHER_LOG            - (optional) log file, lines are appended. Not set: log goes to stderr
  *   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - (default 60) stops that many seconds after the last incoming message
+ *   AGENTS_MD_MATCHER_CONFIG         - (required) config.json of agents_md (config.rs), e.g. pages/ai/xx/agents_md/config.json.
+ *                                      Relative to the root of the project, so start the process there
  *
  * Relative paths are resolved against the current working directory. Missing directories of the three files
  * are created.
@@ -48,6 +50,7 @@
  */
 
 mod clock;
+mod config;
 mod crud;
 mod dirs;
 mod handler;
@@ -148,16 +151,20 @@ fn main() {
 
     if !args.is_empty() {
         problems.push(format!(
-            "matcher takes no arguments (it is configured with env vars {}, {}, {}, {}, AGENTS_MD_MATCHER_KEEP_ALIVE_SEC), got: {}",
+            "matcher takes no arguments (it is configured with env vars {}, {}, {}, {}, {}, AGENTS_MD_MATCHER_KEEP_ALIVE_SEC), got: {}",
             SNIPPETS_DIR_ENV,
             SOCKET_ENV,
             LOCK_ENV,
             LOG_ENV,
+            config::CONFIG_ENV,
             args.join(" ")
         ));
     }
 
     let dir = snippets_dir(&mut problems);
+
+    // config.json has to be there and valid before anything is started
+    config::init(&mut problems);
 
     let socket = env_value(SOCKET_ENV);
 
