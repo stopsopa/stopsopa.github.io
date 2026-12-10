@@ -55,6 +55,7 @@ first line
 \e[33mthird\e[0m line
 abc some stuff
 \e[35mfourth\e[0m line
+def something else
 \e[31mfifth\e[0m line
 last line
 " | SOCKET=var/socket.sock /bin/bash bash/socket/pipe.sh --raw
