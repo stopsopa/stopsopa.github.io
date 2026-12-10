@@ -116,7 +116,7 @@ mkdir -p public
 
 # transpile all "module*.ts" right next in the same directoris but as *.js
 npx tsc
-_timing_mark "npx tsc"
+_timing_mark "./node_modules/.bin/tsc"
 
 node pages/portsregistry/lists/ports-generator.js
 _timing_mark "ports-generator.js"
