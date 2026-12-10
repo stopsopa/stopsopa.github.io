@@ -111,6 +111,22 @@ ${enter}
       confirm: false,
       source: false,
     },
+    [`hardlinks`]: {
+      command: `
+set -e
+cat <<EEE
+
+/bin/bash bash/hardlink/hardlink.sh hardlink.md --gitignore .gitignore
+/bin/bash bash/hardlink/hardlink.sh --help
+
+EEE
+
+/bin/bash bash/hardlink/hardlink.sh hardlink.md --gitignore .gitignore
+`,
+      description: `create all links listed in hardlink.md (e.g. files in /cdn directory) and add them to .gitignore, build.sh does the same`,
+      confirm: false,
+      source: false,
+    },
     [`secureenv`]: {
       command: `
 cat <<EEE

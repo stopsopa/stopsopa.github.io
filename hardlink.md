@@ -16,4 +16,8 @@ Arrows (spaces around the arrow are required):
 
 <!-- prettier-ignore-start -->
 [bash/test.sh](bash/test.sh) -> skills_search_other_too/bash-tests/test.sh
+skills_search_other_too/textarea-resize/textareaResize.js -> cdn/textarea-resize/textareaResize.js
+skills_search_other_too/textarea-resize/textareaResize.ts -> cdn/textarea-resize/textareaResize.ts
+skills_search_other_too/textarea-resize/addCss.js -> cdn/textarea-resize/addCss.js
+skills_search_other_too/textarea-resize/addCss.ts -> cdn/textarea-resize/addCss.ts
 <!-- prettier-ignore-end -->
