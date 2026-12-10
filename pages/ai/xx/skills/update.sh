@@ -6,8 +6,8 @@
 #
 # Steps:
 #   1. which skills - argument or asked interactively:
-#        [l] local    NODE_OPTIONS= npx -y skills@1.10.1 update -p -y
-#        [g] global   NODE_OPTIONS= npx -y skills@1.10.1 update -p -y -g
+#        [l] local    NODE_OPTIONS= npx -y skills update -p -y
+#        [g] global   NODE_OPTIONS= npx -y skills update -p -y -g
 #        [b] both     local first, then global
 #   2. commands are executed, output of each is shown as it comes
 #   3. general status: green with 🎉 when everything worked, red when anything failed
@@ -43,7 +43,7 @@ RESET="$(printf '\033[0m')"
 _PWD="$(pwd)"
 
 # version of https://github.com/vercel-labs/skills used for all operations
-SKILLS_PACKAGE="skills@1.10.1"
+SKILLS_PACKAGE="skills"
 
 # prints general failure in red and stops the script
 function fail {

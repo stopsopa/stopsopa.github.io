@@ -25,8 +25,8 @@
 #             stays visible (can be ticked back) until then.
 #   3. plan: list of commands needed to get from the current state to the ticked state, question: continue?
 #   4. commands are executed (operations from pages/ai/xx/skills/skills/CRUD.md):
-#        unticked, was present -> NODE_OPTIONS= npx -y skills@1.10.1 remove <name> -y [-g]
-#        ticked, was missing   -> NODE_OPTIONS= npx -y skills@1.10.1 add <directory of the other copy> -y [-g]
+#        unticked, was present -> NODE_OPTIONS= npx -y skills remove <name> -y [-g]
+#        ticked, was missing   -> NODE_OPTIONS= npx -y skills add <directory of the other copy> -y [-g]
 #                                 (a skill can be installed only from its other copy, so ticking is possible
 #                                 for a skill which exists in the other place)
 #      Installing is done before removing, so "move" works: tick the other place and untick the current one.
@@ -58,7 +58,7 @@ RESET="$(printf '\033[0m')"
 _PWD="$(pwd)"
 
 # version of https://github.com/vercel-labs/skills used for all operations
-SKILLS_PACKAGE="skills@1.10.1"
+SKILLS_PACKAGE="skills"
 
 # prints general failure in red and stops the script
 function fail {

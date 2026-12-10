@@ -7,7 +7,7 @@
 #
 # Steps:
 #   1. check that ./skills-lock.json exists (when not: error, nothing is executed)
-#   2. NODE_OPTIONS= npx -y skills@1.10.1 experimental_install --frozen-lockfile
+#   2. NODE_OPTIONS= npx -y skills experimental_install --frozen-lockfile
 #      output of the command is shown as it comes
 #   3. general status: green with 🎉 when it worked, red when it failed (failed command is printed)
 #
@@ -34,7 +34,7 @@ RESET="$(printf '\033[0m')"
 _PWD="$(pwd)"
 
 # version of https://github.com/vercel-labs/skills used for all operations
-SKILLS_PACKAGE="skills@1.10.1"
+SKILLS_PACKAGE="skills"
 
 LOCK_FILE="${_PWD}/skills-lock.json"
 
