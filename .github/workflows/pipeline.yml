@@ -125,7 +125,13 @@ jobs:
       #   run: |
       #     TYPE=int /bin/bash test.sh
 
+      # image is used only by JASMINE TESTS and E2E TESTS (--target docker), both skipped in "q" mode, so skip pulling too
       - name: Pulling playwright docker image
+        if: |
+          !(github.event.head_commit.message == 'q' ||
+            startsWith(github.event.head_commit.message, 'q ') ||
+            endsWith(github.event.head_commit.message, ' q') ||
+            contains(github.event.head_commit.message, ' q '))
         run: |
           /bin/bash .github/pull-docker-image.sh
 
