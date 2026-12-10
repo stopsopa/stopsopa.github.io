@@ -1,16 +1,25 @@
 /*
- * Minimal json parser (matcher has no dependencies on purpose, see MATCHER.md "Implementation").
- * Needed only to read the query of --search, so values of booleans and numbers are not kept:
- * the query has only strings and arrays of strings, anything else is reported as wrong type.
+ * Minimal json: parser + helpers to write json by hand (no dependency for it on purpose,
+ * see MATCHER.md "Implementation").
+ *
+ * Parser reads every line coming from the socket (request of the client):
  *
  *   json::parse("{\"tags\": [\"a\", \"b\"]}") -> Ok(Json::Obj([("tags", Json::Arr([Json::Str("a"), Json::Str("b")]))]))
  *   json::parse("{\"tags\": ")                -> Err("unexpected end of json at character 10")
+ *
+ * Responses are built with format!() and these helpers:
+ *
+ *   json::string("a\"b")                      -> "a\"b"   (with the quotes around)
+ *   json::optional_string(&None)              -> null
+ *   json::string_list(&["a".to_string()])     -> ["a"]
+ *   json::number(Some(5)) / json::number(None) -> 5 / null
  */
 
+#[derive(Clone, Debug, PartialEq)]
 pub enum Json {
     Null,
-    Bool,
-    Num,
+    Bool(bool),
+    Num(f64),
     Str(String),
     Arr(Vec<Json>),
     Obj(Vec<(String, Json)>),
@@ -21,12 +30,67 @@ impl Json {
     pub fn kind(&self) -> &'static str {
         match self {
             Json::Null => "null",
-            Json::Bool => "boolean",
-            Json::Num => "number",
+            Json::Bool(_) => "boolean",
+            Json::Num(_) => "number",
             Json::Str(_) => "string",
             Json::Arr(_) => "array",
             Json::Obj(_) => "object",
         }
+    }
+
+    // value of the key of an object, None when it is not an object or the key is not there
+    pub fn get(&self, key: &str) -> Option<&Json> {
+        match self {
+            Json::Obj(entries) => entries.iter().find(|(k, _)| k == key).map(|(_, v)| v),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Json::Str(s) => Some(s.as_str()),
+            _ => None,
+        }
+    }
+}
+
+// text -> json string, with the quotes around
+pub fn string(s: &str) -> String {
+    let mut out = String::from("\"");
+
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+
+    out.push('"');
+
+    out
+}
+
+pub fn optional_string(value: &Option<String>) -> String {
+    match value {
+        Some(s) => string(s),
+        None => "null".to_string(),
+    }
+}
+
+// ["a","b"]
+pub fn string_list(list: &[String]) -> String {
+    format!("[{}]", list.iter().map(|s| string(s)).collect::<Vec<String>>().join(","))
+}
+
+pub fn number(value: Option<usize>) -> String {
+    match value {
+        Some(n) => n.to_string(),
+        None => "null".to_string(),
     }
 }
 
@@ -76,8 +140,8 @@ impl Parser {
             Some('{') => self.object(),
             Some('[') => self.array(),
             Some('"') => Ok(Json::Str(self.string()?)),
-            Some('t') => self.literal("true", Json::Bool),
-            Some('f') => self.literal("false", Json::Bool),
+            Some('t') => self.literal("true", Json::Bool(true)),
+            Some('f') => self.literal("false", Json::Bool(false)),
             Some('n') => self.literal("null", Json::Null),
             Some(c) if c == '-' || c.is_ascii_digit() => self.number(),
             Some(c) => Err(self.error(&format!("unexpected character '{}'", c))),
@@ -106,7 +170,7 @@ impl Parser {
         let text: String = self.chars[start..self.pos].iter().collect();
 
         match text.parse::<f64>() {
-            Ok(_) => Ok(Json::Num),
+            Ok(value) => Ok(Json::Num(value)),
             Err(_) => {
                 self.pos = start;
 

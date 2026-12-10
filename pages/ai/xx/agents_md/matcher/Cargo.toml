@@ -1,13 +1,16 @@
 # matcher - see MATCHER.md. As few dependencies as possible: the standard library + yaml parser
-# (metadata section of a snippet is yaml, see MATCHER.md "Metadata section of a snippet").
+# (metadata section of a snippet is yaml, see MATCHER.md "Metadata section of a snippet")
+# + filesystem watcher (see MATCHER.md "Watcher").
 [package]
 name = "matcher"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 
 [dependencies]
 # default-features = false: without "encoding" (encoding_rs), files are read as utf-8 strings before parsing
 yaml-rust2 = { version = "0.13", default-features = false }
+# filesystem events (FSEvents on macOS, inotify on Linux) for AGENTS_MD_SNIPPETS_DIR
+notify = "8"
 
 [profile.release]
 opt-level = 3

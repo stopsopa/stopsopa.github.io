@@ -1,76 +1,221 @@
 # matcher - spec
 
-Tool which checks which snippets from a library are present in a given \*.md file (AGENTS.md, CLAUDE.md or any other),
-how similar the found text is, and where it is.
+Process which keeps a library of snippets (directory `AGENTS_MD_SNIPPETS_DIR`) in memory and answers requests
+about it on a unix socket:
 
-It has two more modes which work only on the library, without an md file: `--search` (ranking of snippets
-against a query, see "Search") and `--tags` (list of all tags, see "Tags").
+- `match` - which snippets are present in a given \*.md file (AGENTS.md, CLAUDE.md or any other), how similar the
+  found text is, and where it is
+- `search` - ranking of snippets against a query
+- `tags` - list of all tags
+- `get`, `create`, `update`, `delete` - reading and writing of snippets. Matcher is the only one who writes them.
 
-It only reports. It doesn't modify any file. It is the foundation for later tools (add / remove / update a snippet).
+It never modifies the md file.
 
-Algorithm: **Sellers run on lines, with a fuzzy cost per line** - described in [../TOOLS.md](../TOOLS.md).
+Why a process and not a command: reading and parsing of all snippets is the expensive part. A command dies after
+every call, so it has to do it every time. The process does it once on start and then keeps its state in sync with
+the disk: after its own writes, and with a filesystem watcher for changes made by anybody else.
+
+Algorithm of matching: **Sellers run on lines, with a fuzzy cost per line** - described in [../TOOLS.md](../TOOLS.md).
 
 ## Vocabulary
 
 - **md file** - the target file we point the tool at
 - **snippet** - one file from the library: metadata section + body. The body is the string we look for in the md file
+- **library** - all `*.md` files of `AGENTS_MD_SNIPPETS_DIR`, any depth. Subdirectories are just groups.
 - **match** - the range of lines in the md file which is the most similar to the snippet
 - **chunk** - a header of the md file and everything which follows up to the next header (see "Chunks")
+- **state** - all snippets of the library parsed and kept in memory of the process (see "State in memory")
+
+## Process
+
+```
+express endpoint --- createClient() of onDemandSocket.ts ---+
+                                                            +--- unix socket ---> matcher (lives only when needed)
+shell: echo json | request.sh --- onDemandSocket.sh --------+
+```
+
+Matcher is the "process" side of [bash/socket/socket_on_demand](../../../../../bash/socket/socket_on_demand/SERVER_AND_PROCESS.md):
+it implements the lifecycle and the protocol of `serve()` from `onDemandSocket.ts` in rust, so the clients from there
+work with it as they are.
+
+- nobody starts it explicitly and nobody asks "is it running?". The client sends a request. Nobody listens on the
+  socket -> the client starts the binary and sends again (exponential backoff)
+- only one instance per socket can live (exclusive `flock` on the lock file, taken before the socket is bound),
+  extra instances exit at once with `0`
+- every incoming message restarts the `KEEP_ALIVE_SEC` countdown. After that long silence the process removes
+  the socket file and exits. Next request starts it again - only that request is slower (the library is read again).
+- `SIGINT` / `SIGTERM`: socket file removed, exit `0`. Crash / `kill -9`: socket file stays (stale), the lock is
+  released by the kernel, the next instance removes the stale file.
+
+The binary takes no arguments, only env vars:
+
+| env var                    | meaning                                                                                 |
+| -------------------------- | --------------------------------------------------------------------------------------- |
+| `AGENTS_MD_SNIPPETS_DIR`   | required. Directory with snippets                                                       |
+| `AGENTS_MD_MATCHER_SOCKET` | required. Path of the unix socket                                                       |
+| `AGENTS_MD_MATCHER_LOCK`   | default `${AGENTS_MD_MATCHER_SOCKET}.lock`. Lock file, taken before the socket is bound |
+| `AGENTS_MD_MATCHER_LOG`    | optional. Log file, lines are appended. Not set: the log goes to stderr                 |
+| `KEEP_ALIVE_SEC`           | default `60`. The process stops that many seconds after the last incoming message       |
+
+**The same `AGENTS_MD_*` variables are read by everybody**: the matcher binary, `request.sh` and the express
+endpoints (`../express/lib/matcherClient.ts`). Defined once (`.env` of the project) they make all three talk
+through the same socket, to the same process:
+
+```bash
+AGENTS_MD_SNIPPETS_DIR="/abs/path/pages/ai/xx/agents_md/snippets"
+AGENTS_MD_MATCHER_SOCKET="var/matcher/matcher.sock"
+AGENTS_MD_MATCHER_LOCK="var/matcher/matcher.lock"
+AGENTS_MD_MATCHER_LOG="var/matcher/matcher.log"
+```
+
+- relative paths are resolved against the working directory of who starts the process (root of the project for
+  express), so everybody has to be started from the same directory - or use absolute paths
+- missing directories of the three files are created (`var/` of the project is gitignored)
+- path of a unix socket is limited by the system to ~100 characters: a relative one is the safe choice
+- wrong env var (or any argument): message on stderr (and in the log file when it could be opened), exit `1`,
+  nothing is started
+
+**One socket = one process = one `AGENTS_MD_SNIPPETS_DIR`.** The directory is read from env only when the process
+starts. Different library -> different socket (and lock).
+
+### Log
+
+The log of the process: start (how many files were loaded and how long it took), stop, **every invalid
+snippet** (the same messages as in `errors` of answers, see "Errors"), changes seen by the watcher.
+It is appended to the file from `AGENTS_MD_MATCHER_LOG`. Without that variable it goes to stderr and who started
+the process decides where it lands: both clients append stdout + stderr of the process to
+`${AGENTS_MD_MATCHER_SOCKET}.log` (express: to `AGENTS_MD_MATCHER_LOG` when it is set).
+
+```
+[matcher 4242] 2025-06-10 12:50:40 loaded 37 files (1 invalid) from >/abs/snippets< in 12 ms
+[matcher 4242] 2025-06-10 12:50:40 error: snippet has no body after the metadata section: css/new.md
+[matcher 4242] 2025-06-10 12:50:40 listening on socket=>var/matcher/matcher.sock< keepAliveSec=>300<
+[matcher 4242] 2025-06-10 12:55:02 watcher: state changed, 38 files in memory
+[matcher 4242] 2025-06-10 13:00:02 idle for 300 sec
+[matcher 4242] 2025-06-10 13:00:02 stopping
+[matcher 4242] 2025-06-10 13:00:02 stopped
+```
 
 ## Calling
 
-```bash
-export AGENTS_MD_SNIPPETS_DIR=snippets
-
-cat list_of_snippets.txt | ./matcher path/to/AGENTS.md
-
-find snippets -type f -name '*.md' | ./matcher path/to/AGENTS.md
-
-# custom thresholds (both default 50)
-find snippets -type f -name '*.md' | ./matcher --min-similarity 70 --min-section-coverage 30 path/to/AGENTS.md
-
-# any form of paths on stdin - in the output always relative to AGENTS_MD_SNIPPETS_DIR ("typescript/tsconfig.md")
-echo "/abs/path/snippets/typescript/tsconfig.md" | AGENTS_MD_SNIPPETS_DIR=/abs/path/snippets ./matcher AGENTS.md
-echo "../../snippets/typescript/tsconfig.md" | AGENTS_MD_SNIPPETS_DIR=/abs/path/snippets ./matcher AGENTS.md
-
-# other modes: no md file, the same list on stdin (see "Search" and "Tags")
-find snippets -type f -name '*.md' | ./matcher --search query.json
-find snippets -type f -name '*.md' | ./matcher --search <(echo '{"tags":["css"]}')
-find snippets -type f -name '*.md' | ./matcher --tags
-```
-
-- env var `AGENTS_MD_SNIPPETS_DIR` (required): directory with snippets. Relative value is resolved against
-  the current working directory. Every snippet from stdin has to be inside it (after resolving `..` and symlinks).
-
-- argument: path to the md file (exactly one)
-- options (both integer `0`-`100`, percent):
-  - `--min-similarity` (default `50`) - how similar the match has to be to the snippet to say that the snippet
-    was found, see "Not found"
-  - `--min-section-coverage` (default `50`) - how much of a chunk has to be covered by the match to include
-    that chunk in `md_section_start` / `md_section_end`, see "Which chunks the match belongs to"
-- stdin: list of paths to snippets, one path per line
-  - leading and trailing whitespace of a line is trimmed, empty lines are ignored
-  - relative paths are resolved against the current working directory
-  - any form is fine: relative, with `..`, absolute, through symlinks - in the output it is always
-    normalised to the path relative to `AGENTS_MD_SNIPPETS_DIR` (symlinks resolved, separator `/`)
-  - empty list is valid: the output has `"list": []`
-
-## Output (stdout)
-
-Json, nothing else is printed to stdout.
-
-It is printed **not formatted: everything in one line**, with one new line character at the end.
-Use `jq` to format it:
+From the shell: `request.sh` (json of the request on stdin, one line of json on stdout). It starts the process when
+needed, through the generic bridge `bash/socket/socket_on_demand/onDemandSocket.sh`.
 
 ```bash
-find snippets -type f -name '*.md' | ./matcher path/to/AGENTS.md | jq
+# the same variables as in .env of the project (see "Process"), from the root of the project
+export AGENTS_MD_SNIPPETS_DIR=pages/ai/xx/agents_md/snippets
+export AGENTS_MD_MATCHER_SOCKET=var/matcher/matcher.sock
+export AGENTS_MD_MATCHER_LOCK=var/matcher/matcher.lock
+export AGENTS_MD_MATCHER_LOG=var/matcher/matcher.log
+
+echo '{"cmd":"tags"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh
+
+echo '{"cmd":"match","file":"/abs/path/to/AGENTS.md"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh | jq
+
+# custom thresholds (both default 50), only two snippets
+echo '{"cmd":"match","file":"/abs/path/to/AGENTS.md","min_similarity":70,"min_section_coverage":30,"snippets":["css.md","typescript/tsconfig.md"]}' \
+  | /bin/bash pages/ai/xx/agents_md/matcher/request.sh | jq
+
+echo '{"cmd":"search","query":{"tags":["css"]}}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh | jq
+
+# formatted json from a file works too (new lines are removed before sending)
+cat request.json | /bin/bash pages/ai/xx/agents_md/matcher/request.sh
+
+# stop the process now, e.g. after "xx compile" - the running process is still the old binary
+echo '{"cmd":"stop"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh
 ```
 
-Example below is formatted only for readability:
+Env vars of `request.sh`: `AGENTS_MD_MATCHER_SOCKET` and `AGENTS_MD_SNIPPETS_DIR` (required),
+`AGENTS_MD_MATCHER_LOCK`, `AGENTS_MD_MATCHER_LOG`, `KEEP_ALIVE_SEC` (all three only passed to the process when it has
+to be started), `TIMEOUT_SEC` (default `10`, total time for the request), `MATCHER` (path to the binary, default
+from `path.sh`). Exit code `0` when the line has `"ok":true`, `1` otherwise.
+
+From node: `createClient()` of `onDemandSocket.ts`, see `../express/lib/matcherClient.ts` (that is how the express
+endpoints talk to matcher, `../express/ENDPOINTS.md`).
+
+By hand, without any client (the process has to run already):
+
+```bash
+echo '{"type":"request","data":{"cmd":"tags"}}' | nc -U "${AGENTS_MD_MATCHER_SOCKET}"
+echo '{"type":"subscribe"}' | nc -U "${AGENTS_MD_MATCHER_SOCKET}"
+```
+
+## Protocol
+
+Lines of json, `\n` terminated (the same as in `onDemandSocket.ts`).
+
+```
+request (one per connection):
+  client:  {"type":"request","data":{"cmd":"tags"}}
+  matcher: {"ok":true,"data":{...answer...}}
+  matcher closes the connection
+
+subscribe (connection stays open):
+  client:  {"type":"subscribe"}
+  matcher: {"event":"changed","tags":[...],"errors":[...]}     every time the state changed
+```
+
+- `data` of the request is always an object with `cmd` (see "Requests")
+- **every answer ends with `tags` and `errors`** (see "Tags", "Errors")
+- a request which can't be executed (wrong parameter, file not found ...) is still an answer:
+  `{"ok":true,"data":{"error":"message","status":404,"tags":[...],"errors":[...]}}`.
+  `status` is the http status for the express endpoint: `400` wrong request, `404` not found, `409` already exists,
+  `422` file is not a valid snippet, `500` problem with the disk.
+- `{"ok":false,"error":"..."}` is only for problems of the protocol: line is not a valid json (`invalid json`),
+  bug in matcher (`internal error of matcher, see its log`)
+- json is printed **not formatted: everything in one line**. Use `jq` to format it.
+- event `changed` is sent to subscribers after every real change of the state, no matter who made it
+  (request or watcher). Messages from matcher don't restart `KEEP_ALIVE_SEC`, only messages to it do.
+
+WARNING: a client retries a request when no complete response arrived, so a request can be delivered twice
+(process died after handling, before responding). Harmless for everything except `create` / `delete` / `update`
+with `new_file`: the second delivery answers `409` / `404` although the first one did the job.
+
+## Requests
+
+| `cmd`    | other fields                                                      | answer (+ `tags`, `errors`)          |
+| -------- | ----------------------------------------------------------------- | ------------------------------------ |
+| `match`  | `file`, `min_similarity`, `min_section_coverage`, `snippets`      | `md_file`, `list`                    |
+| `search` | `query`                                                           | `list`                               |
+| `tags`   | -                                                                 | -                                    |
+| `get`    | `file`                                                            | `meta`, `body`                       |
+| `create` | `file`, `meta`, `body`                                            | `meta`, `body`                       |
+| `update` | `file`, `new_file`, `meta`, `body`                                | `meta`, `body`                       |
+| `delete` | `file`                                                            | `deleted`                            |
+| `sync`   | -                                                                 | -                                    |
+| `stop`   | -                                                                 | -                                    |
+
+Unknown `cmd`, no `cmd`, `data` which is not an object: `400`.
+
+### match
 
 ```json
 {
-  "md_file": "path/to/AGENTS.md",
+  "cmd": "match",
+  "file": "/abs/path/to/AGENTS.md",
+  "min_similarity": 50,
+  "min_section_coverage": 50,
+  "snippets": ["css.md", "react.md"]
+}
+```
+
+- `file` (required): path to the md file. Relative path is resolved against the cwd of the **process**, so give
+  an absolute one.
+- `min_similarity` (integer `0`-`100`, default `50`) - how similar the match has to be to the snippet to say that
+  the snippet was found, see "Not found"
+- `min_section_coverage` (integer `0`-`100`, default `50`) - how much of a chunk has to be covered by the match to
+  include that chunk in `md_section_start` / `md_section_end`, see "Which chunks the match belongs to"
+- `snippets` (optional): paths relative to `AGENTS_MD_SNIPPETS_DIR`, spaces around are trimmed.
+  - not given: all valid snippets of the library, sorted by path
+  - given: only these, in the given order (the same path twice is reported twice). `[]` gives `"list": []`.
+  - path which is not in the library: `400` (`snippet doesn't exist: path`)
+  - path of an invalid snippet: skipped (it is in `errors`)
+
+Answer (formatted only for readability):
+
+```json
+{
+  "md_file": "/abs/path/to/AGENTS.md",
   "list": [
     {
       "snippet": "css.md",
@@ -78,53 +223,291 @@ Example below is formatted only for readability:
       "similarity_start": 120,
       "similarity_end": 152,
       "md_section_start": 118,
-      "md_section_end": 152
+      "md_section_end": 152,
+      "description": "Some description of this snippet",
+      "created": "2025-06-10 12:50:40",
+      "tags": ["css"]
     },
     {
       "snippet": "react.md",
-      "similarity": 87,
-      "similarity_start": 154,
-      "similarity_end": 161,
-      "md_section_start": 154,
-      "md_section_end": 163
-    },
-    {
-      "snippet": "not-there.md",
       "similarity": 12,
       "similarity_start": null,
       "similarity_end": null,
       "md_section_start": null,
-      "md_section_end": null
+      "md_section_end": null,
+      "description": null,
+      "created": null,
+      "tags": []
     }
   ],
-  "tags": ["css", "react", "typescript"]
+  "tags": ["css", "react", "typescript"],
+  "errors": []
 }
 ```
 
-| field              | meaning                                                                    |
-| ------------------ | -------------------------------------------------------------------------- |
-| `md_file`          | path to the md file, exactly as given in the argument                      |
-| `list`             | one element per snippet, in the same order as on stdin                     |
-| `snippet`          | path to the snippet relative to `AGENTS_MD_SNIPPETS_DIR`                   |
-| `similarity`       | integer `0`-`100`, percent. `100` only for the exact substring (see below) |
-| `similarity_start` | first line of the match in the md file                                     |
-| `similarity_end`   | last line of the match in the md file                                      |
-| `md_section_start` | first line of the chunk (or chunks) the match belongs to (see "Chunks")    |
-| `md_section_end`   | last line of the chunk (or chunks) the match belongs to                    |
-| `tags`             | all tags of all snippets from stdin: distinct, sorted (see "Tags")         |
+| field                    | meaning                                                                    |
+| ------------------------ | -------------------------------------------------------------------------- |
+| `md_file`                | path to the md file, exactly as given in the request                       |
+| `list`                   | one element per snippet                                                    |
+| `snippet`                | path to the snippet relative to `AGENTS_MD_SNIPPETS_DIR`                   |
+| `similarity`             | integer `0`-`100`, percent. `100` only for the exact substring (see below) |
+| `similarity_start`       | first line of the match in the md file                                     |
+| `similarity_end`         | last line of the match in the md file                                      |
+| `md_section_start`       | first line of the chunk (or chunks) the match belongs to (see "Chunks")    |
+| `md_section_end`         | last line of the chunk (or chunks) the match belongs to                    |
+| `description`, `created` | from the metadata of the snippet, `null` when missing                      |
+| `tags` (of a snippet)    | its tags: lowercase, distinct, in the order of the file. `[]` when none    |
 
 All four positions are **line numbers of the md file, 1-based, inclusive** (like in an editor).
 
+Problems of the request are collected and returned together (`400`, joined with `; `): wrong `min_*`, no `file`,
+md file which doesn't exist / is not a file / is empty / can't be read, wrong `snippets`.
+
+### search
+
+```json
+{ "cmd": "search", "query": { "tags": ["css"], "description": "nesting" } }
+```
+
+See "Search". No `query` is the same as `{}`: all snippets.
+
+### tags
+
+```json
+{ "cmd": "tags" }
+```
+
+Answer: only `tags` and `errors`. See "Tags".
+
+### get
+
+```json
+{ "cmd": "get", "file": "typescript/tsconfig.md" }
+```
+
+`file` - path relative to `AGENTS_MD_SNIPPETS_DIR`, in all four commands below:
+
+- required, has to end with `.md`
+- only characters `A-Z a-z 0-9 _ - . /` (no `\`, `%`, spaces, ...)
+- not absolute, no empty, `.` or `..` segments (`a//b.md`, `./a.md`, `a/../b.md` are refused)
+- its real path (symlinks resolved) has to stay inside of `AGENTS_MD_SNIPPETS_DIR`
+
+So nothing outside of `AGENTS_MD_SNIPPETS_DIR` can be read / written / deleted.
+
+Answer - the form `create` and `update` answer with too:
+
+```json
+{
+  "meta": {
+    "description": "Some description of this snippet",
+    "created": "2025-06-10 12:50:40",
+    "tags": ["typescript", "config"],
+    "relative_path": "typescript/tsconfig.md"
+  },
+  "body": "...",
+  "tags": ["config", "css", "typescript"],
+  "errors": []
+}
+```
+
+- `meta.description` / `meta.created` - `null` when missing
+- `body` - everything after the metadata section, without empty lines at the beginning and at the end
+- the file is read from the disk again before answering, so the answer is current also when the watcher
+  didn't report a change yet
+
+Errors: `400` wrong `file`, `404` no such file, `422` the file is not a valid snippet (message as in `errors`).
+
+### create
+
+```json
+{
+  "cmd": "create",
+  "file": "directory/another/file.md",
+  "meta": { "description": "Some description", "tags": ["css", "node"] },
+  "body": "content"
+}
+```
+
+- `file` - can't exist yet (`409`). Missing directories (`directory/another/`) are created first.
+- `meta.description` - mandatory, not empty, one line
+- `meta.tags` - optional array of strings. Stored lowercase, trimmed, distinct, as one line `tags: css, node`.
+  A tag can't contain `,` or a new line (`400`). Not sent or `[]` - snippet without tags.
+- `body` - mandatory, not empty
+- `created` of the metadata is generated (`YYYY-MM-DD HH:MM:SS`, local time). Other keys of `meta` are ignored.
+  Top level `created` in the request overrides the generated value - it exists for tests (fixed output).
+
+File which is written (always this form, see "Metadata section of a snippet"):
+
+```
+---
+description: "Rule: use css"
+created: 2025-06-10 12:50:40
+tags: css, node
+---
+
+content
+```
+
+A value is written plain when yaml reads it back as the same text, otherwise in double quotes
+(`: ` or ` #` inside, `:` at the end, not a letter / digit at the beginning, `null`).
+So snippets written by matcher always have valid yaml.
+
+### update
+
+```json
+{
+  "cmd": "update",
+  "file": "directory/another/file.md",
+  "new_file": "other/place.md",
+  "meta": { "description": "New description" },
+  "body": "new content"
+}
+```
+
+`file` (has to exist, `404`), `meta.description`, `body` - mandatory, the same rules as in `create`.
+
+- `created` and other metadata keys of the existing file are kept, in their order (`created` is generated when
+  the file had none). Values are written back as one line of text (a yaml sequence as `a, b`).
+- `meta.tags`: **not sent - tags of the file are kept**, array - replaces them, `[]` - removes the `tags` line
+- `descripton` typo key is replaced by `description`, `tag` by `tags`
+- existing file which is not a valid snippet has nothing to keep: it is overwritten with a valid one
+- `new_file` (optional) - **move / rename**: `file` is where the snippet is now, `new_file` where it should be.
+  The same rules as `file` in `create`: can't exist yet (`409`, nothing is changed then), missing directories
+  are created. The snippet (with the new description / body / tags) is written to `new_file`, then the old file is
+  removed together with directories left empty. `meta.relative_path` of the answer is the new path.
+  Not sent, empty or the same as `file` - no move.
+
+### delete
+
+```json
+{ "cmd": "delete", "file": "directory/another/file.md" }
+```
+
+Removes the file. Parent directories left empty are removed too (never `AGENTS_MD_SNIPPETS_DIR` itself).
+Answer: `{"deleted":"directory/another/file.md","tags":[...],"errors":[...]}`. No such file: `404`.
+
+### sync
+
+```json
+{ "cmd": "sync" }
+```
+
+Reads the whole library from the disk again (the same as on start). Normally not needed: the watcher does it.
+For moments when the answer has to be current for sure right after files were changed by hand (tests do that),
+or when the watcher couldn't be started (see the log).
+
+### stop
+
+```json
+{ "cmd": "stop" }
+```
+
+Answered like `tags`, then the process stops the same way as after `KEEP_ALIVE_SEC` of silence.
+The next request starts a new process - with the current binary.
+
+## State in memory
+
+On start the process walks `AGENTS_MD_SNIPPETS_DIR` and reads every `*.md` file (any depth, symlinks are followed).
+One entry per file, key = path relative to the directory (separator `/`), sorted by path:
+
+| entry   | content                                                                                           |
+| ------- | ------------------------------------------------------------------------------------------------- |
+| valid   | parsed metadata (`description`, `created`, `tags`, all keys in the order of the file), lines of  |
+|         | the body, words of the description and of the body (for fuzzy search)                             |
+| invalid | message why (see "Errors")                                                                        |
+
+Requests work only on this state: `match` / `search` / `tags` don't touch snippet files at all
+(`match` reads only the md file).
+
+The state follows the disk. There are a few methods for that (`src/state.rs`) and **everybody who changes files
+uses the same ones**:
+
+| method              | when                                              | what it does                                            |
+| ------------------- | ------------------------------------------------- | ------------------------------------------------------- |
+| `refresh_file(rel)` | one file was written / may have changed           | reads + parses it, replaces its entry. File is gone ->  |
+|                     |                                                   | entry is removed                                        |
+| `remove(rel)`       | a file or a directory is gone                     | removes the entry `rel` and everything under `rel/`     |
+| `sync_dir(rel)`     | a directory appeared / was moved in               | walks it: entries of missing files are removed, every   |
+|                     |                                                   | found file is refreshed                                 |
+| `sync_all()`        | start, `sync`, watcher lost events                | `sync_dir` of the whole library                         |
+| `sync_path(path)`   | watcher: "something happened with this path"      | looks what is there now and calls one of the above      |
+
+All of them compare with what is in memory and report a change only when something really changed. So the same
+change handled twice (matcher wrote a file and refreshed it, then the watcher reports the same file) does nothing
+the second time.
+
+How each operation keeps the state in sync:
+
+| operation                          | calls                                                         |
+| ---------------------------------- | ------------------------------------------------------------- |
+| `get`                              | `refresh_file(file)` before answering                         |
+| `create`                           | write, `refresh_file(file)`                                   |
+| `update` in place                  | write, `refresh_file(file)`                                   |
+| `update` with `new_file`           | write new, `refresh_file(new_file)`, remove old + empty       |
+|                                    | directories, `refresh_file(file)` (removes the entry)         |
+| `delete`                           | remove file + empty directories, `refresh_file(file)`         |
+| file added / edited by hand        | watcher -> `sync_path` -> `refresh_file`                      |
+| file removed by hand               | watcher -> `sync_path` -> `remove`                            |
+| new directory with files           | watcher -> `sync_path` -> `sync_dir`                          |
+| file / directory moved (`mv`)      | watcher: old path -> `remove`, new path -> `refresh_file` /   |
+|                                    | `sync_dir`                                                    |
+| directory removed (`rm -rf`)       | watcher -> `sync_path` -> `remove` (with everything under it) |
+
+`tags` and `errors` of every answer are computed from the state **after** the request was executed, so the answer
+of `create` / `update` / `delete` already has the new list of tags.
+
+## Watcher
+
+The process watches `AGENTS_MD_SNIPPETS_DIR` recursively (crate `notify`: FSEvents on macOS, inotify on Linux),
+so changes made outside of matcher (editor, `git checkout`, `mv`, `rm -rf`) land in the state without any request.
+
+- events of the system are used only as "look at this path": what exactly an event means differs between systems
+  (a rename can be one event or two, a moved directory gives no events for files inside), so `sync_path()` checks
+  what is on the disk now and acts on that
+- events arriving within 50 ms are handled together (one save in an editor = a few events)
+- watcher error, "rescan needed" from the system, path outside of the library: the whole library is read again
+- it is asynchronous: a change is visible in answers a moment later (usually well below a second).
+  When the answer has to be current for sure: `sync` first.
+- when the watcher can't be started the process still works (the reason is in the log), changes made outside of
+  matcher need `sync` then
+- only `*.md` files are snippets, other files are ignored
+
+## Errors
+
+Matcher tries to work as stable as possible. An invalid snippet in the library **doesn't stop anything**:
+it is skipped by `match` / `search` / `tags`, and reported
+
+- in `errors` (array of strings, sorted by path) at the end of **every** answer, as long as the file is invalid
+- in the log of the process, once, when the problem is found
+
+```json
+{ "tags": ["css"], "errors": ["snippet has no body after the metadata section: css/new.md"] }
+```
+
+Messages (path relative to `AGENTS_MD_SNIPPETS_DIR`):
+
+| snippet                                                            | message                                                                                                             |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| no characters or only whitespace                                   | `snippet is empty: path`                                                                                            |
+| no separator at all                                                | `snippet has no metadata section (some text and then a line of 3 or more dashes is required before the body): path` |
+| only the leading separator, no closing one                         | the same                                                                                                            |
+| no text before the closing separator (`---` and `---` right after) | the same                                                                                                            |
+| nothing (or only whitespace) after the metadata section            | `snippet has no body after the metadata section: path`                                                              |
+| metadata is not a valid yaml                                       | `snippet has invalid yaml in the metadata section: path (message of the parser with line and column)`               |
+| file can't be read (permissions, not utf-8)                        | `snippet can't be read: path (message of the system)`                                                               |
+
+The entry of an invalid file disappears from `errors` when the file is fixed or removed.
+
+Problems of a single request are a different thing: `error` + `status` in the answer to that request only,
+see "Protocol".
+
 ## Similarity
 
-For every snippet:
+For every snippet (its body, see "Metadata section of a snippet". Everywhere below "snippet" means the body):
 
-1. cut the metadata section (see "Metadata section of a snippet"), what is left is the body. Remove empty lines
-   from the beginning and from the end of the body (so the final new line of the snippet file doesn't matter).
-   Everywhere below "snippet" means this body.
-2. **exact check**: the snippet is a substring of the md file -> `similarity: 100`,
+1. **exact check**: the snippet is a substring of the md file -> `similarity: 100`,
    `similarity_start` / `similarity_end` = lines where the substring starts / ends. Done.
-3. otherwise **Sellers on lines** (details in ../TOOLS.md):
+2. otherwise **Sellers on lines** (details in ../TOOLS.md):
    - lines are compared after trimming trailing whitespace
    - insert / delete of a line costs `1`
    - replace of line A with line B costs `levenshtein(A, B) / max(A.length, B.length)`,
@@ -135,21 +518,21 @@ For every snippet:
    - when a few alignments have the same distance: a line of the md file different than the line of the snippet
      is never taken into the range at its edges, and an extra line of the md file between two matching lines is
      part of the range
-4. `similarity = floor(max(0, 1 - distance / number of lines of the snippet) * 100)`
-5. `100` is reserved for step 2. When step 4 gives `100` (difference only in trailing whitespace) it is reported as `99`.
+3. `similarity = floor(max(0, 1 - distance / number of lines of the snippet) * 100)`
+4. `100` is reserved for step 1. When step 3 gives `100` (difference only in trailing whitespace) it is reported as `99`.
 
 When more than one place in the md file has the same best distance, the first one wins.
 
 ### Not found
 
 Sellers always returns some best match, even when the snippet is not in the md file at all.
-So when `similarity` is lower than `--min-similarity` (default `50`):
+So when `similarity` is lower than `min_similarity` (default `50`):
 
 - `similarity` is still the calculated number
 - `similarity_start`, `similarity_end`, `md_section_start`, `md_section_end` are `null`
 
 The same when no line of the md file was matched at all (`similarity` `0`): there is no range to show,
-also with `--min-similarity 0`.
+also with `"min_similarity": 0`.
 
 ## Chunks
 
@@ -159,7 +542,10 @@ The md file is seen as a list of chunks which cover the whole file, without gaps
   next header (or at the last line of the file)
 - header of any level starts a new chunk. Nesting of headers is ignored: `## A` followed by `### B` are two chunks.
 - text before the first header is a chunk too (chunk without a header, starts at line 1)
-- a line starting with `#` inside a fenced code block (` ``` ` or `~~~`) is not a header
+- a line starting with `#` inside a fenced code block (` ``` ` or `~~~`) is not a header.
+  Fences work like in CommonMark: 3 or more characters open a block, it is closed only by a line with the same
+  character, at least as many of them, and nothing else. So ` ``` ` inside of a block opened with ` ```` `
+  doesn't close it, and `~~~` doesn't close a block opened with ` ``` `.
 - only this kind of headers is recognised (no headers underlined with `===` / `---`)
 
 ### Which chunks the match belongs to
@@ -169,7 +555,7 @@ For every chunk which has at least one common line with the match:
 - `overlap` = number of lines of the chunk which are inside the match
 - `coverage` = `overlap / number of lines of the chunk`
 
-Only the percentage decides. A chunk is selected when `coverage >= --min-section-coverage` (default `50`),
+Only the percentage decides. A chunk is selected when `coverage >= min_section_coverage` (default `50`),
 otherwise it is excluded.
 
 Result:
@@ -179,7 +565,7 @@ Result:
 - no chunk selected (the match is only a small part of every chunk it touches) -> both are `null`,
   `similarity_start` / `similarity_end` are still returned
 
-Examples with default `--min-section-coverage 50` (match marked with `|`):
+Examples with default `min_section_coverage` `50` (match marked with `|`):
 
 ```
  1  # A            chunk B (5-8): overlap 2, coverage 50% -> selected
@@ -219,17 +605,10 @@ Examples with default `--min-section-coverage 50` (match marked with `|`):
 ## Search
 
 ```bash
-find snippets -type f -name '*.md' | AGENTS_MD_SNIPPETS_DIR=snippets ./matcher --search query.json
-
-# query straight from the command line: bash process substitution gives matcher a path (/dev/fd/63) to read
-find snippets -type f -name '*.md' | AGENTS_MD_SNIPPETS_DIR=snippets ./matcher --search <(echo '{"tags":["css"]}')
+echo '{"cmd":"search","query":{"description":"type stripping","tags":["node"]}}' | /bin/bash request.sh | jq
 ```
 
-Ranks snippets from stdin against a query. No md file in this mode (giving one is an error),
-`--min-similarity` / `--min-section-coverage` are accepted and not used.
-
-`--search` takes a **path to a file** with json of the query. Anything readable as a file works: regular file,
-`<(...)`, `/dev/stdin` can't be used (stdin is the list of snippets).
+Ranks all valid snippets of the library against a query.
 
 ### Query
 
@@ -255,7 +634,8 @@ Every key is optional. Four **criteria**, each gives every snippet its own score
 - a criterion with nothing to search for (`""`, only whitespace, `[]`, `null`, key not present) is **not given**:
   it doesn't take part in the score at all
 - `priority`: string[], names of criteria, see "Score"
-- unknown key, wrong type, unknown or repeated element of `priority` - error (see "Errors").
+- query which is not an object, unknown key, wrong type, unknown or repeated element of `priority` - `400`,
+  all problems in one message (each starts with `search query:`, joined with `; `).
   Unknown keys are errors on purpose: a typo (`descripton`) would silently search for nothing.
 
 ### Fuzzy: `description`, `body`
@@ -323,9 +703,7 @@ Example: `{"tags": ["css"], "dir": ["typescript"]}` - default order, `tags` weig
 
 With `"priority": ["dir"]` weights swap and the order of the result is reversed (`33` and `67`).
 
-### Output of search
-
-One line of json, like in matching:
+### Answer of search
 
 ```json
 {
@@ -339,22 +717,24 @@ One line of json, like in matching:
       "tags": ["node", "typescript"]
     }
   ],
-  "tags": ["config", "css", "node", "typescript"]
+  "tags": ["config", "css", "node", "typescript"],
+  "errors": []
 }
 ```
 
-| field                    | meaning                                                                                       |
-| ------------------------ | --------------------------------------------------------------------------------------------- |
-| `list`                   | found snippets, the best first. The same `score`: by `snippet` (order of stdin never matters) |
-| `snippet`                | path relative to `AGENTS_MD_SNIPPETS_DIR`                                                     |
-| `score`                  | integer `0`-`100`, rounded. `null` when the query has no criteria                             |
-| `scores`                 | score of every criterion, rounded. `null` = criterion not given in the query                  |
-| `description`, `created` | from the metadata, `null` when missing                                                        |
-| `tags` (of a snippet)    | its tags: lowercase, distinct, in the order of the file. `[]` when none                       |
-| `tags` (top level)       | all tags of all snippets from stdin (not only of the found ones), see "Tags"                  |
+| field                    | meaning                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------- |
+| `list`                   | found snippets, the best first. The same `score`: by `snippet`               |
+| `snippet`                | path relative to `AGENTS_MD_SNIPPETS_DIR`                                    |
+| `score`                  | integer `0`-`100`, rounded. `null` when the query has no criteria            |
+| `scores`                 | score of every criterion, rounded. `null` = criterion not given in the query |
+| `description`, `created` | from the metadata, `null` when missing                                       |
+| `tags` (of a snippet)    | its tags: lowercase, distinct, in the order of the file. `[]` when none      |
+| `tags` (top level)       | all tags of all snippets (not only of the found ones), see "Tags"            |
 
-- snippets with `score` `0` (after rounding) are **not in the list**. Nothing found: `"list": []`, exit code `0`.
-- query without any criterion (`{}`, or only empty values): **all** snippets, `"score": null`, sorted by `snippet`
+- snippets with `score` `0` (after rounding) are **not in the list**. Nothing found: `"list": []` - a valid answer.
+- query without any criterion (`{}`, or only empty values): **all** snippets, `"score": null`, sorted by `snippet` -
+  the way to list the whole library
 
 ## Tags
 
@@ -393,58 +773,22 @@ tags: node, typescript
 - a tag written in the one line form can't contain `,` (separator) - anything else is allowed, also spaces inside
   (`type stripping`)
 
-**Every mode prints `"tags"`** at the top level of its json: tags of **all snippets given on stdin**, distinct,
-sorted alphabetically. It costs nothing (all snippets are read anyway) and whoever calls matcher always has the
-current list to choose from.
+**Every answer has `"tags"`** at its top level: tags of **all valid snippets of the library**, distinct,
+sorted alphabetically - also answers of `create` / `update` / `delete` (already with the change they made) and
+answers with `error`. It costs nothing (it comes from the state in memory) and whoever talks to matcher always has
+the current list to choose from, without asking for it.
 
-To get only that list:
-
-```bash
-find snippets -type f -name '*.md' | AGENTS_MD_SNIPPETS_DIR=snippets ./matcher --tags
-```
+To get only that list: `{"cmd":"tags"}`
 
 ```json
-{ "tags": ["config", "css", "node", "typescript"] }
+{ "tags": ["config", "css", "node", "typescript"], "errors": [] }
 ```
 
-No md file in this mode (giving one is an error). Snippets from stdin are validated the same way as in matching.
-Empty list on stdin: `{"tags":[]}`.
-
-## Errors
-
-Everything is validated before any matching starts. On any error:
-
-- exit code `1`
-- clear message on stderr, all found problems are listed (not only the first one)
-- **nothing** is printed to stdout
-
-Errors:
-
-- wrong number of arguments, unknown option, `--min-similarity` or `--min-section-coverage` is not an integer `0`-`100`
-- `--search` without a path, `--search` together with `--tags`, md file given with `--search` or `--tags`
-- `--search`: file with the query can't be read, is not a valid json, is not a json object, has an unknown key,
-  a value of a wrong type, unknown or repeated element in `priority` (messages start with `search query:`)
-- stdin is not piped (tool started directly from the terminal without a list)
-- env var `AGENTS_MD_SNIPPETS_DIR` not set, doesn't exist, is not a directory
-- any snippet from stdin outside of `AGENTS_MD_SNIPPETS_DIR` (after resolving `..` and symlinks)
-- md file: doesn't exist, is not a file, can't be read, is empty
-- any snippet from stdin: doesn't exist, is not a file, can't be read, is empty
-  (empty = no characters or only whitespace), has no metadata section, has no body after the metadata section,
-  has invalid yaml in the metadata section
-
-Example:
-
-```
-matcher error: 2 problems found:
-  snippet doesn't exist: snippets/typo.md
-  snippet is empty: snippets/new.md
-```
-
-Exit code `0` = json was printed. Also when no snippet was found in the md file - that is a valid result, not an error.
+Empty library: `{"tags":[],"errors":[]}`.
 
 ## Metadata section of a snippet
 
-Every snippet file given on stdin has to start with a metadata section, then the **body** follows.
+Every snippet file has to start with a metadata section, then the **body** follows.
 Only the body is searched for in the md file.
 
 ```
@@ -475,64 +819,164 @@ Rules:
 - the first separator after that text ends the metadata section
 - everything after it is the body. Next separators are part of the body (e.g. horizontal rule of markdown).
 - for matching the metadata is cut off (together with the separators). But it has to be there.
-- **the metadata is yaml** (front matter) and is parsed as regular yaml (YAML 1.2, crate `yaml-rust2`), in every mode.
+- **the metadata is yaml** (front matter) and is parsed as regular yaml (YAML 1.2, crate `yaml-rust2`).
   From its top level mapping are read: `tags` (or `tag`, see "Tags"), `description` (or `descripton`) and `created`.
-  Other keys are ignored. Scalars are taken as text (`description: 2025` is the text `2025`).
+  Other keys are ignored (`update` keeps them). Scalars are taken as text (`description: 2025` is the text `2025`).
 - metadata which is valid yaml but not a mapping (just some text) is fine: nothing is read from it
-- **invalid yaml is an error** (see "Errors"). Typical case: `: ` inside of a not quoted value -
+- **invalid yaml makes the snippet invalid** (see "Errors"). Typical case: `: ` inside of a not quoted value -
   `description: Rule: use css` has to be `description: "Rule: use css"`
 - empty lines at the beginning and at the end of the body are ignored
+- windows line endings are fine
 
-Errors (exit `1`, path of the faulty file in the message, see "Errors"):
-
-| snippet                                                            | message                                                                                                             |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| no separator at all                                                | `snippet has no metadata section (some text and then a line of 3 or more dashes is required before the body): path` |
-| only the leading separator, no closing one                         | the same                                                                                                            |
-| no text before the closing separator (`---` and `---` right after) | the same                                                                                                            |
-| nothing (or only whitespace) after the metadata section            | `snippet has no body after the metadata section: path`                                                              |
-| metadata is not a valid yaml                                       | `snippet has invalid yaml in the metadata section: path (message of the parser with line and column)`               |
+Snippet which breaks these rules is invalid: skipped and reported, see "Errors".
 
 WARNING: the form without the leading `---` is read by markdown formatters (prettier) as a header underlined
 with `---` and gets rewritten. In files kept in git prefer the form with the leading `---` (front matter).
+Matcher itself always writes that form.
 
 ## Implementation
 
-Rust, the standard library + one dependency: `yaml-rust2` (parser of the metadata section; without its default
-`encoding` feature). Everything is loaded into memory, processed, printed, exit.
-This directory is the home of the tool: nothing from outside is used, nothing is created outside.
+Rust, the standard library + two dependencies: `yaml-rust2` (parser of the metadata section; without its default
+`encoding` feature) and `notify` (filesystem watcher). A few functions of libc are called directly instead of
+adding crates for them: `flock`, `signal`, `localtime_r`. Unix only (macOS, Linux).
 
-| file            | what it is                                                                                          |
-| --------------- | --------------------------------------------------------------------------------------------------- |
-| `src/main.rs`   | the program: arguments, reading of files, matching, `--tags`                                        |
-| `src/search.rs` | `--search`: query, scores, ranking                                                                  |
-| `src/json.rs`   | minimal json parser for the query of `--search` (written by hand, no dependency for it)             |
-| `compile.sh`    | `xx compile` - cargo build, binary in `target/release/matcher` (gitignored)                         |
-| `path.sh`       | `xx path` - prints path to the binary relative to pwd (no new line), compiles silently when missing |
-| `test.sh`       | `xx test` - compiles and runs all tests from `tests/`                                               |
-| `tests/NNN/`    | `test.sh` + `EXPLANATION.md` + fixed files; `out.*` are generated and gitignored                    |
-| `bash/test.sh`  | testing library, copy from the `bash-tests` skill                                                   |
-| `xx.ts`         | commands above for `xx`                                                                             |
+| file                 | what it is                                                                                            |
+| -------------------- | ----------------------------------------------------------------------------------------------------- |
+| `src/main.rs`        | entry: env vars, `log()`                                                                              |
+| `src/server.rs`      | the process: lock, socket, one thread per connection, protocol, subscribers, idle stop, signals       |
+| `src/handler.rs`     | `cmd` of a request -> module which executes it. Adds `tags` + `errors` (or `error` + `status`)        |
+| `src/matching.rs`    | `match`: exact check, Sellers on lines, chunks                                                        |
+| `src/search.rs`      | `search`: query, scores, ranking                                                                      |
+| `src/crud.rs`        | `get` / `create` / `update` / `delete`: validation of `file`, writes, refresh of the state            |
+| `src/state.rs`       | all snippets in memory + methods which bring it in sync with the disk (see "State in memory")         |
+| `src/snippet.rs`     | one file <-> `Snippet`: metadata section, yaml, tags, words for search; writing of a snippet file      |
+| `src/watcher.rs`     | filesystem events -> `state.sync_path()`                                                              |
+| `src/json.rs`        | json parser + helpers to write json (written by hand, no dependency for it)                           |
+| `src/clock.rs`       | local time (`created`, lines of the log)                                                              |
+| `request.sh`         | `xx request` - json on stdin -> matcher (started when needed) -> one line of json on stdout           |
+| `compile.sh`         | `xx compile` - cargo build, binary in `target/release/matcher` (gitignored)                           |
+| `path.sh`            | `xx path` - prints path to the binary relative to pwd (no new line), compiles silently when missing   |
+| `test.sh`            | `xx test` - compiles and runs all tests from `tests/`                                                 |
+| `tests/NNN/`         | `test.sh` + `EXPLANATION.md` + fixed files; `out.*` are generated and gitignored                      |
+| `bash/test.sh`       | testing library, copy from the `bash-tests` skill                                                     |
+| `xx.ts`              | commands above for `xx`                                                                               |
+
+Outside of this directory: `bash/socket/socket_on_demand/onDemandSocket.sh` (generic shell client, used by
+`request.sh`) and `onDemandSocket.ts` next to it (node client, used by express).
+
+### Threads
+
+```
+main thread      accept loop: every connection gets its own thread
+connection       reads one line -> request (answer, close) or subscribe (stays open)
+timer            every 100 ms: signal received? idle for KEEP_ALIVE_SEC? "stop" requested? -> stop sequence
+watcher          waits for filesystem events -> updates the state
+(notify)         internal thread of the crate, feeds the watcher thread through a channel
+```
+
+Shared between them (`Shared` in `server.rs`): the state behind one mutex (requests are executed one at a time,
+the watcher waits for the same mutex - so nobody ever sees a half updated state), list of subscribers,
+moment of the last incoming message.
+
+### Data flow
+
+Start:
+
+```
+main.rs: env vars ok?
+  -> server.rs: flock(AGENTS_MD_MATCHER_LOCK) taken -> exit 0
+              remove stale socket, bind       (clients which connect now wait in the backlog)
+              state.sync_all()                walk AGENTS_MD_SNIPPETS_DIR, snippet::load() every *.md
+              watcher::start()
+              timer thread, accept loop
+```
+
+Request:
+
+```
+client: {"type":"request","data":{"cmd":"update",...}}
+  -> server.rs connection(): restart idle countdown, parse json            invalid -> {"ok":false,...}
+  -> lock state
+  -> handler.rs handle() -> dispatch() by "cmd"
+       match   -> matching.rs  reads the md file, compares with snippets of the state
+       search  -> search.rs    ranks snippets of the state
+       tags    -> nothing to do
+       get / create / update / delete -> crud.rs
+                               validate -> write / remove files -> state.refresh_file()
+       sync    -> state.sync_all()
+  -> handler.rs: answer + "tags" + "errors" from the state as it is now  (or "error" + "status")
+  -> unlock state
+  -> server.rs: {"ok":true,"data":<answer>}\n, close the connection
+  -> state changed? -> {"event":"changed",...} to subscribers
+```
+
+Change on the disk made by somebody else:
+
+```
+editor / git / mv / rm
+  -> notify (FSEvents / inotify) -> watcher.rs: collect events for 50 ms, distinct paths
+  -> lock state
+  -> state.sync_path(path) for every path:
+       directory now -> sync_dir()      *.md file now -> refresh_file()      nothing there -> remove()
+  -> unlock state
+  -> state changed? -> log, {"event":"changed",...} to subscribers
+```
+
+Stop (idle for `KEEP_ALIVE_SEC`, or `stop`):
+
+```
+timer thread: remove the socket file (only when it is still ours) + release the lock
+              -> new clients get "no such file" and start a new instance, which can start at once
+           -> 200 ms: connections made just before are still accepted and answered
+           -> close subscribers, wait for requests in progress, exit 0
+```
+
+## Tests
 
 ```bash
-MATCHER="$(/bin/bash path.sh)"
-find snippets -type f -name '*.md' | AGENTS_MD_SNIPPETS_DIR=snippets "${MATCHER}" AGENTS.md | jq
+xx test
+/bin/bash pages/ai/xx/agents_md/matcher/test.sh
+
+# one test, with the existing binary
+/bin/bash pages/ai/xx/agents_md/matcher/tests/008/test.sh
 ```
+
+Tests talk to matcher the same way a user does: `request.sh`. Every `tests/NNN` has its own library and its own
+process (socket `tests/NNN/out.sock`, lock `out.sock.lock`, log `out.sock.log` left for inspection - all three
+set with the `AGENTS_MD_MATCHER_*` variables, so values from `.env` exported in the shell don't leak into tests,
+`KEEP_ALIVE_SEC=3`).
+`nc` is needed.
+
+| test  | what                                                                                         |
+| ----- | -------------------------------------------------------------------------------------------- |
+| `001` | `match`: exact matches, form of the answer, `snippets`                                       |
+| `002` | `match`: similarity of not exact matches, `min_similarity`                                   |
+| `003` | `match`: chunks, `min_section_coverage`                                                      |
+| `004` | invalid snippets in `errors`, wrong requests (`error` + `status`), broken json               |
+| `005` | metadata section: valid and invalid forms                                                    |
+| `006` | `search`                                                                                     |
+| `007` | tags, yaml forms, invalid yaml                                                               |
+| `008` | `create` / `get` / `update` (move) / `delete`: files and state in sync                       |
+| `009` | watcher (files changed by hand), lifecycle (one instance, `stop`, start on demand, idle stop) |
 
 ## Decisions (confirmed)
 
+- matcher is a process behind a unix socket started on demand (`onDemandSocket`), no command line modes
+- all snippets are kept in memory, loaded once on start, kept in sync by own writes + filesystem watcher (`notify`)
+- matcher is the only one who writes snippets (`create`, `update`, `delete`), express only forwards
+- every answer has `tags` and `errors`
+- invalid snippets don't stop anything: skipped, listed in `errors` of every answer and in the log
+- wrong request is an answer with `error` + `status`, `ok: false` only for problems of the protocol
 - name of the number: `similarity`
 - positions are lines (1-based, inclusive), not character offsets
 - `similarity` is an integer, so "almost exact" is `99`
-- below `--min-similarity` positions are `null`, but the real `similarity` is still returned
-- names of the options: `--min-similarity`, `--min-section-coverage`, both default `50`
-- when no chunk reaches `--min-section-coverage` then `md_section_start` / `md_section_end` are `null`
+- below `min_similarity` positions are `null`, but the real `similarity` is still returned
+- `min_similarity`, `min_section_coverage`: both default `50`
+- when no chunk reaches `min_section_coverage` then `md_section_start` / `md_section_end` are `null`
   (`null` = "not match": no chunk matched, no fallback to the chunk with the biggest overlap)
-- empty list on stdin is not an error
 - search: one `score` = weighted average of criteria, weight halves with every position of `priority`
   (default order: `description`, `tags`, `dir`, `body`)
 - search: `description` / `body` are fuzzy (word by word), `tags` / `dir` are counting
 - search: snippets with score `0` are dropped, query without criteria lists everything
 - tags: `tags` in the metadata (yaml sequence or one line `tags: a, b`), always lowercase
-- metadata section is parsed as regular yaml, invalid yaml is an error
-- every mode prints top level `tags` (all tags of all snippets from stdin), `--tags` prints only that
+- metadata section is parsed as regular yaml

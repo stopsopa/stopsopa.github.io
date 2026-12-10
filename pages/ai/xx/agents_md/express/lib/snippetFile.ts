@@ -32,18 +32,21 @@ import type { Response } from "express";
 import { decodeSnippet } from "./snippetCodec.ts";
 
 // error which should end up as 4xx response
+// extra - more fields for the json of the response ("tags" and "errors" of matcher, see matcherClient.ts)
 export class HttpError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  extra: Record<string, unknown>;
+  constructor(status: number, message: string, extra: Record<string, unknown> = {}) {
     super(message);
     this.status = status;
+    this.extra = extra;
   }
 }
 
 // common catch block of all handlers
 export function sendError(res: Response, e: unknown) {
   if (e instanceof HttpError) {
-    res.status(e.status).json({ error: e.message });
+    res.status(e.status).json({ error: e.message, ...e.extra });
   } else {
     res.status(500).json({ error: String((e as Error)?.message || e) });
   }

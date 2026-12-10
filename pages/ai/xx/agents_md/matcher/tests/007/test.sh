@@ -1,5 +1,5 @@
 #
-# Test 007: tags - "tags" line of the metadata section, --tags mode and "tags" in the output of matching.
+# Test 007: tags - "tags" line of the metadata section, cmd "tags" and "tags" at the end of every answer.
 # Details: EXPLANATION.md
 #
 # usage (pwd doesn't matter):
@@ -9,9 +9,13 @@
 #   # with explicit binary
 #   MATCHER="/path/to/matcher" /bin/bash pages/ai/xx/agents_md/matcher/tests/007/test.sh
 #
-# Env var MATCHER: path to the binary to test. Not defined -> taken from path.sh (compiles when binary is missing).
+# Env var MATCHER: path to the binary to test. Not defined -> request.sh takes it from path.sh
+# (compiles when binary is missing).
 #
-# Ephemeral files (gitignored in ../../.gitignore): out.*
+# The matcher process is started by the first request (request.sh) on socket out.sock of this directory
+# and stops itself 3 sec after the last one. Its log: out.sock.log
+#
+# Ephemeral files (gitignored in ../../.gitignore): out.* and snippets/out.*
 #
 
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
@@ -31,83 +35,69 @@ esac
 # directory of matcher
 _ROOT="$(cd "${_DIR}/../.." && pwd)"
 
-if [[ -z "${MATCHER}" ]]; then
+# cleaning procedure: remove ephemeral files left by the previous run (also the socket: new process for this run)
+rm -f "${_DIR}"/out.* "${_DIR}"/snippets/out.*
 
-  # path.sh prints path relative to pwd, absolute one is needed (tests "cd" to this directory)
-  MATCHER="${_ROOT}/$(cd "${_ROOT}" && /bin/bash path.sh)"
-
-  if [[ "${?}" != "0" ]]; then
-
-    echo "${0} error: can't get path to the matcher binary, output of path.sh: >${MATCHER}<"
-
-    exit 1
-  fi
-fi
-
-# cleaning procedure: remove ephemeral files left by the previous run
-rm -f "${_DIR}"/out.*
-
-# "snippet" in the output is relative to this directory: "group/b.md"
+# "snippet" in the answer is relative to this directory: "group/b.md"
 export AGENTS_MD_SNIPPETS_DIR="${_DIR}/snippets"
+export AGENTS_MD_MATCHER_SOCKET="${_DIR}/out.sock"
+export AGENTS_MD_MATCHER_LOCK="${_DIR}/out.sock.lock"
+export AGENTS_MD_MATCHER_LOG="${_DIR}/out.sock.log"
+export KEEP_ALIVE_SEC="3"
+
+MD="${_DIR}/AGENTS.md"
 
 source "${_ROOT}/bash/test.sh" "${0}"
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && find snippets -type f -name '*.md' | \"${MATCHER}\" --tags | tee out.tags.json"
-EXPECTED_STDOUT='{"tags":["alpha","beta","delta","epsilon","gamma","node.js","zeta"]}'
-EXPECTED_STDERR=""
-EXPECTED_CODE="0"
-test "--tags: distinct, sorted, lowercase tags of all snippets ('tag' key works too, empty elements ignored)"
+# ---- helpers (COMMAND is executed by eval in a subshell, so functions of this script are available in it)
 
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/yaml.md\nsnippets/inline.md\n' | \"${MATCHER}\" --search <(printf '%s' '{}') | tee out.yaml.json"
-EXPECTED_STDOUT='{"list":[{"snippet":"inline.md","score":null,"scores":{"description":null,"body":null,"tags":null,"dir":null},"description":"yaml inline list","created":null,"tags":["epsilon","zeta"]},{"snippet":"yaml.md","score":null,"scores":{"description":null,"body":null,"tags":null,"dir":null},"description":"yaml list: quoted, with a colon","created":"2025-06-10 12:50:40","tags":["delta","node.js"]}],"tags":["delta","epsilon","node.js","zeta"]}'
+# req <json of the request>
+function req {
+  printf '%s' "${1}" | /bin/bash "${_ROOT}/request.sh"
+}
+
+# req + message of the yaml parser (in brackets, at the end of the only error) is cut off: it is not ours
+function req_without_parser_message {
+  req "${1}" | sed -E 's/(out\.invalid_yaml\.md) \(.*\)"\]/\1"]/'
+}
+
+# ---- builders of the expected json
+
+TAGS='"tags":["alpha","beta","delta","epsilon","gamma","node.js","zeta"]'
+
+NO_SCORE='"score":null,"scores":{"description":null,"body":null,"tags":null,"dir":null}'
+
+# ---- tests
+
+COMMAND="req '{\"cmd\":\"tags\"}'"
+EXPECTED_STDOUT="{\"ok\":true,\"data\":{${TAGS},\"errors\":[]}}"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "metadata is yaml: block and flow sequence of tags, quoted value with a colon, comment"
+test "cmd tags: distinct, sorted, lowercase tags of all snippets ('tag' key works too, empty elements ignored)"
+
+COMMAND="req '{\"cmd\":\"search\",\"query\":{}}'"
+EXPECTED_STDOUT="{\"ok\":true,\"data\":{\"list\":[{\"snippet\":\"a.md\",${NO_SCORE},\"description\":\"first\",\"created\":null,\"tags\":[\"beta\",\"alpha\"]},{\"snippet\":\"c.md\",${NO_SCORE},\"description\":\"third\",\"created\":null,\"tags\":[]},{\"snippet\":\"group/b.md\",${NO_SCORE},\"description\":\"second\",\"created\":null,\"tags\":[\"gamma\",\"alpha\"]},{\"snippet\":\"inline.md\",${NO_SCORE},\"description\":\"yaml inline list\",\"created\":null,\"tags\":[\"epsilon\",\"zeta\"]},{\"snippet\":\"yaml.md\",${NO_SCORE},\"description\":\"yaml list: quoted, with a colon\",\"created\":\"2025-06-10 12:50:40\",\"tags\":[\"delta\",\"node.js\"]}],${TAGS},\"errors\":[]}}"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "metadata is yaml: one line of tags, block and flow sequence, quoted value with a colon, comment. Tags of a snippet: lowercase, distinct, in the order of the file"
+
+COMMAND="req '{\"cmd\":\"match\",\"file\":\"${MD}\",\"snippets\":[\"a.md\",\"group/b.md\"]}'"
+EXPECTED_STDOUT="{\"ok\":true,\"data\":{\"md_file\":\"${MD}\",\"list\":[{\"snippet\":\"a.md\",\"similarity\":100,\"similarity_start\":3,\"similarity_end\":3,\"md_section_start\":null,\"md_section_end\":null,\"description\":\"first\",\"created\":null,\"tags\":[\"beta\",\"alpha\"]},{\"snippet\":\"group/b.md\",\"similarity\":0,\"similarity_start\":null,\"similarity_end\":null,\"md_section_start\":null,\"md_section_end\":null,\"description\":\"second\",\"created\":null,\"tags\":[\"gamma\",\"alpha\"]}],${TAGS},\"errors\":[]}}"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "matching: tags of every snippet in its element, top level 'tags' are tags of the whole library (not only of 'snippets')"
+
+COMMAND="req '{\"cmd\":\"search\",\"query\":{\"tags\":[\"GAMMA\"]}}'"
+EXPECTED_STDOUT="{\"ok\":true,\"data\":{\"list\":[{\"snippet\":\"group/b.md\",\"score\":100,\"scores\":{\"description\":null,\"body\":null,\"tags\":100,\"dir\":null},\"description\":\"second\",\"created\":null,\"tags\":[\"gamma\",\"alpha\"]}],${TAGS},\"errors\":[]}}"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "search: top level 'tags' are all tags, not only of the found snippets"
 
 # generated here: formatters (prettier) refuse a file with broken front matter
-printf -- '---\ndescription: broken: yaml\ntags: [a\n---\n\nbody\n' > "${_DIR}/out.invalid_yaml.md"
+printf -- '---\ndescription: broken: yaml\ntags: [a\n---\n\nbody\n' > "${_DIR}/snippets/out.invalid_yaml.md"
 
-COMMAND="cd \"${_DIR}\" && printf 'snippets/a.md\nout.invalid_yaml.md\n' | AGENTS_MD_SNIPPETS_DIR=\"${_DIR}\" \"${MATCHER}\" --tags 2>&1 | sed -E 's/ \\(.*\\)$//'"
-EXPECTED_STDOUT="matcher error: 1 problem found:
-  snippet has invalid yaml in the metadata section: out.invalid_yaml.md"
+COMMAND="req_without_parser_message '{\"cmd\":\"sync\"}'"
+EXPECTED_STDOUT="{\"ok\":true,\"data\":{${TAGS},\"errors\":[\"snippet has invalid yaml in the metadata section: out.invalid_yaml.md\"]}}"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "metadata which is not a valid yaml is an error (message of the yaml parser in brackets is cut off here)"
-
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/c.md\n' | \"${MATCHER}\" --tags | tee out.no_tags.json"
-EXPECTED_STDOUT='{"tags":[]}'
-EXPECTED_STDERR=""
-EXPECTED_CODE="0"
-test "--tags: only snippets from stdin are read - snippet without tags gives empty list"
-
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf '' | \"${MATCHER}\" --tags | tee out.empty_list.json"
-EXPECTED_STDOUT='{"tags":[]}'
-EXPECTED_STDERR=""
-EXPECTED_CODE="0"
-test "--tags: empty list on stdin is valid"
-
-COMMAND="cd \"${_DIR}\" && set -o pipefail && printf 'snippets/a.md\nsnippets/group/b.md\n' | \"${MATCHER}\" AGENTS.md | tee out.match.json"
-EXPECTED_STDOUT='{"md_file":"AGENTS.md","list":[{"snippet":"a.md","similarity":100,"similarity_start":3,"similarity_end":3,"md_section_start":null,"md_section_end":null},{"snippet":"group/b.md","similarity":0,"similarity_start":null,"similarity_end":null,"md_section_start":null,"md_section_end":null}],"tags":["alpha","beta","gamma"]}'
-EXPECTED_STDERR=""
-EXPECTED_CODE="0"
-test "matching: 'tags' of all snippets from stdin are printed next to 'list' (also of not found snippets)"
-
-COMMAND="cd \"${_DIR}\" && set -o pipefail && find snippets -type f -name '*.md' | \"${MATCHER}\" --search <(printf '%s' '{\"tags\":[\"GAMMA\"]}') | tee out.search.json"
-EXPECTED_STDOUT='{"list":[{"snippet":"group/b.md","score":100,"scores":{"description":null,"body":null,"tags":100,"dir":null},"description":"second","created":null,"tags":["gamma","alpha"]}],"tags":["alpha","beta","delta","epsilon","gamma","node.js","zeta"]}'
-EXPECTED_STDERR=""
-EXPECTED_CODE="0"
-test "search: tags of a snippet are lowercase, distinct, in the order of the file; top level 'tags' are all tags"
-
-COMMAND="cd \"${_DIR}\" && find snippets -type f -name '*.md' | \"${MATCHER}\" --tags AGENTS.md"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 1 problem found:
-  --search and --tags don't take the md file, unexpected argument: AGENTS.md"
-EXPECTED_CODE="1"
-test "--tags doesn't take the md file"
-
-COMMAND="cd \"${_DIR}\" && printf 'snippets/a.md\nsnippets/missing.md\n' | \"${MATCHER}\" --tags"
-EXPECTED_STDOUT=""
-EXPECTED_STDERR="matcher error: 1 problem found:
-  snippet doesn't exist: snippets/missing.md"
-EXPECTED_CODE="1"
-test "--tags: snippets are validated the same way as in matching"
+test "metadata which is not a valid yaml: snippet is skipped and reported in 'errors', tags of the others stay"
