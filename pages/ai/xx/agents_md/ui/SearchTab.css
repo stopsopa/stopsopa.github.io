@@ -103,11 +103,19 @@
 
     .actions {
       white-space: nowrap;
+      /* no vertical padding: the buttons must not make the row taller than a row of the matcher tab */
+      padding-top: 0;
+      padding-bottom: 0;
 
       /* edit / delete: gcp-css secondary buttons, made small to keep rows low */
       button {
         min-width: 0;
-        padding: 4px 10px;
+        min-height: 0;
+        height: auto;
+        margin: 0 2px 0 0;
+        padding: 1px 8px;
+        font-size: 12px;
+        line-height: 16px;
       }
     }
   }
