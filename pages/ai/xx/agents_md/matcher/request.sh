@@ -19,19 +19,20 @@
 #
 #   echo '{"cmd":"search","query":{"tags":["css"]}}' | xx --config pages/ai/xx/agents_md/matcher request
 #
-#   # stop the process now (e.g. after "xx compile", to not wait for KEEP_ALIVE_SEC with the old binary)
+#   # stop the process now (e.g. after "xx compile", to not wait for AGENTS_MD_MATCHER_KEEP_ALIVE_SEC with the old binary)
 #   echo '{"cmd":"stop"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh
 #
 # Env vars:
-#   AGENTS_MD_MATCHER_SOCKET - (required) unix socket of the process
-#   AGENTS_MD_SNIPPETS_DIR   - (required) directory with snippets, used only when the process has to be started
-#   AGENTS_MD_MATCHER_LOCK   - (default ${AGENTS_MD_MATCHER_SOCKET}.lock) lock file of the process, read by the process
-#   AGENTS_MD_MATCHER_LOG    - (optional) log file of the process, read by the process.
-#                              Not set: the log lands in ${AGENTS_MD_MATCHER_SOCKET}.log
-#   KEEP_ALIVE_SEC           - (default 60) used only when the process has to be started
-#   TIMEOUT_SEC              - (default 10) total time for the request
-#   MATCHER                  - (optional) path to the binary. Not defined -> taken from path.sh
-#                              (compiles when the binary is missing)
+#   AGENTS_MD_MATCHER_SOCKET         - (required) unix socket of the process
+#   AGENTS_MD_SNIPPETS_DIR           - (required) directory with snippets, used only when the process has to be started
+#   AGENTS_MD_MATCHER_LOCK           - (default ${AGENTS_MD_MATCHER_SOCKET}.lock) lock file of the process, read by the process
+#   AGENTS_MD_MATCHER_LOG            - (optional) log file of the process, read by the process.
+#                                      Not set: the log lands in ${AGENTS_MD_MATCHER_SOCKET}.log
+#   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - (default 60) how many seconds the process lives after the last request,
+#                                      read by the process, so used only when the process has to be started
+#   TIMEOUT_SEC                      - (default 10) total time for the request
+#   MATCHER                          - (optional) path to the binary. Not defined -> taken from path.sh
+#                                      (compiles when the binary is missing)
 #
 # WARNING: one socket = one process = one AGENTS_MD_SNIPPETS_DIR. When a process already listens on the socket
 #          it answers, no matter what AGENTS_MD_SNIPPETS_DIR is here. Different directory -> different socket.
@@ -97,6 +98,10 @@ fi
 
 if [[ -n "${AGENTS_MD_MATCHER_LOG}" ]]; then
   export AGENTS_MD_MATCHER_LOG
+fi
+
+if [[ -n "${AGENTS_MD_MATCHER_KEEP_ALIVE_SEC}" ]]; then
+  export AGENTS_MD_MATCHER_KEEP_ALIVE_SEC
 fi
 
 # the generic bridge knows the socket under this name

@@ -45,7 +45,7 @@ export AGENTS_MD_SNIPPETS_DIR="${_DIR}/out.snippets"
 export AGENTS_MD_MATCHER_SOCKET="${_DIR}/out.sock"
 export AGENTS_MD_MATCHER_LOCK="${_DIR}/out.sock.lock"
 export AGENTS_MD_MATCHER_LOG="${_DIR}/out.sock.log"
-export KEEP_ALIVE_SEC="3"
+export AGENTS_MD_MATCHER_KEEP_ALIVE_SEC="3"
 
 source "${_ROOT}/bash/test.sh" "${0}"
 

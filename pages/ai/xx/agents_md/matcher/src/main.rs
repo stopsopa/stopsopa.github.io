@@ -9,7 +9,7 @@
  * Not meant to be started by hand: whoever wants to talk to it starts it when nobody listens on the socket
  *   - node:  createClient() of bash/socket/socket_on_demand/onDemandSocket.ts (express endpoints do that)
  *   - shell: request.sh next to this directory's Cargo.toml (through bash/socket/socket_on_demand/onDemandSocket.sh)
- * and it stops itself after KEEP_ALIVE_SEC without incoming messages.
+ * and it stops itself after AGENTS_MD_MATCHER_KEEP_ALIVE_SEC without incoming messages.
  *
  *   export AGENTS_MD_SNIPPETS_DIR=snippets
  *   export AGENTS_MD_MATCHER_SOCKET=var/matcher.sock
@@ -20,13 +20,13 @@
  * For debugging it can be started directly, no arguments, only env vars (the same ones express and request.sh
  * read, so all three agree where the files are):
  *
- *   AGENTS_MD_MATCHER_SOCKET=var/matcher.sock AGENTS_MD_SNIPPETS_DIR=snippets KEEP_ALIVE_SEC=600 target/release/matcher
+ *   AGENTS_MD_MATCHER_SOCKET=var/matcher.sock AGENTS_MD_SNIPPETS_DIR=snippets AGENTS_MD_MATCHER_KEEP_ALIVE_SEC=600 target/release/matcher
  *
- *   AGENTS_MD_SNIPPETS_DIR   - (required) directory with snippets
- *   AGENTS_MD_MATCHER_SOCKET - (required) path of the unix socket
- *   AGENTS_MD_MATCHER_LOCK   - (default `${AGENTS_MD_MATCHER_SOCKET}.lock`) lock file, taken before the socket is bound
- *   AGENTS_MD_MATCHER_LOG    - (optional) log file, lines are appended. Not set: log goes to stderr
- *   KEEP_ALIVE_SEC           - (default 60) stops that many seconds after the last incoming message
+ *   AGENTS_MD_SNIPPETS_DIR           - (required) directory with snippets
+ *   AGENTS_MD_MATCHER_SOCKET         - (required) path of the unix socket
+ *   AGENTS_MD_MATCHER_LOCK           - (default `${AGENTS_MD_MATCHER_SOCKET}.lock`) lock file, taken before the socket is bound
+ *   AGENTS_MD_MATCHER_LOG            - (optional) log file, lines are appended. Not set: log goes to stderr
+ *   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - (default 60) stops that many seconds after the last incoming message
  *
  * Relative paths are resolved against the current working directory. Missing directories of the three files
  * are created.
@@ -146,7 +146,7 @@ fn main() {
 
     if !args.is_empty() {
         problems.push(format!(
-            "matcher takes no arguments (it is configured with env vars {}, {}, {}, {}, KEEP_ALIVE_SEC), got: {}",
+            "matcher takes no arguments (it is configured with env vars {}, {}, {}, {}, AGENTS_MD_MATCHER_KEEP_ALIVE_SEC), got: {}",
             SNIPPETS_DIR_ENV,
             SOCKET_ENV,
             LOCK_ENV,
@@ -163,7 +163,7 @@ fn main() {
         problems.push(format!("env var {} is not set (path of the unix socket)", SOCKET_ENV));
     }
 
-    let keep_alive_raw = env_value("KEEP_ALIVE_SEC");
+    let keep_alive_raw = env_value("AGENTS_MD_MATCHER_KEEP_ALIVE_SEC");
 
     let keep_alive = match &keep_alive_raw {
         Some(raw) => raw.parse::<f64>().ok().filter(|v| v.is_finite() && *v > 0.0),
@@ -172,7 +172,7 @@ fn main() {
 
     if keep_alive.is_none() {
         problems.push(format!(
-            "KEEP_ALIVE_SEC=>{}< should be a number > 0",
+            "AGENTS_MD_MATCHER_KEEP_ALIVE_SEC=>{}< should be a number > 0",
             keep_alive_raw.unwrap_or_default()
         ));
     }

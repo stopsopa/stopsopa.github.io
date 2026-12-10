@@ -66,7 +66,7 @@ export AGENTS_MD_MATCHER_LOG="${_DIR}/out.sock.log"
 
 # shorter name for the checks below
 SOCKET="${AGENTS_MD_MATCHER_SOCKET}"
-export KEEP_ALIVE_SEC="3"
+export AGENTS_MD_MATCHER_KEEP_ALIVE_SEC="3"
 
 source "${_ROOT}/bash/test.sh" "${0}"
 
@@ -205,4 +205,4 @@ EXPECTED_STDOUT="socket removed
 1"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "KEEP_ALIVE_SEC (3) without requests: the process stops itself"
+test "AGENTS_MD_MATCHER_KEEP_ALIVE_SEC (3) without requests: the process stops itself"

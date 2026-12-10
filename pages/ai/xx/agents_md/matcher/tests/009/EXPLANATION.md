@@ -25,6 +25,6 @@ The watcher is asynchronous (events of the system arrive with a delay), so every
 - second instance started by hand while one runs: exits at once with code `0` (lock is taken)
 - cmd `stop`: answered, then the process stops and removes its socket file
 - next request: process is started again by `request.sh` (second `listening on socket` line in `out.sock.log`)
-- no requests for `KEEP_ALIVE_SEC` (3): the process stops itself (`idle for 3 sec` in the log, socket removed)
+- no requests for `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` (3): the process stops itself (`idle for 3 sec` in the log, socket removed)
 
 Slow test (~10 sec) because of the last point.

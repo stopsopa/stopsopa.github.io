@@ -42,7 +42,7 @@ work with it as they are.
   socket -> the client starts the binary and sends again (exponential backoff)
 - only one instance per socket can live (exclusive `flock` on the lock file, taken before the socket is bound),
   extra instances exit at once with `0`
-- every incoming message restarts the `KEEP_ALIVE_SEC` countdown. After that long silence the process removes
+- every incoming message restarts the `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` countdown. After that long silence the process removes
   the socket file and exits. Next request starts it again - only that request is slower (the library is read again).
 - `SIGINT` / `SIGTERM`: socket file removed, exit `0`. Crash / `kill -9`: socket file stays (stale), the lock is
   released by the kernel, the next instance removes the stale file.
@@ -55,7 +55,7 @@ The binary takes no arguments, only env vars:
 | `AGENTS_MD_MATCHER_SOCKET` | required. Path of the unix socket                                                       |
 | `AGENTS_MD_MATCHER_LOCK`   | default `${AGENTS_MD_MATCHER_SOCKET}.lock`. Lock file, taken before the socket is bound |
 | `AGENTS_MD_MATCHER_LOG`    | optional. Log file, lines are appended. Not set: the log goes to stderr                 |
-| `KEEP_ALIVE_SEC`           | default `60`. The process stops that many seconds after the last incoming message       |
+| `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC`           | default `60`. The process stops that many seconds after the last incoming message       |
 
 **The same `AGENTS_MD_*` variables are read by everybody**: the matcher binary, `request.sh` and the express
 endpoints (`../express/lib/matcherClient.ts`). Defined once (`.env` of the project) they make all three talk
@@ -66,6 +66,7 @@ AGENTS_MD_SNIPPETS_DIR="/abs/path/pages/ai/xx/agents_md/snippets"
 AGENTS_MD_MATCHER_SOCKET="var/matcher/matcher.sock"
 AGENTS_MD_MATCHER_LOCK="var/matcher/matcher.lock"
 AGENTS_MD_MATCHER_LOG="var/matcher/matcher.log"
+AGENTS_MD_MATCHER_KEEP_ALIVE_SEC="300"
 ```
 
 - relative paths are resolved against the working directory of who starts the process (root of the project for
@@ -126,7 +127,7 @@ echo '{"cmd":"stop"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh
 ```
 
 Env vars of `request.sh`: `AGENTS_MD_MATCHER_SOCKET` and `AGENTS_MD_SNIPPETS_DIR` (required),
-`AGENTS_MD_MATCHER_LOCK`, `AGENTS_MD_MATCHER_LOG`, `KEEP_ALIVE_SEC` (all three only passed to the process when it has
+`AGENTS_MD_MATCHER_LOCK`, `AGENTS_MD_MATCHER_LOG`, `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` (all three only passed to the process when it has
 to be started), `TIMEOUT_SEC` (default `10`, total time for the request), `MATCHER` (path to the binary, default
 from `path.sh`). Exit code `0` when the line has `"ok":true`, `1` otherwise.
 
@@ -165,7 +166,7 @@ subscribe (connection stays open):
   bug in matcher (`internal error of matcher, see its log`)
 - json is printed **not formatted: everything in one line**. Use `jq` to format it.
 - event `changed` is sent to subscribers after every real change of the state, no matter who made it
-  (request or watcher). Messages from matcher don't restart `KEEP_ALIVE_SEC`, only messages to it do.
+  (request or watcher). Messages from matcher don't restart `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC`, only messages to it do.
 
 WARNING: a client retries a request when no complete response arrived, so a request can be delivered twice
 (process died after handling, before responding). Harmless for everything except `create` / `delete` / `update`
@@ -402,7 +403,7 @@ or when the watcher couldn't be started (see the log).
 { "cmd": "stop" }
 ```
 
-Answered like `tags`, then the process stops the same way as after `KEEP_ALIVE_SEC` of silence.
+Answered like `tags`, then the process stops the same way as after `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` of silence.
 The next request starts a new process - with the current binary.
 
 ## State in memory
@@ -869,7 +870,7 @@ Outside of this directory: `bash/socket/socket_on_demand/onDemandSocket.sh` (gen
 ```
 main thread      accept loop: every connection gets its own thread
 connection       reads one line -> request (answer, close) or subscribe (stays open)
-timer            every 100 ms: signal received? idle for KEEP_ALIVE_SEC? "stop" requested? -> stop sequence
+timer            every 100 ms: signal received? idle for AGENTS_MD_MATCHER_KEEP_ALIVE_SEC? "stop" requested? -> stop sequence
 watcher          waits for filesystem events -> updates the state
 (notify)         internal thread of the crate, feeds the watcher thread through a channel
 ```
@@ -922,7 +923,7 @@ editor / git / mv / rm
   -> state changed? -> log, {"event":"changed",...} to subscribers
 ```
 
-Stop (idle for `KEEP_ALIVE_SEC`, or `stop`):
+Stop (idle for `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC`, or `stop`):
 
 ```
 timer thread: remove the socket file (only when it is still ours) + release the lock
@@ -944,7 +945,7 @@ xx test
 Tests talk to matcher the same way a user does: `request.sh`. Every `tests/NNN` has its own library and its own
 process (socket `tests/NNN/out.sock`, lock `out.sock.lock`, log `out.sock.log` left for inspection - all three
 set with the `AGENTS_MD_MATCHER_*` variables, so values from `.env` exported in the shell don't leak into tests,
-`KEEP_ALIVE_SEC=3`).
+`AGENTS_MD_MATCHER_KEEP_ALIVE_SEC=3`).
 `nc` is needed.
 
 | test  | what                                                                                         |

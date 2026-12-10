@@ -1,0 +1,33 @@
+.agents_md_matcher_status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: #666;
+  cursor: default;
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #bbb;
+  }
+
+  &.running .dot {
+    background: #2e9e44;
+  }
+
+  &.stopped .dot {
+    background: #999;
+  }
+
+  &.error {
+    color: #c62828;
+
+    .dot {
+      background: #c62828;
+    }
+  }
+}

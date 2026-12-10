@@ -15,7 +15,7 @@
  *      Taken -> other instance lives -> exit 0
  *   2. remove stale socket file, bind + listen
  *   3. load all snippets into memory (connections made in the meantime wait in the backlog), start the watcher
- *   4. one thread per connection, every incoming line restarts the KEEP_ALIVE_SEC countdown
+ *   4. one thread per connection, every incoming line restarts the AGENTS_MD_MATCHER_KEEP_ALIVE_SEC countdown
  *   5. countdown fires (or cmd "stop"):
  *        a) remove the socket file (only when it is still ours) and release the lock
  *        b) for GRACE still accept connections made just before a)
