@@ -82,6 +82,12 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build
+        # "q" mode (the same condition which skips tests below): build.sh doesn't run prettier
+        env:
+          SKIP_PRETTIER: ${{ (github.event.head_commit.message == 'q' ||
+            startsWith(github.event.head_commit.message, 'q ') ||
+            endsWith(github.event.head_commit.message, ' q') ||
+            contains(github.event.head_commit.message, ' q ')) && '1' || '' }}
         run: |
           cp .env.pipeline .env          
           /bin/bash build.sh

@@ -1,6 +1,6 @@
 ---
 description: yaml inline list
-tags: [epsilon, 'Zeta']
+tags: [epsilon, "Zeta"]
 ---
 
 fifth body

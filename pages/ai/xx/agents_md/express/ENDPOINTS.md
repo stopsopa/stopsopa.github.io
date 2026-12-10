@@ -58,11 +58,11 @@ enough for what the api writes and for typical hand written front matter, not th
 The matcher binary reads all snippets on every run, so on every run it also prints the list of **all tags of all
 snippets** (distinct, sorted, lowercase). Endpoints pass it through as top level `tags`:
 
-| endpoint                          | `tags` in the response |
-| --------------------------------- | ---------------------- |
-| `GET/POST /agents_md/matcher`     | yes                    |
-| `POST /agents_md/snippet/search`  | yes                    |
-| `GET /agents_md/snippet/tags`     | yes (only that)        |
+| endpoint                         | `tags` in the response |
+| -------------------------------- | ---------------------- |
+| `GET/POST /agents_md/matcher`    | yes                    |
+| `POST /agents_md/snippet/search` | yes                    |
+| `GET /agents_md/snippet/tags`    | yes (only that)        |
 
 UI should replace its list of tags (to choose from) with `tags` of every such response - it is always the full,
 current list, so it stays in sync without extra requests. After create / update / delete of a snippet
@@ -150,11 +150,11 @@ All fields of matcher (see `../matcher/MATCHER.md` "Output", also top level `tag
 { "error": "message" }
 ```
 
-| status | when                                                                                 |
-| ------ | ------------------------------------------------------------------------------------ |
-| `400`  | `file` missing, not absolute, not `.md`, doesn't exist / not a file                  |
-| `500`  | matcher.sh failed (binary not compiled, invalid snippet, ...) - stderr in `error`    |
-| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set, not absolute, not a directory                      |
+| status | when                                                                              |
+| ------ | --------------------------------------------------------------------------------- |
+| `400`  | `file` missing, not absolute, not `.md`, doesn't exist / not a file               |
+| `500`  | matcher.sh failed (binary not compiled, invalid snippet, ...) - stderr in `error` |
+| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set, not absolute, not a directory                   |
 
 ## Snippet CRUD: /agents_md/snippet
 
@@ -246,11 +246,11 @@ Json body:
 
 Response `201` - the same form as GET (snippet read back from the disk).
 
-| status | when                                                                          |
-| ------ | ----------------------------------------------------------------------------- |
+| status | when                                                                                       |
+| ------ | ------------------------------------------------------------------------------------------ |
 | `400`  | wrong `file`, `meta.description`, `meta.tags` or `body`, parent segment is not a directory |
-| `409`  | `file` already exists                                                         |
-| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception                 |
+| `409`  | `file` already exists                                                                      |
+| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception                              |
 
 ## PUT /agents_md/snippet
 
@@ -282,12 +282,12 @@ Json body: `file` (has to exist), `meta.description`, `body` - all mandatory, th
 
 Response `200` - the same form as GET.
 
-| status | when                                                          |
-| ------ | ------------------------------------------------------------- |
+| status | when                                                                |
+| ------ | ------------------------------------------------------------------- |
 | `400`  | wrong `file`, `new_file`, `meta.description`, `meta.tags` or `body` |
-| `404`  | file doesn't exist / not a file                               |
-| `409`  | `new_file` already exists                                     |
-| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception |
+| `404`  | file doesn't exist / not a file                                     |
+| `409`  | `new_file` already exists                                           |
+| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception       |
 
 ## DELETE /agents_md/snippet
 
@@ -339,13 +339,13 @@ The binary has to be compiled: `xx compile` in `../matcher`.
 
 Json body, every key optional:
 
-| key           | type     | searched in                                            | how      |
-| ------------- | -------- | ------------------------------------------------------ | -------- |
-| `description` | string   | `description` of the metadata                          | fuzzy    |
-| `body`        | string   | body of the snippet                                    | fuzzy    |
-| `tags`        | string[] | tags of the snippet                                    | counting |
+| key           | type     | searched in                                                   | how      |
+| ------------- | -------- | ------------------------------------------------------------- | -------- |
+| `description` | string   | `description` of the metadata                                 | fuzzy    |
+| `body`        | string   | body of the snippet                                           | fuzzy    |
+| `tags`        | string[] | tags of the snippet                                           | counting |
 | `dir`         | string[] | directories of the snippet path (`["node_js", "typescript"]`) | counting |
-| `priority`    | string[] | names of the keys above: the first is the most important | -      |
+| `priority`    | string[] | names of the keys above: the first is the most important      | -        |
 
 In short (details in MATCHER.md):
 
@@ -386,11 +386,11 @@ Output of the binary as it is:
 
 ### Errors
 
-| status | when                                                                                         |
-| ------ | -------------------------------------------------------------------------------------------- |
+| status | when                                                                                                    |
+| ------ | ------------------------------------------------------------------------------------------------------- |
 | `400`  | body is not a json object, unknown key, wrong type of a value, unknown / repeated element of `priority` |
-| `500`  | binary not compiled or failed (invalid snippet in the library, ...) - its stderr in `error`  |
-| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception                                |
+| `500`  | binary not compiled or failed (invalid snippet in the library, ...) - its stderr in `error`             |
+| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception                                           |
 
 ## GET /agents_md/snippet/tags
 
@@ -458,7 +458,7 @@ Parameter `q` (query) - what the user typed so far, optional (missing / empty = 
 
 ### Errors
 
-| status | when                                                          |
-| ------ | ------------------------------------------------------------- |
+| status | when                                                                        |
+| ------ | --------------------------------------------------------------------------- |
 | `400`  | `q` has not allowed characters, is absolute, has `.` / `..` / empty segment |
-| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception |
+| `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception               |

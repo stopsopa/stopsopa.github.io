@@ -23,10 +23,9 @@ Node.js 20 is deprecated. The following actions target Node.js 20 but are being 
 
 ```
 
-usually solution is to use actions with at least these versions: 
+usually solution is to use actions with at least these versions:
 
 - actions/checkout@v7
 - actions/setup-node@v7
 - actions/upload-artifact@v7
 - actions/download-artifact@v8
-

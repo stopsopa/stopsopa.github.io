@@ -260,7 +260,11 @@ export default function SearchTab({ allTags, onTags }: Props) {
       </div>
 
       <div className="row">
-        <button type="button" onClick={() => setEditing({ mode: "new", file: null })} data-testid="agents-md-search-new">
+        <button
+          type="button"
+          onClick={() => setEditing({ mode: "new", file: null })}
+          data-testid="agents-md-search-new"
+        >
           New snippet
         </button>
       </div>

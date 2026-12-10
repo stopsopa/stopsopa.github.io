@@ -266,12 +266,12 @@ Text is compared word by word, so order of words and everything around them does
    (`type-stripping` is two words, `node_js` is one)
 2. for every word of the query: the best similarity among words of the snippet's text
 
-   | word of the query vs word of the text                | similarity                          |
-   | ---------------------------------------------------- | ----------------------------------- |
-   | the same                                             | `1`                                 |
+   | word of the query vs word of the text                      | similarity                                               |
+   | ---------------------------------------------------------- | -------------------------------------------------------- |
+   | the same                                                   | `1`                                                      |
    | part of it (`script` in `typescript`, `nest` in `nesting`) | `0.8 + 0.2 * length of query word / length of text word` |
-   | similar (typo): levenshtein / longer length `<= 0.5` | `1 - levenshtein / longer length`   |
-   | anything else                                        | `0`                                 |
+   | similar (typo): levenshtein / longer length `<= 0.5`       | `1 - levenshtein / longer length`                        |
+   | anything else                                              | `0`                                                      |
 
 3. score = average over words of the query, `* 100`
 
@@ -292,11 +292,11 @@ Example, query `typscript nestin`: description `Use native css nesting` -> `nest
 
   `"dir": ["node_js", "typescript"]`:
 
-  | snippet                               | has                 | score |
-  | ------------------------------------- | ------------------- | ----- |
-  | `project/node_js/typescript/file.md`  | both                | `100` |
-  | `typescript/file.md`                  | only `typescript`   | `50`  |
-  | `css/file.md`, `file.md`              | none                | `0`   |
+  | snippet                              | has               | score |
+  | ------------------------------------ | ----------------- | ----- |
+  | `project/node_js/typescript/file.md` | both              | `100` |
+  | `typescript/file.md`                 | only `typescript` | `50`  |
+  | `css/file.md`, `file.md`             | none              | `0`   |
 
 ### Score
 
@@ -316,10 +316,10 @@ really decides, and lower criteria still order what is close.
 
 Example: `{"tags": ["css"], "dir": ["typescript"]}` - default order, `tags` weight `2`, `dir` weight `1`:
 
-| snippet                  | tags  | dir   | score                       |
-| ------------------------ | ----- | ----- | --------------------------- |
-| `css/nesting.md`         | `100` | `0`   | `(100*2 + 0*1) / 3` = `67`  |
-| `typescript/tsconfig.md` | `0`   | `100` | `(0*2 + 100*1) / 3` = `33`  |
+| snippet                  | tags  | dir   | score                      |
+| ------------------------ | ----- | ----- | -------------------------- |
+| `css/nesting.md`         | `100` | `0`   | `(100*2 + 0*1) / 3` = `67` |
+| `typescript/tsconfig.md` | `0`   | `100` | `(0*2 + 100*1) / 3` = `33` |
 
 With `"priority": ["dir"]` weights swap and the order of the result is reversed (`33` and `67`).
 
@@ -343,15 +343,15 @@ One line of json, like in matching:
 }
 ```
 
-| field                  | meaning                                                                             |
-| ---------------------- | ----------------------------------------------------------------------------------- |
-| `list`                 | found snippets, the best first. The same `score`: by `snippet` (order of stdin never matters) |
-| `snippet`              | path relative to `AGENTS_MD_SNIPPETS_DIR`                                           |
-| `score`                | integer `0`-`100`, rounded. `null` when the query has no criteria                   |
-| `scores`               | score of every criterion, rounded. `null` = criterion not given in the query        |
-| `description`, `created` | from the metadata, `null` when missing                                            |
-| `tags` (of a snippet)  | its tags: lowercase, distinct, in the order of the file. `[]` when none             |
-| `tags` (top level)     | all tags of all snippets from stdin (not only of the found ones), see "Tags"        |
+| field                    | meaning                                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------------------- |
+| `list`                   | found snippets, the best first. The same `score`: by `snippet` (order of stdin never matters) |
+| `snippet`                | path relative to `AGENTS_MD_SNIPPETS_DIR`                                                     |
+| `score`                  | integer `0`-`100`, rounded. `null` when the query has no criteria                             |
+| `scores`                 | score of every criterion, rounded. `null` = criterion not given in the query                  |
+| `description`, `created` | from the metadata, `null` when missing                                                        |
+| `tags` (of a snippet)    | its tags: lowercase, distinct, in the order of the file. `[]` when none                       |
+| `tags` (top level)       | all tags of all snippets from stdin (not only of the found ones), see "Tags"                  |
 
 - snippets with `score` `0` (after rounding) are **not in the list**. Nothing found: `"list": []`, exit code `0`.
 - query without any criterion (`{}`, or only empty values): **all** snippets, `"score": null`, sorted by `snippet`
@@ -388,6 +388,7 @@ tags: node, typescript
   ```
 
   A sequence (block or flow) gives its elements, a string is split by `,`.
+
 - the line is optional: snippet without it has no tags
 - a tag written in the one line form can't contain `,` (separator) - anything else is allowed, also spaces inside
   (`type stripping`)
@@ -501,17 +502,17 @@ Rust, the standard library + one dependency: `yaml-rust2` (parser of the metadat
 `encoding` feature). Everything is loaded into memory, processed, printed, exit.
 This directory is the home of the tool: nothing from outside is used, nothing is created outside.
 
-| file           | what it is                                                                                          |
-| -------------- | --------------------------------------------------------------------------------------------------- |
-| `src/main.rs`  | the program: arguments, reading of files, matching, `--tags`                                        |
-| `src/search.rs` | `--search`: query, scores, ranking                                                                 |
-| `src/json.rs`  | minimal json parser for the query of `--search` (written by hand, no dependency for it)             |
-| `compile.sh`   | `xx compile` - cargo build, binary in `target/release/matcher` (gitignored)                         |
-| `path.sh`      | `xx path` - prints path to the binary relative to pwd (no new line), compiles silently when missing |
-| `test.sh`      | `xx test` - compiles and runs all tests from `tests/`                                               |
-| `tests/NNN/`   | `test.sh` + `EXPLANATION.md` + fixed files; `out.*` are generated and gitignored                    |
-| `bash/test.sh` | testing library, copy from the `bash-tests` skill                                                   |
-| `xx.ts`        | commands above for `xx`                                                                             |
+| file            | what it is                                                                                          |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| `src/main.rs`   | the program: arguments, reading of files, matching, `--tags`                                        |
+| `src/search.rs` | `--search`: query, scores, ranking                                                                  |
+| `src/json.rs`   | minimal json parser for the query of `--search` (written by hand, no dependency for it)             |
+| `compile.sh`    | `xx compile` - cargo build, binary in `target/release/matcher` (gitignored)                         |
+| `path.sh`       | `xx path` - prints path to the binary relative to pwd (no new line), compiles silently when missing |
+| `test.sh`       | `xx test` - compiles and runs all tests from `tests/`                                               |
+| `tests/NNN/`    | `test.sh` + `EXPLANATION.md` + fixed files; `out.*` are generated and gitignored                    |
+| `bash/test.sh`  | testing library, copy from the `bash-tests` skill                                                   |
+| `xx.ts`         | commands above for `xx`                                                                             |
 
 ```bash
 MATCHER="$(/bin/bash path.sh)"
