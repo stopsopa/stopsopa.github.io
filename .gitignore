@@ -43,6 +43,7 @@ pages/services/xor.js
 # es_ts ^^^
 
 # transpile_sh vvv
+.github/clicksecure.js
 .github/sha384.browser.js
 bash/auth/auth.js
 bash/auth/lib/queryParams.js
