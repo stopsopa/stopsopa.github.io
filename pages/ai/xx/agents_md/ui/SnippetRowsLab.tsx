@@ -23,7 +23,11 @@
  * Buttons of the component work like in the real box, on the rows of the lab:
  *   add / pick / swap / keep - listed, overlapping listed ones off the list      diff   - in sync
  *   remove - off the list and not in the md file anymore                         insert - found, in sync
+ *            (a row the json doesn't have - never saved - is gone at once,
+ *            otherwise it stays as "removed" until "simulate Save")
  *   undo   - back on the list
+ * "not saved" follows "listed": it means "listed differs from the json", so it flips with every change of "listed".
+ * "simulate Save" (right column): all rows saved, rows "removed" disappear.
  */
 import React, { useId, useMemo, useRef, useState } from "react";
 
@@ -228,26 +232,46 @@ export default function SnippetRowsLab() {
     // listed snippets which share lines with the row: they go off the list when it is picked
     const out = listedOver(row, rows).map((other) => other.snippet);
 
-    setItems((items) =>
-      items.map((entry) => {
-        if (entry.snippet !== row.snippet) {
-          return ["add", "pick", "swap", "keep"].includes(name) && out.includes(entry.snippet)
-            ? { ...entry, listed: false, unsaved: true }
-            : entry;
-        }
+    /**
+     * "listed" of a row set to a value. "unsaved" means "listed differs from the json", so it flips together with
+     * "listed": putting back what the json has makes the row saved again.
+     */
+    const list = (entry: Item, listed: boolean): Item =>
+      entry.listed === listed ? entry : { ...entry, listed, unsaved: !entry.unsaved };
 
-        switch (name) {
-          case "diff":
-            return { ...entry, sync: true, similarity: 100 };
-          case "insert":
-            return { ...entry, found: true, sync: true, similarity: 100 };
-          case "remove":
-            return { ...entry, listed: false, found: false, unsaved: true };
-          default:
-            // add, pick, swap, keep, undo
-            return { ...entry, listed: true, unsaved: true };
-        }
-      })
+    setItems((items) =>
+      items
+        .filter((entry) => {
+          /**
+           * "remove": off the list and its text out of the md file. What is left to show depends on the json:
+           *   the json has the snippet (listed and saved, or taken off the list and not saved) - the row stays as
+           *     "removed" (undo), until "Save"
+           *   the json doesn't have it (just added, never saved, or never listed) - nothing is left of it: the row
+           *     is gone at once
+           */
+          const inJson = entry.listed !== entry.unsaved;
+
+          return !(name === "remove" && entry.snippet === row.snippet && !inJson);
+        })
+        .map((entry) => {
+          if (entry.snippet !== row.snippet) {
+            return ["add", "pick", "swap", "keep"].includes(name) && out.includes(entry.snippet)
+              ? list(entry, false)
+              : entry;
+          }
+
+          switch (name) {
+            case "diff":
+              return { ...entry, sync: true, similarity: 100 };
+            case "insert":
+              return { ...entry, found: true, sync: true, similarity: 100 };
+            case "remove":
+              return { ...list(entry, false), found: false };
+            default:
+              // add, pick, swap, keep, undo
+              return list(entry, true);
+          }
+        })
     );
   }
 
@@ -553,6 +577,27 @@ export default function SnippetRowsLab() {
             getBody={async (snippet) => `# body of ${snippet}\n\nMade up text of the lab.\nIn the real box: body of the snippet from the library.`}
           />
         </div>
+
+        {/*
+          What "Save" of the real box does to the list: everything is saved (no row "not saved"), and rows with
+          nothing left - not on the list and not in the md file ("removed") - disappear.
+        */}
+        <p className="tools">
+          <button
+            type="button"
+            onClick={() => {
+              say("simulated Save");
+
+              setItems((items) =>
+                items.filter((row) => row.listed || row.found).map((row) => ({ ...row, unsaved: false }))
+              );
+            }}
+            data-testid="agents-md-lab-save"
+            {...tipOf(`What "Save" does to the list: every row becomes saved, rows "removed" (not on the list, not in the md file) disappear.`)}
+          >
+            simulate Save
+          </button>
+        </p>
 
         <h3>Events</h3>
 
