@@ -440,6 +440,12 @@ export default function MdFileEditor({ name, md_file }: Props) {
         stored={stored}
         // list changed (snippet added / removed / found by matcher): "Save" becomes active when it differs from the json
         onSnippets={setSnippets}
+        // "insert" of a snippet: above the line of the cursor. getEditor(): native Ace, null until initialised
+        getLine={() => {
+          const ace = (editor.current as any)?.getEditor?.();
+
+          return ace ? ace.getCursorPosition().row + 1 : undefined;
+        }}
       />
 
       {/* second question of "Pull": only with not saved changes */}

@@ -11,6 +11,7 @@
  *     onApply={(content) => { ... }}              // new content of the whole md file, to put in the editor
  *     stored={["css/nesting.md"]}                 // "snippets" of the md file from the json of the project
  *     onSnippets={(snippets) => { ... }}          // the list as it would be saved now, after every change of it
+ *     getLine={() => 42}                          // line of the cursor in the editor (1-based), for "insert"
  *   />
  *
  * How it works:
@@ -39,7 +40,9 @@
  *        - "remove" in a row (after popconfirm, "popover-react-popconfirm" skill): the chunk of the snippet is cut
  *          out of the md file IN MEMORY (onApply) and the row stays, marked as removed (not in the saved list)
  *        - "Add snippet": popup with the search of the library (SnippetPicker.tsx), "add" puts the snippet on the
- *          list. It is not in the md file yet: row "not in md file" (inserting it into the md file: not done yet)
+ *          list. It is not in the md file yet: row "not in md file"
+ *        - "insert" in a row "not in md file": the user puts the cursor in the editor where the snippet should go
+ *          (getLine), the diff modal of point 3 opens with the body of the snippet put above that line (insert())
  *        - rows "not in md file" also: snippets from the json which matcher doesn't find in the md file anymore
  *      New "stored" (file loaded / saved): added and removed are forgotten.
  *
@@ -93,6 +96,8 @@ type Diff = {
   cut: Cut;
   left: string;
   right: string;
+  // set for "insert" of a snippet which is not in the md file: line of the md file it is put above
+  insert?: number;
 };
 
 type Props = {
@@ -110,6 +115,8 @@ type Props = {
   stored: string[];
   // paths of snippets which would be saved now: matching + stored + added - removed
   onSnippets: (snippets: string[]) => void;
+  // line (1-based) of the cursor in the editor, undefined: not known - where "insert" puts a snippet
+  getLine: () => number | undefined;
 };
 
 // range of lines of the md file shown in the diff: the chunk(s) of the match, or the match itself
@@ -153,6 +160,7 @@ export default function MdFileSnippets({
   onApply,
   stored,
   onSnippets,
+  getLine,
 }: Props) {
   const [matched, setMatched] = useState<Matched | null>(null);
 
@@ -389,6 +397,63 @@ export default function MdFileSnippets({
     }
   }
 
+  /**
+   * "insert" of a row "not in md file": the same diff modal as open(), but there is no chunk to compare with -
+   * the body of the snippet is put above the line of the cursor of the editor (no cursor: at the end of the file).
+   *   left  - 5 lines above that line + 5 lines from it down (the md file as it is)
+   *   right - the same lines with the body of the snippet between them (separated with empty lines)
+   * "Apply" is the regular apply(): resolved text replaces those lines in the editor, changed body saves the snippet.
+   */
+  async function insert(path: string) {
+    const content = getContent();
+
+    if (typeof content !== "string") {
+      setError("editor is not ready");
+
+      return;
+    }
+
+    const line = Math.min(getLine() ?? Infinity, splitLines(content).length + 1);
+
+    setBusy(true);
+    setError(null);
+
+    try {
+      const snippet = await api<Snippet>("GET", `/snippet?file=${encodeURIComponent(path)}`);
+
+      // end before start: empty chunk, "above" ends just before the line of the cursor
+      const cut = cutMd(content, line, line - 1);
+
+      // empty line between the snippet and a neighbour line with text
+      const top = cut.above === "" || /(^|\n)[ \t]*\n$/.test(cut.above) ? "" : cut.above.endsWith("\n") ? "\n" : "\n\n";
+
+      const bottom = cut.below === "" || /^[ \t]*(\n|$)/.test(cut.below) ? "" : "\n";
+
+      setDifferences(0);
+
+      setDiff({
+        item: {
+          snippet: path,
+          similarity: 0,
+          similarity_start: line,
+          similarity_end: line,
+          md_section_start: null,
+          md_section_end: null,
+          description: snippet.meta.description,
+        },
+        snippet,
+        cut,
+        left: cut.above + cut.below,
+        right: cut.above + top + trimEmptyLines(snippet.body) + "\n" + bottom + cut.below,
+        insert: line,
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+
+    setBusy(false);
+  }
+
   const resolved = diff !== null && diff.left === diff.right;
 
   // "Apply" of the diff modal, see point 4 of the top comment
@@ -611,6 +676,18 @@ export default function MdFileSnippets({
                     <b>{gone ? "✕ removed" : "not in md file"}</b>
                   </small>
                 </div>
+                {/* diff modal with the body of the snippet put at the line of the cursor of the editor */}
+                {!gone && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => insert(snippet)}
+                    title="put the cursor in the editor on the line the snippet should go above, then press (no cursor: end of the file)"
+                    data-testid={`agents-md-md-file-snippets-insert-${snippet}`}
+                  >
+                    insert
+                  </button>
+                )}
                 {!gone && (
                   <button
                     type="button"
@@ -675,8 +752,10 @@ export default function MdFileSnippets({
             <div className="side_md" data-testid="agents-md-md-file-snippets-diff-left">
               <b>LEFT: md file - {md_file}</b>
               <span>
-                lines {range(diff.item).join(" - ")} of the editor, as they are now. After "Apply" this part of the md
-                file is replaced in the editor (saved later with "Save").
+                {diff.insert === undefined
+                  ? `lines ${range(diff.item).join(" - ")} of the editor, as they are now.`
+                  : `the snippet is not in the md file: it goes above line ${diff.insert} of the editor (line of the cursor).`}{" "}
+                After "Apply" this part of the md file is replaced in the editor (saved later with "Save").
               </span>
             </div>
             <div className="side_snippet" data-testid="agents-md-md-file-snippets-diff-right">
