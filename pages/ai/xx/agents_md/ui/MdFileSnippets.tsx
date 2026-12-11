@@ -12,6 +12,7 @@
  *     stored={["css/nesting.md"]}                 // "snippets" of the md file from the json of the project
  *     onSnippets={(snippets) => { ... }}          // the list as it would be saved now, after every change of it
  *     getLine={() => 42}                          // line of the cursor in the editor (1-based), for "insert"
+ *     onShow={(range) => { ... }}                 // hover over a row: [first, last] line of its match, null on leave
  *   />
  *
  * How it works:
@@ -129,6 +130,8 @@ type Props = {
   onSnippets: (snippets: string[]) => void;
   // line (1-based) of the cursor in the editor, undefined: not known - where "insert" puts a snippet
   getLine: () => number | undefined;
+  // hover over a row: lines of the md file (1-based, inclusive) where the snippet was matched, null: nothing to show
+  onShow: (range: [number, number] | null) => void;
 };
 
 // state of a row of the list, see the comment above the list in the JSX
@@ -252,6 +255,7 @@ export default function MdFileSnippets({
   stored,
   onSnippets,
   getLine,
+  onShow,
 }: Props) {
   const [matched, setMatched] = useState<Matched | null>(null);
 
@@ -930,7 +934,17 @@ export default function MdFileSnippets({
                   popoverTarget={bodyTipId}
                   data-popover-hover
                   aria-describedby={bodyTipId}
-                  onMouseEnter={() => showBody(snippet)}
+                  onMouseEnter={() => {
+                    showBody(snippet);
+
+                    // lines of the match marked in the editor - only while they still index its content
+                    onShow(
+                      item && matched?.content === getContent()
+                        ? [item.similarity_start as number, item.similarity_end as number]
+                        : null
+                    );
+                  }}
+                  onMouseLeave={() => onShow(null)}
                   data-testid={`agents-md-md-file-snippets-text-${snippet}`}
                 >
                   <span>
