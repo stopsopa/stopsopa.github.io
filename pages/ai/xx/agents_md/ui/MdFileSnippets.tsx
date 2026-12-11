@@ -778,7 +778,7 @@ export default function MdFileSnippets({
         onClose={() => {}}
         backdrop={false}
         closeButton={false}
-        width="460px"
+        width="690px"
         // "class", not className: react 18 sets className of a custom element as attribute "classname"
         {...{ class: "agents_md_snippets_box" }}
         style={{ "--box-top": `${position.top}px`, "--box-right": `${position.right}px` } as React.CSSProperties}

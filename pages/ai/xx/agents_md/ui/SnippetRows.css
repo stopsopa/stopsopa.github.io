@@ -1,0 +1,287 @@
+/*
+  List of snippets of one md file (SnippetRows.tsx): map of overlaps on the left, rows of one line on the right.
+  Colours of states are the ones of the box "Matching snippets": green listed, amber not listed, grey excluded /
+  removed, red conflict / not in file.
+*/
+.agents_md_rows {
+  --rows-listed: #188038;
+  --rows-open: #f9ab00;
+  --rows-off: #9aa0a6;
+  --rows-bad: #d93025;
+  --rows-hover: #1a73e8;
+
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+
+  /*
+    Map: as high as the list, lines of the md file from top to bottom. Bars (i): top / height in percent of the
+    lines, left = lane. Hovering: the hovered bar and the ones overlapping it stay, the rest fades.
+  */
+  .map {
+    position: relative;
+    flex: none;
+    min-height: 60px;
+    border: 1px solid #dadce0;
+    border-radius: 3px;
+    background: #f8f9fa;
+
+    i {
+      position: absolute;
+      width: 6px;
+      min-height: 3px;
+      border-radius: 2px;
+      background: var(--rows-open);
+
+      &.listed {
+        background: var(--rows-listed);
+      }
+
+      &.conflict {
+        background: var(--rows-bad);
+      }
+
+      /* not in use: only an outline, hatched */
+      &.excluded {
+        background: repeating-linear-gradient(135deg, var(--rows-off) 0 2px, transparent 2px 4px);
+        outline: 1px solid var(--rows-off);
+      }
+
+      &.dimmed {
+        opacity: 0.2;
+      }
+
+      &.hovered,
+      &.related {
+        outline: 2px solid var(--rows-hover);
+        z-index: 1;
+      }
+
+      &.related {
+        outline-style: dotted;
+      }
+    }
+  }
+
+  > ul {
+    flex: 1 1 auto;
+    min-width: 0;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* one row = one line: sync badge | name | state | numbers | buttons | bracket of the group */
+  li {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr) auto auto auto 12px;
+    align-items: center;
+    gap: 6px;
+    min-height: 24px;
+    padding: 0 0 0 4px;
+    border-left: 4px solid var(--rows-open);
+    border-bottom: 1px solid #e8eaed;
+    background: #fef7e0;
+
+    &.empty {
+      display: block;
+      padding: 4px 6px;
+      border-left-color: transparent;
+      background: none;
+      color: #5f6368;
+    }
+
+    &.listed {
+      border-left-color: var(--rows-listed);
+      background: #e6f4ea;
+    }
+
+    &.conflict,
+    &.missing {
+      border-left-color: var(--rows-bad);
+      background: #fce8e6;
+    }
+
+    /*
+      1. excluded (and removed): not in use. Everything except the buttons is faded, grey hatched background,
+      thin name - it has to look switched off at the first glance.
+    */
+    &.excluded,
+    &.removed {
+      border-left-color: var(--rows-off);
+      background: repeating-linear-gradient(135deg, #f1f3f4 0 6px, #e8eaed 6px 12px);
+
+      > .name,
+      > .chip,
+      > .meta {
+        opacity: 0.55;
+      }
+
+      .name b {
+        font-weight: normal;
+      }
+    }
+
+    &.removed .name {
+      text-decoration: line-through;
+    }
+
+    /* 2. differs on a row in use: the whole row gets an orange edge on top of its state */
+    &.differs {
+      box-shadow: inset 3px 0 0 #e8710a;
+    }
+
+    /* hovering a row / bar: rows not overlapping it step back */
+    &.dimmed {
+      opacity: 0.45;
+    }
+
+    &.hovered,
+    &.related {
+      outline: 1px solid var(--rows-hover);
+      outline-offset: -1px;
+    }
+  }
+
+  .sync em {
+    font-style: normal;
+    font-weight: bold;
+
+    &.differs {
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: #e8710a;
+      color: white;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    &.ok {
+      color: var(--rows-listed);
+    }
+  }
+
+  /* path: directory small and grey, file name bold. Too long: cut at the beginning, the file name stays */
+  .name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    direction: rtl;
+    text-align: left;
+
+    small {
+      color: #5f6368;
+      font-size: 11px;
+    }
+
+    .unsaved {
+      font-style: normal;
+      font-weight: bold;
+      color: #1a73e8;
+    }
+  }
+
+  .chip {
+    padding: 0 5px;
+    border-radius: 8px;
+    background: rgb(0 0 0 / 0.07);
+    color: #3c4043;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .meta {
+    color: #5f6368;
+    font-size: 11px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .actions {
+    display: flex;
+    gap: 3px;
+  }
+
+  /* every size given: styles of buttons of the page (gcp-css) must not make it big */
+  button {
+    flex: none;
+    width: auto;
+    min-width: 0;
+    height: 20px;
+    min-height: 0;
+    margin: 0;
+    padding: 0 6px;
+    border: 1px solid #dadce0;
+    border-radius: 4px;
+    background: white;
+    color: #1a73e8;
+    font-size: 11px;
+    line-height: 18px;
+    text-transform: none;
+    box-shadow: none;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      border-color: #1a73e8;
+    }
+
+    &:disabled {
+      color: #9aa0a6;
+      cursor: default;
+    }
+  }
+
+  /*
+    3. bracket of an overlap group in the right margin: vertical line through all rows of the group, closed at the
+    first and the last one. Colour: resolved green, needs decision amber, conflict red.
+  */
+  .bracket {
+    align-self: stretch;
+    /* over the bottom border of the row: the line is not broken between rows */
+    margin-bottom: -1px;
+    color: var(--rows-open);
+
+    &.resolved {
+      color: var(--rows-listed);
+    }
+
+    &.conflict {
+      color: var(--rows-bad);
+    }
+
+    &.first,
+    &.mid,
+    &.last {
+      margin-right: 3px;
+      border-right: 2px solid currentColor;
+    }
+
+    &.first {
+      margin-top: 5px;
+      border-top: 2px solid currentColor;
+      border-top-right-radius: 5px;
+    }
+
+    &.last {
+      margin-bottom: 5px;
+      border-bottom: 2px solid currentColor;
+      border-bottom-right-radius: 5px;
+    }
+  }
+}
+
+/* tooltip of the buttons of the rows. No "display" here: closed popover has to stay hidden */
+.agents_md_rows_hint {
+  max-width: 300px;
+  border: 0;
+  border-radius: 4px;
+  padding: 4px 8px;
+  background: #3c4043;
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  word-break: break-word;
+  --popover-offset: 6px;
+}

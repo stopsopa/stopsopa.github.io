@@ -40,9 +40,9 @@ export const DEFAULT_PRIORITY: Field[] = ["description", "tags", "dir", "body"];
 // letter of a criterion in the "p" param - the same as its own key in the url
 const LETTERS: Record<Field, string> = { description: "d", body: "b", dir: "r", tags: "g" };
 
-export type Tab = "matcher" | "snippets" | "tags" | "projects" | "project";
+export type Tab = "matcher" | "snippets" | "tags" | "projects" | "project" | "lab";
 
-const TABS: Tab[] = ["matcher", "snippets", "tags", "projects", "project"];
+const TABS: Tab[] = ["matcher", "snippets", "tags", "projects", "project", "lab"];
 
 export const { useQueryParams: useTabParams } = createUseQueryParams({
   tab: {

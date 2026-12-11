@@ -263,6 +263,21 @@ scale of the lines of the group, and extra states:
   (`popover-react-tooltip` skill, `popover="hint"`, shown on hover by `/lib/popover/popover.js`)
 - "conflict" can't be made here, only by editing the json by hand
 
+### `<SnippetRows>` and the tab "Rows lab"
+
+`SnippetRows.tsx`: the list of snippets of an md file as a component of its own - rows of one line, a map of
+overlaps on the left (one bar per snippet on the scale of the lines of the md file, overlapping bars side by side),
+brackets of overlap groups in the right margin, excluded rows faded + hatched, orange badge "≠ differs". Only
+presentation: props `rows`, `lines`, `busy`, `onAction(action, row)`, `onHover(row | null)`, `getBody(snippet)` -
+described in its top comment. **Not used by the box "Matching snippets" yet** (`MdFileSnippets.tsx` still draws
+its own list).
+
+Tab "Rows lab" (`SnippetRowsLab.tsx`, `?t=lab`, `agents-md-lab`): the component driven by hand, no server.
+Left: rows (name, listed, in md file, lines, similarity, in sync / differs, not saved) + presets. Middle: board -
+the md file as a rectangle, every row a bar: top / bottom edge dragged = first / last line, middle dragged = bar
+moved aside (only for the eyes). Right: the component and a log of its `onAction` / `onHover`. Lines reported by
+`onHover` are marked on the board with an amber band (what the Ace editor would highlight).
+
 ### Save sequence
 
 The server side is described in `../express/ENDPOINTS.md` "Save sequence". **Every future way of saving a file from

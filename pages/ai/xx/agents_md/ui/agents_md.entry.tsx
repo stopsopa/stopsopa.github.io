@@ -6,6 +6,7 @@
  *   Snippets (SearchTab.tsx)  - search in the library of snippets + create / edit / delete
  *   Tags     (TagsTab.tsx)    - all tags of the library, click on a tag opens Snippets with the search by it
  *   Projects (ProjectsTab.tsx) - list of projects (git repository + its directory + its md files), create / edit / delete
+ *   Rows lab (SnippetRowsLab.tsx) - playground of <SnippetRows>: list of snippets of an md file driven by hand
  *
  * Kept here, shared by the tabs: list of all tags - replaced with "tags" of every response which carries it
  * (matcher, search, tags), so it follows the library without extra requests.
@@ -37,6 +38,8 @@ import ProjectsTab from "./ProjectsTab.tsx";
 
 import ProjectTab from "./ProjectTab.tsx";
 
+import SnippetRowsLab from "./SnippetRowsLab.tsx";
+
 import { useTabParams, type Tab } from "./urlState.ts";
 
 import "./agents_md.entry.css";
@@ -53,6 +56,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "project", label: "Project" },
   { id: "snippets", label: "Snippets" },
   { id: "tags", label: "Tags" },
+  { id: "lab", label: "Rows lab" },
 ];
 
 function App() {
@@ -100,6 +104,11 @@ function App() {
 
       <div hidden={tab !== "project"}>
         <ProjectTab />
+      </div>
+
+      {/* playground of <SnippetRows>, nothing of the server is used there */}
+      <div hidden={tab !== "lab"}>
+        <SnippetRowsLab />
       </div>
     </div>
   );
