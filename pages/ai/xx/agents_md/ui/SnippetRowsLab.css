@@ -1,16 +1,17 @@
 /*
-  Tab "Rows lab" (SnippetRowsLab.tsx): three columns over the whole width of the screen -
+  Tab "Rows lab" (SnippetRowsLab.tsx): three columns in the width of the panel of the tab -
   rows to edit | board with draggable bars | the component under test.
 */
 .agents_md_lab {
-  /* out of the centered column of the page: the whole viewport, small margin on both sides */
-  width: calc(100vw - 40px);
-  margin: 20px 0 0 calc(50% - 50vw + 20px);
-  /* free space on the left of the first column and on the right of the last one */
+  /* inside of the panel of the tab (<Tabs> of agents_md.entry.tsx), never wider than it */
   box-sizing: border-box;
-  padding: 0 32px;
+  width: 100%;
+  margin: 10px 0 0;
   display: grid;
-  grid-template-columns: minmax(300px, 1fr) minmax(300px, 1fr) minmax(460px, 690px);
+  /* the component first gets its width (up to 690px, the box "Matching snippets"), the rest is shared by the two */
+  grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr) minmax(320px, 690px);
+  /* narrow screen (below the minimal widths above): scrolled here, the panel is not pushed wider */
+  overflow-x: auto;
   gap: 16px;
   align-items: start;
   font-size: 13px;

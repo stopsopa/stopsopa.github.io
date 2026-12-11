@@ -93,6 +93,21 @@ export type TabProps = Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
    */
   label: ReactNode;
   /**
+   * Button of the tab is rendered as <a href="..."> instead of <span> (for tabs which have their own url):
+   *   plain click / keyboard            - works like every other tab (onChange), the browser doesn't navigate
+   *   CMD / CTRL / SHIFT / ALT + click,
+   *   middle click, "open in new tab"   - left to the browser: it opens the href, the tab here doesn't change
+   *
+   *   <Tab label="Projects" href="/page.html?t=projects">...</Tab>
+   */
+  href?: string;
+  /**
+   * Extra attributes of the button of the tab (data-testid, title ...). Other props of <Tab> land on the panel.
+   *
+   *   <Tab label="Projects" buttonProps={{ "data-testid": "tab-projects" }}>...</Tab>
+   */
+  buttonProps?: HTMLAttributes<HTMLElement> & Record<`data-${string}`, string>;
+  /**
    * Content of the panel
    */
   children?: ReactNode;
@@ -462,7 +477,7 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(function Tabs(props, r
     onChange?.(i);
   }
 
-  function keyDown(e: KeyboardEvent<HTMLSpanElement>, i: number): void {
+  function keyDown(e: KeyboardEvent<HTMLElement>, i: number): void {
     // only when the button itself has focus, not something inside of its label
     if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey) {
       return;
@@ -533,26 +548,49 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(function Tabs(props, r
       style={{ ...style, ...variables } as CSSProperties}
     >
       <div data-buttons="" role="tablist" ref={buttonsRef}>
-        {tabs.map((tab, i) => (
-          <span
-            key={tab.key}
-            role="tab"
-            id={`${id}-button-${i}`}
-            aria-selected={i === active}
-            aria-controls={`${id}-tab-${i}`}
-            tabIndex={i === active ? 0 : -1}
-            className={cls(i === active && "active")}
-            onClick={() => select(i)}
-            onKeyDown={(e) => keyDown(e, i)}
-          >
-            {tab.props.label}
-          </span>
-        ))}
+        {tabs.map((tab, i) => {
+          const { href, buttonProps } = tab.props;
+
+          // <Tab href>: the button is a link (see "href" of TabProps)
+          // "as": one type for both tags (href={undefined} on <span> renders no attribute)
+          const Button = (href === undefined ? "span" : "a") as "a";
+
+          return (
+            <Button
+              {...buttonProps}
+              key={tab.key}
+              href={href}
+              role="tab"
+              id={`${id}-button-${i}`}
+              aria-selected={i === active}
+              aria-controls={`${id}-tab-${i}`}
+              tabIndex={i === active ? 0 : -1}
+              className={cls(buttonProps?.className, i === active && "active")}
+              onClick={(e) => {
+                if (href !== undefined) {
+                  // new browser tab / window / download: the browser opens the href, nothing changes here
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+                    return;
+                  }
+
+                  e.preventDefault();
+                }
+
+                select(i);
+              }}
+              onKeyDown={(e) => keyDown(e, i)}
+            >
+              {tab.props.label}
+            </Button>
+          );
+        })}
       </div>
       <div data-tabs="" ref={panelsRef}>
         {tabs.map((tab, i) => {
           const {
             label: _label,
+            href: _href,
+            buttonProps: _buttonProps,
             children: content,
             className,
             onShow: _onShow,
