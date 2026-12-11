@@ -412,7 +412,8 @@ export default function SnippetRows({
    */
   const tipOf = (text: string) => ({
     popovertarget: hintId,
-    popovertargetaction: "show",
+    // "as const": the attribute is typed as "hide" | "show" | "toggle" (lib/popover/popover-react.d.ts), not string
+    popovertargetaction: "show" as const,
     "data-popover-hover": "",
     "aria-describedby": hintId,
     tabIndex: 0,
