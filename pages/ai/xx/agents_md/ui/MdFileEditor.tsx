@@ -17,6 +17,7 @@
  *   - "Pull" (loads the file from the disk again, content of the editor is replaced):
  *       1. always asks in a popconfirm ("popover-react-popconfirm" skill)
  *       2. dirty: asks once more in a modal - not saved changes would be lost
+ *   - dirty: navigation is locked (beforeunload + Navigation API, see the effect below), padlock on "Save"
  *
  * Save sequence (../express/ENDPOINTS.md "Save sequence" - follow it in every future way of saving a file):
  *   1. GET gives content + md5, the md5 is kept here (ref "version")
@@ -263,6 +264,57 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
   }, []);
 
   /**
+   * Lock of navigation while the content of the editor is not saved ("dirty": typing, "Apply" of a diff, "insert" /
+   * "remove" of the box "Matching snippets"). Unlocked by "Save" / "Pull" / undoing all edits.
+   *   1. beforeunload: reload, closing the tab, link to another page - native "Leave site?" dialog of the browser
+   *   2. Navigation API ("navigate" event): navigation inside this page (pushState of urlState.ts, back button) which
+   *      changes the tab, project or md file (params t / project / md) - confirm(), "Cancel" stops it.
+   *      Other params (syntax, filters ...) are free to change. Browser without the Navigation API: only point 1.
+   */
+  useEffect(() => {
+    if (!dirty) {
+      return;
+    }
+
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+
+      // older browsers need it to show the dialog
+      e.returnValue = "";
+    };
+
+    const onNavigate = (e: any) => {
+      // leaving the document is handled by beforeunload (no two dialogs)
+      if (!e.cancelable || !e.destination?.sameDocument) {
+        return;
+      }
+
+      // location is still the url before the navigation
+      const from = new URL(location.href).searchParams;
+
+      const to = new URL(e.destination.url).searchParams;
+
+      const leaving = ["t", "project", "md"].some((key) => from.get(key) !== to.get(key));
+
+      if (leaving && !confirm(`${md_file} has changes which are not saved. Leave anyway?`)) {
+        e.preventDefault();
+      }
+    };
+
+    const navigation = (window as any).navigation;
+
+    window.addEventListener("beforeunload", onBeforeUnload);
+
+    navigation?.addEventListener("navigate", onNavigate);
+
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+
+      navigation?.removeEventListener("navigate", onNavigate);
+    };
+  }, [dirty, md_file]);
+
+  /**
    * One step of the save sequence (see the top comment): PUT of the content.
    *   save(editor.current.value, version.current)  - "Save": md5 of the version we loaded, the server checks it
    *   save(resolvedText, RESOLVED)                 - only saveResolved(): result of the diff, no check
@@ -487,7 +539,24 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
           // missing: always active - also an empty file can be created
           disabled={file === null || loading || saving || !(unsaved || missing)}
           data-testid="agents-md-md-file-save"
+          // padlock: navigation is locked until saved (see the effect with "beforeunload")
+          data-locked={dirty ? "true" : "false"}
+          title={dirty ? "Not saved changes: leaving this page is locked until saved" : undefined}
         >
+          {/* monochrome padlock, colour of the label of the button (currentColor) */}
+          {dirty && (
+            <svg
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="currentColor"
+              aria-hidden="true"
+              style={{ verticalAlign: "-2px", marginRight: "6px" }}
+              data-testid="agents-md-md-file-save-padlock"
+            >
+              <path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6zm3 11a2 2 0 1 1 0-4 2 2 0 0 1 0 4z" />
+            </svg>
+          )}
           {saving ? "Saving..." : saved && !unsaved ? "Saved" : "Save"}
         </button>
       </div>
