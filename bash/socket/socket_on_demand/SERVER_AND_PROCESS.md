@@ -1,12 +1,12 @@
 # Server and process behind a socket on demand
 
-| file                | what it is                                                                              |
-| ------------------- | --------------------------------------------------------------------------------------- |
-| `onDemandSocket.ts` | **the reusable library**, uses `lib/cli.ts`. `createClient()` + `serve()`                 |
-| `onDemandSocket.sh` | shell equivalent of `createClient().request()`: json on stdin -> process -> one line out |
-| `demoServer.ts`     | consumer: http server, talks to the process only through `createClient()`               |
-| `demoProcess.ts`    | the process behind the socket, built with `serve()`. Stops after `KEEP_ALIVE_SEC`       |
-| `demoDashboard.html` | page served by `demoServer.ts`: live state of the process + buttons to send requests   |
+| file                 | what it is                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| `onDemandSocket.ts`  | **the reusable library**, uses `lib/cli.ts`. `createClient()` + `serve()`                |
+| `onDemandSocket.sh`  | shell equivalent of `createClient().request()`: json on stdin -> process -> one line out |
+| `demoServer.ts`      | consumer: http server, talks to the process only through `createClient()`                |
+| `demoProcess.ts`     | the process behind the socket, built with `serve()`. Stops after `KEEP_ALIVE_SEC`        |
+| `demoDashboard.html` | page served by `demoServer.ts`: live state of the process + buttons to send requests     |
 
 # mental model - livecycle
 
@@ -141,15 +141,15 @@ One rule in `request()`:
 
 > request is done only when the complete response arrived. Anything else -> make sure the process runs, send again
 
-| what happens                                         | what `request()` sees               | what it does            |
-| ---------------------------------------------------- | ----------------------------------- | ----------------------- |
-| process not running, no socket file                  | `ENOENT`, nothing was sent          | spawn, backoff, again   |
-| stale socket file after crash                        | `ECONNREFUSED`, nothing was sent    | spawn, backoff, again   |
-| process just starting (spawned by other request)     | `ENOENT` for a moment               | backoff, again          |
-| process is stopping (`KEEP_ALIVE_SEC` passed)        | `ENOENT`                            | spawn, backoff, again   |
-| process died in the middle of the request            | closed without response             | spawn, backoff, again   |
-| handler in the process threw                         | complete response `ok: false`       | throws, **no retry**    |
-| nothing works for `timeoutMs`                        | -                                   | throws                  |
+| what happens                                     | what `request()` sees            | what it does          |
+| ------------------------------------------------ | -------------------------------- | --------------------- |
+| process not running, no socket file              | `ENOENT`, nothing was sent       | spawn, backoff, again |
+| stale socket file after crash                    | `ECONNREFUSED`, nothing was sent | spawn, backoff, again |
+| process just starting (spawned by other request) | `ENOENT` for a moment            | backoff, again        |
+| process is stopping (`KEEP_ALIVE_SEC` passed)    | `ENOENT`                         | spawn, backoff, again |
+| process died in the middle of the request        | closed without response          | spawn, backoff, again |
+| handler in the process threw                     | complete response `ok: false`    | throws, **no retry**  |
+| nothing works for `timeoutMs`                    | -                                | throws                |
 
 WARNING: "send again" means the process can get the same request twice (died after handling, before responding).
 Requests should be idempotent. If they are not: `retryAfterSent: false` - then only attempts which failed before

@@ -6,7 +6,7 @@
 - then I ran investigation in [bash/socket/socket_on_demand/README.md](/viewer.html?file=bash/socket/socket_on_demand/README.md) how to run socket on demand
 - then I've asked how we could have such process listening on socket launchig on first request from the server [bash/socket/socket_on_demand/NODE_AND_SERVER_WITH_SOCKET_ON_DEMAND.md](/viewer.html?file=bash/socket/socket_on_demand/NODE_AND_SERVER_WITH_SOCKET_ON_DEMAND.md)
 - then I've tried to come out with particular solution (a library) to handle this case: [bash/socket/socket_on_demand/SERVER_AND_PROCESS.md](/viewer.html?file=bash/socket/socket_on_demand/SERVER_AND_PROCESS.md)
-- so the final product is here [bash/socket/socket_on_demand/onDemandSocket.ts](/viewer.html?file=bash/socket/socket_on_demand/onDemandSocket.ts) which is used in [bash/socket/socket_on_demand/demoProcess.ts](/viewer.html?file=bash/socket/socket_on_demand/demoProcess.ts) & [bash/socket/socket_on_demand/demoServer.ts](/viewer.html?file=bash/socket/socket_on_demand/demoServer.ts), red more  [bash/socket/socket_on_demand/SERVER_AND_PROCESS.md](/viewer.html?file=bash/socket/socket_on_demand/SERVER_AND_PROCESS.md)
+- so the final product is here [bash/socket/socket_on_demand/onDemandSocket.ts](/viewer.html?file=bash/socket/socket_on_demand/onDemandSocket.ts) which is used in [bash/socket/socket_on_demand/demoProcess.ts](/viewer.html?file=bash/socket/socket_on_demand/demoProcess.ts) & [bash/socket/socket_on_demand/demoServer.ts](/viewer.html?file=bash/socket/socket_on_demand/demoServer.ts), red more [bash/socket/socket_on_demand/SERVER_AND_PROCESS.md](/viewer.html?file=bash/socket/socket_on_demand/SERVER_AND_PROCESS.md)
 
 # mental model - livecycle
 

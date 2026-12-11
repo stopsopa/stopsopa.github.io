@@ -13,6 +13,9 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
   `snippet/get.ts`, `snippet/post.ts`, `snippet/put.ts`, `snippet/delete.ts`,
   and `snippet/search.ts` (`/snippet/search`), `snippet/tags.ts` (`/snippet/tags`), `snippet/dirs.ts` (`/snippet/dirs`),
   `snippet/paths.ts` (`/snippet/paths`)
+- `project/index.ts` - router of `/project` (CRUD of projects, section "Projects" at the end), one module per http
+  verb next to it: `project/list.ts` (`/project/list`), `project/get.ts`, `project/post.ts`, `project/put.ts`,
+  `project/delete.ts`. Shared logic: `lib/projectFile.ts`. The matcher process is not involved.
 - `lib/` - directory for libraries of this express setup: shared modules used by handlers
   (not handlers, not routes - those live next to `index.ts`). New shared logic goes there.
   - `lib/matcherClient.ts` - `matcherRequest()`: **the only way handlers talk to matcher** - json over a unix
@@ -83,6 +86,7 @@ and return its answer. Matcher keeps all snippets parsed in memory, in sync with
 
   Relative values are relative to the working directory of `server.ts` (root of the project). Keep the path of the
   socket short: the system limits it to ~100 characters.
+
 - **matcher is the one who writes snippets** (`POST` / `PUT` / `DELETE /agents_md/snippet` only forward),
   and it watches the directory for changes made by hand
 - endpoint -> request sent to matcher (`cmd`, described in `../matcher/MATCHER.md` "Requests"):
@@ -255,9 +259,9 @@ curl "http://localhost:${NODE_API_PORT}/agents_md/matcher/status" | jq
   life**. The UI calls it once, when the page is opened (`../ui/UI.md`)
 - no `tags` / `errors` (matcher is not asked)
 
-| status | when                                   |
-| ------ | -------------------------------------- |
-| `500`  | `AGENTS_MD_MATCHER_SOCKET` is not set  |
+| status | when                                  |
+| ------ | ------------------------------------- |
+| `500`  | `AGENTS_MD_MATCHER_SOCKET` is not set |
 
 ## POST /agents_md/matcher/stop
 
@@ -279,9 +283,9 @@ curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/matcher/stop" | jq
 - the next request of any endpoint starts a new process as usual
 - no `tags` / `errors`
 
-| status | when                                   |
-| ------ | -------------------------------------- |
-| `500`  | `AGENTS_MD_MATCHER_SOCKET` is not set  |
+| status | when                                  |
+| ------ | ------------------------------------- |
+| `500`  | `AGENTS_MD_MATCHER_SOCKET` is not set |
 
 ## Snippet CRUD: /agents_md/snippet
 
@@ -623,3 +627,103 @@ Parameter `q` (query) - what the user typed so far, optional (missing / empty = 
 | ------ | --------------------------------------------------------------------------- |
 | `400`  | `q` has not allowed characters, is absolute, has `.` / `..` / empty segment |
 | `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception               |
+
+## Projects: /agents_md/project
+
+List of projects the tool works with. A project = one json file in `AGENTS_MD_PROJECTS_DIR`:
+`${AGENTS_MD_PROJECTS_DIR}/${name}.json`, like `github.com:stopsopa__select-component.git.json`.
+
+Done in node only (`lib/projectFile.ts`), the matcher process is not involved: no `left_sec`, no `tags`.
+
+| env var                  |                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| `AGENTS_MD_PROJECTS_DIR` | directory with the json files, relative to the root of the project or absolute, |
+|                          | created when missing                                                            |
+| `AGENTS_MD_WORKDIR`      | absolute path, base of relative `project_dir` of a project                      |
+
+Both read on every request: missing / wrong -> `500` with the reason in `error`.
+
+### Name of a project
+
+Git url of the repository normalised by `normaliseGitUrl()` of `../lib/projectName.ts` (tests next to it,
+`/bin/bash test__node.sh pages/ai/xx/agents_md/lib/projectName.test.ts`):
+
+```
+git@github.com:stopsopa/select-component.git      ->  github.com:stopsopa__select-component.git
+https://github.com/stopsopa/select-component.git  ->  github.com:stopsopa__select-component.git
+```
+
+`git@` / `http(s)://` removed, host and path separated with `:`, every `/` of the path replaced with `__`
+(`.git` added when missing). `denormaliseGitUrl(name, "ssh" | "https")` is the way back.
+A segment of the path with `__` or starting / ending with `_` is refused - the way back would be ambiguous.
+
+### Json file
+
+```json
+{
+  "project_dir": "select-component",
+  "md_files": [
+    { "md_file": "AGENTS.md", "snippets": [] },
+    { "md_file": "docs/MY_FILE.md", "snippets": [] }
+  ]
+}
+```
+
+- `project_dir` - where the repository is: relative to `AGENTS_MD_WORKDIR` or absolute. Not checked on the disk.
+- `md_files[].md_file` - relative to `AGENTS_MD_WORKDIR / project_dir`: has to end with `.md`, no empty / `.` / `..`
+  segment, each only once
+- `md_files[].snippets` - array of strings, `[]` when not sent
+
+### Endpoints
+
+| verb     | path            | action | module              | success |
+| -------- | --------------- | ------ | ------------------- | ------- |
+| `GET`    | `/project/list` | all    | `project/list.ts`   | `200`   |
+| `GET`    | `/project`      | read   | `project/get.ts`    | `200`   |
+| `POST`   | `/project`      | create | `project/post.ts`   | `201`   |
+| `PUT`    | `/project`      | update | `project/put.ts`    | `200`   |
+| `DELETE` | `/project`      | delete | `project/delete.ts` | `200`   |
+
+```bash
+curl "http://localhost:${NODE_API_PORT}/agents_md/project/list" | jq
+
+curl "http://localhost:${NODE_API_PORT}/agents_md/project?name=github.com:stopsopa__select-component.git" | jq
+
+# create: "url" in ssh or https form
+curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/project" \
+  -H "Content-Type: application/json" \
+  -d '{"url": "git@github.com:stopsopa/select-component.git", "project_dir": "select-component", "md_files": [{"md_file": "AGENTS.md"}]}' | jq
+
+# update: "name" instead of "url" (can't be changed), project_dir and md_files are replaced
+curl -X PUT "http://localhost:${NODE_API_PORT}/agents_md/project" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "github.com:stopsopa__select-component.git", "project_dir": "select-component", "md_files": []}' | jq
+
+# only the json file is removed. "name" can be also in json body
+curl -X DELETE "http://localhost:${NODE_API_PORT}/agents_md/project?name=github.com:stopsopa__select-component.git" | jq
+```
+
+Response of `GET`, `POST`, `PUT /project` (and every element of `list` of `/project/list`):
+
+```json
+{
+  "name": "github.com:stopsopa__select-component.git",
+  "ssh": "git@github.com:stopsopa/select-component.git",
+  "https": "https://github.com/stopsopa/select-component.git",
+  "project_dir": "select-component",
+  "project_dir_abs": "/Users/me/Workspace/select-component",
+  "md_files": [{ "md_file": "AGENTS.md", "snippets": [] }]
+}
+```
+
+- `GET /project/list`: `{ "list": [...], "errors": [] }` - sorted by `name`, `errors`: one message per invalid json
+  file. Files whose name is not a name of a project are skipped.
+- `DELETE /project`: `{ "deleted": "github.com:stopsopa__select-component.git" }`
+
+| status | when                                                                                |
+| ------ | ----------------------------------------------------------------------------------- |
+| `400`  | wrong `url` (not a git url) / `name`, `project_dir`, `md_files`                     |
+| `404`  | project doesn't exist (`GET`, `PUT`, `DELETE`)                                      |
+| `409`  | `POST`: project already exists                                                      |
+| `422`  | `GET`: json file of the project is invalid                                          |
+| `500`  | `AGENTS_MD_PROJECTS_DIR` / `AGENTS_MD_WORKDIR` not set / wrong, any other exception |

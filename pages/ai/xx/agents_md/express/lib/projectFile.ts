@@ -1,0 +1,189 @@
+/**
+ * Shared logic of the project CRUD handlers (../project/list.ts, get.ts, post.ts, put.ts, delete.ts).
+ *
+ * A project = one json file ${AGENTS_MD_PROJECTS_DIR}/${name}.json, where name is the normalised git url of the
+ * repository (../../lib/projectName.ts): github.com:stopsopa__select-component.git.json
+ *
+ *   {
+ *     "project_dir": "SPECIAL_web/SPECIAL_web",     // relative to AGENTS_MD_WORKDIR or absolute
+ *     "md_files": [
+ *       { "md_file": "AGENTS.md", "snippets": [] }, // relative to AGENTS_MD_WORKDIR / project_dir
+ *       { "md_file": "docs/MY_FILE.md", "snippets": [] }
+ *     ]
+ *   }
+ *
+ * Env vars, read on every call (missing / wrong value fails only requests with 500, not the server on start):
+ *   AGENTS_MD_PROJECTS_DIR - directory with the json files, relative to the root of the project or absolute,
+ *                            created when missing
+ *   AGENTS_MD_WORKDIR      - absolute path, base of relative "project_dir"
+ *
+ *   const dir = getProjectsDir();
+ *
+ *   const file = projectFile(dir, name);                // HttpError 400 when name is not a name of a project
+ *   const data = validateProject(req.body);             // HttpError 400, { project_dir, md_files }
+ *   await writeProject(file, data);
+ *   res.json(await loadProject(dir, name));             // HttpError 404, form of the response of all endpoints
+ *
+ * Only node, the matcher process is not involved.
+ */
+import fs from "node:fs/promises";
+import fsSync from "node:fs";
+import path from "node:path";
+
+import { denormaliseGitUrl, isProjectName } from "../../lib/projectName.ts";
+
+import { HttpError } from "./snippetFile.ts";
+
+export const PROJECTS_DIR_ENV = "AGENTS_MD_PROJECTS_DIR";
+
+export const WORKDIR_ENV = "AGENTS_MD_WORKDIR";
+
+export type MdFile = {
+  md_file: string;
+  snippets: string[];
+};
+
+export type ProjectData = {
+  project_dir: string;
+  md_files: MdFile[];
+};
+
+export function getProjectsDir(): string {
+  const value = process.env[PROJECTS_DIR_ENV];
+
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new Error(`env var ${PROJECTS_DIR_ENV} is not set (directory with json files of projects)`);
+  }
+
+  const dir = path.resolve(value);
+
+  fsSync.mkdirSync(dir, { recursive: true });
+
+  return dir;
+}
+
+export function getWorkdir(): string {
+  const value = process.env[WORKDIR_ENV];
+
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new Error(`env var ${WORKDIR_ENV} is not set (absolute path, base of relative 'project_dir')`);
+  }
+
+  if (!path.isAbsolute(value)) {
+    throw new Error(`env var ${WORKDIR_ENV}=>${value}< has to be an absolute path`);
+  }
+
+  return value;
+}
+
+// absolute path of the json file of a project. name has no "/" (isProjectName), so it can't leave the directory
+export function projectFile(projectsDir: string, name: unknown): string {
+  if (!isProjectName(name)) {
+    throw new HttpError(400, "'name' is not a name of a project, expected form: github.com:owner__repo.git");
+  }
+
+  return path.join(projectsDir, `${name}.json`);
+}
+
+export async function exists(file: string): Promise<boolean> {
+  return fs.stat(file).then(
+    () => true,
+    () => false
+  );
+}
+
+/**
+ * Validates json payload of create / update: { project_dir, md_files: [{ md_file, snippets }] }.
+ *   project_dir - not empty, one line. Relative (to AGENTS_MD_WORKDIR) or absolute
+ *   md_files    - optional array. md_file: relative, ends with .md, no empty / "." / ".." segment, distinct.
+ *                 snippets: optional array of strings ([] when not sent)
+ */
+export function validateProject(payload: any): ProjectData {
+  const project_dir = payload?.project_dir;
+
+  if (typeof project_dir !== "string" || project_dir.trim() === "") {
+    throw new HttpError(400, "'project_dir' is required");
+  }
+
+  if (/[\r\n]/.test(project_dir)) {
+    throw new HttpError(400, "'project_dir' can't contain new line");
+  }
+
+  const raw = payload?.md_files ?? [];
+
+  if (!Array.isArray(raw)) {
+    throw new HttpError(400, "'md_files' has to be an array");
+  }
+
+  const md_files: MdFile[] = [];
+
+  for (const row of raw) {
+    const md_file: string = typeof row?.md_file === "string" ? row.md_file.trim() : "";
+
+    if (md_file === "") {
+      throw new HttpError(400, "'md_files[].md_file' is required");
+    }
+
+    if (!md_file.endsWith(".md")) {
+      throw new HttpError(400, `'md_files[].md_file' >${md_file}< has to end with .md`);
+    }
+
+    if (path.isAbsolute(md_file) || /[\r\n\\]/.test(md_file)) {
+      throw new HttpError(400, `'md_files[].md_file' >${md_file}< has to be relative to the directory of the project`);
+    }
+
+    if (md_file.split("/").some((segment) => segment === "" || segment === "." || segment === "..")) {
+      throw new HttpError(400, `'md_files[].md_file' >${md_file}< can't contain empty, '.' or '..' segments`);
+    }
+
+    if (md_files.some((existing) => existing.md_file === md_file)) {
+      throw new HttpError(400, `'md_files[].md_file' >${md_file}< is listed more than once`);
+    }
+
+    const snippets = row.snippets ?? [];
+
+    if (!Array.isArray(snippets) || snippets.some((snippet) => typeof snippet !== "string")) {
+      throw new HttpError(400, `'md_files[].snippets' of >${md_file}< has to be an array of strings`);
+    }
+
+    md_files.push({ md_file, snippets });
+  }
+
+  return { project_dir: project_dir.trim(), md_files };
+}
+
+export async function writeProject(file: string, data: ProjectData) {
+  await fs.writeFile(file, `${JSON.stringify(data, null, 2)}\n`);
+}
+
+/**
+ * Reads a project from the disk and returns it in the form all project endpoints respond with:
+ * content of the json + name, both forms of the git url and project_dir resolved against AGENTS_MD_WORKDIR.
+ */
+export async function loadProject(projectsDir: string, name: unknown) {
+  const file = projectFile(projectsDir, name);
+
+  let content: string;
+  try {
+    content = await fs.readFile(file, "utf8");
+  } catch {
+    throw new HttpError(404, "project not found");
+  }
+
+  let data: ProjectData;
+  try {
+    data = validateProject(JSON.parse(content));
+  } catch (e) {
+    throw new HttpError(422, `project >${name}< - invalid json file: ${(e as Error).message}`);
+  }
+
+  return {
+    name: name as string,
+    ssh: denormaliseGitUrl(name as string, "ssh"),
+    https: denormaliseGitUrl(name as string, "https"),
+    project_dir: data.project_dir,
+    // absolute project_dir is returned as it is
+    project_dir_abs: path.resolve(getWorkdir(), data.project_dir),
+    md_files: data.md_files,
+  };
+}

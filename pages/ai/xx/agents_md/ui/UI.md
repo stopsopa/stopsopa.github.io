@@ -53,3 +53,18 @@ Tab "Matcher" loads it with every "Run matcher" (edit the file, run again - new 
   matcher found a position, but with lower similarity (click on the row still shows that position).
 - above the table: the threshold used and how many snippets match (`data-testid="agents-md-threshold"`)
 - file missing / not a json / value not an integer 0 - 100: error instead of the result
+
+## Tab "Projects"
+
+`ProjectsTab.tsx` + `ProjectsTab.css`, endpoints `/agents_md/project...` (`../express/ENDPOINTS.md` "Projects").
+
+- table of all projects (`GET /agents_md/project/list`, loaded when the page is opened + button "Refresh"):
+  name, directory (tooltip: absolute path), md files, buttons "Edit" / "Delete"
+- "Create" / "Edit": one modal (`/lib/popover/PopoverModal.tsx`)
+  - create: field "git url" (ssh or https form), below it live the name of the project it gives
+    (`normaliseGitUrl()` of `../lib/projectName.ts` - the same function the server uses)
+  - edit: name can't be changed
+  - "directory of the project": relative to `AGENTS_MD_WORKDIR` or absolute
+  - "md files": rows with a path relative to the directory of the project (`AGENTS.md`, `docs/MY_FILE.md`),
+    "Add md file" / "Remove". `snippets` of a row are not edited yet - sent back as received.
+- "Delete": after `confirm()`, removes only the json file of the project

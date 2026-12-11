@@ -46,33 +46,14 @@
  * TypeScript: this file also declares the <popover-modal> tag for JSX, to use the element directly.
  */
 import { useCallback, useEffect, useRef } from "react";
-import type {
-  DetailedHTMLProps,
-  HTMLAttributes,
-  ReactNode,
-  Ref,
-} from "react";
+import type { DetailedHTMLProps, HTMLAttributes, ReactNode, Ref } from "react";
 
 import "./modal.js";
-import type {
-  ModalAnimation,
-  ModalButtons,
-  ModalCloseEvent,
-  ModalCloseReason,
-  ModalElement,
-} from "./modal.js";
+import type { ModalAnimation, ModalButtons, ModalCloseEvent, ModalCloseReason, ModalElement } from "./modal.js";
 
-export type {
-  ModalAnimation,
-  ModalButtons,
-  ModalCloseReason,
-  ModalElement,
-} from "./modal.js";
+export type { ModalAnimation, ModalButtons, ModalCloseReason, ModalElement } from "./modal.js";
 
-export type ModalProps = Omit<
-  HTMLAttributes<ModalElement>,
-  "onToggle" | "children"
-> & {
+export type ModalProps = Omit<HTMLAttributes<ModalElement>, "onToggle" | "children"> & {
   /** shown or not. Given: controlled (close it in onClose). Not given: the element keeps its own state */
   open?: boolean;
   /**
@@ -134,7 +115,7 @@ export function Modal({
       if (typeof ref === "function") ref(modal);
       else if (ref) ref.current = modal;
     },
-    [ref],
+    [ref]
   );
 
   useEffect(() => {
@@ -171,8 +152,7 @@ export function Modal({
     if (open !== undefined && modal.open !== open) modal.open = open;
   });
 
-  const has = (node: ReactNode) =>
-    node !== undefined && node !== null && node !== false;
+  const has = (node: ReactNode) => node !== undefined && node !== null && node !== false;
 
   return (
     <popover-modal
@@ -210,10 +190,7 @@ declare module "react" {
   namespace JSX {
     interface IntrinsicElements {
       /** the web component of modal.js, for those who prefer the element to <Modal> */
-      "popover-modal": DetailedHTMLProps<
-        HTMLAttributes<ModalElement>,
-        ModalElement
-      > & {
+      "popover-modal": DetailedHTMLProps<HTMLAttributes<ModalElement>, ModalElement> & {
         open?: boolean;
         header?: string;
         width?: string;

@@ -49,13 +49,13 @@ work with it as they are.
 
 The binary takes no arguments, only env vars:
 
-| env var                    | meaning                                                                                 |
-| -------------------------- | --------------------------------------------------------------------------------------- |
-| `AGENTS_MD_SNIPPETS_DIR`   | required. Directory with snippets                                                       |
-| `AGENTS_MD_MATCHER_SOCKET` | required. Path of the unix socket                                                       |
-| `AGENTS_MD_MATCHER_LOCK`   | default `${AGENTS_MD_MATCHER_SOCKET}.lock`. Lock file, taken before the socket is bound |
-| `AGENTS_MD_MATCHER_LOG`    | optional. Log file, lines are appended. Not set: the log goes to stderr                 |
-| `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC`           | default `60`. The process stops that many seconds after the last incoming message       |
+| env var                            | meaning                                                                                 |
+| ---------------------------------- | --------------------------------------------------------------------------------------- |
+| `AGENTS_MD_SNIPPETS_DIR`           | required. Directory with snippets                                                       |
+| `AGENTS_MD_MATCHER_SOCKET`         | required. Path of the unix socket                                                       |
+| `AGENTS_MD_MATCHER_LOCK`           | default `${AGENTS_MD_MATCHER_SOCKET}.lock`. Lock file, taken before the socket is bound |
+| `AGENTS_MD_MATCHER_LOG`            | optional. Log file, lines are appended. Not set: the log goes to stderr                 |
+| `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` | default `60`. The process stops that many seconds after the last incoming message       |
 
 **The same `AGENTS_MD_*` variables are read by everybody**: the matcher binary, `request.sh` and the express
 endpoints (`../express/lib/matcherClient.ts`). Defined once (`.env` of the project) they make all three talk
@@ -201,18 +201,18 @@ with `new_file`: the second delivery answers `409` / `404` although the first on
 
 ## Requests
 
-| `cmd`    | other fields                                                      | answer (+ `tags`, `errors`)          |
-| -------- | ----------------------------------------------------------------- | ------------------------------------ |
-| `match`  | `file`, `min_similarity`, `min_section_coverage`, `snippets`      | `md_file`, `list`                    |
-| `search` | `query`                                                           | `list`                               |
-| `dirs`   | `query`                                                           | `list`                               |
-| `tags`   | -                                                                 | -                                    |
-| `get`    | `file`                                                            | `meta`, `body`                       |
-| `create` | `file`, `meta`, `body`                                            | `meta`, `body`                       |
-| `update` | `file`, `new_file`, `meta`, `body`                                | `meta`, `body`                       |
-| `delete` | `file`                                                            | `deleted`                            |
-| `sync`   | -                                                                 | -                                    |
-| `stop`   | -                                                                 | -                                    |
+| `cmd`    | other fields                                                 | answer (+ `tags`, `errors`) |
+| -------- | ------------------------------------------------------------ | --------------------------- |
+| `match`  | `file`, `min_similarity`, `min_section_coverage`, `snippets` | `md_file`, `list`           |
+| `search` | `query`                                                      | `list`                      |
+| `dirs`   | `query`                                                      | `list`                      |
+| `tags`   | -                                                            | -                           |
+| `get`    | `file`                                                       | `meta`, `body`              |
+| `create` | `file`, `meta`, `body`                                       | `meta`, `body`              |
+| `update` | `file`, `new_file`, `meta`, `body`                           | `meta`, `body`              |
+| `delete` | `file`                                                       | `deleted`                   |
+| `sync`   | -                                                            | -                           |
+| `stop`   | -                                                            | -                           |
 
 Unknown `cmd`, no `cmd`, `data` which is not an object: `400`.
 
@@ -449,11 +449,11 @@ The next request starts a new process - with the current binary.
 On start the process walks `AGENTS_MD_SNIPPETS_DIR` and reads every `*.md` file (any depth, symlinks are followed).
 One entry per file, key = path relative to the directory (separator `/`), sorted by path:
 
-| entry   | content                                                                                           |
-| ------- | ------------------------------------------------------------------------------------------------- |
-| valid   | parsed metadata (`description`, `created`, `tags`, all keys in the order of the file), lines of  |
-|         | the body, words of the description and of the body (for fuzzy search)                             |
-| invalid | message why (see "Errors")                                                                        |
+| entry   | content                                                                                         |
+| ------- | ----------------------------------------------------------------------------------------------- |
+| valid   | parsed metadata (`description`, `created`, `tags`, all keys in the order of the file), lines of |
+|         | the body, words of the description and of the body (for fuzzy search)                           |
+| invalid | message why (see "Errors")                                                                      |
 
 Requests work only on this state: `match` / `search` / `tags` don't touch snippet files at all
 (`match` reads only the md file).
@@ -461,15 +461,15 @@ Requests work only on this state: `match` / `search` / `tags` don't touch snippe
 The state follows the disk. There are a few methods for that (`src/state.rs`) and **everybody who changes files
 uses the same ones**:
 
-| method              | when                                              | what it does                                            |
-| ------------------- | ------------------------------------------------- | ------------------------------------------------------- |
-| `refresh_file(rel)` | one file was written / may have changed           | reads + parses it, replaces its entry. File is gone ->  |
-|                     |                                                   | entry is removed                                        |
-| `remove(rel)`       | a file or a directory is gone                     | removes the entry `rel` and everything under `rel/`     |
-| `sync_dir(rel)`     | a directory appeared / was moved in               | walks it: entries of missing files are removed, every   |
-|                     |                                                   | found file is refreshed                                 |
-| `sync_all()`        | start, `sync`, watcher lost events                | `sync_dir` of the whole library                         |
-| `sync_path(path)`   | watcher: "something happened with this path"      | looks what is there now and calls one of the above      |
+| method              | when                                         | what it does                                           |
+| ------------------- | -------------------------------------------- | ------------------------------------------------------ |
+| `refresh_file(rel)` | one file was written / may have changed      | reads + parses it, replaces its entry. File is gone -> |
+|                     |                                              | entry is removed                                       |
+| `remove(rel)`       | a file or a directory is gone                | removes the entry `rel` and everything under `rel/`    |
+| `sync_dir(rel)`     | a directory appeared / was moved in          | walks it: entries of missing files are removed, every  |
+|                     |                                              | found file is refreshed                                |
+| `sync_all()`        | start, `sync`, watcher lost events           | `sync_dir` of the whole library                        |
+| `sync_path(path)`   | watcher: "something happened with this path" | looks what is there now and calls one of the above     |
 
 All of them compare with what is in memory and report a change only when something really changed. So the same
 change handled twice (matcher wrote a file and refreshed it, then the watcher reports the same file) does nothing
@@ -477,20 +477,20 @@ the second time.
 
 How each operation keeps the state in sync:
 
-| operation                          | calls                                                         |
-| ---------------------------------- | ------------------------------------------------------------- |
-| `get`                              | `refresh_file(file)` before answering                         |
-| `create`                           | write, `refresh_file(file)`                                   |
-| `update` in place                  | write, `refresh_file(file)`                                   |
-| `update` with `new_file`           | write new, `refresh_file(new_file)`, remove old + empty       |
-|                                    | directories, `refresh_file(file)` (removes the entry)         |
-| `delete`                           | remove file + empty directories, `refresh_file(file)`         |
-| file added / edited by hand        | watcher -> `sync_path` -> `refresh_file`                      |
-| file removed by hand               | watcher -> `sync_path` -> `remove`                            |
-| new directory with files           | watcher -> `sync_path` -> `sync_dir`                          |
-| file / directory moved (`mv`)      | watcher: old path -> `remove`, new path -> `refresh_file` /   |
-|                                    | `sync_dir`                                                    |
-| directory removed (`rm -rf`)       | watcher -> `sync_path` -> `remove` (with everything under it) |
+| operation                     | calls                                                         |
+| ----------------------------- | ------------------------------------------------------------- |
+| `get`                         | `refresh_file(file)` before answering                         |
+| `create`                      | write, `refresh_file(file)`                                   |
+| `update` in place             | write, `refresh_file(file)`                                   |
+| `update` with `new_file`      | write new, `refresh_file(new_file)`, remove old + empty       |
+|                               | directories, `refresh_file(file)` (removes the entry)         |
+| `delete`                      | remove file + empty directories, `refresh_file(file)`         |
+| file added / edited by hand   | watcher -> `sync_path` -> `refresh_file`                      |
+| file removed by hand          | watcher -> `sync_path` -> `remove`                            |
+| new directory with files      | watcher -> `sync_path` -> `sync_dir`                          |
+| file / directory moved (`mv`) | watcher: old path -> `remove`, new path -> `refresh_file` /   |
+|                               | `sync_dir`                                                    |
+| directory removed (`rm -rf`)  | watcher -> `sync_path` -> `remove` (with everything under it) |
 
 `tags` and `errors` of every answer are computed from the state **after** the request was executed, so the answer
 of `create` / `update` / `delete` already has the new list of tags.
@@ -907,27 +907,27 @@ Rust, the standard library + two dependencies: `yaml-rust2` (parser of the metad
 `encoding` feature) and `notify` (filesystem watcher). A few functions of libc are called directly instead of
 adding crates for them: `flock`, `signal`, `localtime_r`. Unix only (macOS, Linux).
 
-| file                 | what it is                                                                                            |
-| -------------------- | ----------------------------------------------------------------------------------------------------- |
-| `src/main.rs`        | entry: env vars, `log()`                                                                              |
-| `src/server.rs`      | the process: lock, socket, one thread per connection, protocol, subscribers, idle stop, signals       |
-| `src/handler.rs`     | `cmd` of a request -> module which executes it. Adds `tags` + `errors` (or `error` + `status`)        |
-| `src/matching.rs`    | `match`: exact check, Sellers on lines, chunks                                                        |
-| `src/search.rs`      | `search`: query, scores, ranking                                                                      |
-| `src/dirs.rs`        | `dirs`: directories of the library matching a phrase                                                  |
-| `src/crud.rs`        | `get` / `create` / `update` / `delete`: validation of `file`, writes, refresh of the state            |
-| `src/state.rs`       | all snippets in memory + methods which bring it in sync with the disk (see "State in memory")         |
-| `src/snippet.rs`     | one file <-> `Snippet`: metadata section, yaml, tags, words for search; writing of a snippet file      |
-| `src/watcher.rs`     | filesystem events -> `state.sync_path()`                                                              |
-| `src/json.rs`        | json parser + helpers to write json (written by hand, no dependency for it)                           |
-| `src/clock.rs`       | local time (`created`, lines of the log)                                                              |
-| `request.sh`         | `xx request` - json on stdin -> matcher (started when needed) -> one line of json on stdout           |
-| `compile.sh`         | `xx compile` - cargo build, binary in `target/release/matcher` (gitignored)                           |
-| `path.sh`            | `xx path` - prints path to the binary relative to pwd (no new line), compiles silently when missing   |
-| `test.sh`            | `xx test` - compiles and runs all tests from `tests/`                                                 |
-| `tests/NNN/`         | `test.sh` + `EXPLANATION.md` + fixed files; `out.*` are generated and gitignored                      |
-| `bash/test.sh`       | testing library, copy from the `bash-tests` skill                                                     |
-| `xx.ts`              | commands above for `xx`                                                                               |
+| file              | what it is                                                                                          |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| `src/main.rs`     | entry: env vars, `log()`                                                                            |
+| `src/server.rs`   | the process: lock, socket, one thread per connection, protocol, subscribers, idle stop, signals     |
+| `src/handler.rs`  | `cmd` of a request -> module which executes it. Adds `tags` + `errors` (or `error` + `status`)      |
+| `src/matching.rs` | `match`: exact check, Sellers on lines, chunks                                                      |
+| `src/search.rs`   | `search`: query, scores, ranking                                                                    |
+| `src/dirs.rs`     | `dirs`: directories of the library matching a phrase                                                |
+| `src/crud.rs`     | `get` / `create` / `update` / `delete`: validation of `file`, writes, refresh of the state          |
+| `src/state.rs`    | all snippets in memory + methods which bring it in sync with the disk (see "State in memory")       |
+| `src/snippet.rs`  | one file <-> `Snippet`: metadata section, yaml, tags, words for search; writing of a snippet file   |
+| `src/watcher.rs`  | filesystem events -> `state.sync_path()`                                                            |
+| `src/json.rs`     | json parser + helpers to write json (written by hand, no dependency for it)                         |
+| `src/clock.rs`    | local time (`created`, lines of the log)                                                            |
+| `request.sh`      | `xx request` - json on stdin -> matcher (started when needed) -> one line of json on stdout         |
+| `compile.sh`      | `xx compile` - cargo build, binary in `target/release/matcher` (gitignored)                         |
+| `path.sh`         | `xx path` - prints path to the binary relative to pwd (no new line), compiles silently when missing |
+| `test.sh`         | `xx test` - compiles and runs all tests from `tests/`                                               |
+| `tests/NNN/`      | `test.sh` + `EXPLANATION.md` + fixed files; `out.*` are generated and gitignored                    |
+| `bash/test.sh`    | testing library, copy from the `bash-tests` skill                                                   |
+| `xx.ts`           | commands above for `xx`                                                                             |
 
 Outside of this directory: `bash/socket/socket_on_demand/onDemandSocket.sh` (generic shell client, used by
 `request.sh`) and `onDemandSocket.ts` next to it (node client, used by express).
@@ -1015,16 +1015,16 @@ set with the `AGENTS_MD_MATCHER_*` variables, so values from `.env` exported in 
 `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC=3`).
 `nc` is needed.
 
-| test  | what                                                                                         |
-| ----- | -------------------------------------------------------------------------------------------- |
-| `001` | `match`: exact matches, form of the answer, `snippets`                                       |
-| `002` | `match`: similarity of not exact matches, `min_similarity`                                   |
-| `003` | `match`: chunks, `min_section_coverage`                                                      |
-| `004` | invalid snippets in `errors`, wrong requests (`error` + `status`), broken json               |
-| `005` | metadata section: valid and invalid forms                                                    |
-| `006` | `search`                                                                                     |
-| `007` | tags, yaml forms, invalid yaml                                                               |
-| `008` | `create` / `get` / `update` (move) / `delete`: files and state in sync                       |
+| test  | what                                                                                          |
+| ----- | --------------------------------------------------------------------------------------------- |
+| `001` | `match`: exact matches, form of the answer, `snippets`                                        |
+| `002` | `match`: similarity of not exact matches, `min_similarity`                                    |
+| `003` | `match`: chunks, `min_section_coverage`                                                       |
+| `004` | invalid snippets in `errors`, wrong requests (`error` + `status`), broken json                |
+| `005` | metadata section: valid and invalid forms                                                     |
+| `006` | `search`                                                                                      |
+| `007` | tags, yaml forms, invalid yaml                                                                |
+| `008` | `create` / `get` / `update` (move) / `delete`: files and state in sync                        |
 | `009` | watcher (files changed by hand), lifecycle (one instance, `stop`, start on demand, idle stop) |
 
 ## Decisions (confirmed)

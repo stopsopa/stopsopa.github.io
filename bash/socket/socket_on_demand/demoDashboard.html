@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <!--
   Dashboard of the demo from SERVER_AND_PROCESS.md, served by demoServer.ts under /
   Standalone on purpose (no /js/github.js): it is served by the demo server, not by the server of the project.
@@ -134,9 +134,9 @@
 
     <div class="gcp-css controls">
       <p>
-        Nobody starts the process by hand. First request starts it (bold line in the log = slow request, it includes
-        the start), every request restarts the countdown, after <b data-testid="keep-alive">?</b> sec of silence it
-        stops. Next request starts new one (new pid, count from 1).
+        Nobody starts the process by hand. First request starts it (bold line in the log = slow request, it includes the
+        start), every request restarts the countdown, after <b data-testid="keep-alive">?</b> sec of silence it stops.
+        Next request starts new one (new pid, count from 1).
       </p>
 
       <div class="row">
@@ -264,7 +264,7 @@
             setStatus(
               true,
               `pid ${d.pid} | handled requests ${d.count} | uptime ${d.uptimeSec} sec | stops in ${d.stopsInSec} sec`,
-              d.stopsInSec,
+              d.stopsInSec
             );
           } else {
             // the process talks on its own: decoded here, something added by the browser too

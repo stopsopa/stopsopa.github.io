@@ -72,7 +72,7 @@ const pathOf = (id: number | string) => paths.get(Number(id));
 
 // default renderers of the component show labels as html
 const escape = (text: string) =>
-  text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
+  text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
 
 const toItem = (path: string): Item => ({ id: idOf(path), label: escape(path) });
 
@@ -131,8 +131,9 @@ export default function DirSelect({ value, onChange }: Props) {
   // marked in the list: paths which have nothing more to add (all their segments are selected).
   // New array with every change of the selection, so the list is drawn again (tags of segments follow it too)
   const options = useMemo(
-    () => found.map((path) => ({ ...toItem(path), selected: split(path).every((segment) => picked.includes(segment)) })),
-    [found, picked],
+    () =>
+      found.map((path) => ({ ...toItem(path), selected: split(path).every((segment) => picked.includes(segment)) })),
+    [found, picked]
   );
 
   // option = path drawn as tags of its segments ("node_js/typescript/" -> [node_js] [typescript]),
@@ -149,7 +150,7 @@ export default function DirSelect({ value, onChange }: Props) {
         label.innerHTML = split(path)
           .map(
             (segment) =>
-              `<span class="segment${pickedRef.current.includes(segment) ? " picked" : ""}">${escape(segment)}</span>`,
+              `<span class="segment${pickedRef.current.includes(segment) ? " picked" : ""}">${escape(segment)}</span>`
           )
           .join("");
       }
@@ -160,7 +161,7 @@ export default function DirSelect({ value, onChange }: Props) {
 
   // while typing the first (the best) directory is highlighted: Enter picks it
   useEffect(() => {
-    mgr().options.highlightAndScrollToElementOnTheList(text ? (options[0]?.id ?? null) : null);
+    mgr().options.highlightAndScrollToElementOnTheList(text ? options[0]?.id ?? null : null);
   }, [text, options]);
 
   const set = (list: string[]) => onChange(list.join(" "));

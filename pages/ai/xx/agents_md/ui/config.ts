@@ -38,6 +38,8 @@ export async function loadConfig(): Promise<Config> {
   }
 
   throw new Error(
-    `config: 'similarity_threshold_percentage' in ${CONFIG_URL} has to be an integer 0 - 100, got ${JSON.stringify(threshold)}`,
+    `config: 'similarity_threshold_percentage' in ${CONFIG_URL} has to be an integer 0 - 100, got ${JSON.stringify(
+      threshold
+    )}`
   );
 }

@@ -51,6 +51,8 @@ export default defineConfig({
     exclude: [
       // https://vitest.dev/config/#exclude
       "**/node_modules/**",
+      // hard links to other projects (hardlink skill) - their tests are not tests of this project
+      "**/__linked/**",
       "jasmine/**",
       // "pages/services/encryptor/aes.jasmine.unit.js",
     ],
