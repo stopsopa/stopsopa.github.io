@@ -58,6 +58,8 @@ export type MdFileSync = {
   missing: string[];
   // matching the md file but not listed in "snippets"
   extra: string[];
+  // listed + matching, but overlapping another listed + matching one (MATCHER.md "Overlapping snippets")
+  conflicts: string[];
   error: string | null;
 };
 
@@ -92,6 +94,10 @@ function syncTitle(project: ProjectWithSync): string {
 
       if (row.extra.length > 0) {
         lines.push(`  in the file, not listed: ${row.extra.join(", ")}`);
+      }
+
+      if (row.conflicts?.length > 0) {
+        lines.push(`  listed, but overlapping each other (choose one): ${row.conflicts.join(", ")}`);
       }
 
       return lines.join("\n");

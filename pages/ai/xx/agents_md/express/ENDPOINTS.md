@@ -737,7 +737,8 @@ Response of `GET`, `POST`, `PUT /project` (and every element of `list` of `/proj
   file. Files whose name is not a name of a project are skipped.
 - `GET /project/list?sync=1`: also sync of md files with their `snippets` (cmd `projects` of matcher,
   `../matcher/MATCHER.md` "Projects"). Every element of `list` gets `in_sync` (`true` / `false` / `null` = matcher
-  didn't answer) and `sync` (`[{ md_file, md_file_abs, exists, in_sync, missing, extra, error }]` / `null`), top level
+  didn't answer) and `sync` (`[{ md_file, md_file_abs, exists, in_sync, missing, extra, conflicts, error }]` / `null`;
+  `conflicts` and what is left out of `extra`: ../matcher/MATCHER.md "Overlapping snippets"), top level
   gets `threshold` and `sync_error` (message / `null`). Matcher failing doesn't fail the list.
   Matcher gets `AGENTS_MD_PROJECTS_DIR` + `AGENTS_MD_WORKDIR` (resolved) when express starts it.
 

@@ -20,7 +20,14 @@
  *              of the UI, ../ui/MdFileSnippets.tsx)
  *   missing  = listed in "snippets", not matching (also a listed path which is not in the library)
  *   extra    = matching, not listed in "snippets" (should be added to the list or removed from the md file)
- *   in_sync  = no missing, no extra, md file could be read (not existing md file = empty file)
+ *              - but NOT when its lines overlap the lines of a listed matching snippet: then it is only an
+ *              alternative of the listed one (another version of the same text), ignored
+ *   conflicts = listed + matching, and its lines overlap the lines of another listed + matching snippet
+ *              (two snippets claim the same text: only one of them can stay on the list)
+ *   in_sync  = no missing, no extra, no conflicts, md file could be read (not existing md file = empty file)
+ *
+ * Overlap = ranges of lines of two matches (similarity_start - similarity_end) share at least one line.
+ * Nothing about it is stored: always derived from the matches and from "snippets".
  */
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -242,7 +249,7 @@ impl Projects {
      *
      *   {"name":"github.com:a__b.git","in_sync":false,"error":null,"md_files":[
      *     {"md_file":"AGENTS.md","md_file_abs":"/abs/AGENTS.md","exists":true,"in_sync":false,
-     *      "missing":["css/nesting.md"],"extra":["node_js/strip.md"],"error":null}
+     *      "missing":["css/nesting.md"],"extra":["node_js/strip.md"],"conflicts":[],"error":null}
      *   ]}
      */
     pub fn status(&self, snippets: &[&Snippet], threshold: usize, only: Option<&str>) -> String {
@@ -283,31 +290,54 @@ impl Projects {
                     Err(e) => (true, String::new(), Some(format!("md file can't be read: {} ({})", abs.display(), e))),
                 };
 
-                let matching: BTreeSet<String> = if content.trim().is_empty() {
-                    BTreeSet::new()
+                // matching snippets with the lines of their match, sorted by path (as "snippets" are)
+                let found: Vec<(String, (usize, usize))> = if content.trim().is_empty() {
+                    Vec::new()
                 } else {
-                    matching::matching(snippets, &content, threshold).into_iter().collect()
+                    matching::matching_ranges(snippets, &content, threshold)
                 };
+
+                let matching: BTreeSet<String> = found.iter().map(|(path, _)| path.clone()).collect();
 
                 let listed: BTreeSet<String> = row.snippets.iter().filter(|s| !s.is_empty()).cloned().collect();
 
                 let missing: Vec<String> = listed.difference(&matching).cloned().collect();
-                let extra: Vec<String> = matching.difference(&listed).cloned().collect();
 
-                let in_sync = error.is_none() && missing.is_empty() && extra.is_empty();
+                // listed and found in the md file: the ones which "own" their lines
+                let chosen: Vec<&(String, (usize, usize))> = found.iter().filter(|(path, _)| listed.contains(path)).collect();
+
+                // two ranges of lines (inclusive) share at least one line
+                let overlap = |a: (usize, usize), b: (usize, usize)| a.0 <= b.1 && b.0 <= a.1;
+
+                // not listed, and no listed snippet covers (any of) its lines
+                let extra: Vec<String> = found
+                    .iter()
+                    .filter(|(path, range)| !listed.contains(path) && !chosen.iter().any(|c| overlap(c.1, *range)))
+                    .map(|(path, _)| path.clone())
+                    .collect();
+
+                // listed ones which overlap each other
+                let conflicts: Vec<String> = chosen
+                    .iter()
+                    .filter(|a| chosen.iter().any(|b| a.0 != b.0 && overlap(a.1, b.1)))
+                    .map(|(path, _)| path.clone())
+                    .collect();
+
+                let in_sync = error.is_none() && missing.is_empty() && extra.is_empty() && conflicts.is_empty();
 
                 if !in_sync {
                     all_in_sync = false;
                 }
 
                 rows.push(format!(
-                    "{{\"md_file\":{},\"md_file_abs\":{},\"exists\":{},\"in_sync\":{},\"missing\":{},\"extra\":{},\"error\":{}}}",
+                    "{{\"md_file\":{},\"md_file_abs\":{},\"exists\":{},\"in_sync\":{},\"missing\":{},\"extra\":{},\"conflicts\":{},\"error\":{}}}",
                     json::string(&row.md_file),
                     json::string(&abs.to_string_lossy()),
                     exists,
                     in_sync,
                     json::string_list(&missing),
                     json::string_list(&extra),
+                    json::string_list(&conflicts),
                     json::optional_string(&error),
                 ));
             }
