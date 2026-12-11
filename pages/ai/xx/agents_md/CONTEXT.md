@@ -9,7 +9,9 @@ Read files:
 Library of snippets (`*.md` files in `AGENTS_MD_SNIPPETS_DIR`) and tools to tell which of them are present in a
 given **md file** (`AGENTS.md`, `CLAUDE.md`, ...):
 
-- `matcher/` - rust process: keeps the library in memory, compares snippets with an md file, searches the library
+- `matcher/` - rust process: keeps the library in memory, compares snippets with an md file, searches the library,
+  keeps json files of projects (`AGENTS_MD_PROJECTS_DIR`) in memory and tells which md files are not in sync with their
+  `"snippets"` lists
 - `express/` - `/agents_md/...` endpoints of the local dev server, they talk to the matcher process
 - `ui/` - page using those endpoints
 - `config.json` - settings of the tool which are not about the environment (those are env vars in `.env`)
@@ -34,6 +36,8 @@ Who reads it:
 - **ui**: loaded live by the browser (plain `fetch` of `/pages/ai/xx/agents_md/config.json`, not bundled, no
   cache) every time "Run matcher" is pressed in the tab "Matcher" - rows of snippets are marked as matching / not
   matching by it (`ui/config.ts`, `ui/UI.md` "config.json"). Change of the file works without a build.
+- **matcher** also reads `similarity_threshold_percentage` (optional for it, required by cmd `projects`: which md
+  files of projects are in sync with their `snippets`, `matcher/MATCHER.md` "Projects") - on every `projects`.
 - **matcher**: reads `min_section_coverage` (file from env var `AGENTS_MD_MATCHER_CONFIG`, relative to the root
   of the project) on start and again on every `match` - change of the file works without restart.
   `min_similarity` is still only in the request (default 50): below it matcher doesn't report a position at all.

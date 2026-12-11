@@ -13,6 +13,12 @@
  * Create and clone: collision of the name / directory with an existing project blocks saving (ProjectEditor.tsx).
  * "snippets" of every md file are not edited here (yet): sent back as they were received.
  *
+ * Flag in the first column (GET /project/list?sync=1, cmd "projects" of matcher): is every md file of the project in
+ * sync with its "snippets" list - all listed snippets are matching the md file and no other snippet is matching it.
+ *   in sync - nothing rendered, not in sync - black and white "X" svg (tooltip: what to correct),
+ *   "?" - matcher didn't say (sync_error)
+ * The flag (X, ?) is a link to the tab "Project" with the first md file which is not in sync opened.
+ *
  *   <ProjectsTab />
  */
 import React, { useEffect, useId, useRef, useState } from "react";
@@ -40,11 +46,62 @@ export type Project = {
   md_files: MdFile[];
 };
 
+// sync of one md file, from cmd "projects" of matcher (../matcher/MATCHER.md "Projects")
+export type MdFileSync = {
+  md_file: string;
+  md_file_abs: string;
+  exists: boolean;
+  in_sync: boolean;
+  // listed in "snippets" but not matching the md file
+  missing: string[];
+  // matching the md file but not listed in "snippets"
+  extra: string[];
+  error: string | null;
+};
+
+// element of GET /project/list?sync=1
+export type ProjectWithSync = Project & {
+  in_sync: boolean | null;
+  sync: MdFileSync[] | null;
+};
+
+// tooltip of the flag: what is not in sync, per md file
+function syncTitle(project: ProjectWithSync): string {
+  if (project.sync === null) {
+    return "sync unknown - matcher didn't answer";
+  }
+
+  if (project.in_sync) {
+    return "all md files in sync with their snippets";
+  }
+
+  return project.sync
+    .filter((row) => !row.in_sync)
+    .map((row) => {
+      const lines = [`${row.md_file}:`];
+
+      if (row.error) {
+        lines.push(`  ${row.error}`);
+      }
+
+      if (row.missing.length > 0) {
+        lines.push(`  listed, not in the file: ${row.missing.join(", ")}`);
+      }
+
+      if (row.extra.length > 0) {
+        lines.push(`  in the file, not listed: ${row.extra.join(", ")}`);
+      }
+
+      return lines.join("\n");
+    })
+    .join("\n");
+}
+
 export default function ProjectsTab() {
   // link on the name of a project: opens the tab "Project" with this project (?t=project&project=...)
   const { setParams } = useTabParams();
 
-  const [list, setList] = useState<Project[]>([]);
+  const [list, setList] = useState<ProjectWithSync[]>([]);
 
   // invalid json files of projects, reported by the server
   const [errors, setErrors] = useState<string[]>([]);
@@ -52,6 +109,9 @@ export default function ProjectsTab() {
   const [loading, setLoading] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
+
+  // matcher couldn't say which projects are in sync (the list is shown anyway, flags "?")
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   // modal (ProjectEditor.tsx): undefined = closed, null = new project, project = edit it
   const [editing, setEditing] = useState<Project | null | undefined>(undefined);
@@ -71,10 +131,14 @@ export default function ProjectsTab() {
     setError(null);
 
     try {
-      const json = await api<{ list: Project[]; errors: string[] }>("GET", "/project/list");
+      const json = await api<{ list: ProjectWithSync[]; errors: string[]; sync_error: string | null }>(
+        "GET",
+        "/project/list?sync=1"
+      );
 
       setList(json.list);
       setErrors(json.errors);
+      setSyncError(json.sync_error);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -137,6 +201,12 @@ export default function ProjectsTab() {
         </pre>
       )}
 
+      {syncError && (
+        <pre className="agents_md_error" data-testid="agents-md-projects-sync-error">
+          sync of md files unknown: {syncError}
+        </pre>
+      )}
+
       {errors.length > 0 && (
         <pre className="agents_md_error" data-testid="agents-md-projects-errors">
           {errors.join("\n")}
@@ -146,6 +216,7 @@ export default function ProjectsTab() {
       <table className="agents_md_table" data-testid="agents-md-projects-list">
         <thead>
           <tr>
+            <th title="md files in sync with their snippets"></th>
             <th>project</th>
             <th>directory</th>
             <th>md files</th>
@@ -155,6 +226,46 @@ export default function ProjectsTab() {
         <tbody>
           {list.map((project) => (
             <tr key={project.name} data-testid={`agents-md-projects-row-${project.name}`}>
+              <td className="sync">
+                {/* first md file which is not in sync, opened in the tab "Project" */}
+                {(() => {
+                  const md = project.sync?.find((row) => !row.in_sync)?.md_file ?? "";
+
+                  const state = project.in_sync === null ? "unknown" : project.in_sync ? "ok" : "bad";
+
+                  // in sync: nothing to signal
+                  if (state === "ok") {
+                    return null;
+                  }
+
+                  return (
+                    <a
+                      href={`?t=project&project=${encodeURIComponent(project.name)}${md ? `&md=${encodeURIComponent(md)}` : ""}`}
+                      className={`agents_md_sync_flag ${state}`}
+                      title={syncTitle(project)}
+                      onClick={(e) => {
+                        if (!e.metaKey && !e.ctrlKey) {
+                          e.preventDefault();
+
+                          setParams({ tab: "project", project: project.name, md_file: md });
+                        }
+                      }}
+                      data-testid={`agents-md-projects-sync-${project.name}`}
+                      data-sync={state}
+                      data-no-link-popup=""
+                    >
+                      {state === "bad" ? (
+                        <svg viewBox="0 0 16 16" width="16" height="16" aria-label="not in sync">
+                          <rect x="0.5" y="0.5" width="15" height="15" fill="white" stroke="black" />
+                          <path d="M4 4 L12 12 M12 4 L4 12" stroke="black" strokeWidth="2" strokeLinecap="round" />
+                        </svg>
+                      ) : (
+                        "?"
+                      )}
+                    </a>
+                  );
+                })()}
+              </td>
               <td title={`${project.ssh}\n${project.https}`}>
                 {/* link to the tab "Project" of this project (?t=project&project=...) */}
                 <a

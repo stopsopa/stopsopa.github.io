@@ -3,10 +3,11 @@
  *
  *   {"cmd":"tags"}                                   -> {"tags":[...],"errors":[...]}
  *   {"cmd":"match","file":"/abs/AGENTS.md"}          -> {"md_file":"...","list":[...],"tags":[...],"errors":[...]}
+ *   {"cmd":"projects"}                               -> {"threshold":77,"projects":[...],"tags":[...],"errors":[...]} (projects.rs)
  *   {"cmd":"search","query":{"tags":["css"]}}        -> {"list":[...],"tags":[...],"errors":[...]}
  *   {"cmd":"dirs","query":"no"}                     -> {"list":["fild/no/directory/",...],"tags":[...],"errors":[...]}
  *   {"cmd":"get" | "create" | "update" | "delete"}   -> see crud.rs
- *   {"cmd":"sync"}                                   -> the whole directory is read again
+ *   {"cmd":"sync"}                                   -> the whole directory is read again (+ json files of projects)
  *   {"cmd":"stop"}                                   -> the process stops after this response
  *
  * EVERY answer ends with:
@@ -28,7 +29,7 @@ use crate::search;
 use crate::snippet::Snippet;
 use crate::state::State;
 
-const COMMANDS: &str = "match, search, dirs, tags, get, create, update, delete, sync, stop";
+const COMMANDS: &str = "match, projects, search, dirs, tags, get, create, update, delete, sync, stop";
 
 // optional integer 0-100 of cmd "match", `default` when not given
 fn percent(data: &Json, key: &str, default: usize, problems: &mut Vec<String>) -> usize {
@@ -120,6 +121,29 @@ fn match_md(state: &State, data: &Json) -> Result<String, Failure> {
     ))
 }
 
+/**
+ * {"cmd":"projects"} - every project of AGENTS_MD_PROJECTS_DIR (kept in memory, projects.rs): is every md file in
+ * sync with its "snippets" list. md files are read from the disk on every request (they are not watched).
+ * 500 when AGENTS_MD_PROJECTS_DIR was not set on start or similarity_threshold_percentage is not in config.json.
+ */
+fn projects_status(state: &State) -> Result<String, Failure> {
+    if state.projects.dir.is_none() {
+        return Err(fail(500, "env var AGENTS_MD_PROJECTS_DIR was not set when the matcher process started"));
+    }
+
+    let config = config::load().map_err(|message| fail(500, &message))?;
+
+    let threshold = config
+        .similarity_threshold_percentage
+        .ok_or_else(|| fail(500, "'similarity_threshold_percentage' is missing in config.json (integer 0-100 is required by cmd projects)"))?;
+
+    Ok(format!(
+        "\"threshold\":{},\"projects\":[{}]",
+        threshold,
+        state.projects.status(&state.snippets(), threshold)
+    ))
+}
+
 // {"cmd":"search","query":{...}} - no "query" is the same as {}: all snippets
 fn search_snippets(state: &State, data: &Json) -> Result<String, Failure> {
     let empty = Json::Obj(Vec::new());
@@ -159,6 +183,7 @@ fn dispatch(state: &mut State, data: &Json) -> Result<String, Failure> {
 
     match data.get("cmd").and_then(|v| v.as_str()) {
         Some("match") => match_md(state, data),
+        Some("projects") => projects_status(state),
         Some("search") => search_snippets(state, data),
         Some("dirs") => search_dirs(state, data),
         Some("tags") => Ok(String::new()),
@@ -168,6 +193,7 @@ fn dispatch(state: &mut State, data: &Json) -> Result<String, Failure> {
         Some("delete") => crud::delete(state, data),
         Some("sync") => {
             state.sync_all();
+            state.projects.sync_all();
 
             Ok(String::new())
         }

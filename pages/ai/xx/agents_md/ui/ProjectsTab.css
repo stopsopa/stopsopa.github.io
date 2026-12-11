@@ -78,3 +78,22 @@
     align-self: flex-start;
   }
 }
+
+/* flag of the first column (ProjectsTab.tsx): md files of the project in sync with their "snippets" */
+.agents_md_projects {
+  td.sync {
+    width: 1%;
+    text-align: center;
+  }
+
+  .agents_md_sync_flag {
+    display: inline-flex;
+    text-decoration: none;
+    color: #9aa0a6;
+    font-weight: bold;
+
+    svg {
+      display: block;
+    }
+  }
+}

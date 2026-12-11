@@ -6,6 +6,16 @@
  * Files which are not projects (name is not a normalised git url + ".json") are skipped,
  * invalid json files are listed in "errors".
  *
+ * GET /agents_md/project/list?sync=1 - also: is every md file of every project in sync with its "snippets" list
+ * (cmd "projects" of the matcher process, which keeps json files of projects in memory - ../../matcher/MATCHER.md
+ * "Projects"). Added to every project of "list":
+ *
+ *   in_sync - true: all md files in sync, false: something to correct, null: matcher didn't say (see sync_error)
+ *   sync    - [{ md_file, md_file_abs, exists, in_sync, missing, extra, error }] | null
+ *
+ * and at the top level: "threshold" (similarity_threshold_percentage used) and "sync_error" (message | null) -
+ * the list is returned also when matcher fails.
+ *
  * Documented in ../ENDPOINTS.md
  */
 import fs from "node:fs/promises";
@@ -14,6 +24,7 @@ import type { Request, Response } from "express";
 
 import { isProjectName } from "../../lib/projectName.ts";
 
+import { matcherRequest } from "../lib/matcherClient.ts";
 import { getProjectsDir, loadProject } from "../lib/projectFile.ts";
 import { sendError } from "../lib/snippetFile.ts";
 
@@ -39,7 +50,39 @@ export default async function list(req: Request, res: Response) {
       }
     }
 
-    res.json({ list, errors });
+    if (req.query.sync === undefined) {
+      res.json({ list, errors });
+
+      return;
+    }
+
+    // sync of md files from matcher, merged by name. Failure of matcher doesn't fail the list
+    let sync_error: string | null = null;
+    let threshold: number | null = null;
+    const byName = new Map<string, any>();
+
+    try {
+      const answer = await matcherRequest({ cmd: "projects" });
+
+      threshold = answer.threshold;
+
+      for (const project of answer.projects) {
+        byName.set(project.name, project);
+      }
+    } catch (e) {
+      sync_error = (e as Error).message;
+    }
+
+    res.json({
+      list: list.map((project) => {
+        const found = byName.get(project.name);
+
+        return { ...project, in_sync: found?.in_sync ?? null, sync: found?.md_files ?? null };
+      }),
+      errors,
+      threshold,
+      sync_error,
+    });
   } catch (e) {
     sendError(res, e);
   }

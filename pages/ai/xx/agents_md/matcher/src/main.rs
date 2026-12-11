@@ -29,6 +29,10 @@
  *   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - (default 60) stops that many seconds after the last incoming message
  *   AGENTS_MD_MATCHER_CONFIG         - (required) config.json of agents_md (config.rs), e.g. pages/ai/xx/agents_md/config.json.
  *                                      Relative to the root of the project, so start the process there
+ *   AGENTS_MD_PROJECTS_DIR           - (optional) directory with json files of projects (projects.rs), kept in memory
+ *                                      for cmd "projects". Relative to AGENTS_MD_WORKDIR. Not set: not tracked
+ *   AGENTS_MD_WORKDIR                - (optional, absolute, default: cwd) base of relative AGENTS_MD_PROJECTS_DIR and
+ *                                      of relative "project_dir" of projects
  *
  * Relative paths are resolved against the current working directory. Missing directories of the three files
  * are created.
@@ -39,6 +43,7 @@
  *   server.rs    lock, socket, connections, idle stop           request line -> handler -> response line
  *   handler.rs   "cmd" of a request -> one of the modules below, adds "tags" + "errors" to every answer
  *   matching.rs  cmd "match"
+ *   projects.rs  json files of projects in memory, cmd "projects" (are md files in sync with their "snippets")
  *   search.rs    cmd "search"
  *   dirs.rs      cmd "dirs"
  *   crud.rs      cmd "get" / "create" / "update" / "delete": writes files, then refreshes the state
@@ -56,6 +61,7 @@ mod dirs;
 mod handler;
 mod json;
 mod matching;
+mod projects;
 mod search;
 mod server;
 mod snippet;
@@ -77,6 +83,10 @@ const SNIPPETS_DIR_ENV: &str = "AGENTS_MD_SNIPPETS_DIR";
 const SOCKET_ENV: &str = "AGENTS_MD_MATCHER_SOCKET";
 const LOCK_ENV: &str = "AGENTS_MD_MATCHER_LOCK";
 const LOG_ENV: &str = "AGENTS_MD_MATCHER_LOG";
+
+// optional: directory with json files of projects (projects.rs) + base of relative paths of projects
+const PROJECTS_DIR_ENV: &str = "AGENTS_MD_PROJECTS_DIR";
+const WORKDIR_ENV: &str = "AGENTS_MD_WORKDIR";
 
 // log file (AGENTS_MD_MATCHER_LOG), not set = log to stderr
 static LOG_FILE: OnceLock<Mutex<File>> = OnceLock::new();
@@ -143,6 +153,43 @@ fn snippets_dir(problems: &mut Vec<String>) -> Option<PathBuf> {
     }
 }
 
+/**
+ * AGENTS_MD_WORKDIR (absolute) or the current working directory when not set.
+ * Base of relative AGENTS_MD_PROJECTS_DIR and of relative "project_dir" of every project (the same as express).
+ */
+fn workdir(problems: &mut Vec<String>) -> PathBuf {
+    match env_value(WORKDIR_ENV) {
+        Some(value) if Path::new(&value).is_absolute() => PathBuf::from(value),
+        Some(value) => {
+            problems.push(format!("{}=>{}< has to be an absolute path", WORKDIR_ENV, value));
+
+            PathBuf::new()
+        }
+        None => env::current_dir().unwrap_or_default(),
+    }
+}
+
+/**
+ * AGENTS_MD_PROJECTS_DIR (optional): canonical path, created when missing (express does the same).
+ * Not set: None - projects are not tracked, cmd "projects" answers 500.
+ */
+fn projects_dir(workdir: &Path, problems: &mut Vec<String>) -> Option<PathBuf> {
+    let value = env_value(PROJECTS_DIR_ENV)?;
+
+    let path = workdir.join(&value);
+
+    let _ = fs::create_dir_all(&path);
+
+    match fs::canonicalize(&path) {
+        Ok(dir) if dir.is_dir() => Some(dir),
+        _ => {
+            problems.push(format!("{}=>{}< is not a directory and can't be created", PROJECTS_DIR_ENV, value));
+
+            None
+        }
+    }
+}
+
 fn main() {
     // all problems are collected and printed together, nothing is started when there is at least one
     let mut problems: Vec<String> = Vec::new();
@@ -162,6 +209,10 @@ fn main() {
     }
 
     let dir = snippets_dir(&mut problems);
+
+    let workdir = workdir(&mut problems);
+
+    let projects_dir = projects_dir(&workdir, &mut problems);
 
     // config.json has to be there and valid before anything is started
     config::init(&mut problems);
@@ -208,6 +259,8 @@ fn main() {
             lock: PathBuf::from(lock),
             keep_alive: Duration::from_secs_f64(keep_alive),
             dir,
+            projects_dir,
+            workdir,
         }));
     }
 
