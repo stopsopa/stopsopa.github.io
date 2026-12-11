@@ -176,11 +176,22 @@ export default function SearchTab({ allTags, onTags }: Props) {
   // paths from the textarea which are not in the library
   const missing = listMode && data ? paths.filter((path) => !data.list.some((item) => item.snippet === path)) : [];
 
-  async function remove(file: string) {
-    if (!window.confirm(`Delete snippet ${file}?`)) {
-      return;
-    }
+  // one popconfirm for "delete" of all rows ("popover-react-popconfirm" skill): the snippet it asks about
+  const [removing, setRemoving] = useState<string | null>(null);
 
+  const confirmId = `${id}-confirm`;
+
+  const confirm = useRef<HTMLDivElement | null>(null);
+
+  // "delete" of a row: the popconfirm is opened next to that button, nothing is deleted yet
+  function askRemove(file: string, button: HTMLElement) {
+    setRemoving(file);
+
+    (confirm.current as any)?.showPopover({ source: button });
+  }
+
+  // "Yes" of the popconfirm
+  async function remove(file: string) {
     try {
       await api("DELETE", `/snippet?file=${encodeURIComponent(file)}`);
 
@@ -266,6 +277,47 @@ export default function SearchTab({ allTags, onTags }: Props) {
         <pre>{tip?.text == null ? "loading..." : <Fuzzy text={tip.text} query={hitBody} />}</pre>
       </div>
 
+      {/*
+        One popconfirm for "delete" of all rows ("popover-react-popconfirm" skill, popover.css is imported in
+        agents_md.entry.tsx): opened next to the pressed button (showPopover({ source })), the snippet is in
+        "removing". Click outside / Esc / "No" = no.
+        Attributes lowercase in an object: react 18 types don't know them.
+      */}
+      <div
+        ref={confirm}
+        id={confirmId}
+        data-popover
+        className="left agents_md_search_popconfirm"
+        data-testid="agents-md-search-delete-confirm"
+        {...{ popover: "auto" }}
+      >
+        <p>
+          Delete snippet <b>{removing}</b>?
+        </p>
+        <button
+          type="button"
+          className="secondary"
+          autoFocus
+          data-testid="agents-md-search-delete-no"
+          {...{ popovertarget: confirmId, popovertargetaction: "hide" }}
+        >
+          No
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            confirm.current?.hidePopover();
+
+            if (removing !== null) {
+              remove(removing);
+            }
+          }}
+          data-testid="agents-md-search-delete-yes"
+        >
+          Yes, delete
+        </button>
+      </div>
+
       {error && (
         <pre className="agents_md_error" data-testid="agents-md-search-error">
           {error}
@@ -340,7 +392,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
                   <button
                     type="button"
                     className="secondary"
-                    onClick={() => remove(item.snippet)}
+                    onClick={(e) => askRemove(item.snippet, e.currentTarget)}
                     data-testid={`agents-md-search-delete-${item.snippet}`}
                   >
                     delete

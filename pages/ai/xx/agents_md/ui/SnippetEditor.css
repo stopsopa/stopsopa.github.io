@@ -3,9 +3,9 @@
   /* room for the floating label of the first field */
   padding-top: 8px;
 
+  /* height: set by the "textarea-resize" library (follows the content), so no manual resize here */
   textarea {
     font-family: monospace;
-    resize: vertical;
   }
 
   /* select of tags (TagsField.tsx) is not a gcp-css field: space before the next field (body) set here */
