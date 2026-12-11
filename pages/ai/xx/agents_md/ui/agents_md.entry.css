@@ -102,9 +102,12 @@ body[wide].layout .body .inside {
         color: #777;
       }
 
+      /* the row which is opened (edited snippet, md file in the editor): has to be visible at first glance */
       &.selected {
-        outline: 2px solid #1e6fd9;
-        outline-offset: -2px;
+        outline: 3px solid #1e6fd9;
+        outline-offset: -3px;
+        background: #cfe2ff;
+        font-weight: bold;
       }
 
       &:hover {

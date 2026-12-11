@@ -1,6 +1,6 @@
 /**
- * Tabs under the table of the tab "Project" (ProjectTab.tsx), shown after a click on a link in the column "md file".
- * First tab "editor": whole md file in <ace-editor>, free to edit, buttons "Pull" and "Save" fixed in the right
+ * Editor under the table of the tab "Project" (ProjectTab.tsx), shown after a click on a link in the column "md file".
+ * Whole md file in <ace-editor>, free to edit, buttons "Pull" and "Save" fixed in the right
  * bottom corner of the screen.
  *
  *   <MdFileEditor name="github.com:owner__repo.git" md_file="AGENTS.md" />
@@ -36,8 +36,6 @@
  * the server to "snippets" of the md file in the json of the project, only when the md file itself is saved.
  * List different from the one in the json ("stored") = not saved, "Save" is active also without edits of the content.
  *
- * Tabs: <Tabs> of the "vanilla-tabs" skill (React mode), the copy of the project: pages/tabs/Tabs.tsx.
- * More tabs will come - add next <Tab> here.
  * Editor: "ace-editor-web-component" skill, the component is loaded in index.html. It is not controlled by React:
  * content is assigned (element.value = ...) after load and read (element.value) on save.
  * Modal: <Modal> of the "popover-react-modal-dialog" skill, the copy of the project: lib/popover/PopoverModal.tsx
@@ -48,10 +46,6 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import { MonacoDiff, type MonacoDiffElement } from "composite-monaco-diff/react";
 
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
-
-import { Tabs, Tab } from "../../../../tabs/Tabs.tsx";
-
-import "../../../../tabs/vanilla-tabs.css";
 
 import { api, type ApiError } from "./api.ts";
 
@@ -374,34 +368,26 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
 
   return (
     <div className="agents_md_md_file" data-testid="agents-md-md-file">
-      <Tabs>
-        <Tab label="editor" data-testid="agents-md-md-file-tab-editor">
-          <p title={file?.md_file_abs} data-testid="agents-md-md-file-path">
-            {md_file} {loading && "- loading..."} {unsaved && <span data-testid="agents-md-md-file-dirty">- not saved</span>}
-          </p>
+      {missing && (
+        <p data-testid="agents-md-md-file-missing">
+          New file: <b>{file?.md_file_abs}</b> doesn't exist on the disk yet - "Save" creates it (with its directory).
+        </p>
+      )}
 
-          {missing && (
-            <p data-testid="agents-md-md-file-missing">
-              New file: <b>{file?.md_file_abs}</b> doesn't exist on the disk yet - "Save" creates it (with its directory).
-            </p>
-          )}
+      {error && (
+        <pre className="agents_md_error" data-testid="agents-md-md-file-error">
+          {error}
+        </pre>
+      )}
 
-          {error && (
-            <pre className="agents_md_error" data-testid="agents-md-md-file-error">
-              {error}
-            </pre>
-          )}
-
-          {/* createElement: custom element, no need to teach typescript the tag. One element for all files */}
-          {React.createElement("ace-editor", {
-            ref: editor,
-            id: "agents-md-md-file-editor",
-            lang: "markdown",
-            "min-height-lines": "20",
-            "data-testid": "agents-md-md-file-editor",
-          })}
-        </Tab>
-      </Tabs>
+      {/* createElement: custom element, no need to teach typescript the tag. One element for all files */}
+      {React.createElement("ace-editor", {
+        ref: editor,
+        id: "agents-md-md-file-editor",
+        lang: "markdown",
+        "min-height-lines": "20",
+        "data-testid": "agents-md-md-file-editor",
+      })}
 
       {/* position: fixed, right bottom corner of the screen (MdFileEditor.css) */}
       <div className="agents_md_md_file_save gcp-css">

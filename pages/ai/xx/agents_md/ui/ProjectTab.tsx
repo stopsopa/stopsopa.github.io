@@ -116,7 +116,8 @@ export default function ProjectTab() {
             </thead>
             <tbody>
               {project.md_files.map((row) => (
-                <tr key={row.md_file}>
+                // selected: the md file opened in the editor under the table (style: agents_md.entry.css)
+                <tr key={row.md_file} className={row.md_file === params.md_file ? "selected" : ""}>
                   <td>
                     {/* opens the file in the editor under the table */}
                     <a
