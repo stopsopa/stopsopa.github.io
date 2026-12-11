@@ -23,7 +23,7 @@
  * Layout: classes of SearchTab.css (.query, .row, .priority) - they are nested under .agents_md_search, so the
  * parent has to be inside an element with that class.
  */
-import React, { useId } from "react";
+import React, { useId, useState } from "react";
 
 import type { Field } from "./api.ts";
 
@@ -117,11 +117,25 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
 
   const scoreFormula = formula(priority, given);
 
-  // moves criterion at index one position up (delta -1) or down (delta 1)
-  function move(index: number, delta: number) {
-    const next = [...priority];
+  // drag and drop of criteria: the one being dragged and the one under the pointer
+  const [dragged, setDragged] = useState<Field | null>(null);
 
-    [next[index], next[index + delta]] = [next[index + delta], next[index]];
+  const [over, setOver] = useState<Field | null>(null);
+
+  /**
+   * The dragged criterion takes the place of the target, the ones between them move by one:
+   *
+   *   [description, tags, dir, body], "body" dropped on "tags"        -> [description, body, tags, dir]
+   *   [description, tags, dir, body], "description" dropped on "dir"  -> [tags, dir, description, body]
+   */
+  function drop(target: Field) {
+    if (dragged === null || dragged === target) {
+      return;
+    }
+
+    const next = priority.filter((field) => field !== dragged);
+
+    next.splice(priority.indexOf(target), 0, dragged);
 
     onChange("priority", next);
   }
@@ -203,29 +217,55 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
       <div className="row">
         <span className="label">priority</span>
         <ol className="priority">
-          {priority.map((field, index) => (
-            <li key={field}>
+          {priority.map((field) => (
+            <li
+              key={field}
+              // drag and drop (left / right): dropped on another criterion takes its place.
+              // Only the handle (.handle below) is draggable, the whole element is where it can be dropped
+              className={[dragged === field ? "dragging" : "", over === field && dragged !== field ? "over" : ""].join(
+                " "
+              )}
+              onDragOver={(e) => {
+                // only our criteria can be dropped here (preventDefault = dropping allowed)
+                if (dragged !== null) {
+                  e.preventDefault();
+
+                  setOver(field);
+                }
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+
+                drop(field);
+              }}
+              data-testid={`${testid}-priority-${field}`}
+            >
+              {/* the only draggable part: the criterion can be moved only by it */}
+              <span
+                className="handle"
+                draggable
+                title="drag to change the priority"
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = "move";
+
+                  // firefox doesn't start dragging without any data
+                  e.dataTransfer.setData("text/plain", field);
+
+                  // picture following the pointer: the whole criterion, not only the handle
+                  e.dataTransfer.setDragImage(e.currentTarget.parentElement as HTMLElement, 10, 10);
+
+                  setDragged(field);
+                }}
+                onDragEnd={() => {
+                  setDragged(null);
+
+                  setOver(null);
+                }}
+                data-testid={`${testid}-priority-handle-${field}`}
+              >
+                ⠿
+              </span>
               {field}
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => move(index, -1)}
-                disabled={index === 0}
-                title="more important"
-                data-testid={`${testid}-priority-up-${field}`}
-              >
-                ←
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => move(index, 1)}
-                disabled={index === priority.length - 1}
-                title="less important"
-                data-testid={`${testid}-priority-down-${field}`}
-              >
-                →
-              </button>
             </li>
           ))}
         </ol>

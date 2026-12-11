@@ -506,7 +506,8 @@ In short (details in MATCHER.md):
   default order `description`, `tags`, `dir`, `body`. So the first key of `priority` weighs more than all the others
   together, the rest orders what is close. To change what matters send a different `priority` - no need to list
   all keys, and keys not given in the query are skipped.
-- snippets with score `0` are not returned. No key given at all (`{}`): all snippets, `score: null`, sorted by path -
+- the search only orders, it never limits: always **all** snippets are returned, matching ones on the top, snippets
+  with score `0` after them. No key given at all (`{}`): all snippets, `score: null`, sorted by path -
   the way to list the whole library.
 
 ### Response 200

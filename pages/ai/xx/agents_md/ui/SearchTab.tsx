@@ -10,7 +10,9 @@
  *    Next to it the formula of the score for the current query and order (formula() below)
  *    (how the score is built: ../matcher/MATCHER.md "Score")
  * 3. table of results with score of every criterion, the best first. The filters never limit the table:
- *    always all snippets, matching ones (any score above 0) on the top and green, the rest below them
+ *    always all snippets, matching ones (any score above 0) on the top and green, the rest below them.
+ *    What gave the score is marked (Highlight.tsx): selected dir segments in the column "snippet", words of the
+ *    description, selected tags, and words of the body in the tooltip of point 5
  * 4. CRUD: "New snippet", "edit" / "clone" / "delete" in every row (SnippetEditor.tsx - modal,
  *    DELETE /agents_md/snippet). "clone" = new snippet filled with the data of that row.
  *    After every change the search is executed again.
@@ -37,7 +39,9 @@ import React, { useEffect, useId, useRef, useState } from "react";
 
 import { api, type SearchResponse, type Snippet } from "./api.ts";
 
-import SnippetFilters, { searchBody } from "./SnippetFilters.tsx";
+import SnippetFilters, { searchBody, segments } from "./SnippetFilters.tsx";
+
+import { Fuzzy, PathSegments, TagList } from "./Highlight.tsx";
 
 import SnippetEditor, { type EditorMode } from "./SnippetEditor.tsx";
 
@@ -157,6 +161,18 @@ export default function SearchTab({ allTags, onTags }: Props) {
     ? paths.flatMap((path) => data?.list.find((item) => item.snippet === path) ?? [])
     : (data?.list ?? []);
 
+  /**
+   * What to mark in the table and in the tooltip with the body (Highlight.tsx): values of the filters.
+   * List mode: the filters are not used for the table, so nothing is marked.
+   */
+  const hitDescription = listMode ? "" : description;
+
+  const hitBody = listMode ? "" : body;
+
+  const hitDir = listMode ? [] : segments(dir);
+
+  const hitTags = listMode ? [] : tags;
+
   // paths from the textarea which are not in the library
   const missing = listMode && data ? paths.filter((path) => !data.list.some((item) => item.snippet === path)) : [];
 
@@ -246,7 +262,8 @@ export default function SearchTab({ allTags, onTags }: Props) {
         className={`right agents_md_snippet_tip${tip?.text == null ? " loading" : ""}`}
         data-testid="agents-md-search-snippet-tip"
       >
-        <pre>{tip?.text ?? "loading..."}</pre>
+        {/* words of the body matching the filter "Body (fuzzy)" are marked */}
+        <pre>{tip?.text == null ? "loading..." : <Fuzzy text={tip.text} query={hitBody} />}</pre>
       </div>
 
       {error && (
@@ -289,14 +306,18 @@ export default function SearchTab({ allTags, onTags }: Props) {
                   onMouseEnter={() => showBody(item.snippet)}
                   data-testid={`agents-md-search-snippet-${item.snippet}`}
                 >
-                  {item.snippet}
+                  <PathSegments path={item.snippet} segments={hitDir} />
                 </td>
                 <td>{item.score ?? "-"}</td>
                 {priority.map((field) => (
                   <td key={field}>{item.scores[field] ?? "-"}</td>
                 ))}
-                <td>{item.description ?? ""}</td>
-                <td>{item.tags.join(", ")}</td>
+                <td>
+                  <Fuzzy text={item.description ?? ""} query={hitDescription} />
+                </td>
+                <td>
+                  <TagList tags={item.tags} selected={hitTags} />
+                </td>
                 <td>{item.created ?? ""}</td>
                 <td className="actions">
                   <button
