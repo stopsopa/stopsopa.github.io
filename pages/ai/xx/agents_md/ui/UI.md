@@ -54,6 +54,25 @@ Tab "Matcher" loads it with every "Run matcher" (edit the file, run again - new 
 - above the table: the threshold used and how many snippets match (`data-testid="agents-md-threshold"`)
 - file missing / not a json / value not an integer 0 - 100: error instead of the result
 
+## Tab "Snippets"
+
+`SearchTab.tsx` + `SearchTab.css`. Table of snippets with CRUD, above it two sub tabs (`<Tabs>` of
+`/pages/tabs/Tabs.tsx`) = two ways of picking the snippets of the table. Everything is in the url (`urlState.ts`):
+main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
+
+| sub tab         | `s`       | table shows                                                                           |
+| --------------- | --------- | ------------------------------------------------------------------------------------- |
+| "filters"       | (default) | result of the search: description, body, dir, tags, priority (`d`, `b`, `r`, `g`, `p`) |
+| "list of paths" | `list`    | only snippets listed in the textarea (`l`), in that order, no scores                  |
+
+- "list of paths": textarea (`agents-md-search-list`, `textarea-resize` skill, copy: `/lib/textareaResize/`) with
+  paths relative to `AGENTS_MD_SNIPPETS_DIR`, separated with `,` or new lines. All snippets are fetched
+  (`POST /agents_md/snippet/search` with `{}`) and filtered in the browser. Paths not in the library are listed
+  under the textarea (`agents-md-search-list-missing`).
+- link to it: `snippetsListUrl(paths)` of `urlState.ts` -> `?t=snippets&s=list&l=css/a.md,node/b.md`.
+  Used at the bottom of the box "Matching snippets" (`MdFileSnippets.tsx`, `agents-md-md-file-snippets-link`):
+  plain click only changes the url params (no reload, not saved content of the editor survives, back button returns).
+
 ## Tab "Projects"
 
 `ProjectsTab.tsx` + `ProjectsTab.css`, endpoints `/agents_md/project...` (`../express/ENDPOINTS.md` "Projects").
@@ -90,6 +109,34 @@ Tab "Matcher" loads it with every "Run matcher" (edit the file, run again - new 
   1. popconfirm (`popover-react-popconfirm` skill, `/lib/popover/popover.css`): "Yes, pull"
      (`agents-md-md-file-pull-yes`), "No" / click outside / Esc cancel
   2. only when dirty: modal (`agents-md-md-file-question`) asks once more, because not saved changes would be lost
+
+### Matching snippets of the md file
+
+`MdFileSnippets.tsx` + `MdFileSnippets.css`, rendered by `MdFileEditor.tsx` while a file is in the editor.
+Purpose: go through the snippets found in the md file and bring the md file and each snippet in sync.
+
+- floating box on the right (`agents-md-md-file-snippets`, `<Modal backdrop={false}>` of
+  `popover-react-non-modal-dialog` skill), moved by dragging its header (`agents-md-md-file-snippets-handle`)
+- list: only snippets **matching** the content of the editor - matcher found a position and `similarity` >=
+  `similarity_threshold_percentage` of `../config.json` (loaded live with every match)
+- match = `POST /agents_md/matcher` with `content` of the editor (not the file on the disk, so line numbers are
+  always the ones of the editor). Run: file loaded / pulled, after every applied diff, button "Refresh"
+  (`agents-md-md-file-snippets-refresh`), and before a diff is opened when the editor was edited since the last match
+- click on a row (`agents-md-md-file-snippets-item-${snippet}`): modal above everything
+  (`agents-md-md-file-snippets-diff`) with `<MonacoDiff resolve>`:
+  - left: part of the md file - 5 lines above + chunk + 5 lines below. Chunk = lines `md_section_start` -
+    `md_section_end`, or `similarity_start` - `similarity_end` when those are `null`. Cut by `cutMd()` of `cutMd.ts`
+    (`before + above + chunk + below + after === content`)
+  - right: the same 5 lines above + body of the snippet (`GET /agents_md/snippet`) + the same 5 lines below
+  - the user makes both sides the same, then "Apply" (`agents-md-md-file-snippets-diff-apply`).
+    "Cancel" / x / Esc: nothing is changed
+- "Apply":
+  1. resolved text without the context differs from the body of the snippet: the snippet is **saved at once**
+     (`PUT /agents_md/snippet`, description and tags kept)
+  2. the part of the md file is replaced with the resolved text **in the editor only** (dirty) - the md file is saved
+     with "Save", through the save sequence below
+  3. the row is marked (`data-mark`): green (`md`) - only the md file was changed, red (`snippet`) - the snippet
+     was changed too. Marks are forgotten when the file is loaded again ("Pull", another file).
 
 ### Save sequence
 
