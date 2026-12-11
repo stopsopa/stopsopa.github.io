@@ -3,4 +3,9 @@
   .agents_md_table td {
     vertical-align: middle;
   }
+
+  /* md file opened in the editor under the table */
+  .agents_md_table td a.active {
+    font-weight: bold;
+  }
 }

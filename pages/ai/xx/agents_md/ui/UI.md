@@ -68,3 +68,18 @@ Tab "Matcher" loads it with every "Run matcher" (edit the file, run again - new 
   - "md files": rows with a path relative to the directory of the project (`AGENTS.md`, `docs/MY_FILE.md`),
     "Add md file" / "Remove". `snippets` of a row are not edited yet - sent back as received.
 - "Delete": after `confirm()`, removes only the json file of the project
+
+## Tab "Project"
+
+`ProjectTab.tsx` + `ProjectTab.css`: one project, the one from the url (`?t=project&project=github.com:owner__repo.git`),
+`GET /agents_md/project`. Table of its md files: columns "md file" and "snippets".
+
+- column "md file": every row is a link. Click puts the file in the url (`&md=AGENTS.md`, `urlState.ts`) and
+  the tabs with the file are shown under the table (`MdFileEditor.tsx` + `MdFileEditor.css`).
+  `md` not listed in the project (left in the url from another project): nothing is shown.
+- tabs: `<Tabs>` of `/pages/tabs/Tabs.tsx` (`vanilla-tabs` skill, React mode). Only one for now:
+  - "editor": whole file in `<ace-editor lang="markdown">` (`ace-editor-web-component` skill, the component is
+    loaded in `index.html`), loaded with `GET /agents_md/project/md_file`, free to edit
+- button "Save" (`data-testid="agents-md-md-file-save"`, gcp-css): `position: fixed` in the right bottom corner of
+  the screen, `PUT /agents_md/project/md_file` with the content of the editor - the file on the disk is overwritten.
+  Label "Saved" until the next edit.

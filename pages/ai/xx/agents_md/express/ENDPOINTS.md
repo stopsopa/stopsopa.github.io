@@ -15,7 +15,7 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
   `snippet/paths.ts` (`/snippet/paths`)
 - `project/index.ts` - router of `/project` (CRUD of projects, section "Projects" at the end), one module per http
   verb next to it: `project/list.ts` (`/project/list`), `project/get.ts`, `project/post.ts`, `project/put.ts`,
-  `project/delete.ts`. Shared logic: `lib/projectFile.ts`. The matcher process is not involved.
+  `project/delete.ts`, and `project/mdFileGet.ts`, `project/mdFilePut.ts` (`/project/md_file`). Shared logic: `lib/projectFile.ts`. The matcher process is not involved.
 - `lib/` - directory for libraries of this express setup: shared modules used by handlers
   (not handlers, not routes - those live next to `index.ts`). New shared logic goes there.
   - `lib/matcherClient.ts` - `matcherRequest()`: **the only way handlers talk to matcher** - json over a unix
@@ -726,4 +726,46 @@ Response of `GET`, `POST`, `PUT /project` (and every element of `list` of `/proj
 | `404`  | project doesn't exist (`GET`, `PUT`, `DELETE`)                                      |
 | `409`  | `POST`: project already exists                                                      |
 | `422`  | `GET`: json file of the project is invalid                                          |
+| `500`  | `AGENTS_MD_PROJECTS_DIR` / `AGENTS_MD_WORKDIR` not set / wrong, any other exception |
+
+### Md file of a project: /agents_md/project/md_file
+
+Content of one md file of a project, read and saved where it really is: `project_dir_abs / md_file`.
+Used by the editor under the table of the tab "Project" (`../ui/UI.md`).
+
+| verb  | action | module                 | success |
+| ----- | ------ | ---------------------- | ------- |
+| `GET` | read   | `project/mdFileGet.ts` | `200`   |
+| `PUT` | save   | `project/mdFilePut.ts` | `200`   |
+
+```bash
+curl "http://localhost:${NODE_API_PORT}/agents_md/project/md_file?name=github.com:stopsopa__select-component.git&md_file=AGENTS.md" | jq
+
+curl -X PUT "http://localhost:${NODE_API_PORT}/agents_md/project/md_file" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "github.com:stopsopa__select-component.git", "md_file": "AGENTS.md", "content": "# Language\n"}' | jq
+```
+
+- `name` - name of the project, `md_file` - **exactly as listed in `md_files` of the project** (`resolveMdFile()` of
+  `lib/projectFile.ts`). Anything not listed there is refused, so only those files can be read / written.
+- `PUT`: `content` - string (can be empty), written as it is. The file is overwritten, or created when it doesn't
+  exist yet (its directory has to exist).
+- size of the `PUT` body is limited by `express.json()` of `server.ts` (default 100kb)
+
+Response of both:
+
+```json
+{
+  "name": "github.com:stopsopa__select-component.git",
+  "md_file": "AGENTS.md",
+  "md_file_abs": "/Users/me/Workspace/select-component/AGENTS.md",
+  "content": "# Language\n\nSpeak English\n..."
+}
+```
+
+| status | when                                                                                |
+| ------ | ----------------------------------------------------------------------------------- |
+| `400`  | wrong `name`, `md_file` not listed in `md_files` of the project, `PUT`: no `content` |
+| `404`  | project doesn't exist, `GET`: md file doesn't exist on the disk                     |
+| `422`  | json file of the project is invalid                                                 |
 | `500`  | `AGENTS_MD_PROJECTS_DIR` / `AGENTS_MD_WORKDIR` not set / wrong, any other exception |

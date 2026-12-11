@@ -189,3 +189,26 @@ export async function loadProject(projectsDir: string, name: unknown) {
     md_files: data.md_files,
   };
 }
+
+/**
+ * Absolute path of one md file of a project (../project/mdFileGet.ts, mdFilePut.ts).
+ * Only md files listed in "md_files" of the project are accepted (HttpError 400 for anything else), and those
+ * are validated by validateProject() (relative, no "..", end with .md) - so nothing else can be read / written.
+ *
+ *   const { md_file, md_file_abs } = await resolveMdFile(getProjectsDir(), name, "docs/MY_FILE.md");
+ */
+export async function resolveMdFile(projectsDir: string, name: unknown, md_file: unknown) {
+  const project = await loadProject(projectsDir, name);
+
+  const found = project.md_files.find((row) => row.md_file === md_file);
+
+  if (!found) {
+    throw new HttpError(400, `'md_file' >${md_file}< is not listed in md_files of the project >${project.name}<`);
+  }
+
+  return {
+    name: project.name,
+    md_file: found.md_file,
+    md_file_abs: path.join(project.project_dir_abs, found.md_file),
+  };
+}
