@@ -72,6 +72,29 @@
           color: #b06000;
         }
       }
+
+      /* on the list (json of the project / "Add snippet"), but not found in the md file */
+      &.missing {
+        background: #e8f0fe;
+
+        b {
+          color: #1967d2;
+        }
+      }
+
+      /* removed with "remove": not saved to the list anymore */
+      &.removed {
+        background: #f1f3f4;
+        color: #80868b;
+
+        span {
+          text-decoration: line-through;
+        }
+
+        b {
+          color: #c5221f;
+        }
+      }
     }
 
     /* every size given: styles of buttons of the page (gcp-css) must not make it big */
@@ -102,6 +125,25 @@
         cursor: default;
       }
     }
+  }
+}
+
+/* popconfirm of "remove" of a row (MdFileSnippets.tsx). No "display" here: closed popover has to stay hidden */
+.agents_md_snippets_popconfirm {
+  max-width: 320px;
+  padding: 12px 16px;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.15);
+  font-size: 13px;
+  word-break: break-word;
+
+  p {
+    margin: 0 0 8px;
+  }
+
+  button {
+    margin-right: 6px;
   }
 }
 

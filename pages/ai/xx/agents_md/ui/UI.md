@@ -141,6 +141,27 @@ Purpose: go through the snippets found in the md file and bring the md file and 
   Green "in sync" = equal (the diff would have no differences), orange "differs" = not.
   Kept current: match runs again after every applied diff and 700 ms after the last edit in the editor.
 
+#### List of snippets of the md file (`snippets` in the json of the project)
+
+The list of the box is what gets saved as `md_files[].snippets` of that md file in the json of the project.
+List = matching snippets + snippets from the json + added - removed. Kept **in memory only**, like the content of
+the editor:
+
+- "remove" in a row (`agents-md-md-file-snippets-remove-${snippet}`): popconfirm (`popover-react-popconfirm` skill,
+  one for all rows, `agents-md-md-file-snippets-remove-yes` / `-no`). "Yes": chunk of the snippet is cut out of the
+  content of the editor (dirty), the row stays grey as "removed" and is not on the saved list.
+- "Add snippet" in the footer (`agents-md-md-file-snippets-add`): popup on the whole screen (`SnippetPicker.tsx`,
+  `agents-md-picker`) with the filters of the tab "Snippets" (`SnippetFilters.tsx`, shared with `SearchTab.tsx`,
+  state in `useState`, not in the url) and the table of results with one button "add"
+  (`agents-md-picker-add-${snippet}`). Added snippet: blue row "not in md file" - inserting its body into the md
+  file is not done yet.
+- blue "not in md file" also: snippets from the json which matcher doesn't find in the md file anymore
+- saving: "Save" of `MdFileEditor.tsx` sends the list as `snippets` of the same `PUT /agents_md/project/md_file` -
+  the server writes it to the json only when the md file itself was saved (`../express/ENDPOINTS.md`).
+  List different from the json = "not saved": "Save" is active also when the content was not edited
+  (e.g. right after load, when matcher finds snippets which are not in the json yet).
+- file loaded / pulled / saved: added and removed are forgotten, the list starts again from the json
+
 ### Save sequence
 
 The server side is described in `../express/ENDPOINTS.md` "Save sequence". **Every future way of saving a file from

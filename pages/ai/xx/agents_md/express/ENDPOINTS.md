@@ -766,6 +766,9 @@ curl -X PUT "http://localhost:${NODE_API_PORT}/agents_md/project/md_file" \
 - `PUT`: `content` - string (can be empty), written as it is. The file is overwritten, or created when it doesn't
   exist yet (its directory has to exist).
 - `PUT`: `md5` - mandatory, see "Save sequence" below
+- `PUT`: `snippets` - optional array of paths of snippets (`["css/nesting.md"]`): replaces `snippets` of that md file
+  in the json of the project (`writeMdFileSnippets()` of `lib/projectFile.ts`), duplicates removed.
+  **Only when the md file itself was written** (`200`) - never on `409`. Not sent: the json is not touched.
 - size of the `PUT` body is limited by `express.json()` of `server.ts` (default 100kb)
 
 Response of both (`200`):
@@ -775,11 +778,13 @@ Response of both (`200`):
   "name": "github.com:stopsopa__select-component.git",
   "md_file": "AGENTS.md",
   "md_file_abs": "/Users/me/Workspace/select-component/AGENTS.md",
+  "snippets": ["css/nesting.md"],
   "md5": "900150983cd24fb0d6963f7d28e17f72",
   "content": "# Language\n\nSpeak English\n..."
 }
 ```
 
+- `snippets` - `snippets` of that md file from the json of the project (`PUT` with `snippets`: the saved ones)
 - `md5` - hex md5 of the bytes of the file on the disk (`md5()` of `lib/projectFile.ts`): `GET` - of what was read,
   `PUT` - of what was just written
 
@@ -826,7 +831,7 @@ In the UI: `../ui/MdFileEditor.tsx` (`../ui/UI.md` "Save sequence").
 | status | when                                                                                |
 | ------ | ----------------------------------------------------------------------------------- |
 | `400`  | wrong `name`, `md_file` not listed in `md_files` of the project,                    |
-|        | `PUT`: no `content`, no `md5`                                                       |
+|        | `PUT`: no `content`, no `md5`, `snippets` not an array of strings                   |
 | `404`  | project doesn't exist, `GET`: md file doesn't exist on the disk                     |
 | `409`  | `PUT`: file on the disk is not the version of `md5` ("Save sequence"), not saved    |
 | `422`  | json file of the project is invalid                                                 |

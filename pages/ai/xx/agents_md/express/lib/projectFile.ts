@@ -197,6 +197,8 @@ export async function loadProject(projectsDir: string, name: unknown) {
  * are validated by validateProject() (relative, no "..", end with .md) - so nothing else can be read / written.
  *
  *   const { md_file, md_file_abs } = await resolveMdFile(getProjectsDir(), name, "docs/MY_FILE.md");
+ *
+ * "snippets" of that md file (as stored in the json of the project) are returned too.
  */
 export async function resolveMdFile(projectsDir: string, name: unknown, md_file: unknown) {
   const project = await loadProject(projectsDir, name);
@@ -211,7 +213,32 @@ export async function resolveMdFile(projectsDir: string, name: unknown, md_file:
     name: project.name,
     md_file: found.md_file,
     md_file_abs: path.join(project.project_dir_abs, found.md_file),
+    snippets: found.snippets,
   };
+}
+
+/**
+ * Replaces "snippets" of one md file in the json of a project, the rest of the json stays as it is
+ * (../project/mdFilePut.ts - saved together with the content of the md file).
+ * md file not listed in "md_files" yet: it is added.
+ *
+ *   await writeMdFileSnippets(getProjectsDir(), name, "AGENTS.md", ["css/nesting.md", "node_js/strip.md"]);
+ */
+export async function writeMdFileSnippets(projectsDir: string, name: unknown, md_file: string, snippets: string[]) {
+  const project = await loadProject(projectsDir, name);
+
+  const found = project.md_files.find((row) => row.md_file === md_file);
+
+  if (found) {
+    found.snippets = snippets;
+  } else {
+    project.md_files.push({ md_file, snippets });
+  }
+
+  await writeProject(projectFile(projectsDir, name), {
+    project_dir: project.project_dir,
+    md_files: project.md_files,
+  });
 }
 
 /**
