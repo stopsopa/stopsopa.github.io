@@ -20,6 +20,8 @@ import { normaliseGitUrl } from "../lib/projectName.ts";
 
 import { api } from "./api.ts";
 
+import { useTabParams } from "./urlState.ts";
+
 import "./ProjectsTab.css";
 
 type MdFile = {
@@ -28,7 +30,7 @@ type MdFile = {
 };
 
 // response of GET / POST / PUT /agents_md/project
-type Project = {
+export type Project = {
   name: string;
   ssh: string;
   https: string;
@@ -47,6 +49,9 @@ type Form = {
 
 export default function ProjectsTab() {
   const id = useId();
+
+  // link on the name of a project: opens the tab "Project" with this project (?t=project&project=...)
+  const { setParams } = useTabParams();
 
   const [list, setList] = useState<Project[]>([]);
 
@@ -205,7 +210,24 @@ export default function ProjectsTab() {
         <tbody>
           {list.map((project) => (
             <tr key={project.name} data-testid={`agents-md-projects-row-${project.name}`}>
-              <td title={`${project.ssh}\n${project.https}`}>{project.name}</td>
+              <td title={`${project.ssh}\n${project.https}`}>
+                {/* link to the tab "Project" of this project (?t=project&project=...) */}
+                <a
+                  href={`?t=project&project=${encodeURIComponent(project.name)}`}
+                  onClick={(e) => {
+                    // plain click: only our params change, the rest of the url stays. CMD / CTRL + click: new browser tab
+                    if (!e.metaKey && !e.ctrlKey) {
+                      e.preventDefault();
+
+                      setParams({ tab: "project", project: project.name });
+                    }
+                  }}
+                  data-testid={`agents-md-projects-link-${project.name}`}
+                  data-no-link-popup=""
+                >
+                  {project.name}
+                </a>
+              </td>
               <td title={project.project_dir_abs}>{project.project_dir}</td>
               <td>
                 {project.md_files.map((row) => (

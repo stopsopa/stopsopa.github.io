@@ -1,0 +1,99 @@
+/**
+ * Tab "Project": one project, the one named in the url (?t=project&project=github.com:owner__repo.git).
+ * Opened by a click on the name of a project in the tab "Projects" (ProjectsTab.tsx).
+ *
+ * Loaded with GET /agents_md/project?name=... on every change of the param (see ../express/ENDPOINTS.md "Projects").
+ * Without the param: only a hint to choose a project in "Projects".
+ *
+ *   <ProjectTab />
+ */
+import React, { useEffect, useState } from "react";
+
+import { api } from "./api.ts";
+
+import type { Project } from "./ProjectsTab.tsx";
+
+import { useTabParams } from "./urlState.ts";
+
+import "./ProjectTab.css";
+
+export default function ProjectTab() {
+  // name of the project lives in the url (?project=...)
+  const { params } = useTabParams();
+
+  const name = params.project;
+
+  const [project, setProject] = useState<Project | null>(null);
+
+  const [loading, setLoading] = useState(false);
+
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setProject(null);
+    setError(null);
+
+    if (name === "") {
+      return;
+    }
+
+    // response of a project which is not the current one anymore is ignored
+    let current = true;
+
+    setLoading(true);
+
+    api<Project>("GET", `/project?name=${encodeURIComponent(name)}`)
+      .then((json) => current && setProject(json))
+      .catch((e) => current && setError((e as Error).message))
+      .finally(() => current && setLoading(false));
+
+    return () => {
+      current = false;
+    };
+  }, [name]);
+
+  if (name === "") {
+    return <p data-testid="agents-md-project-empty">No project selected - click a project in the tab "Projects".</p>;
+  }
+
+  return (
+    <div className="agents_md_project" data-testid="agents-md-project">
+      <h3 data-testid="agents-md-project-name">{name}</h3>
+
+      {loading && <p>Loading...</p>}
+
+      {error && (
+        <pre className="agents_md_error" data-testid="agents-md-project-error">
+          {error}
+        </pre>
+      )}
+
+      {project && (
+        <>
+          <p title={project.project_dir_abs}>directory: {project.project_dir}</p>
+
+          <table className="agents_md_table" data-testid="agents-md-project-md-files">
+            <thead>
+              <tr>
+                <th>md file</th>
+                <th>snippets</th>
+              </tr>
+            </thead>
+            <tbody>
+              {project.md_files.map((row) => (
+                <tr key={row.md_file}>
+                  <td>{row.md_file}</td>
+                  <td>
+                    {row.snippets.map((snippet) => (
+                      <div key={snippet}>{snippet}</div>
+                    ))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </div>
+  );
+}

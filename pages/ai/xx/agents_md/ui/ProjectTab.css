@@ -1,0 +1,6 @@
+/* .agents_md prefix: to win with "vertical-align: top" of .agents_md_table in agents_md.entry.css */
+.agents_md .agents_md_project {
+  .agents_md_table td {
+    vertical-align: middle;
+  }
+}
