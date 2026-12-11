@@ -582,6 +582,16 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
 
       {/* position: fixed, right bottom corner of the screen (MdFileEditor.css) */}
       <div className="agents_md_md_file_save gcp-css">
+        {/* jumps to the top of the page, no animation: the editor is as high as the md file, the tabs are far up */}
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => window.scrollTo(0, 0)}
+          data-testid="agents-md-md-file-top"
+        >
+          ↑ Top
+        </button>
+
         {/*
           "Pull": reloads the file from the disk, edits not saved are lost - so only after confirmation.
           Popconfirm: "popover-react-popconfirm" skill (popover.css is imported in agents_md.entry.tsx).
