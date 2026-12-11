@@ -36,6 +36,9 @@ import FileField from "./FileField.tsx";
 
 import TagsField from "./TagsField.tsx";
 
+// "textarea-resize" skill: height of <textarea data-textareaautoresize> follows its content
+import "../../../../../lib/textareaResize/textareaResize.ts";
+
 import "./SnippetEditor.css";
 
 export type EditorMode = "new" | "clone" | "edit";
@@ -223,7 +226,10 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder=" "
-            rows={14}
+            // height follows the content ("textarea-resize" skill), rows = minimal height.
+            // The value has to be unique on the page: there is one form of a snippet
+            data-textareaautoresize="agents-md-editor-body"
+            rows={6}
             disabled={loading}
             data-testid="agents-md-editor-body"
           />

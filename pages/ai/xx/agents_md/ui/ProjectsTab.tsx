@@ -15,7 +15,7 @@
  *
  *   <ProjectsTab />
  */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 
 import { api } from "./api.ts";
 
@@ -86,11 +86,22 @@ export default function ProjectsTab() {
     load();
   }, []);
 
-  async function remove(project: Project) {
-    if (!confirm(`Delete project ${project.name}?\n\nOnly its json file is removed, the repository is not touched.`)) {
-      return;
-    }
+  // one popconfirm for "Delete" of all rows ("popover-react-popconfirm" skill): the project it asks about
+  const [removing, setRemoving] = useState<Project | null>(null);
 
+  const confirmId = useId();
+
+  const confirm = useRef<HTMLDivElement | null>(null);
+
+  // "Delete" of a row: the popconfirm is opened next to that button, nothing is deleted yet
+  function askRemove(project: Project, button: HTMLElement) {
+    setRemoving(project);
+
+    (confirm.current as any)?.showPopover({ source: button });
+  }
+
+  // "Yes" of the popconfirm
+  async function remove(project: Project) {
     setError(null);
 
     try {
@@ -189,7 +200,7 @@ export default function ProjectsTab() {
                 <button
                   type="button"
                   className="secondary"
-                  onClick={() => remove(project)}
+                  onClick={(e) => askRemove(project, e.currentTarget)}
                   data-testid={`agents-md-projects-delete-${project.name}`}
                 >
                   Delete
@@ -199,6 +210,48 @@ export default function ProjectsTab() {
           ))}
         </tbody>
       </table>
+
+      {/*
+        One popconfirm for "Delete" of all rows ("popover-react-popconfirm" skill, popover.css is imported in
+        agents_md.entry.tsx): opened next to the pressed button (showPopover({ source })), the project is in
+        "removing". Click outside / Esc / "No" = no.
+        Attributes lowercase in an object: react 18 types don't know them.
+      */}
+      <div
+        ref={confirm}
+        id={confirmId}
+        data-popover
+        className="left agents_md_projects_popconfirm"
+        data-testid="agents-md-projects-delete-confirm"
+        {...{ popover: "auto" }}
+      >
+        <p>
+          Delete project <b>{removing?.name}</b>?
+        </p>
+        <p>Only its json file is removed, the repository is not touched.</p>
+        <button
+          type="button"
+          className="secondary"
+          autoFocus
+          data-testid="agents-md-projects-delete-no"
+          {...{ popovertarget: confirmId, popovertargetaction: "hide" }}
+        >
+          No
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            confirm.current?.hidePopover();
+
+            if (removing !== null) {
+              remove(removing);
+            }
+          }}
+          data-testid="agents-md-projects-delete-yes"
+        >
+          Yes, delete
+        </button>
+      </div>
 
       {/* create / clone / edit of a project */}
       <ProjectEditor

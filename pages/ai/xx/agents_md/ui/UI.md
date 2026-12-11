@@ -99,7 +99,8 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   - "md files": rows with a path relative to the directory of the project (`AGENTS.md`, `docs/MY_FILE.md`),
     "Add md file" / "Remove". Under every row its `snippets`: textarea, one path per line. A new form starts with
     one empty row, rows left completely empty are not sent.
-- "Delete": after `confirm()`, removes only the json file of the project
+- "Delete": asks in a popconfirm next to the button (`popover-react-popconfirm` skill, one for all rows,
+  `agents-md-projects-delete-confirm` / `-delete-no` / `-delete-yes`), then removes only the json file of the project
 
 ## Tab "Project"
 
