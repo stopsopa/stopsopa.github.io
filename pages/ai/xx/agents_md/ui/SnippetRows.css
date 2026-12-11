@@ -2,6 +2,10 @@
   List of snippets of one md file (SnippetRows.tsx): state of the whole list, legend, map of overlaps on the left,
   rows of one line on the right.
 
+  EVERY class of the component has the prefix "snippets_" (also the small ones: snippets_ok, snippets_on ...).
+  Short common names ("body", "map", "tools", "ok") are styled by pages around and by scripts of the page - they
+  were getting styles which don't belong here. Keep the prefix when adding a class.
+
   One channel = one meaning, the same in the rows, on the map and in the legend:
     background of a row   does it count: plain - yes, grey hatched + faded - ignored (excluded / removed)
     left edge of a row    verdict: green fine, red needs action, grey ignored
@@ -9,15 +13,15 @@
     floppy disk           place on the list saved to the json: green yes, red no
     orange badge          text in the md file differs from the snippet
 */
-.agents_md_rows {
-  --rows-ok: #188038;
-  --rows-bad: #d93025;
-  --rows-off: #9aa0a6;
-  --rows-differs: #e8710a;
-  --rows-hover: #1a73e8;
-  --rows-hatch: repeating-linear-gradient(135deg, #f1f3f4 0 6px, #e1e3e6 6px 12px);
-  /* columns of a row: attention | list | file | save | name | word | numbers | buttons | bracket of the group */
-  --rows-columns: 22px 24px 24px 26px minmax(0, 1fr) auto auto auto 12px;
+.snippets_rows {
+  --snippets-ok: #188038;
+  --snippets-bad: #d93025;
+  --snippets-off: #9aa0a6;
+  --snippets-differs: #e8710a;
+  --snippets-hover: #1a73e8;
+  --snippets-hatch: repeating-linear-gradient(135deg, #f1f3f4 0 6px, #e1e3e6 6px 12px);
+  /* columns of a row: attention | list | *.md | save | name | word | numbers | buttons | bracket of the group */
+  --snippets-columns: 22px 24px 24px 26px minmax(0, 1fr) auto auto auto 12px;
 
   font-size: 12px;
   line-height: 16px;
@@ -26,7 +30,7 @@
     State of the whole list, above everything: green bar "in sync" when nothing needs attention, red bar with what
     is left to do (chips) otherwise.
   */
-  > .status {
+  > .snippets_status {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -34,21 +38,22 @@
     margin: 0 0 6px;
     padding: 4px 8px;
     border-radius: 4px;
-    border-left: 4px solid var(--rows-bad);
+    border-left: 4px solid var(--snippets-bad);
     background: #fce8e6;
     color: #c5221f;
 
-    &.ok {
-      border-left-color: var(--rows-ok);
+    &.snippets_ok {
+      border-left-color: var(--snippets-ok);
       background: #e6f4ea;
-      color: var(--rows-ok);
+      color: var(--snippets-ok);
     }
 
     /* the rows are being checked again: the verdict may be old */
-    &.busy {
+    &.snippets_busy {
       opacity: 0.5;
     }
 
+    /* chips: one reason each */
     span {
       padding: 0 6px;
       border-radius: 8px;
@@ -60,17 +65,16 @@
       cursor: pointer;
 
       &:hover {
-        box-shadow: 0 0 0 2px var(--rows-hover);
+        box-shadow: 0 0 0 2px var(--snippets-hover);
       }
     }
   }
 
   /*
     Button "+ add snippet" under the rows, on the right. The same free space above it (to the table) as the parent
-    usually leaves under the component (8px), so it sits in the middle of that margin. Own class name: "tools" is
-    used by pages around (SnippetRowsLab.css) and its margins were winning here.
+    usually leaves under the component (8px), so it sits in the middle of that margin.
   */
-  > .add_snippet {
+  > .snippets_add {
     display: flex;
     justify-content: flex-end;
     margin: 8px 0 0;
@@ -78,14 +82,14 @@
   }
 
   /* map on the left, rows on the right */
-  > .body {
+  > .snippets_main {
     display: flex;
     align-items: stretch;
     gap: 6px;
   }
 
-  /* light of the columns "list" / "file": full = yes, empty = no. Also in the legend */
-  .light {
+  /* light of the columns "list" / "*.md": full = yes, empty = no. Also in the legend */
+  .snippets_light {
     justify-self: center;
     box-sizing: border-box;
     width: 10px;
@@ -93,7 +97,7 @@
     border: 2px solid #5f6368;
     border-radius: 50%;
 
-    &.on {
+    &.snippets_on {
       background: #5f6368;
     }
 
@@ -102,7 +106,7 @@
       in the same grey, not touching either of them (4px free on both sides). The pair reads as "these two agree".
       Numbers: lights are 10px, their centers 28px apart (24px column + 4px gap) = 18px between them.
     */
-    &.linked {
+    &.snippets_linked {
       position: relative;
 
       &::after {
@@ -119,39 +123,39 @@
   }
 
   /* floppy disk (svg, currentColor): green saved, red not saved */
-  .disk {
+  .snippets_disk {
     justify-self: center;
     display: inline-flex;
-    color: var(--rows-ok);
+    color: var(--snippets-ok);
 
-    &.unsaved {
-      color: var(--rows-bad);
+    &.snippets_unsaved {
+      color: var(--snippets-bad);
     }
   }
 
   /* text of the md file against the body of the snippet: orange badge "≠", quiet green "✓" */
-  em.differs,
-  em.same {
+  .snippets_differs,
+  .snippets_same {
     font-style: normal;
     font-weight: bold;
   }
 
-  em.differs {
+  .snippets_differs {
     padding: 0 5px;
     border-radius: 3px;
-    background: var(--rows-differs);
+    background: var(--snippets-differs);
     color: white;
   }
 
-  em.same {
-    color: var(--rows-ok);
+  .snippets_same {
+    color: var(--snippets-ok);
   }
 
   /*
     Legend above the rows: small sample + a few words, one after another, wrapped. Samples are the same elements
-    as in the rows (.light, .disk, em), plus the ones which exist only here: stripe, hatch, fork, bar.
+    as in the rows (lights, disk, badges), plus the ones which exist only here: stripe, hatch, fork, bar.
   */
-  > .legend {
+  > .snippets_legend {
     display: flex;
     flex-wrap: wrap;
     gap: 2px 12px;
@@ -172,44 +176,44 @@
     }
 
     /* two lights as far apart as in a row (18px), so the line joining them fits between */
-    .pair {
+    .snippets_pair {
       display: inline-flex;
       gap: 18px;
     }
 
     /* left edge of a row */
-    .stripe {
+    .snippets_stripe {
       width: 4px;
       height: 12px;
-      background: var(--rows-ok);
+      background: var(--snippets-ok);
 
-      &.bad {
-        background: var(--rows-bad);
+      &.snippets_bad {
+        background: var(--snippets-bad);
       }
 
-      &.off {
-        background: var(--rows-off);
+      &.snippets_off {
+        background: var(--snippets-off);
       }
     }
 
     /* background of an ignored row */
-    .hatch {
+    .snippets_hatch {
       width: 18px;
       height: 10px;
-      border-left: 4px solid var(--rows-off);
-      background: var(--rows-hatch);
+      border-left: 4px solid var(--snippets-off);
+      background: var(--snippets-hatch);
     }
 
-    .fork {
-      color: var(--rows-ok);
+    .snippets_fork {
+      color: var(--snippets-ok);
     }
 
     /* one bar of the map */
-    .bar {
+    .snippets_bar {
       width: 6px;
       height: 12px;
       border-radius: 2px;
-      background: var(--rows-ok);
+      background: var(--snippets-ok);
     }
   }
 
@@ -218,7 +222,7 @@
     lines, left = lane, colour = verdict of the row. Hovering: the hovered bar and the ones overlapping it stay,
     the rest fades.
   */
-  .map {
+  .snippets_map {
     position: relative;
     flex: none;
     min-height: 60px;
@@ -231,36 +235,36 @@
       width: 6px;
       min-height: 3px;
       border-radius: 2px;
-      background: var(--rows-bad);
+      background: var(--snippets-bad);
 
-      &.ok {
-        background: var(--rows-ok);
+      &.snippets_ok {
+        background: var(--snippets-ok);
       }
 
       /* ignored: only an outline, hatched */
-      &.off {
-        background: repeating-linear-gradient(135deg, var(--rows-off) 0 2px, transparent 2px 4px);
-        outline: 1px solid var(--rows-off);
+      &.snippets_off {
+        background: repeating-linear-gradient(135deg, var(--snippets-off) 0 2px, transparent 2px 4px);
+        outline: 1px solid var(--snippets-off);
       }
 
-      &.dimmed {
+      &.snippets_dimmed {
         opacity: 0.2;
       }
 
-      &.hovered,
-      &.related,
-      &.lit {
-        outline: 2px solid var(--rows-hover);
+      &.snippets_hovered,
+      &.snippets_related,
+      &.snippets_lit {
+        outline: 2px solid var(--snippets-hover);
         z-index: 1;
       }
 
-      &.related {
+      &.snippets_related {
         outline-style: dotted;
       }
     }
   }
 
-  > .body > ul {
+  > .snippets_main > ul {
     flex: 1 1 auto;
     min-width: 0;
     list-style: none;
@@ -271,16 +275,16 @@
   /* one row = one line. Plain background: it counts. Left edge: the verdict (red until told otherwise) */
   li {
     display: grid;
-    grid-template-columns: var(--rows-columns);
+    grid-template-columns: var(--snippets-columns);
     align-items: center;
     gap: 4px;
     min-height: 24px;
     padding: 0 0 0 2px;
-    border-left: 4px solid var(--rows-bad);
+    border-left: 4px solid var(--snippets-bad);
     border-bottom: 1px solid #e8eaed;
     background: white;
 
-    &.empty {
+    &.snippets_empty {
       display: block;
       padding: 4px 6px;
       border-left-color: transparent;
@@ -288,7 +292,7 @@
     }
 
     /* names of the fixed columns */
-    &.head {
+    &.snippets_head {
       min-height: 0;
       border-left-color: transparent;
       background: none;
@@ -302,57 +306,57 @@
       }
     }
 
-    &.ok {
-      border-left-color: var(--rows-ok);
+    &.snippets_ok {
+      border-left-color: var(--snippets-ok);
     }
 
     /*
       Ignored (excluded, removed): the row is switched off. Grey edge, hatched background, everything except the
       buttons faded, thin name - it has to look inactive at the first glance.
     */
-    &.off {
-      border-left-color: var(--rows-off);
-      background: var(--rows-hatch);
+    &.snippets_off {
+      border-left-color: var(--snippets-off);
+      background: var(--snippets-hatch);
 
-      > .light,
-      > .disk,
-      > .name,
-      > .meta {
+      > .snippets_light,
+      > .snippets_disk,
+      > .snippets_name,
+      > .snippets_meta {
         opacity: 0.5;
       }
 
-      .name b {
+      .snippets_name b {
         font-weight: normal;
       }
     }
 
     /* hovering a row / bar: rows not overlapping it step back */
-    &.dimmed {
+    &.snippets_dimmed {
       opacity: 0.45;
     }
 
-    &.hovered,
-    &.related {
-      outline: 1px solid var(--rows-hover);
+    &.snippets_hovered,
+    &.snippets_related {
+      outline: 1px solid var(--snippets-hover);
       outline-offset: -1px;
     }
 
     /* a chip of the status bar is hovered and this row is one of the rows it is about */
-    &.lit {
-      outline: 2px solid var(--rows-hover);
+    &.snippets_lit {
+      outline: 2px solid var(--snippets-hover);
       outline-offset: -2px;
       background-color: #e8f0fe;
     }
   }
 
-  .sync {
+  .snippets_sync {
     display: flex;
     justify-content: center;
     align-items: center;
   }
 
   /* path: directory small and grey, file name bold. Too long: cut at the beginning, the file name stays */
-  .name {
+  .snippets_name {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -366,23 +370,23 @@
   }
 
   /* the word "conflict" */
-  .chip {
+  .snippets_chip {
     padding: 0 5px;
     border-radius: 8px;
-    background: var(--rows-bad);
+    background: var(--snippets-bad);
     color: white;
     font-size: 11px;
     white-space: nowrap;
   }
 
-  .meta {
+  .snippets_meta {
     color: #5f6368;
     font-size: 11px;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
 
-  .actions {
+  .snippets_actions {
     display: flex;
     gap: 3px;
   }
@@ -423,25 +427,25 @@
     forks to each row, not only to the first and the last one), and the trunk itself on the right: from the
     middle down in the first row, whole height in the middle ones, down to the middle in the last one.
   */
-  .bracket {
+  .snippets_bracket {
     align-self: stretch;
     /* over the bottom border of the row: the line is not broken between rows */
     margin-bottom: -1px;
-    color: var(--rows-bad);
+    color: var(--snippets-bad);
 
-    &.resolved {
-      color: var(--rows-ok);
+    &.snippets_resolved {
+      color: var(--snippets-ok);
     }
 
-    &.first,
-    &.mid,
-    &.last {
+    &.snippets_first,
+    &.snippets_mid,
+    &.snippets_last {
       position: relative;
       margin-right: 3px;
     }
 
     /* middle rows: straight tick + the trunk through the whole height */
-    &.mid {
+    &.snippets_mid {
       background:
         linear-gradient(currentColor, currentColor) no-repeat left center / 100% 2px,
         linear-gradient(currentColor, currentColor) no-repeat right top / 2px 100%;
@@ -451,8 +455,8 @@
       Ends of the trunk: tick and trunk are two borders of one box filling the half of the row towards the group,
       so the corner where they meet is rounded.
     */
-    &.first::before,
-    &.last::before {
+    &.snippets_first::before,
+    &.snippets_last::before {
       content: "";
       position: absolute;
       left: 0;
@@ -460,14 +464,14 @@
       border-right: 2px solid currentColor;
     }
 
-    &.first::before {
+    &.snippets_first::before {
       top: calc(50% - 1px);
       bottom: 0;
       border-top: 2px solid currentColor;
       border-top-right-radius: 7px;
     }
 
-    &.last::before {
+    &.snippets_last::before {
       top: 0;
       bottom: calc(50% - 1px);
       border-bottom: 2px solid currentColor;
@@ -477,7 +481,7 @@
 }
 
 /* dark tooltip shared by everything in the component. No "display" here: closed popover has to stay hidden */
-.agents_md_rows_hint {
+.snippets_hint {
   max-width: 300px;
   border: 0;
   border-radius: 4px;

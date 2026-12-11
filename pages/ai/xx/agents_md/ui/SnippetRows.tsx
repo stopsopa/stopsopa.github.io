@@ -424,7 +424,7 @@ export default function SnippetRows({
   function mark(row: SnippetRow): string {
     // a chip of the status bar is hovered: its rows are lit, the others step back
     if (lit !== null) {
-      return lit.includes(row.snippet) ? " lit" : " dimmed";
+      return lit.includes(row.snippet) ? " snippets_lit" : " snippets_dimmed";
     }
 
     if (hovered === null) {
@@ -432,21 +432,23 @@ export default function SnippetRows({
     }
 
     if (row.snippet === hovered.snippet) {
-      return " hovered";
+      return " snippets_hovered";
     }
 
-    return overlap(row, hovered) ? " related" : " dimmed";
+    return overlap(row, hovered) ? " snippets_related" : " snippets_dimmed";
   }
 
   return (
-    <div ref={root} className="agents_md_rows no-gcp-css" data-testid="agents-md-rows">
+    // every class of the component has the prefix "snippets_": short common names ("body", "map", "ok" ...) are
+    // styled by pages around and by scripts of the page
+    <div ref={root} className="snippets_rows no-gcp-css" data-testid="agents-md-rows">
       {/*
         State of the whole list in one line: green "in sync" only when nothing needs attention - everything found
         is listed or excluded, nothing listed is missing or in conflict, no text differs, the list is saved.
       */}
       <p
         // busy: the rows are being checked again, the verdict is about to change - shown faded
-        className={`status${todo.length === 0 ? " ok" : ""}${busy ? " busy" : ""}`}
+        className={`snippets_status${todo.length === 0 ? " snippets_ok" : ""}${busy ? " snippets_busy" : ""}`}
         data-in-sync={todo.length === 0}
         data-testid="agents-md-rows-status"
       >
@@ -458,7 +460,7 @@ export default function SnippetRows({
             {todo.map((item) => (
               <span
                 key={item.kind}
-                className={item.kind}
+                className={`snippets_${item.kind}`}
                 // hover: the rows (and bars of the map) this reason is about are lit
                 // (a reason from prop "extra" is about no row: nothing changes)
                 onMouseEnter={() => setLit(item.snippets.length > 0 ? item.snippets : null)}
@@ -477,28 +479,28 @@ export default function SnippetRows({
         is the snippet on "snippets": [] of the md file, and was its text found in the md file.
       */}
       {legend && (
-        <div className="legend" data-testid="agents-md-rows-legend">
+        <div className="snippets_legend" data-testid="agents-md-rows-legend">
           {/* sample + a few words, the explanation in the dark tooltip (tipOf()) */}
           <span {...tipOf(`column "list": is the snippet on "snippets": [] of this md file. Full light: yes, empty: no`)}>
-            <i className="light on" />
-            <i className="light" /> list: in "snippets": []
+            <i className="snippets_light snippets_on" />
+            <i className="snippets_light" /> list: in "snippets": []
           </span>
           <span {...tipOf(`column "*.md": was the text of the snippet found in the md file. Full light: yes, empty: no`)}>
-            <i className="light on" />
-            <i className="light" /> *.md: text in md file
+            <i className="snippets_light snippets_on" />
+            <i className="snippets_light" /> *.md: text in md file
           </span>
           <span {...tipOf(`both lights full, joined with a short line: on "snippets": [] and found in the md file - the two agree`)}>
-            <b className="pair">
-              <i className="light on linked" />
-              <i className="light on" />
+            <b className="snippets_pair">
+              <i className="snippets_light snippets_on snippets_linked" />
+              <i className="snippets_light snippets_on" />
             </b>{" "}
             listed + in md file
           </span>
           <span {...tipOf(`column "save": is the place of the snippet on the list saved to the json of the project. Green: saved. Red: changed, press Save`)}>
-            <b className="disk saved">
+            <b className="snippets_disk snippets_saved">
               <Disk />
             </b>
-            <b className="disk unsaved">
+            <b className="snippets_disk snippets_unsaved">
               <Disk />
             </b>{" "}
             saved / not saved
@@ -508,50 +510,50 @@ export default function SnippetRows({
               `left edge of a row = verdict. Green: fine. Red: needs action (not listed and nothing listed overlaps it, listed but not in the md file, conflict). Grey: ignored`
             )}
           >
-            <i className="stripe ok" />
-            <i className="stripe bad" />
-            <i className="stripe off" /> fine / needs action / ignored
+            <i className="snippets_stripe snippets_ok" />
+            <i className="snippets_stripe snippets_bad" />
+            <i className="snippets_stripe snippets_off" /> fine / needs action / ignored
           </span>
           <span
             {...tipOf(
               `hatched grey, faded row: does not count. Excluded - in the md file, not listed, a listed snippet shares its lines. Or removed, not saved yet`
             )}
           >
-            <i className="hatch" /> excluded: ignored
+            <i className="snippets_hatch" /> excluded: ignored
           </span>
           <span {...tipOf("text in the md file is not the same as the body of the snippet: open diff and review")}>
-            <em className="differs">≠</em> md text differs from snippet
+            <em className="snippets_differs">≠</em> md text differs from snippet
           </span>
           <span {...tipOf("text in the md file is exactly the body of the snippet")}>
-            <em className="same">✓</em> same text
+            <em className="snippets_same">✓</em> same text
           </span>
           <span
             {...tipOf(
               "rows joined by a bracket share lines of the md file: only one of two overlapping snippets can be listed. Colour: green resolved, amber needs decision, red conflict"
             )}
           >
-            <b className="fork">⊐</b> overlap group
+            <b className="snippets_fork">⊐</b> overlap group
           </span>
           <span
             {...tipOf(
               "map on the left: one bar per snippet found in the md file, top to bottom = lines of the md file. Bars side by side share lines"
             )}
           >
-            <b className="bar" /> map: lines in md file
+            <b className="snippets_bar" /> map: lines in md file
           </span>
         </div>
       )}
 
-      <div className="body">
+      <div className="snippets_main">
       {/*
         Map: lines of the md file top to bottom, one bar per found snippet in the colour of its state.
         Bars sharing lines stand side by side, so what overlaps what is visible without reading numbers.
       */}
-      <div className="map" style={{ width: laneCount * LANE + 5 }} data-testid="agents-md-rows-map">
+      <div className="snippets_map" style={{ width: laneCount * LANE + 5 }} data-testid="agents-md-rows-map">
         {rows.filter(found).map((row) => (
           <i
             key={row.snippet}
-            className={`${VERDICT[stateOf(row, rows)]}${mark(row)}`}
+            className={`snippets_${VERDICT[stateOf(row, rows)]}${mark(row)}`}
             style={{
               top: `${(((row.start as number) - 1) / total) * 100}%`,
               height: `${(((row.end as number) - (row.start as number) + 1) / total) * 100}%`,
@@ -571,11 +573,11 @@ export default function SnippetRows({
       </div>
 
       <ul>
-        {rows.length === 0 && <li className="empty">no snippets</li>}
+        {rows.length === 0 && <li className="snippets_empty">no snippets</li>}
 
         {/* names of the fixed columns on the left of every row */}
         {rows.length > 0 && (
-          <li className="head">
+          <li className="snippets_head">
             <span />
             <span>list</span>
             <span>*.md</span>
@@ -617,7 +619,7 @@ export default function SnippetRows({
             return (
               <li
                 key={row.snippet}
-                className={`${VERDICT[state]}${mark(row)}`}
+                className={`snippets_${VERDICT[state]}${mark(row)}`}
                 data-state={state}
                 data-sync={row.sync ?? undefined}
                 // hover anywhere over the row: body of the snippet in the tooltip on the left of the component
@@ -638,10 +640,10 @@ export default function SnippetRows({
                   list (text of a not listed / excluded snippet doesn't matter).
                   "Needs a decision" has no mark of its own: the red left edge of the row already says it.
                 */}
-                <span className="sync">
+                <span className="snippets_sync">
                   {(state === "listed" || state === "conflict") && row.sync === false && (
                     <em
-                      className="differs"
+                      className="snippets_differs"
                       {...tipOf("text in the md file is not the same as the body of the snippet: open diff and review")}
                       tabIndex={undefined}
                     >
@@ -649,7 +651,7 @@ export default function SnippetRows({
                     </em>
                   )}
                   {(state === "listed" || state === "conflict") && row.sync === true && (
-                    <em className="same" {...tipOf("text in the md file is exactly the body of the snippet")} tabIndex={undefined}>
+                    <em className="snippets_same" {...tipOf("text in the md file is exactly the body of the snippet")} tabIndex={undefined}>
                       ✓
                     </em>
                   )}
@@ -658,13 +660,13 @@ export default function SnippetRows({
                 {/* the two facts, each in its own column: on "snippets": []? text found in the md file? */}
                 <i
                   // "linked": on the list AND found in the md file - a short line joins the two lights (css)
-                  className={`light${row.listed ? " on" : ""}${row.listed && found(row) ? " linked" : ""}`}
+                  className={`snippets_light${row.listed ? " snippets_on" : ""}${row.listed && found(row) ? " snippets_linked" : ""}`}
                   {...tipOf(row.listed ? `on "snippets": [] of the md file` : `not on "snippets": [] of the md file`)}
                   tabIndex={undefined}
                   data-listed={row.listed}
                 />
                 <i
-                  className={`light${found(row) ? " on" : ""}`}
+                  className={`snippets_light${found(row) ? " snippets_on" : ""}`}
                   {...tipOf(found(row) ? "its text was found in the md file" : "its text was not found in the md file")}
                   tabIndex={undefined}
                   data-found={found(row)}
@@ -672,7 +674,7 @@ export default function SnippetRows({
 
                 {/* is the place of this row on the list saved to the json */}
                 <span
-                  className={`disk ${row.unsaved ? "unsaved" : "saved"}`}
+                  className={`snippets_disk ${row.unsaved ? "snippets_unsaved" : "snippets_saved"}`}
                   {...tipOf(row.unsaved ? NOT_SAVED : "saved: the same as in the json of the project")}
                   tabIndex={undefined}
                   data-saved={!row.unsaved}
@@ -680,15 +682,15 @@ export default function SnippetRows({
                   <Disk />
                 </span>
 
-                <span className="name" data-testid={`agents-md-rows-name-${row.snippet}`}>
+                <span className="snippets_name" data-testid={`agents-md-rows-name-${row.snippet}`}>
                   <small>{row.snippet.slice(0, cut)}</small>
                   <b>{row.snippet.slice(cut)}</b>
                 </span>
 
                 {/* the only state with a word: rare, and the lights alone don't say it */}
-                <span className={state === "conflict" ? "chip" : ""}>{state === "conflict" && "conflict"}</span>
+                <span className={state === "conflict" ? "snippets_chip" : ""}>{state === "conflict" && "conflict"}</span>
 
-                <span className="meta">
+                <span className="snippets_meta">
                   {found(row) && (
                     <>
                       {row.similarity}% · {row.start}-{row.end}
@@ -696,7 +698,7 @@ export default function SnippetRows({
                   )}
                 </span>
 
-                <span className="actions">
+                <span className="snippets_actions">
                   {state === "not_listed" &&
                     !grouped &&
                     button("add", `Adds it to "snippets": [] of the md file (saved with "Save").`)}
@@ -715,7 +717,11 @@ export default function SnippetRows({
 
                 {/* 3. groups: bracket in the right margin joining the rows of one overlap group */}
                 <span
-                  className={grouped ? `bracket ${groupState(group, rows)} ${index === 0 ? "first" : index === group.length - 1 ? "last" : "mid"}` : "bracket"}
+                  className={
+                    grouped
+                      ? `snippets_bracket snippets_${groupState(group, rows)} snippets_${index === 0 ? "first" : index === group.length - 1 ? "last" : "mid"}`
+                      : "snippets_bracket"
+                  }
                   {...(grouped ? { ...tipOf(GROUP_TITLE[groupState(group, rows)]), tabIndex: undefined } : {})}
                 />
               </li>
@@ -731,7 +737,7 @@ export default function SnippetRows({
         puts a snippet already found in the md file on the list.
       */}
       {onAdd && (
-        <p className="add_snippet">
+        <p className="snippets_add">
           <button
             type="button"
             disabled={busy}
@@ -759,7 +765,7 @@ export default function SnippetRows({
       </div>
 
       {/* shared tooltip of the buttons */}
-      <span id={hintId} data-popover className="top agents_md_rows_hint" {...{ popover: "hint" }}>
+      <span id={hintId} data-popover className="top snippets_hint" {...{ popover: "hint" }}>
         {hint}
       </span>
     </div>
