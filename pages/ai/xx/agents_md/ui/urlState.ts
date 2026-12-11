@@ -17,6 +17,9 @@
  *   s  sub tab of the tab "Snippets": "filters" (default, the search above) or "list"
  *   l  sub tab "list": paths of snippets separated with "," - only these are in the table
  *      ?t=snippets&s=list&l=css/nesting.md,node_js/strip.md   (built by snippetsListUrl())
+ *   w  tab "Rows lab": its rows   (useLabParams, format described there)
+ *   n  tab "Rows lab": number of lines of the simulated md file
+ *   y  tab "Rows lab": "busy"
  *
  * Two hooks on purpose: a component rerenders only when keys of its own hook change, so typing in the search
  * doesn't rerender the tabs.
@@ -89,6 +92,113 @@ export const { useQueryParams: useEditorParams } = createUseQueryParams({
     encode: (value) => value,
     // url is user input: anything what is not a name of a mode -> default
     decode: (value) => (/^[a-z0-9_]+$/.test(value) ? value : DEFAULT_SYNTAX),
+  },
+});
+
+// one row of the tab "Rows lab" (SnippetRowsLab.tsx): a made up snippet of the list under test
+export type LabRow = {
+  snippet: string;
+  // on "snippets": [] of the md file
+  listed: boolean;
+  // found in the md file. Lines are kept also when not found
+  found: boolean;
+  from: number;
+  to: number;
+  similarity: number;
+  // text in the md file === body of the snippet, false: differs
+  sync: boolean;
+  unsaved: boolean;
+  // position of the bar on the board from its left edge, px
+  x: number;
+};
+
+// rows the lab starts with (not in the url then): chain a-b-c, a and c don't overlap
+export const DEFAULT_LAB_ROWS: LabRow[] = [
+  { snippet: "stopsopa/popover/overlap/a.md", listed: false, found: true, from: 1, to: 7, similarity: 100, sync: true, unsaved: false, x: 30 },
+  { snippet: "stopsopa/popover/overlap/b.md", listed: false, found: true, from: 5, to: 11, similarity: 87, sync: false, unsaved: false, x: 74 },
+  { snippet: "stopsopa/popover/overlap/c.md", listed: false, found: true, from: 9, to: 16, similarity: 100, sync: true, unsaved: false, x: 118 },
+];
+
+// the four flags of a LabRow as bits of one hex digit of the url: 1 listed, 2 found, 4 sync, 8 unsaved
+const LAB_FLAGS = ["listed", "found", "sync", "unsaved"] as const;
+
+/**
+ * Own hook of the tab "Rows lab": everything set in its left column (and positions of the bars of the board).
+ *
+ *   ?t=lab&w=css/a.md,6,1,7,100,30:node/b.md,3,5,11,87,74&n=60&y=1
+ *
+ *   w  rows, separated with ":", fields of a row with ",":
+ *        snippet , flags , first line , last line , similarity , x of the bar
+ *      flags: one hex digit, sum of 1 listed, 2 found in the md file, 4 in sync, 8 not saved
+ *      (6 = found + in sync, 3 = listed + found + differs). "-" = no rows.
+ *      A path of a snippet has no "," and no ":" (only A-Z a-z 0-9 _ - . /), both are kept out of names here.
+ *   n  number of lines of the simulated md file (default 40)
+ *   y  "busy": buttons of the component disabled (1)
+ *
+ *   const { params, setParam } = useLabParams();
+ *   setParam("rows", [...params.rows, row]);
+ */
+export const { useQueryParams: useLabParams } = createUseQueryParams({
+  rows: {
+    default: DEFAULT_LAB_ROWS,
+    key: "w",
+    // typed names, dragged bars
+    fastChanging: true,
+    encode: (value) =>
+      value.length === 0
+        ? "-"
+        : value
+            .map((row) =>
+              [
+                row.snippet.replace(/[,:]/g, ""),
+                LAB_FLAGS.reduce((sum, flag, bit) => sum + (row[flag] ? 1 << bit : 0), 0).toString(16),
+                row.from,
+                row.to,
+                row.similarity,
+                Math.round(row.x),
+              ].join(",")
+            )
+            .join(":"),
+    // url is user input: a row which is not six fields with numbers where they belong throws -> default is used
+    decode: (value) =>
+      value === "-"
+        ? []
+        : value.split(":").map((text): LabRow => {
+            const [snippet, flags, ...rest] = text.split(",");
+
+            const bits = parseInt(flags, 16);
+
+            const [from, to, similarity, x] = rest.map(Number);
+
+            if (rest.length !== 4 || ![bits, from, to, similarity, x].every(Number.isFinite)) {
+              throw new Error(`lab: >${text}< is not a row`);
+            }
+
+            return {
+              snippet,
+              listed: Boolean(bits & 1),
+              found: Boolean(bits & 2),
+              sync: Boolean(bits & 4),
+              unsaved: Boolean(bits & 8),
+              from,
+              to,
+              similarity,
+              x,
+            };
+          }),
+  },
+  lines: {
+    default: 40,
+    key: "n",
+    fastChanging: true,
+    encode: (value) => String(value),
+    decode: (value) => Math.max(Number(value) || 40, 5),
+  },
+  busy: {
+    default: false,
+    key: "y",
+    encode: (value) => (value ? "1" : "0"),
+    decode: (value) => value === "1",
   },
 });
 
