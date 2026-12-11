@@ -307,8 +307,15 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
 
       if (leaving) {
         if (confirm(`${md_file} has changes which are not saved. Leave anyway?`)) {
-          // "OK": asked once, no question on the way back. Changes are still not saved, the next edit locks again
+          // "OK": the user agreed to lose the changes. Unlocked at once (the request below takes a moment) ...
           setForced(true);
+
+          /**
+           * ... and the file is loaded from the disk again: this component can stay mounted while another tab is
+           * shown, so without it the not saved content would be still here on the way back.
+           * Another md file in the url: the effect of name / md_file loads that one, this response is ignored.
+           */
+          load();
         } else {
           e.preventDefault();
         }
