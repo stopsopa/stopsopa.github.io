@@ -245,17 +245,17 @@ export default function SnippetRows({ rows, lines, busy = false, onAction, onHov
     onHover?.(null);
   }
 
-  // pointer over the name of a row: its body goes to the shared tooltip (shown / placed by popover.js)
-  async function showBody(snippet: string, name: HTMLElement) {
+  // pointer over a row: its body goes to the shared tooltip (shown / placed by popover.js)
+  async function showBody(snippet: string, anchor: HTMLElement) {
     if (getBody) {
       /**
-       * The tooltip is anchored to the name (popover.css, class "left"), but the name starts in the middle of the
-       * row: with the regular offset the tooltip would lie on the sync badge and on the map. Its distance is set to
-       * reach the left edge of the whole component, so it stands beside it, covering nothing of it.
+       * The tooltip is anchored to the row (popover.css, class "left"), but the row starts after the map: with the
+       * regular offset the tooltip would lie on the map. Its distance is set to reach the left edge of the whole
+       * component, so it stands beside it, covering nothing of it.
        */
-      const edge = root.current?.getBoundingClientRect().left ?? name.getBoundingClientRect().left;
+      const edge = root.current?.getBoundingClientRect().left ?? anchor.getBoundingClientRect().left;
 
-      setOffset(Math.max(name.getBoundingClientRect().left - edge, 0) + 6);
+      setOffset(Math.max(anchor.getBoundingClientRect().left - edge, 0) + 6);
 
       setTip({ snippet, text: null });
 
@@ -347,7 +347,16 @@ export default function SnippetRows({ rows, lines, busy = false, onAction, onHov
                 className={`${state}${row.sync === false && state !== "excluded" ? " differs" : ""}${mark(row)}`}
                 data-state={state}
                 data-sync={row.sync ?? undefined}
-                onMouseEnter={() => enter(row)}
+                // hover anywhere over the row: body of the snippet in the tooltip on the left of the component
+                // popovertargetaction "show": a click in the row (also on its buttons) never hides the tooltip by toggling
+                {...(getBody
+                  ? { popovertarget: bodyTipId, popovertargetaction: "show", "data-popover-hover": "", "aria-describedby": bodyTipId }
+                  : {})}
+                onMouseEnter={(e) => {
+                  enter(row);
+
+                  showBody(row.snippet, e.currentTarget);
+                }}
                 onMouseLeave={leave}
                 data-testid={`agents-md-rows-row-${row.snippet}`}
               >
@@ -357,13 +366,7 @@ export default function SnippetRows({ rows, lines, busy = false, onAction, onHov
                   {state !== "excluded" && row.sync === true && <em className="ok">✓</em>}
                 </span>
 
-                {/* hover: body of the snippet in the tooltip on the left */}
-                <span
-                  className="name"
-                  {...(getBody ? { popovertarget: bodyTipId, "data-popover-hover": "", "aria-describedby": bodyTipId } : {})}
-                  onMouseEnter={(e) => showBody(row.snippet, e.currentTarget)}
-                  data-testid={`agents-md-rows-name-${row.snippet}`}
-                >
+                <span className="name" data-testid={`agents-md-rows-name-${row.snippet}`}>
                   <small>{row.snippet.slice(0, cut)}</small>
                   <b>{row.snippet.slice(cut)}</b>
                   {row.unsaved && (
