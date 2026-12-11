@@ -135,8 +135,11 @@ Purpose: go through the snippets found in the md file and bring the md file and 
      (`PUT /agents_md/snippet`, description and tags kept)
   2. the part of the md file is replaced with the resolved text **in the editor only** (dirty) - the md file is saved
      with "Save", through the save sequence below
-  3. the row is marked (`data-mark`): green (`md`) - only the md file was changed, red (`snippet`) - the snippet
-     was changed too. Marks are forgotten when the file is loaded again ("Pull", another file).
+- every row says if the snippet is **in sync** with the content of the editor as it is now (`data-sync`):
+  not by `similarity` - body of every matching snippet is fetched (`GET /agents_md/snippet`) and compared with `===`
+  against the chunk of the md file (center piece of `cutMd()`), the same two texts the diff shows.
+  Green "in sync" = equal (the diff would have no differences), orange "differs" = not.
+  Kept current: match runs again after every applied diff and 700 ms after the last edit in the editor.
 
 ### Save sequence
 

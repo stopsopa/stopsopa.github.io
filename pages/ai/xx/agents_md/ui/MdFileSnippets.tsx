@@ -5,7 +5,8 @@
  *
  *   <MdFileSnippets
  *     md_file="AGENTS.md"                         // only a label in the diff
- *     reload={file}                              // new value = new file loaded: match again, marks are forgotten
+ *     reload={file}                              // new value = new file loaded: match again
+ *     edited={edits}                              // new value = the user typed in the editor: match again (debounced)
  *     getContent={() => editor.current?.value}    // content of the editor now
  *     onApply={(content) => { ... }}              // new content of the whole md file, to put in the editor
  *   />
@@ -26,8 +27,10 @@
  *          (PUT /agents_md/snippet, description and tags kept)
  *        - the part of the md file is replaced with the resolved text IN MEMORY (onApply) - the md file itself is
  *          saved later, the regular way ("Save" of MdFileEditor.tsx, with its save sequence)
- *   5. the row is marked: green - md file was brought to the snippet (snippet not touched),
- *                         red   - the snippet was changed too (its file in the library was rewritten)
+ *   5. every row says if the snippet is IN SYNC with the content of the editor as it is now. Not by similarity:
+ *      body of the snippet is fetched and compared with === against the chunk of the md file (center piece of
+ *      cutMd()) - the same two texts the diff shows. Equal - green "in sync", not - orange "differs". It is always current: the match is run again after every applied diff
+ *      and after every edit in the editor ("edited", debounced).
  *
  * Box: <Modal backdrop={false}> ("popover-react-non-modal-dialog" skill), diff: <Modal> + <MonacoDiff>
  * ("popover-react-modal-dialog" + "monaco-wc-react" skills). Copy of the project: lib/popover/PopoverModal.tsx.
@@ -57,6 +60,8 @@ type MatchItem = {
   md_section_start: number | null;
   md_section_end: number | null;
   description: string | null;
+  // added here (match()): chunk of the md file === body of the snippet
+  sync?: boolean;
 };
 
 // result of one match: line numbers of "list" index lines of "content"
@@ -65,9 +70,6 @@ type Matched = {
   threshold: number;
   list: MatchItem[];
 };
-
-// green: only the md file was changed, red: the snippet was changed (saved) too
-type Mark = "md" | "snippet";
 
 // diff of one snippet opened in the modal. "left" and "right" change while the user resolves it
 type Diff = {
@@ -83,6 +85,8 @@ type Props = {
   md_file: string;
   // changes when a file was loaded into the editor (null: no file)
   reload: unknown;
+  // changes with every edit of the user in the editor
+  edited: number;
   // content of the editor, undefined when the editor is not ready
   getContent: () => string | undefined;
   // new content of the whole md file after a diff was applied
@@ -95,6 +99,15 @@ function range(item: MatchItem): [number, number] {
     (item.md_section_start ?? item.similarity_start) as number,
     (item.md_section_end ?? item.similarity_end) as number,
   ];
+}
+
+/**
+ * Body of a snippet as it should stand in the place of the chunk of the md file: without empty lines around,
+ * ending with a new line when the chunk ends with one. The center piece of the right side of the diff, and
+ * what the chunk is compared with (===) to say "in sync".
+ */
+function inPlace(body: string, cut: Cut): string {
+  return trimEmptyLines(body) + (cut.chunk.endsWith("\n") ? "\n" : "");
 }
 
 /**
@@ -113,16 +126,13 @@ function bodyOf(text: string, cut: Cut): string {
   );
 }
 
-export default function MdFileSnippets({ md_file, reload, getContent, onApply }: Props) {
+export default function MdFileSnippets({ md_file, reload, edited, getContent, onApply }: Props) {
   const [matched, setMatched] = useState<Matched | null>(null);
 
   // for the link to the tab "Snippets" in the footer of the box
   const { setParam: setTabParam } = useTabParams();
 
   const { setParams: setSearchParams } = useSearchParams();
-
-  // snippet (path) -> how it was solved
-  const [marks, setMarks] = useState<Record<string, Mark>>({});
 
   // match / loading of a snippet / saving of a snippet in progress
   const [busy, setBusy] = useState(false);
@@ -171,11 +181,28 @@ export default function MdFileSnippets({ md_file, reload, getContent, onApply }:
 
       const threshold = config.similarity_threshold_percentage;
 
-      result = {
-        content,
-        threshold,
-        list: json.list.filter((item) => item.similarity_start !== null && item.similarity >= threshold),
-      };
+      const list = json.list.filter((item) => item.similarity_start !== null && item.similarity >= threshold);
+
+      /**
+       * "in sync" is not taken from similarity (matcher ignores some whitespace): body of every matching snippet
+       * is fetched and compared with === against the chunk of the md file it was found in (center piece of
+       * cutMd()) - exactly the two texts the diff shows, so in sync = the diff has no differences.
+       */
+      await Promise.all(
+        list.map(async (item) => {
+          try {
+            const snippet = await api<Snippet>("GET", `/snippet?file=${encodeURIComponent(item.snippet)}`);
+
+            const cut = cutMd(content, ...range(item));
+
+            item.sync = cut.chunk === inPlace(snippet.body, cut);
+          } catch (e) {
+            item.sync = false;
+          }
+        })
+      );
+
+      result = { content, threshold, list };
     } catch (e) {
       if (current === request.current) {
         setError((e as Error).message);
@@ -194,7 +221,6 @@ export default function MdFileSnippets({ md_file, reload, getContent, onApply }:
   }
 
   useEffect(() => {
-    setMarks({});
     setMatched(null);
     setDiff(null);
 
@@ -206,6 +232,15 @@ export default function MdFileSnippets({ md_file, reload, getContent, onApply }:
       request.current += 1;
     };
   }, [reload]);
+
+  // the user typed in the editor: "in sync" of the rows has to follow, so match again when the typing stops
+  useEffect(() => {
+    if (reload && edited) {
+      const timer = setTimeout(match, 700);
+
+      return () => clearTimeout(timer);
+    }
+  }, [edited]);
 
   // click on a row: both sides of the diff are prepared and the modal is opened
   async function open(item: MatchItem) {
@@ -233,7 +268,7 @@ export default function MdFileSnippets({ md_file, reload, getContent, onApply }:
           snippet,
           cut,
           left: cut.above + cut.chunk + cut.below,
-          right: cut.above + trimEmptyLines(snippet.body) + (cut.chunk.endsWith("\n") ? "\n" : "") + cut.below,
+          right: cut.above + inPlace(snippet.body, cut) + cut.below,
         });
       } catch (e) {
         setError((e as Error).message);
@@ -273,8 +308,6 @@ export default function MdFileSnippets({ md_file, reload, getContent, onApply }:
       }
 
       onApply(cut.before + text + cut.after);
-
-      setMarks((marks) => ({ ...marks, [item.snippet]: changed ? "snippet" : "md" }));
 
       setDiff(null);
 
@@ -376,25 +409,20 @@ export default function MdFileSnippets({ md_file, reload, getContent, onApply }:
           {matched?.list.map((item) => {
             const [start, end] = range(item);
 
-            const mark = marks[item.snippet];
+            // real comparison of the texts, not the similarity (see match())
+            const sync = item.sync === true;
 
             return (
               <li
                 key={item.snippet}
-                className={mark ? `solved_${mark}` : undefined}
-                title={[
-                  item.description,
-                  mark === "md" && "solved: md file updated",
-                  mark === "snippet" && "solved: md file and snippet updated",
-                ]
-                  .filter(Boolean)
-                  .join("\n")}
-                data-mark={mark}
+                className={sync ? "in_sync" : "differs"}
+                title={item.description ?? undefined}
+                data-sync={sync}
               >
                 <div>
                   <span>{item.snippet}</span>
                   <small>
-                    {item.similarity}% · lines {start}-{end}
+                    <b>{sync ? "✓ in sync" : "≠ differs"}</b> · {item.similarity}% · lines {start}-{end}
                   </small>
                 </div>
                 {/* small button on the right: opens the diff of this snippet */}
@@ -465,7 +493,7 @@ export default function MdFileSnippets({ md_file, reload, getContent, onApply }:
               <b>RIGHT: snippet - {diff.item.snippet}</b>
               <span>
                 body of the snippet from the library, put in the place of those lines. Changed here: "Apply" saves the
-                snippet file at once (row goes red).
+                snippet file at once.
               </span>
             </div>
           </div>

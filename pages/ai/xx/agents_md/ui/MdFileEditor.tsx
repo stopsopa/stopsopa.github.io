@@ -104,6 +104,9 @@ export default function MdFileEditor({ name, md_file }: Props) {
 
   const [error, setError] = useState<string | null>(null);
 
+  // number of edits of the user in the editor: MdFileSnippets matches again after each (debounced there)
+  const [edits, setEdits] = useState(0);
+
   // modal of "Pull" with not saved changes
   const [pullOpen, setPullOpen] = useState(false);
 
@@ -184,6 +187,8 @@ export default function MdFileEditor({ name, md_file }: Props) {
     const element = editor.current;
 
     const onInput = () => {
+      setEdits((edits) => edits + 1);
+
       setSaved(false);
 
       setDirty(element?.value !== baseline.current);
@@ -382,6 +387,7 @@ export default function MdFileEditor({ name, md_file }: Props) {
       <MdFileSnippets
         md_file={md_file}
         reload={file}
+        edited={edits}
         getContent={() => editor.current?.value}
         onApply={(content) => {
           if (editor.current) {

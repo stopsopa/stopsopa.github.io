@@ -55,14 +55,22 @@
         font-size: 11px;
       }
 
-      /* solved, only the md file was changed */
-      &.solved_md {
+      /* chunk of the md file === body of the snippet */
+      &.in_sync {
         background: #e6f4ea;
+
+        b {
+          color: #188038;
+        }
       }
 
-      /* solved, the snippet was changed too */
-      &.solved_snippet {
-        background: #fce8e6;
+      /* matching, but not the same text */
+      &.differs {
+        background: #fef7e0;
+
+        b {
+          color: #b06000;
+        }
       }
     }
 
