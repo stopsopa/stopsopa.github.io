@@ -1,14 +1,23 @@
 /*
-  List of snippets of one md file (SnippetRows.tsx): map of overlaps on the left, rows of one line on the right.
-  Colours of states are the ones of the box "Matching snippets": green listed, amber not listed, grey excluded /
-  removed, red conflict / not in file.
+  List of snippets of one md file (SnippetRows.tsx): state of the whole list, legend, map of overlaps on the left,
+  rows of one line on the right.
+
+  One channel = one meaning, the same in the rows, on the map and in the legend:
+    background of a row   does it count: plain - yes, grey hatched + faded - ignored (excluded / removed)
+    left edge of a row    verdict: green fine, red needs action, grey ignored
+    two lights            facts, each in its own column: on "snippets": []? text found in the md file?
+    floppy disk           place on the list saved to the json: green yes, red no
+    orange badge          text in the md file differs from the snippet
 */
 .agents_md_rows {
-  --rows-listed: #188038;
-  --rows-open: #f9ab00;
-  --rows-off: #9aa0a6;
+  --rows-ok: #188038;
   --rows-bad: #d93025;
+  --rows-off: #9aa0a6;
+  --rows-differs: #e8710a;
   --rows-hover: #1a73e8;
+  --rows-hatch: repeating-linear-gradient(135deg, #f1f3f4 0 6px, #e1e3e6 6px 12px);
+  /* columns of a row: attention | list | file | save | name | word | numbers | buttons | bracket of the group */
+  --rows-columns: 22px 24px 24px 26px minmax(0, 1fr) auto auto auto 12px;
 
   font-size: 12px;
   line-height: 16px;
@@ -30,9 +39,14 @@
     color: #c5221f;
 
     &.ok {
-      border-left-color: var(--rows-listed);
+      border-left-color: var(--rows-ok);
       background: #e6f4ea;
-      color: var(--rows-listed);
+      color: var(--rows-ok);
+    }
+
+    /* the rows are being checked again: the verdict may be old */
+    &.busy {
+      opacity: 0.5;
     }
 
     span {
@@ -52,9 +66,72 @@
     gap: 6px;
   }
 
+  /* light of the columns "list" / "file": full = yes, empty = no. Also in the legend */
+  .light {
+    justify-self: center;
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    border: 2px solid #5f6368;
+    border-radius: 50%;
+
+    &.on {
+      background: #5f6368;
+    }
+
+    /*
+      Light "list" of a row which is both on the list and in the md file: short line towards the light "*.md",
+      in the same grey, not touching either of them (4px free on both sides). The pair reads as "these two agree".
+      Numbers: lights are 10px, their centers 28px apart (24px column + 4px gap) = 18px between them.
+    */
+    &.linked {
+      position: relative;
+
+      &::after {
+        content: "";
+        position: absolute;
+        /* from the inner edge of the 2px border: 2px border + 4px free */
+        left: calc(100% + 6px);
+        top: calc(50% - 1px);
+        width: 10px;
+        height: 2px;
+        background: #5f6368;
+      }
+    }
+  }
+
+  /* floppy disk (svg, currentColor): green saved, red not saved */
+  .disk {
+    justify-self: center;
+    display: inline-flex;
+    color: var(--rows-ok);
+
+    &.unsaved {
+      color: var(--rows-bad);
+    }
+  }
+
+  /* text of the md file against the body of the snippet: orange badge "≠", quiet green "✓" */
+  em.differs,
+  em.same {
+    font-style: normal;
+    font-weight: bold;
+  }
+
+  em.differs {
+    padding: 0 5px;
+    border-radius: 3px;
+    background: var(--rows-differs);
+    color: white;
+  }
+
+  em.same {
+    color: var(--rows-ok);
+  }
+
   /*
-    Legend above the rows: small sample + a few words, one after another, wrapped. Samples are drawn the same way
-    as the real thing: swatch (i) = background + left edge of a row, badges (em) as in the rows.
+    Legend above the rows: small sample + a few words, one after another, wrapped. Samples are the same elements
+    as in the rows (.light, .disk, em), plus the ones which exist only here: stripe, hatch, fork, bar.
   */
   > .legend {
     display: flex;
@@ -68,7 +145,7 @@
     font-size: 11px;
     line-height: 16px;
 
-    span {
+    > span {
       display: inline-flex;
       align-items: center;
       gap: 4px;
@@ -76,50 +153,37 @@
       cursor: help;
     }
 
-    i {
-      width: 14px;
+    /* two lights as far apart as in a row (18px), so the line joining them fits between */
+    .pair {
+      display: inline-flex;
+      gap: 18px;
+    }
+
+    /* left edge of a row */
+    .stripe {
+      width: 4px;
+      height: 12px;
+      background: var(--rows-ok);
+
+      &.bad {
+        background: var(--rows-bad);
+      }
+
+      &.off {
+        background: var(--rows-off);
+      }
+    }
+
+    /* background of an ignored row */
+    .hatch {
+      width: 18px;
       height: 10px;
-      border-left: 3px solid var(--rows-open);
-      background: #fef7e0;
-
-      &.listed {
-        border-color: var(--rows-listed);
-        background: #e6f4ea;
-      }
-
-      &.missing {
-        border-color: var(--rows-bad);
-        background: #fce8e6;
-      }
-
-      &.excluded {
-        border-color: var(--rows-off);
-        background: repeating-linear-gradient(135deg, #f1f3f4 0 3px, #c4c7c5 3px 6px);
-      }
-    }
-
-    em {
-      font-style: normal;
-      font-weight: bold;
-
-      &.differs {
-        padding: 0 4px;
-        border-radius: 3px;
-        background: #e8710a;
-        color: white;
-      }
-
-      &.ok {
-        color: var(--rows-listed);
-      }
-    }
-
-    .unsaved {
-      color: #1a73e8;
+      border-left: 4px solid var(--rows-off);
+      background: var(--rows-hatch);
     }
 
     .fork {
-      color: var(--rows-open);
+      color: var(--rows-ok);
     }
 
     /* one bar of the map */
@@ -127,13 +191,14 @@
       width: 6px;
       height: 12px;
       border-radius: 2px;
-      background: var(--rows-listed);
+      background: var(--rows-ok);
     }
   }
 
   /*
     Map: as high as the list, lines of the md file from top to bottom. Bars (i): top / height in percent of the
-    lines, left = lane. Hovering: the hovered bar and the ones overlapping it stay, the rest fades.
+    lines, left = lane, colour = verdict of the row. Hovering: the hovered bar and the ones overlapping it stay,
+    the rest fades.
   */
   .map {
     position: relative;
@@ -148,18 +213,14 @@
       width: 6px;
       min-height: 3px;
       border-radius: 2px;
-      background: var(--rows-open);
+      background: var(--rows-bad);
 
-      &.listed {
-        background: var(--rows-listed);
+      &.ok {
+        background: var(--rows-ok);
       }
 
-      &.conflict {
-        background: var(--rows-bad);
-      }
-
-      /* not in use: only an outline, hatched */
-      &.excluded {
+      /* ignored: only an outline, hatched */
+      &.off {
         background: repeating-linear-gradient(135deg, var(--rows-off) 0 2px, transparent 2px 4px);
         outline: 1px solid var(--rows-off);
       }
@@ -188,64 +249,62 @@
     padding: 0;
   }
 
-  /* one row = one line: sync badge | name | state | numbers | buttons | bracket of the group */
+  /* one row = one line. Plain background: it counts. Left edge: the verdict (red until told otherwise) */
   li {
     display: grid;
-    grid-template-columns: 62px minmax(0, 1fr) auto auto auto 12px;
+    grid-template-columns: var(--rows-columns);
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     min-height: 24px;
-    padding: 0 0 0 4px;
-    border-left: 4px solid var(--rows-open);
+    padding: 0 0 0 2px;
+    border-left: 4px solid var(--rows-bad);
     border-bottom: 1px solid #e8eaed;
-    background: #fef7e0;
+    background: white;
 
     &.empty {
       display: block;
       padding: 4px 6px;
       border-left-color: transparent;
-      background: none;
       color: #5f6368;
     }
 
-    &.listed {
-      border-left-color: var(--rows-listed);
-      background: #e6f4ea;
+    /* names of the fixed columns */
+    &.head {
+      min-height: 0;
+      border-left-color: transparent;
+      background: none;
+      color: #5f6368;
+      font-size: 10px;
+      line-height: 14px;
+      text-align: center;
+
+      span:last-child {
+        text-align: left;
+      }
     }
 
-    &.conflict,
-    &.missing {
-      border-left-color: var(--rows-bad);
-      background: #fce8e6;
+    &.ok {
+      border-left-color: var(--rows-ok);
     }
 
     /*
-      1. excluded (and removed): not in use. Everything except the buttons is faded, grey hatched background,
-      thin name - it has to look switched off at the first glance.
+      Ignored (excluded, removed): the row is switched off. Grey edge, hatched background, everything except the
+      buttons faded, thin name - it has to look inactive at the first glance.
     */
-    &.excluded,
-    &.removed {
+    &.off {
       border-left-color: var(--rows-off);
-      background: repeating-linear-gradient(135deg, #f1f3f4 0 6px, #e8eaed 6px 12px);
+      background: var(--rows-hatch);
 
+      > .light,
+      > .disk,
       > .name,
-      > .chip,
       > .meta {
-        opacity: 0.55;
+        opacity: 0.5;
       }
 
       .name b {
         font-weight: normal;
       }
-    }
-
-    &.removed .name {
-      text-decoration: line-through;
-    }
-
-    /* 2. differs on a row in use: the whole row gets an orange edge on top of its state */
-    &.differs {
-      box-shadow: inset 3px 0 0 #e8710a;
     }
 
     /* hovering a row / bar: rows not overlapping it step back */
@@ -260,22 +319,10 @@
     }
   }
 
-  .sync em {
-    font-style: normal;
-    font-weight: bold;
-
-    &.differs {
-      padding: 1px 4px;
-      border-radius: 3px;
-      background: #e8710a;
-      color: white;
-      font-size: 11px;
-      white-space: nowrap;
-    }
-
-    &.ok {
-      color: var(--rows-listed);
-    }
+  .sync {
+    display: flex;
+    justify-content: center;
+    align-items: center;
   }
 
   /* path: directory small and grey, file name bold. Too long: cut at the beginning, the file name stays */
@@ -290,32 +337,16 @@
       color: #5f6368;
       font-size: 11px;
     }
-
-    .unsaved {
-      font-style: normal;
-      font-weight: bold;
-      color: #1a73e8;
-    }
   }
 
+  /* the word "conflict" */
   .chip {
     padding: 0 5px;
     border-radius: 8px;
-    background: rgb(0 0 0 / 0.07);
-    color: #3c4043;
+    background: var(--rows-bad);
+    color: white;
     font-size: 11px;
     white-space: nowrap;
-  }
-
-  /* "needs decision" of a row of an overlap group: small red bulb with a soft glow, in the place of the chip */
-  .bulb {
-    justify-self: center;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #ff8a80, var(--rows-bad) 60%);
-    box-shadow: 0 0 0 2px rgb(217 48 37 / 0.2), 0 0 5px rgb(217 48 37 / 0.7);
-    cursor: help;
   }
 
   .meta {
@@ -360,28 +391,22 @@
   }
 
   /*
-    3. bracket of an overlap group in the right margin: vertical line through all rows of the group, closed at the
-    first and the last one. Colour: resolved green, needs decision amber, conflict red.
+    Bracket of an overlap group in the right margin. Colour: resolved green, needs decision / conflict red.
+
+    A horizontal tick from the row to the trunk, at the middle of the height of EVERY row of the group (the trunk
+    forks to each row, not only to the first and the last one), and the trunk itself on the right: from the
+    middle down in the first row, whole height in the middle ones, down to the middle in the last one.
   */
   .bracket {
     align-self: stretch;
     /* over the bottom border of the row: the line is not broken between rows */
     margin-bottom: -1px;
-    color: var(--rows-open);
+    color: var(--rows-bad);
 
     &.resolved {
-      color: var(--rows-listed);
+      color: var(--rows-ok);
     }
 
-    &.conflict {
-      color: var(--rows-bad);
-    }
-
-    /*
-      A horizontal tick from the row to the trunk, at the middle of the height of EVERY row of the group (the trunk
-      forks to each row, not only to the first and the last one), and the trunk itself on the right: from the
-      middle down in the first row, whole height in the middle ones, down to the middle in the last one.
-    */
     &.first,
     &.mid,
     &.last {
@@ -425,7 +450,7 @@
   }
 }
 
-/* tooltip of the buttons of the rows. No "display" here: closed popover has to stay hidden */
+/* dark tooltip shared by everything in the component. No "display" here: closed popover has to stay hidden */
 .agents_md_rows_hint {
   max-width: 300px;
   border: 0;
