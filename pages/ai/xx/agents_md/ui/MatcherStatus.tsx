@@ -5,7 +5,8 @@
  * of the process, ../express/ENDPOINTS.md), api.ts passes it here (onLeftSec):
  *   - the last "left_sec" restarts the countdown ("running, stops in 4 min 12 sec"), counted down every second
  *   - countdown reached 0 -> "stopped". The next request of any tab starts the process and the countdown again.
- * GET /agents_md/matcher/status is asked once, when the page is opened (data for the modal + the first state).
+ * GET /agents_md/matcher/status is NOT asked when the page is opened: until the first response with "left_sec"
+ * the badge shows "matcher: ...". It is asked only when the modal is opened (binary + socket for the command).
  * Not seen here: requests made by somebody else (other tab of the browser, request.sh) - they prolong the life
  * of the process, the badge can show "stopped" too early then.
  *
@@ -89,42 +90,32 @@ export default function MatcherStatus() {
 
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    let active = true;
+  /**
+   * Only when the modal is opened (not on page load): static data for the modal (binary, socket).
+   * The countdown follows "left_sec" of the responses of the tabs, this one sets it only when none came yet.
+   */
+  async function check() {
+    try {
+      const res = await fetch("/agents_md/matcher/status");
 
-    /**
-     * Once, when the page is opened: static data for the modal (binary, socket) and the state before the first
-     * answer of any tab. Not repeated: from now on the countdown follows "left_sec" of the responses.
-     */
-    async function check() {
-      try {
-        const res = await fetch("/agents_md/matcher/status");
+      const json = await res.json();
 
-        const json = await res.json();
-
-        if (!active) {
-          return;
-        }
-
-        if (res.ok) {
-          setStatus(json);
-          // a response of a tab might have come first - it is newer
-          setStopAt((current) =>
-            current === null && typeof json.left_sec === "number" ? Date.now() + json.left_sec * 1000 : current
-          );
-          setError(null);
-        } else {
-          setError(json?.error ?? `status ${res.status}`);
-        }
-      } catch (e) {
-        if (active) {
-          setError(String(e));
-        }
+      if (res.ok) {
+        setStatus(json);
+        // a response of a tab might have come first - it is newer
+        setStopAt((current) =>
+          current === null && typeof json.left_sec === "number" ? Date.now() + json.left_sec * 1000 : current
+        );
+        setError(null);
+      } else {
+        setError(json?.error ?? `status ${res.status}`);
       }
+    } catch (e) {
+      setError(String(e));
     }
+  }
 
-    check();
-
+  useEffect(() => {
     // every response of matcher (any tab) restarts the countdown with its "left_sec"
     const off = onLeftSec((left_sec) => {
       setStopAt(Date.now() + left_sec * 1000);
@@ -134,8 +125,6 @@ export default function MatcherStatus() {
     const tick = setInterval(() => setNow(Date.now()), 1000);
 
     return () => {
-      active = false;
-
       off();
 
       clearInterval(tick);
@@ -162,12 +151,16 @@ export default function MatcherStatus() {
         status.keep_alive_sec
       )} after the last request (AGENTS_MD_MATCHER_KEEP_ALIVE_SEC)`;
     }
-  } else if (status) {
+  } else if (status || stopAt !== null) {
+    // stopAt !== null: a countdown was seen and it reached 0 (or "stop" was pressed)
     state = "stopped";
     label = "matcher: stopped";
-    title = `nobody listens on ${status.socket}, the next request starts the process (it then lives ${human(
-      status.keep_alive_sec
-    )} after the last request)`;
+
+    if (status) {
+      title = `nobody listens on ${status.socket}, the next request starts the process (it then lives ${human(
+        status.keep_alive_sec
+      )} after the last request)`;
+    }
   }
 
   const command = status ? watchCommand(status.binary) : "";
@@ -181,7 +174,8 @@ export default function MatcherStatus() {
 
       if (res.ok) {
         setStatus((current) => current && { ...current, running: false, left_sec: null, pid: null });
-        setStopAt(null);
+        // 0, not null: null means "nothing known yet" (badge "matcher: ...")
+        setStopAt(0);
         setError(null);
       } else {
         setError(json?.error ?? `status ${res.status}`);
@@ -206,7 +200,12 @@ export default function MatcherStatus() {
           type="button"
           className={`agents_md_matcher_status ${state}`}
           title={title}
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            setOpen(true);
+
+            // binary + socket for the command of the modal
+            check();
+          }}
           data-testid="agents-md-matcher-status"
         >
           <span className="dot" />

@@ -122,6 +122,15 @@ export default function ProjectTab() {
     };
   }, [name]);
 
+  /**
+   * Md file opened in the editor under the table: the one from the url (&md=...) when it is a file of this project
+   * ("md" can be left from another project), otherwise the first md file of the project - so opening a project
+   * shows the editor and the box "Matching snippets" at once. "": project without md files, no editor.
+   */
+  const md_file = project?.md_files.some((row) => row.md_file === params.md_file)
+    ? params.md_file
+    : (project?.md_files[0]?.md_file ?? "");
+
   if (name === "") {
     return <p data-testid="agents-md-project-empty">No project selected - click a project in the tab "Projects".</p>;
   }
@@ -176,7 +185,7 @@ export default function ProjectTab() {
             <tbody>
               {project.md_files.map((row) => (
                 // selected: the md file opened in the editor under the table (style: agents_md.entry.css)
-                <tr key={row.md_file} className={row.md_file === params.md_file ? "selected" : ""}>
+                <tr key={row.md_file} className={row.md_file === md_file ? "selected" : ""}>
                   <td className="sync" data-testid={`agents-md-project-sync-${row.md_file}`}>
                     {sync?.[row.md_file]?.in_sync === false && (
                       <span title={syncTitle(sync[row.md_file])}>
@@ -189,7 +198,7 @@ export default function ProjectTab() {
                     {/* opens the file in the editor under the table */}
                     <a
                       href="javascript:;"
-                      className={row.md_file === params.md_file ? "active" : ""}
+                      className={row.md_file === md_file ? "active" : ""}
                       onClick={() => setParam("md_file", row.md_file)}
                       data-testid={`agents-md-project-md-file-${row.md_file}`}
                     >
@@ -206,11 +215,11 @@ export default function ProjectTab() {
             </tbody>
           </table>
 
-          {/* only a file of this project: "md" in the url can be left from another project */}
-          {project.md_files.some((row) => row.md_file === params.md_file) && (
+          {/* file from the url or the first one of the project (md_file above) */}
+          {md_file !== "" && (
             <MdFileEditor
               name={project.name}
-              md_file={params.md_file}
+              md_file={md_file}
               // "Save" of the editor wrote the list to the json: column "snippets" of the table follows
               onSnippetsSaved={(snippets) => {
                 setProject(
@@ -218,7 +227,7 @@ export default function ProjectTab() {
                     current && {
                       ...current,
                       md_files: current.md_files.map((row) =>
-                        row.md_file === params.md_file ? { ...row, snippets } : row
+                        row.md_file === md_file ? { ...row, snippets } : row
                       ),
                     }
                 );
