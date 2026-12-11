@@ -337,6 +337,9 @@ export default function MdFileSnippets({
           try {
             const snippet = await api<Snippet>("GET", `/snippet?file=${encodeURIComponent(item.snippet)}`);
 
+            // fresh body for the tooltip of the row (showBody())
+            bodies.current.set(item.snippet, snippet.body);
+
             const cut = cutItem(content, item);
 
             item.sync = cut.chunk === inPlace(snippet.body, cut);
@@ -411,9 +414,25 @@ export default function MdFileSnippets({
   const onList = (snippet: string) =>
     (stored.includes(snippet) || added.includes(snippet)) && !removed.includes(snippet);
 
+  // first line of the match of a snippet in the md file, Infinity: not found there
+  const firstLine = (snippet: string) =>
+    matched?.list.find((item) => item.snippet === snippet)?.similarity_start ?? Infinity;
+
+  /**
+   * Order of "snippets" in the json has no meaning, so it is always saved in the order the snippets stand in the
+   * md file (first line of the match). Not found in the md file: at the end. The same line / not found: by path.
+   */
+  const byLine = (a: string, b: string) => {
+    const [lineA, lineB] = [firstLine(a), firstLine(b)];
+
+    return lineA === lineB ? a.localeCompare(b) : lineA < lineB ? -1 : 1;
+  };
+
   // what would be saved now: "stored" + added - removed. null: no match for the file of the editor yet
   const wanted =
-    matched && matched.of === reload ? [...new Set([...stored, ...added])].filter((snippet) => onList(snippet)) : null;
+    matched && matched.of === reload
+      ? [...new Set([...stored, ...added])].filter((snippet) => onList(snippet)).sort(byLine)
+      : null;
 
   useEffect(() => {
     if (wanted) {
@@ -423,6 +442,42 @@ export default function MdFileSnippets({
 
   // prefix of ids of the tooltips of the buttons "use" / "swap" / "keep"
   const tipsId = useId();
+
+  // id of the one tooltip with the body of a snippet, shared by all rows
+  const bodyTipId = `${tipsId}-body`;
+
+  // bodies for that tooltip: snippet -> body. Matching ones are set by every match(), the rest on the first hover
+  const bodies = useRef(new Map<string, string>());
+
+  // what the tooltip shows: text null = still loading
+  const [tip, setTip] = useState<{ file: string; text: string | null } | null>(null);
+
+  /**
+   * Pointer entered the left part of a row (name + numbers): put the whole text of that snippet into the tooltip.
+   * Showing / hiding / placing is not done here: popover.js does it (popoverTarget + data-popover-hover),
+   * the same way as in SearchTab.tsx.
+   */
+  async function showBody(file: string) {
+    const cached = bodies.current.get(file);
+
+    setTip({ file, text: cached ?? null });
+
+    if (cached !== undefined) {
+      return;
+    }
+
+    let text: string;
+
+    try {
+      text = (await api<Snippet>("GET", `/snippet?file=${encodeURIComponent(file)}`)).body;
+
+      bodies.current.set(file, text);
+    } catch (e) {
+      text = (e as Error).message;
+    }
+
+    setTip((current) => (current?.file === file ? { file, text } : current));
+  }
 
   // listed snippets found in the md file whose lines overlap the lines of this one
   const chosenOver = (item: MatchItem) =>
@@ -739,6 +794,20 @@ export default function MdFileSnippets({
         {matched && matched.list.length === 0 && <p>no matching snippets</p>}
 
         {/*
+          One tooltip for all rows ("popover-react-tooltip" skill): whole text of the hovered snippet, placed on the
+          left of its row. Size: .agents_md_snippet_tip of SearchTab.css - at most half of the viewport wide.
+        */}
+        <div
+          id={bodyTipId}
+          data-popover
+          className={`left agents_md_snippet_tip${tip?.text == null ? " loading" : ""}`}
+          data-testid="agents-md-md-file-snippets-body-tip"
+          {...{ popover: "hint" }}
+        >
+          <pre>{tip?.text == null ? "loading..." : tip.text}</pre>
+        </div>
+
+        {/*
           One popconfirm for "remove" of all rows ("popover-react-popconfirm" skill): opened next to the pressed
           button (showPopover({ source })), the snippet is in "removing". Click outside / Esc / "No" = no.
           Attributes lowercase in an object: react 18 types don't know them.
@@ -852,12 +921,18 @@ export default function MdFileSnippets({
               <li
                 key={snippet}
                 className={state}
-                title={item?.description ?? undefined}
                 data-state={state}
                 data-sync={item ? item.sync === true : undefined}
                 data-testid={`agents-md-md-file-snippets-row-${snippet}`}
               >
-                <div>
+                {/* hover: the whole text of the snippet in the tooltip on the left of the row (showBody()) */}
+                <div
+                  popoverTarget={bodyTipId}
+                  data-popover-hover
+                  aria-describedby={bodyTipId}
+                  onMouseEnter={() => showBody(snippet)}
+                  data-testid={`agents-md-md-file-snippets-text-${snippet}`}
+                >
                   <span>
                     {snippet}
                     {unsaved && (
