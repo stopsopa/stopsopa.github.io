@@ -49,6 +49,25 @@ import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
 import { api, type ApiError } from "./api.ts";
 
+import { DEFAULT_SYNTAX, useEditorParams } from "./urlState.ts";
+
+/**
+ * Syntaxes of the editor to choose from: [mode of ACE (attribute "lang" of <ace-editor>), label in the dropdown].
+ * The first one is the default (DEFAULT_SYNTAX of urlState.ts). To add another: any mode name from the modelist of ACE.
+ */
+const SYNTAXES: [string, string][] = [
+  ["markdown", "md"],
+  ["python", "python"],
+  ["javascript", "javascript"],
+  ["typescript", "typescript"],
+  ["json", "json"],
+  ["yaml", "yaml"],
+  ["sh", "sh"],
+  ["html", "html"],
+  ["css", "css"],
+  ["text", "text (no highlighting)"],
+];
+
 import MdFileSnippets from "./MdFileSnippets.tsx";
 
 import "./MdFileEditor.css";
@@ -366,6 +385,20 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
     (ready?.editor as any)?.goToDiff?.(target);
   }
 
+  /**
+   * Syntax highlighting of the editor: only how the text is coloured. Kept in the url (urlState.ts,
+   * "queryparams-react" skill): &syntax=python, the default (markdown) = no param in the url.
+   */
+  const { params: editorParams, setParam: setEditorParam } = useEditorParams();
+
+  // url is user input: a mode which is not on the list -> default
+  const syntax = SYNTAXES.some(([mode]) => mode === editorParams.syntax) ? editorParams.syntax : DEFAULT_SYNTAX;
+
+  // null = back to the default: the key is removed from the url
+  const setSyntax = (mode: string) => setEditorParam("syntax", mode === DEFAULT_SYNTAX ? null : mode);
+
+  const syntaxId = useId();
+
   return (
     <div className="agents_md_md_file" data-testid="agents-md-md-file">
       {missing && (
@@ -380,11 +413,29 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
         </pre>
       )}
 
+      {/* syntax of the editor below. gcp-css: control first, label directly after it */}
+      <div className="input-wrapper syntax">
+        <select
+          id={`${syntaxId}-syntax`}
+          value={syntax}
+          onChange={(e) => setSyntax(e.target.value)}
+          data-testid="agents-md-md-file-syntax"
+        >
+          {SYNTAXES.map(([mode, label]) => (
+            <option key={mode} value={mode}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <label htmlFor={`${syntaxId}-syntax`}>syntax</label>
+      </div>
+
       {/* createElement: custom element, no need to teach typescript the tag. One element for all files */}
       {React.createElement("ace-editor", {
         ref: editor,
         id: "agents-md-md-file-editor",
-        lang: "markdown",
+        // can be changed at any time: the component follows the attribute
+        lang: syntax,
         "min-height-lines": "20",
         "data-testid": "agents-md-md-file-editor",
       })}

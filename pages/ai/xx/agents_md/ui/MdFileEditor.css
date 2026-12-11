@@ -1,6 +1,11 @@
 .agents_md_md_file {
   margin-top: 20px;
 
+  /* dropdown with the syntax of the editor, above it: no need for the whole width */
+  .syntax {
+    max-width: 240px;
+  }
+
   /* buttons "Pull" and "Save": always in the right bottom corner of the screen */
   .agents_md_md_file_save {
     position: fixed;
