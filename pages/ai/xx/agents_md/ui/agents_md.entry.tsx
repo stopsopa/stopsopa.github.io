@@ -16,7 +16,8 @@
  *
  * Above the tabs: MatcherStatus.tsx - badge showing if the matcher process runs in the background (UI.md).
  *
- * All tabs stay mounted (not active ones are only hidden), so their state survives switching.
+ * Only the opened tab is mounted: a tab makes its requests when it is opened (and again every time it is opened),
+ * never for a tab which is not visible. State of a tab which is not in the url is lost when leaving it.
  *
  * Buttons and inputs: gcp-css (/css/gcp-css.css loaded in index.html, "gcp-css" skill) - class "gcp-css" on the
  * root styles all of them. Excluded with "no-gcp-css": main tabs and lists of tags (.agents_md_chips) -
@@ -81,35 +82,25 @@ function App() {
             data-testid={`agents-md-tab-${id}`}
           >
             {label}
-            {id === "tags" && ` (${allTags.length})`}
+            {/* known only after a response which carries tags (matcher, search, tags) */}
+            {id === "tags" && allTags.length > 0 && ` (${allTags.length})`}
           </button>
         ))}
       </div>
 
-      <div hidden={tab !== "matcher"}>
-        <MatcherTab onTags={setAllTags} />
-      </div>
+      {/* only the opened tab is mounted: no requests of tabs which are not visible, fresh load on every open */}
+      {tab === "matcher" && <MatcherTab onTags={setAllTags} />}
 
-      <div hidden={tab !== "snippets"}>
-        <SearchTab allTags={allTags} onTags={setAllTags} />
-      </div>
+      {tab === "snippets" && <SearchTab allTags={allTags} onTags={setAllTags} />}
 
-      <div hidden={tab !== "tags"}>
-        <TagsTab allTags={allTags} onTags={setAllTags} />
-      </div>
+      {tab === "tags" && <TagsTab allTags={allTags} onTags={setAllTags} />}
 
-      <div hidden={tab !== "projects"}>
-        <ProjectsTab />
-      </div>
+      {tab === "projects" && <ProjectsTab />}
 
-      <div hidden={tab !== "project"}>
-        <ProjectTab />
-      </div>
+      {tab === "project" && <ProjectTab />}
 
       {/* playground of <SnippetRows>, nothing of the server is used there */}
-      <div hidden={tab !== "lab"}>
-        <SnippetRowsLab />
-      </div>
+      {tab === "lab" && <SnippetRowsLab />}
     </div>
   );
 }
