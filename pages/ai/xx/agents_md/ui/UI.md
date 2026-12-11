@@ -153,8 +153,13 @@ the editor:
 - "Add snippet" in the footer (`agents-md-md-file-snippets-add`): popup on the whole screen (`SnippetPicker.tsx`,
   `agents-md-picker`) with the filters of the tab "Snippets" (`SnippetFilters.tsx`, shared with `SearchTab.tsx`,
   state in `useState`, not in the url) and the table of results with one button "add"
-  (`agents-md-picker-add-${snippet}`). Added snippet: blue row "not in md file" - inserting its body into the md
-  file is not done yet.
+  (`agents-md-picker-add-${snippet}`). Rows of snippets already on the list are grey + bold there.
+  Added snippet: blue row "not in md file".
+- "insert" in a row "not in md file" (`agents-md-md-file-snippets-insert-${snippet}`): put the cursor in the editor
+  on the line the snippet should go **above** (no cursor / editor not ready: end of the file), then press. The same
+  diff modal as "diff": left = 5 lines above the cursor line + 5 from it down, right = the same with the body of
+  the snippet between (empty lines added around). "Apply" as always: editor only, changed body saves the snippet.
+  Cursor: `getEditor().getCursorPosition()` of `<ace-editor>` (prop `getLine` of `MdFileSnippets.tsx`).
 - blue "not in md file" also: snippets from the json which matcher doesn't find in the md file anymore
 - saving: "Save" of `MdFileEditor.tsx` sends the list as `snippets` of the same `PUT /agents_md/project/md_file` -
   the server writes it to the json only when the md file itself was saved (`../express/ENDPOINTS.md`).
