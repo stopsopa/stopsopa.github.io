@@ -30,14 +30,20 @@
  *          (PUT /agents_md/snippet, description and tags kept)
  *        - the part of the md file is replaced with the resolved text IN MEMORY (onApply) - the md file itself is
  *          saved later, the regular way ("Save" of MdFileEditor.tsx, with its save sequence)
- *   5. every row says if the snippet is IN SYNC with the content of the editor as it is now. Not by similarity:
+ *   5. every row found in the md file says if the snippet is IN SYNC with the content of the editor as it is now. Not by similarity:
  *      body of the snippet is fetched and compared with === against the chunk of the md file (center piece of
  *      cutMd()) - the same two texts the diff shows. Equal - green "in sync", not - orange "differs". It is always current: the match is run again after every applied diff
  *      and after every edit in the editor ("edited", debounced).
  *   6. the list is also what is saved as "snippets" of the md file in the json of the project. Kept only in memory
  *      here, reported to the parent with onSnippets() after every change - MdFileEditor.tsx saves it together with
- *      the md file ("Save"). List = matching snippets + "stored" (snippets from the json) + added - removed:
- *        - "remove" in a row (after popconfirm, "popover-react-popconfirm" skill): the chunk of the snippet is cut
+ *      the md file ("Save"). List = "stored" (snippets from the json) + added - removed. Matching alone does NOT put
+ *      a snippet on the list (that is what the project X of ProjectsTab.tsx / ProjectTab.tsx checks). States of a row:
+ *        listed (green)      - on the list, found in the md file           diff, remove
+ *        not listed (amber)  - found in the md file, not on the list       "add to list", diff, remove
+ *        not in md file (red)- on the list, not found in the md file       insert, remove
+ *        removed (grey)      - removed, not saved yet                      undo (only the list, cut text stays cut)
+ *      "•" after the name: state on the list differs from the json on the disk ("Save" needed).
+ *        - "remove" in every row (after popconfirm, "popover-react-popconfirm" skill): the chunk of the snippet is cut
  *          out of the md file IN MEMORY (onApply) and the row stays, marked as removed (not in the saved list)
  *        - "Add snippet": popup with the search of the library (SnippetPicker.tsx), "add" puts the snippet on the
  *          list. It is not in the md file yet: row "not in md file"
@@ -113,7 +119,7 @@ type Props = {
   onApply: (content: string) => void;
   // "snippets" of the md file as stored in the json of the project. New array = loaded / saved: start again from it
   stored: string[];
-  // paths of snippets which would be saved now: matching + stored + added - removed
+  // paths of snippets which would be saved now: stored + added - removed
   onSnippets: (snippets: string[]) => void;
   // line (1-based) of the cursor in the editor, undefined: not known - where "insert" puts a snippet
   getLine: () => number | undefined;
@@ -342,9 +348,13 @@ export default function MdFileSnippets({
   // rows under the matching ones: on the list (or removed from it), but not found in the md file
   const extra = [...new Set([...stored, ...added, ...removed])].filter((snippet) => !matching.includes(snippet));
 
-  // what would be saved now. null: no match for the file of the editor yet
+  // on the list as it would be saved now: from the json or added, not removed. Matching alone doesn't put it there
+  const onList = (snippet: string) =>
+    (stored.includes(snippet) || added.includes(snippet)) && !removed.includes(snippet);
+
+  // what would be saved now: "stored" + added - removed. null: no match for the file of the editor yet
   const wanted =
-    matched && matched.of === reload ? [...matching, ...extra.filter((snippet) => !removed.includes(snippet))] : null;
+    matched && matched.of === reload ? [...new Set([...stored, ...added])].filter((snippet) => onList(snippet)) : null;
 
   useEffect(() => {
     if (wanted) {
@@ -359,7 +369,12 @@ export default function MdFileSnippets({
     (confirm.current as any)?.showPopover({ source: button });
   }
 
-  // "add" of the popup: on the list, not in the md file yet
+  // "undo" of a removed row: back on the list as it was. Text cut out of the editor stays cut (Cmd+Z in the editor)
+  function undo(snippet: string) {
+    setRemoved((removed) => removed.filter((row) => row !== snippet));
+  }
+
+  // "add" of the popup (not in the md file yet), and "add to list" of a row found in the md file but not listed
   function add(snippet: string) {
     setAdded((added) => [...added, snippet]);
 
@@ -636,8 +651,10 @@ export default function MdFileSnippets({
           {...{ popover: "auto" }}
         >
           <p>
-            Remove <b>{removing}</b> from the list
-            {removing !== null && matching.includes(removing) && " and its text from the md file in the editor"}?
+            Remove <b>{removing}</b>
+            {removing !== null && onList(removing) && " from the list"}
+            {removing !== null && onList(removing) && matching.includes(removing) && " and"}
+            {removing !== null && matching.includes(removing) && " its text from the md file in the editor"}?
           </p>
           <button
             type="button"
@@ -662,61 +679,92 @@ export default function MdFileSnippets({
           </button>
         </div>
 
+        {/*
+          Every row: state from two questions - on the list ("snippets" of the json + added - removed)? found in the
+          md file? (UI.md "List of snippets of the md file"):
+            listed     - green, on the list and in the md file          diff, remove
+            not_listed - amber, in the md file, not on the list         add to list, diff, remove
+            missing    - red,   on the list, not in the md file         insert, remove
+            removed    - grey,  removed, not saved yet                  undo
+          Rows found in the md file also say if the text is the same as the snippet (in sync / differs).
+          "•": the state of the row on the list differs from the json on the disk - "Save" needed.
+        */}
         <ul className="agents_md_snippets_list no-gcp-css">
-          {matched?.list.map((item) => {
-            const [start, end] = range(item);
+          {[...(matched?.list ?? []), ...extra].map((entry) => {
+            const item = typeof entry === "string" ? null : entry;
 
-            // real comparison of the texts, not the similarity (see match())
-            const sync = item.sync === true;
+            const snippet = typeof entry === "string" ? entry : entry.snippet;
+
+            const gone = removed.includes(snippet);
+
+            const listed = onList(snippet);
+
+            const state = gone ? "removed" : item === null ? "missing" : listed ? "listed" : "not_listed";
+
+            const label = { listed: "listed", not_listed: "not listed", missing: "not in md file", removed: "removed" }[
+              state
+            ];
+
+            // the list differs from the json on the disk for this snippet
+            const unsaved = listed !== stored.includes(snippet);
 
             return (
               <li
-                key={item.snippet}
-                className={sync ? "in_sync" : "differs"}
-                title={item.description ?? undefined}
-                data-sync={sync}
+                key={snippet}
+                className={state}
+                title={item?.description ?? undefined}
+                data-state={state}
+                data-sync={item ? item.sync === true : undefined}
+                data-testid={`agents-md-md-file-snippets-row-${snippet}`}
               >
                 <div>
-                  <span>{item.snippet}</span>
+                  <span>
+                    {snippet}
+                    {unsaved && (
+                      <i className="unsaved" title="not saved yet - press Save">
+                        {" "}
+                        •
+                      </i>
+                    )}
+                  </span>
                   <small>
-                    <b>{sync ? "✓ in sync" : "≠ differs"}</b> · {item.similarity}% · lines {start}-{end}
+                    <b>{label}</b>
+                    {item && (
+                      <>
+                        {" · "}
+                        {/* real comparison of the texts, not the similarity (see match()) */}
+                        <em className={item.sync === true ? "sync_ok" : "sync_differs"}>
+                          {item.sync === true ? "✓ in sync" : "≠ differs"}
+                        </em>{" "}
+                        · {item.similarity}% · lines {range(item).join("-")}
+                      </>
+                    )}
                   </small>
                 </div>
+                {state === "not_listed" && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => add(snippet)}
+                    title={`put it on "snippets" of the md file (saved with "Save")`}
+                    data-testid={`agents-md-md-file-snippets-add-to-list-${snippet}`}
+                  >
+                    add to list
+                  </button>
+                )}
                 {/* small button on the right: opens the diff of this snippet */}
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => open(item)}
-                  data-testid={`agents-md-md-file-snippets-item-${item.snippet}`}
-                >
-                  diff
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={(e) => askRemove(item.snippet, e.currentTarget)}
-                  data-testid={`agents-md-md-file-snippets-remove-${item.snippet}`}
-                >
-                  remove
-                </button>
-              </li>
-            );
-          })}
-
-          {/* on the list (json of the project / "Add snippet") but not found in the md file, and removed ones */}
-          {extra.map((snippet) => {
-            const gone = removed.includes(snippet);
-
-            return (
-              <li key={snippet} className={gone ? "removed" : "missing"} data-removed={gone}>
-                <div>
-                  <span>{snippet}</span>
-                  <small>
-                    <b>{gone ? "✕ removed" : "not in md file"}</b>
-                  </small>
-                </div>
+                {item && !gone && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => open(item)}
+                    data-testid={`agents-md-md-file-snippets-item-${snippet}`}
+                  >
+                    diff
+                  </button>
+                )}
                 {/* diff modal with the body of the snippet put at the line of the cursor of the editor */}
-                {!gone && (
+                {state === "missing" && (
                   <button
                     type="button"
                     disabled={busy}
@@ -735,6 +783,17 @@ export default function MdFileSnippets({
                     data-testid={`agents-md-md-file-snippets-remove-${snippet}`}
                   >
                     remove
+                  </button>
+                )}
+                {gone && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => undo(snippet)}
+                    title="back on the list as it was. Text cut out of the md file is not put back (Cmd+Z in the editor)"
+                    data-testid={`agents-md-md-file-snippets-undo-${snippet}`}
+                  >
+                    undo
                   </button>
                 )}
               </li>

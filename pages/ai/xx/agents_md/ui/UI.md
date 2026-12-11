@@ -60,10 +60,10 @@ Tab "Matcher" loads it with every "Run matcher" (edit the file, run again - new 
 `/pages/tabs/Tabs.tsx`) = two ways of picking the snippets of the table. Everything is in the url (`urlState.ts`):
 main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
 
-| sub tab         | `s`       | table shows                                                                           |
-| --------------- | --------- | ------------------------------------------------------------------------------------- |
+| sub tab         | `s`       | table shows                                                                            |
+| --------------- | --------- | -------------------------------------------------------------------------------------- |
 | "filters"       | (default) | result of the search: description, body, dir, tags, priority (`d`, `b`, `r`, `g`, `p`) |
-| "list of paths" | `list`    | only snippets listed in the textarea (`l`), in that order, no scores                  |
+| "list of paths" | `list`    | only snippets listed in the textarea (`l`), in that order, no scores                   |
 
 - "filters" never limit the table: always all snippets, matching ones (any score above `0`) on the top and green,
   with the score of every criterion in its column, the rest below them. Tags: `TagsField.tsx` (select of existing
@@ -114,8 +114,8 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   md file not in sync with its `snippets` (`GET /agents_md/project/sync`, tooltip: what is listed but not in the file,
   what is in the file but not listed), nothing when in sync, "?" when matcher didn't answer. Loaded with the project
   and again after every "Save" of the editor
-`ProjectTab.tsx` + `ProjectTab.css`: one project, the one from the url (`?t=project&project=github.com:owner__repo.git`),
-`GET /agents_md/project`. Table of its md files: columns "md file" and "snippets".
+  `ProjectTab.tsx` + `ProjectTab.css`: one project, the one from the url (`?t=project&project=github.com:owner__repo.git`),
+  `GET /agents_md/project`. Table of its md files: columns "md file" and "snippets".
 
 - button "Edit / add md file" (`agents-md-project-edit`): the same modal as "Edit" of the tab "Projects"
   (`ProjectEditor.tsx`, shared by both tabs) - directory + md files. The modal loads the project again before
@@ -185,27 +185,43 @@ Purpose: go through the snippets found in the md file and bring the md file and 
 #### List of snippets of the md file (`snippets` in the json of the project)
 
 The list of the box is what gets saved as `md_files[].snippets` of that md file in the json of the project.
-List = matching snippets + snippets from the json + added - removed. Kept **in memory only**, like the content of
-the editor:
+List = snippets from the json + added - removed. **Matching alone doesn't put a snippet on the list** (that is
+what the X of the tabs "Projects" / "Project" checks). Kept **in memory only**, like the content of the editor.
 
-- "remove" in a row (`agents-md-md-file-snippets-remove-${snippet}`): popconfirm (`popover-react-popconfirm` skill,
+Every row has a state (`data-state`, row `agents-md-md-file-snippets-row-${snippet}`): thick left border + label.
+
+| state        | colour | on the list | in md file | buttons                   |
+| ------------ | ------ | ----------- | ---------- | ------------------------- |
+| `listed`     | green  | yes         | yes        | diff, remove              |
+| `not_listed` | amber  | no          | yes        | add to list, diff, remove |
+| `missing`    | red    | yes         | no         | insert, remove            |
+| `removed`    | grey   | -           | -          | undo (removed, not saved) |
+
+- rows found in the md file also have the badge `✓ in sync` / `≠ differs` (text of the md file === body of the
+  snippet, see above)
+- `•` after the name: the state of the row on the list differs from the json on the disk - "Save" needed
+- "add to list" (`agents-md-md-file-snippets-add-to-list-${snippet}`): only on the list, the text is in the md file
+  already
+- "undo" (`agents-md-md-file-snippets-undo-${snippet}`): back on the list as it was. Text cut out of the editor by
+  "remove" stays cut (Cmd+Z in the editor)
+- "remove" in every row not removed yet (`agents-md-md-file-snippets-remove-${snippet}`): popconfirm (`popover-react-popconfirm` skill,
   one for all rows, `agents-md-md-file-snippets-remove-yes` / `-no`). "Yes": chunk of the snippet is cut out of the
   content of the editor (dirty), the row stays grey as "removed" and is not on the saved list.
 - "Add snippet" in the footer (`agents-md-md-file-snippets-add`): popup on the whole screen (`SnippetPicker.tsx`,
   `agents-md-picker`) with the filters of the tab "Snippets" (`SnippetFilters.tsx`, shared with `SearchTab.tsx`,
   state in `useState`, not in the url) and the table of results with one button "add"
   (`agents-md-picker-add-${snippet}`). Rows of snippets already on the list are grey + bold there.
-  Added snippet: blue row "not in md file".
+  Added snippet: red row "not in md file".
 - "insert" in a row "not in md file" (`agents-md-md-file-snippets-insert-${snippet}`): put the cursor in the editor
   on the line the snippet should go **above** (no cursor / editor not ready: end of the file), then press. The same
   diff modal as "diff": left = 5 lines above the cursor line + 5 from it down, right = the same with the body of
   the snippet between (empty lines added around). "Apply" as always: editor only, changed body saves the snippet.
   Cursor: `getEditor().getCursorPosition()` of `<ace-editor>` (prop `getLine` of `MdFileSnippets.tsx`).
-- blue "not in md file" also: snippets from the json which matcher doesn't find in the md file anymore
+- red "not in md file" also: snippets from the json which matcher doesn't find in the md file anymore
 - saving: "Save" of `MdFileEditor.tsx` sends the list as `snippets` of the same `PUT /agents_md/project/md_file` -
   the server writes it to the json only when the md file itself was saved (`../express/ENDPOINTS.md`).
   List different from the json = "not saved": "Save" is active also when the content was not edited
-  (e.g. right after load, when matcher finds snippets which are not in the json yet).
+  (e.g. after "add to list").
 - file loaded / pulled / saved: added and removed are forgotten, the list starts again from the json
 
 ### Save sequence

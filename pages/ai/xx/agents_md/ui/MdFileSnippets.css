@@ -41,6 +41,9 @@
       border-bottom: 1px solid #dadce0;
       font-size: 13px;
       line-height: 16px;
+      /* state of the row (MdFileSnippets.tsx): thick left border + label (b) in the color of the state.
+         In sync / differs of the text is the separate small badge (em) next to it */
+      border-left: 4px solid transparent;
 
       > div {
         flex: 1 1 auto;
@@ -55,8 +58,9 @@
         font-size: 11px;
       }
 
-      /* chunk of the md file === body of the snippet */
-      &.in_sync {
+      /* on the list ("snippets" of the json) and found in the md file */
+      &.listed {
+        border-left-color: #188038;
         background: #e6f4ea;
 
         b {
@@ -64,8 +68,9 @@
         }
       }
 
-      /* matching, but not the same text */
-      &.differs {
+      /* found in the md file, not on the list: "add to list" */
+      &.not_listed {
+        border-left-color: #f9ab00;
         background: #fef7e0;
 
         b {
@@ -73,17 +78,40 @@
         }
       }
 
-      /* on the list (json of the project / "Add snippet"), but not found in the md file */
+      /* on the list, not found in the md file: "insert" */
       &.missing {
-        background: #e8f0fe;
+        border-left-color: #d93025;
+        background: #fce8e6;
 
         b {
-          color: #1967d2;
+          color: #c5221f;
         }
+      }
+
+      /* chunk of the md file === body of the snippet, or not */
+      em {
+        font-style: normal;
+        font-weight: bold;
+
+        &.sync_ok {
+          color: #188038;
+        }
+
+        &.sync_differs {
+          color: #e8710a;
+        }
+      }
+
+      /* state on the list differs from the json on the disk: "Save" needed */
+      .unsaved {
+        font-style: normal;
+        font-weight: bold;
+        color: #1a73e8;
       }
 
       /* removed with "remove": not saved to the list anymore */
       &.removed {
+        border-left-color: #9aa0a6;
         background: #f1f3f4;
         color: #80868b;
 
@@ -92,7 +120,7 @@
         }
 
         b {
-          color: #c5221f;
+          color: #5f6368;
         }
       }
     }
