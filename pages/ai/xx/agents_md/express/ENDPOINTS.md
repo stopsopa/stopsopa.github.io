@@ -158,6 +158,21 @@ Parameter `file` (json body for POST, query for GET):
 - has to end with `.md`
 - has to exist and be a file
 
+Parameter `content` (only json body of POST) - instead of `file`: the text to match, e.g. content of an editor
+which is not saved yet (`../ui/MdFileSnippets.tsx`). It wins when both are sent.
+
+```bash
+curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/matcher" \
+  -H "Content-Type: application/json" \
+  -d '{"content": "# Language\n\nSpeak English\n"}' | jq
+```
+
+- matcher reads only files: the text is written to a temporary `*.md` file in `os.tmpdir()`, matched, and the file
+  is removed (also on error)
+- `md_content` of the response is that text, `md_file` the temporary path (useless), line numbers index the text
+- empty text: `400` from matcher (md file is empty)
+- size is limited by `express.json()` of `server.ts` (default 100kb)
+
 ### What happens
 
 1. `file` is validated - on error `400`, `AGENTS_MD_SNIPPETS_DIR` is validated - on error `500`

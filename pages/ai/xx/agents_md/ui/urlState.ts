@@ -13,6 +13,9 @@
  *   g  search: selected tags
  *   p  search: priority - order of the criteria, one letter each, the same letters as the keys above:
  *      d description, b body, r dir, g tags. "gdrb" = tags, description, dir, body
+ *   s  sub tab of the tab "Snippets": "filters" (default, the search above) or "list"
+ *   l  sub tab "list": paths of snippets separated with "," - only these are in the table
+ *      ?t=snippets&s=list&l=css/nesting.md,node_js/strip.md   (built by snippetsListUrl())
  *
  * Two hooks on purpose: a component rerenders only when keys of its own hook change, so typing in the search
  * doesn't rerender the tabs.
@@ -68,7 +71,38 @@ export const { useQueryParams: useTabParams } = createUseQueryParams({
   },
 });
 
+// sub tab of the tab "Snippets": which of the two ways picks the snippets of the table (SearchTab.tsx)
+export type SnippetsMode = "filters" | "list";
+
+/**
+ * Paths of snippets from the text of the sub tab "list of paths": separated with "," and / or whitespace
+ * (also new lines), each once, in the order of the text.
+ *
+ *   listPaths("css/a.md, node/b.md\ncss/a.md") -> ["css/a.md", "node/b.md"]
+ */
+export function listPaths(list: string): string[] {
+  return [...new Set(list.split(/[\s,]+/).filter(Boolean))];
+}
+
+/**
+ * Link to the tab "Snippets" opened in the sub tab "list of paths" with the given snippets in the table.
+ *
+ *   snippetsListUrl(["css/a.md", "node/b.md"]) -> "/pages/.../index.html?t=snippets&s=list&l=css%2Fa.md%2Cnode%2Fb.md"
+ */
+export function snippetsListUrl(snippets: string[]): string {
+  return `${location.pathname}?${new URLSearchParams({ t: "snippets", s: "list", l: snippets.join(",") })}`;
+}
+
 export const { useQueryParams: useSearchParams } = createUseQueryParams({
+  mode: {
+    default: "filters" as SnippetsMode,
+    key: "s",
+    encode: (value) => value,
+    // url is user input: unknown value -> default
+    decode: (value) => (value === "list" ? "list" : "filters"),
+  },
+  // sub tab "list of paths": content of the textarea as typed, split into paths by listPaths()
+  list: { default: "", key: "l", fastChanging: true, encode: (value) => value, decode: (value) => value },
   // text inputs: fastChanging - can change many times a second (Safari limits number of url changes)
   description: { default: "", key: "d", fastChanging: true, encode: (value) => value, decode: (value) => value },
   body: { default: "", key: "b", fastChanging: true, encode: (value) => value, decode: (value) => value },

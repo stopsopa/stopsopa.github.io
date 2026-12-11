@@ -1,0 +1,138 @@
+/* floating box with matching snippets: docked to the right, moved with --box-top / --box-right (MdFileSnippets.tsx) */
+.agents_md_snippets_box {
+  &::part(dialog) {
+    position: fixed;
+    inset: var(--box-top, 80px) var(--box-right, 20px) auto auto;
+    margin: 0;
+    /* room for the buttons "Pull" / "Save" in the right bottom corner */
+    max-height: calc(100vh - 200px);
+  }
+
+  .agents_md_snippets_handle {
+    display: block;
+    cursor: move;
+    user-select: none;
+    touch-action: none;
+  }
+
+  /* link to the tab "Snippets" in the footer: on the left, "Refresh" stays on the right */
+  .agents_md_snippets_link {
+    margin-right: auto;
+    font-size: 13px;
+  }
+
+  .agents_md_snippets_threshold {
+    margin: 0 0 8px;
+    color: #5f6368;
+    font-size: 12px;
+  }
+
+  .agents_md_snippets_list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    /* one row: name + numbers on the left, small button "diff" on the right */
+    li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 6px;
+      border-bottom: 1px solid #dadce0;
+      font-size: 13px;
+      line-height: 16px;
+
+      > div {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        word-break: break-all;
+      }
+
+      small {
+        color: #5f6368;
+        font-size: 11px;
+      }
+
+      /* solved, only the md file was changed */
+      &.solved_md {
+        background: #e6f4ea;
+      }
+
+      /* solved, the snippet was changed too */
+      &.solved_snippet {
+        background: #fce8e6;
+      }
+    }
+
+    /* every size given: styles of buttons of the page (gcp-css) must not make it big */
+    button {
+      flex: none;
+      width: auto;
+      min-width: 0;
+      height: 22px;
+      min-height: 0;
+      margin: 0;
+      padding: 0 8px;
+      border: 1px solid #dadce0;
+      border-radius: 4px;
+      background: white;
+      color: #1a73e8;
+      font-size: 12px;
+      line-height: 20px;
+      text-transform: none;
+      box-shadow: none;
+      cursor: pointer;
+
+      &:hover:not(:disabled) {
+        border-color: #1a73e8;
+      }
+
+      &:disabled {
+        color: #9aa0a6;
+        cursor: default;
+      }
+    }
+  }
+}
+
+/* diff of one snippet in the modal: MonacoDiff fills this box, so it needs the height */
+.agents_md_snippets_diff {
+  height: calc(100vh - 310px);
+  min-height: 200px;
+  border: 1px solid #dadce0;
+}
+
+/* labels of both sides of the diff: two halves, like the diff below them */
+.agents_md_snippets_diff_sides {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 6px;
+
+  > div {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+
+    b {
+      font-size: 14px;
+    }
+  }
+
+  .side_md {
+    background: #e8f0fe;
+  }
+
+  .side_snippet {
+    background: #fef7e0;
+  }
+}
+
+.agents_md_snippets_diff_status {
+  margin-right: auto;
+  align-self: center;
+}

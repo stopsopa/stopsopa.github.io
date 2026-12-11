@@ -10,6 +10,11 @@
  *   POST /agents_md/matcher   body: {"file": "/abs/path/AGENTS.md"}
  *   GET  /agents_md/matcher?file=/abs/path/AGENTS.md
  *
+ *   POST /agents_md/matcher   body: {"content": "# Language\n..."}
+ *     instead of "file": text to match (content of an editor in the UI, not saved yet). Matcher reads only files,
+ *     so the text is written to a temporary *.md file (os.tmpdir()), matched, and the file is removed.
+ *     "content" wins when both are sent. md_content of the response is that text, md_file the temporary path.
+ *
  * list[].snippet is relative to AGENTS_MD_SNIPPETS_DIR (see lib/snippetsDir.ts).
  *
  * Details: ENDPOINTS.md, matcher itself: ../matcher/MATCHER.md
@@ -17,6 +22,10 @@
 import path from "path";
 
 import fs from "fs";
+
+import os from "os";
+
+import crypto from "crypto";
 
 import type { Request, Response } from "express";
 
@@ -48,7 +57,35 @@ function validateFile(file: unknown): string | null {
   return null;
 }
 
+/**
+ * Match of a text instead of a file ("content" of POST): temporary *.md file with the text is given to matcher
+ * and removed afterwards (also on error).
+ */
+async function matchContent(content: string, res: Response) {
+  const tmp = path.join(os.tmpdir(), `agents_md_matcher_${process.pid}_${crypto.randomUUID()}.md`);
+
+  try {
+    fs.writeFileSync(tmp, content);
+
+    const output = await matcherRequest({ cmd: "match", file: tmp });
+
+    res.json({
+      ...output,
+      md_content: content,
+    });
+  } catch (e) {
+    sendError(res, e);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+}
+
 export default async function matcher(req: Request, res: Response) {
+  if (req.method !== "GET" && typeof req.body?.content === "string") {
+    await matchContent(req.body.content, res);
+    return;
+  }
+
   const file: unknown = req.method === "GET" ? req.query.file : req.body?.file;
 
   const problem = validateFile(file);

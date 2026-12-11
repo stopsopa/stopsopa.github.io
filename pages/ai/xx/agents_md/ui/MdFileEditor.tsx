@@ -27,6 +27,9 @@
  *      The server doesn't check md5 then. That value is reserved for this one place: never send it from a save
  *      which didn't go through the diff.
  *
+ * Snippets found in the file: floating box of MdFileSnippets.tsx (list of matching snippets, diff of each of them
+ * against the part of the md file). It changes the content of the editor in memory (makes it dirty), saving stays here.
+ *
  * Tabs: <Tabs> of the "vanilla-tabs" skill (React mode), the copy of the project: pages/tabs/Tabs.tsx.
  * More tabs will come - add next <Tab> here.
  * Editor: "ace-editor-web-component" skill, the component is loaded in index.html. It is not controlled by React:
@@ -45,6 +48,8 @@ import { Tabs, Tab } from "../../../../tabs/Tabs.tsx";
 import "../../../../tabs/vanilla-tabs.css";
 
 import { api, type ApiError } from "./api.ts";
+
+import MdFileSnippets from "./MdFileSnippets.tsx";
 
 import "./MdFileEditor.css";
 
@@ -369,6 +374,26 @@ export default function MdFileEditor({ name, md_file }: Props) {
           {saving ? "Saving..." : saved && !dirty ? "Saved" : "Save"}
         </button>
       </div>
+
+      {/*
+        Floating box with snippets matching the content of the editor (MdFileSnippets.tsx). A diff of a snippet
+        applied there changes the content of the editor only in memory: it is saved with "Save", the regular way.
+      */}
+      <MdFileSnippets
+        md_file={md_file}
+        reload={file}
+        getContent={() => editor.current?.value}
+        onApply={(content) => {
+          if (editor.current) {
+            editor.current.value = content;
+          }
+
+          // assigning .value doesn't fire "input"
+          setSaved(false);
+
+          setDirty(content !== baseline.current);
+        }}
+      />
 
       {/* second question of "Pull": only with not saved changes */}
       <Modal

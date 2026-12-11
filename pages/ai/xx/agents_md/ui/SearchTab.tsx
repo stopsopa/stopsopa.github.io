@@ -21,6 +21,14 @@
  *
  * The query (description, body, dir, selected tags, priority) lives in the url, not in React state: urlState.ts
  * ("queryparams-react" skill). Reload / shared link open the same search, tab "Tags" sets tags the same way.
+ *
+ * Two sub tabs (<Tabs> of pages/tabs/Tabs.tsx) above the table = two ways of picking snippets of the table,
+ * the opened one is in the url too (&s=filters | &s=list):
+ *   "filters"       - points 1 and 2 above + "New snippet"
+ *   "list of paths" - textarea ("textarea-resize" skill) with paths of snippets separated with "," (or new lines):
+ *                     only these snippets are in the table, in that order, no scores (&l=css/a.md,node/b.md).
+ *                     All snippets are fetched (search with empty query) and filtered here.
+ *                     Link to it: snippetsListUrl() of urlState.ts (used by the box of MdFileSnippets.tsx).
  */
 import React, { useEffect, useId, useRef, useState } from "react";
 
@@ -30,7 +38,14 @@ import DirSelect from "./DirSelect.tsx";
 
 import SnippetEditor, { type EditorMode } from "./SnippetEditor.tsx";
 
-import { useSearchParams } from "./urlState.ts";
+import { useSearchParams, listPaths } from "./urlState.ts";
+
+import { Tabs, Tab } from "../../../../tabs/Tabs.tsx";
+
+import "../../../../tabs/vanilla-tabs.css";
+
+// "textarea-resize" skill: height of <textarea data-textareaautoresize> follows its content
+import "../../../../../lib/textareaResize/textareaResize.ts";
 
 import "./SearchTab.css";
 
@@ -77,7 +92,12 @@ export default function SearchTab({ allTags, onTags }: Props) {
   // the query: values straight from the url, setParam writes them there
   const { params, setParam } = useSearchParams();
 
-  const { description, body, dir, tags, priority } = params;
+  const { description, body, dir, tags, priority, mode, list } = params;
+
+  // sub tab "list of paths": the table shows only snippets listed in the textarea
+  const listMode = mode === "list";
+
+  const paths = listPaths(list);
 
   const [data, setData] = useState<SearchResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -136,13 +156,20 @@ export default function SearchTab({ allTags, onTags }: Props) {
       bodies.current.clear();
 
       try {
-        const json = await api<SearchResponse>("POST", "/snippet/search", {
-          description,
-          body,
-          tags,
-          dir: segments(dir),
-          priority,
-        });
+        // list mode: empty query = all snippets, picked by path below (rows)
+        const json = await api<SearchResponse>(
+          "POST",
+          "/snippet/search",
+          listMode
+            ? {}
+            : {
+                description,
+                body,
+                tags,
+                dir: segments(dir),
+                priority,
+              }
+        );
 
         if (request === lastRequest.current) {
           setData(json);
@@ -158,7 +185,15 @@ export default function SearchTab({ allTags, onTags }: Props) {
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [description, body, dir, tags, priority, reload]);
+  }, [description, body, dir, tags, priority, reload, listMode]);
+
+  // rows of the table. List mode: only snippets from the textarea, in its order
+  const rows = listMode
+    ? paths.flatMap((path) => data?.list.find((item) => item.snippet === path) ?? [])
+    : (data?.list ?? []);
+
+  // paths from the textarea which are not in the library
+  const missing = listMode && data ? paths.filter((path) => !data.list.some((item) => item.snippet === path)) : [];
 
   // criteria which have something to search for - only these take part in the score
   const given: Field[] = [];
@@ -214,6 +249,9 @@ export default function SearchTab({ allTags, onTags }: Props) {
 
   return (
     <div className="agents_md_search">
+      {/* two ways of picking snippets of the table below, the opened one is in the url (&s=) */}
+      <Tabs index={listMode ? 1 : 0} onChange={(index) => setParam("mode", index === 1 ? "list" : "filters")}>
+      <Tab label="filters" data-testid="agents-md-search-tab-filters">
       <div className="query">
         {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
         {/* .field: the input + button clearing it, on its right */}
@@ -333,6 +371,29 @@ export default function SearchTab({ allTags, onTags }: Props) {
           New snippet
         </button>
       </div>
+      </Tab>
+      <Tab label="list of paths" data-testid="agents-md-search-tab-list">
+        {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
+        <div className="input-wrapper">
+          <textarea
+            id={`${id}-list`}
+            // height follows the content ("textarea-resize" skill), rows = minimal height
+            data-textareaautoresize="agents-md-search-list"
+            rows={2}
+            value={list}
+            onChange={(e) => setParam("list", e.target.value)}
+            placeholder="e.g. css/nesting.md, node_js/strip.md"
+            data-testid="agents-md-search-list"
+          />
+          <label htmlFor={`${id}-list`}>Paths of snippets, separated with "," or new lines</label>
+        </div>
+        {missing.length > 0 && (
+          <pre className="agents_md_error" data-testid="agents-md-search-list-missing">
+            not in the library: {missing.join(", ")}
+          </pre>
+        )}
+      </Tab>
+      </Tabs>
 
       {/* modal: always mounted (closed = hidden by the browser), see SnippetEditor.tsx */}
       <SnippetEditor
@@ -382,7 +443,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
             </tr>
           </thead>
           <tbody>
-            {data.list.map((item) => (
+            {rows.map((item) => (
               <tr
                 key={item.snippet}
                 // found (green, as in the matcher tab): total score or score of any criterion above 0
@@ -438,7 +499,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
                 </td>
               </tr>
             ))}
-            {data.list.length === 0 && (
+            {rows.length === 0 && (
               <tr className="not_found">
                 <td colSpan={priority.length + 6}>nothing found</td>
               </tr>
