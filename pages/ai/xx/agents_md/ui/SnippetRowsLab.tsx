@@ -25,7 +25,9 @@
  *   remove - off the list and not in the md file anymore                         insert - found, in sync
  *   undo   - back on the list
  */
-import React, { useId, useRef, useState } from "react";
+import React, { useId, useMemo, useRef, useState } from "react";
+
+import SnippetNameSelect from "./SnippetNameSelect.tsx";
 
 import SnippetRows, { listedOver, stateOf, type RowAction, type SnippetRow } from "./SnippetRows.tsx";
 
@@ -206,6 +208,11 @@ export default function SnippetRowsLab() {
 
   const rows = items.map(toRow);
 
+  // names offered in the field "snippet": the examples + names typed in the rows. The same array until they change
+  const used = items.map((row) => row.snippet).join(",");
+
+  const names = useMemo(() => [...new Set([...NAMES, ...used.split(",").filter(Boolean)])], [used]);
+
   // its lines get the amber band on the board: what the Ace editor would highlight
   const shown = rows.find((row) => row.snippet === active) ?? null;
 
@@ -330,12 +337,6 @@ export default function SnippetRowsLab() {
           </label>
         </p>
 
-        <datalist id="agents-md-lab-names">
-          {NAMES.map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
-
         {items.map((row) => (
           <fieldset
             key={row.id}
@@ -345,14 +346,12 @@ export default function SnippetRowsLab() {
             data-testid={`agents-md-lab-row-${row.id}`}
           >
             <p>
-              <input
-                type="text"
-                className="snippet"
-                list="agents-md-lab-names"
+              {/* choose from the known names, or type a new one ("+ use ...") */}
+              <SnippetNameSelect
                 value={row.snippet}
-                onChange={(e) => update(row.id, { snippet: e.target.value })}
-                placeholder="node_js/ts/mysnippet.md"
-                data-testid={`agents-md-lab-snippet-${row.id}`}
+                names={names}
+                onChange={(snippet) => update(row.id, { snippet })}
+                testid={`agents-md-lab-snippet-${row.id}`}
               />
               <button
                 type="button"
