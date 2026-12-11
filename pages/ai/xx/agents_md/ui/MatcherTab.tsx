@@ -146,7 +146,14 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
             ), {data.list.filter(matching).length} of {data.list.length} snippets
           </p>
 
-          <table className="agents_md_table" data-testid="agents-md-table">
+          {/*
+            agents_md_table_pretty + classes of cells: look of the table, agents_md.entry.css.
+            agents_md_table_clickable: a click on a row selects it (its lines are marked in the file below)
+          */}
+          <table
+            className="agents_md_table agents_md_table_pretty agents_md_table_clickable"
+            data-testid="agents-md-table"
+          >
             <thead>
               <tr>
                 <th>snippet</th>
@@ -172,7 +179,7 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
                   <td>{range(m.similarity_start, m.similarity_end)}</td>
                   <td>{range(m.md_section_start, m.md_section_end)}</td>
                   <td>{m.description ?? ""}</td>
-                  <td>{m.created ?? ""}</td>
+                  <td className="agents_md_path agents_md_nowrap">{m.created ?? ""}</td>
                 </tr>
               ))}
             </tbody>

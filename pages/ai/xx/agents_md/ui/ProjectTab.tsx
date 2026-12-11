@@ -164,7 +164,8 @@ export default function ProjectTab() {
             }}
           />
 
-          <table className="agents_md_table" data-testid="agents-md-project-md-files">
+          {/* agents_md_table_pretty + agents_md_items: look of the table, agents_md.entry.css */}
+          <table className="agents_md_table agents_md_table_pretty" data-testid="agents-md-project-md-files">
             <thead>
               <tr>
                 <th title="md file in sync with its snippets"></th>
@@ -195,7 +196,7 @@ export default function ProjectTab() {
                       {row.md_file}
                     </a>
                   </td>
-                  <td>
+                  <td className="agents_md_items">
                     {row.snippets.map((snippet) => (
                       <div key={snippet}>{snippet}</div>
                     ))}

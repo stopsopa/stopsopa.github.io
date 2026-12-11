@@ -221,7 +221,8 @@ export default function ProjectsTab() {
         </pre>
       )}
 
-      <table className="agents_md_table" data-testid="agents-md-projects-list">
+      {/* agents_md_table_pretty + classes of cells below: look of the table, agents_md.entry.css */}
+      <table className="agents_md_table agents_md_table_pretty" data-testid="agents-md-projects-list">
         <thead>
           <tr>
             <th title="md files in sync with their snippets"></th>
@@ -287,13 +288,15 @@ export default function ProjectsTab() {
                   {project.name}
                 </a>
               </td>
-              <td title={project.project_dir_abs}>{project.project_dir}</td>
-              <td>
+              <td className="agents_md_path" title={project.project_dir_abs}>
+                {project.project_dir}
+              </td>
+              <td className="agents_md_items">
                 {project.md_files.map((row) => (
                   <div key={row.md_file}>{row.md_file}</div>
                 ))}
               </td>
-              <td className="actions">
+              <td className="actions agents_md_actions">
                 <button
                   type="button"
                   className="secondary"
