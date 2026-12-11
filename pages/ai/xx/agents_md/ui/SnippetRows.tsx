@@ -24,6 +24,7 @@
  *     busy={false}                                  // true: buttons disabled
  *     active="node_js/tsx.md"                       // marked like a hovered row, pointed from outside (e.g. the
  *                                                   // cursor of the editor is in its lines). Own hover wins
+ *     legend={false}                                // no legend above the rows (default: shown)
  *     onAction={(action, row) => { ... }}           // button of a row pressed, see RowAction
  *     onHover={(row) => { ... }}                    // pointer over a row / bar (row.start - row.end: lines to mark
  *                                                   // in the editor), null: left
@@ -73,6 +74,8 @@ type Props = {
   busy?: boolean;
   // snippet to mark as if the pointer was over its row (something outside points at it), null: none
   active?: string | null;
+  // legend of colours / patterns / symbols above the rows, default true
+  legend?: boolean;
   onAction: (action: RowAction, row: SnippetRow) => void;
   onHover?: (row: SnippetRow | null) => void;
   getBody?: (snippet: string) => Promise<string>;
@@ -185,6 +188,39 @@ function groupState(group: SnippetRow[], rows: SnippetRow[]): "conflict" | "open
   return states.includes("not_listed") ? "open" : "resolved";
 }
 
+/**
+ * State of the whole list: what still needs attention, [] when nothing does (the md file is in sync).
+ *   decide  - found in the md file, not listed, nothing listed overlaps it (add / pick)
+ *   conflict - listed snippets sharing lines (keep one)
+ *   missing - listed, not found in the md file (insert / remove)
+ *   differs - listed and found, but the text in the md file is not the body of the snippet (diff)
+ *   unsaved - the list differs from the json on the disk (Save)
+ * The first three are what cmd "projects" of matcher reports as not "in_sync" (extra, conflicts, missing).
+ * "differs" and "unsaved" are checked only here.
+ *
+ *   attention(rows) -> [{ kind: "decide", count: 1, label: "1 to decide" }, { kind: "differs", count: 2, label: "2 differ" }]
+ */
+export function attention(rows: SnippetRow[]): { kind: string; count: number; label: string }[] {
+  const states = rows.map((row) => stateOf(row, rows));
+
+  const count = (state: RowState) => states.filter((other) => other === state).length;
+
+  return [
+    { kind: "decide", count: count("not_listed"), label: "to decide" },
+    { kind: "conflict", count: count("conflict"), label: "in conflict" },
+    { kind: "missing", count: count("missing"), label: "not in md file" },
+    // text of an excluded / not listed snippet doesn't matter
+    {
+      kind: "differs",
+      count: rows.filter((row, i) => row.sync === false && (states[i] === "listed" || states[i] === "conflict")).length,
+      label: "differ",
+    },
+    { kind: "unsaved", count: rows.filter((row) => row.unsaved).length, label: "not saved" },
+  ]
+    .filter((item) => item.count > 0)
+    .map((item) => ({ ...item, label: `${item.count} ${item.label}` }));
+}
+
 const LABEL: Record<RowState, string> = {
   listed: "listed",
   not_listed: "not listed",
@@ -203,7 +239,16 @@ const GROUP_TITLE = {
 // width of one lane of the map in px (bar + gap)
 const LANE = 9;
 
-export default function SnippetRows({ rows, lines, busy = false, active = null, onAction, onHover, getBody }: Props) {
+export default function SnippetRows({
+  rows,
+  lines,
+  busy = false,
+  active = null,
+  legend = true,
+  onAction,
+  onHover,
+  getBody,
+}: Props) {
   const id = useId();
 
   // ids of the two shared tooltips
@@ -227,6 +272,9 @@ export default function SnippetRows({ rows, lines, busy = false, active = null, 
   const [offset, setOffset] = useState(6);
 
   const groups = groupsOf(rows);
+
+  // what still needs attention, [] = the whole list is in sync
+  const todo = attention(rows);
 
   const lanes = lanesOf(rows);
 
@@ -291,6 +339,69 @@ export default function SnippetRows({ rows, lines, busy = false, active = null, 
 
   return (
     <div ref={root} className="agents_md_rows no-gcp-css" data-testid="agents-md-rows">
+      {/*
+        State of the whole list in one line: green "in sync" only when nothing needs attention - everything found
+        is listed or excluded, nothing listed is missing or in conflict, no text differs, the list is saved.
+      */}
+      <p
+        className={`status${todo.length === 0 ? " ok" : ""}`}
+        data-in-sync={todo.length === 0}
+        data-testid="agents-md-rows-status"
+      >
+        {todo.length === 0 ? (
+          <b>✓ in sync - nothing needs attention</b>
+        ) : (
+          <>
+            <b>✕ needs attention:</b>
+            {todo.map((item) => (
+              <span key={item.kind} className={item.kind} data-testid={`agents-md-rows-status-${item.kind}`}>
+                {item.label}
+              </span>
+            ))}
+          </>
+        )}
+      </p>
+
+      {/*
+        Legend, compact: what the colours, patterns and symbols mean. Colour of a row answers two questions at once:
+        is the snippet on "snippets": [] of the md file, and was its text found in the md file.
+      */}
+      {legend && (
+        <div className="legend" data-testid="agents-md-rows-legend">
+          <span title={`on "snippets": [] of this md file, and its text was found in the md file`}>
+            <i className="listed" /> listed in "snippets": [] + in md file
+          </span>
+          <span title={`its text was found in the md file, but it is not on "snippets": [] - add / pick it, or remove the text`}>
+            <i className="not_listed" /> in md file, not listed
+          </span>
+          <span title={`on "snippets": [], but its text is not in the md file (insert it or remove it from the list). Also: conflict - two listed snippets share lines`}>
+            <i className="missing" /> listed, not in md file / conflict
+          </span>
+          <span title={`in the md file, not listed, and a listed snippet shares its lines: ignored, not counted as out of sync. Also: removed, not saved yet`}>
+            <i className="excluded" /> excluded: ignored
+          </span>
+          <span title={`row of an overlap group still waiting for a decision: "pick" it, or "pick" / "swap" a snippet overlapping it`}>
+            <b className="bulb" /> needs decision
+          </span>
+          <span title="text in the md file is not the same as the body of the snippet: open diff and review">
+            <em className="differs">≠ differs</em> md text ≠ snippet
+          </span>
+          <span title="text in the md file is exactly the body of the snippet">
+            <em className="ok">✓</em> same text
+          </span>
+          <span title={`"listed" was changed and is not saved to the json yet - press Save`}>
+            <b className="unsaved">•</b> not saved
+          </span>
+          <span title="rows joined by a bracket share lines of the md file: only one of two overlapping snippets can be listed. Colour: green resolved, amber needs decision, red conflict">
+            <b className="fork">⊐</b> overlap group
+          </span>
+          <span title="map on the left: one bar per snippet found in the md file, top to bottom = lines of the md file. Bars side by side share lines">
+            <b className="bar" /> map: lines in md file
+          </span>
+        </div>
+      )}
+
+      <div className="body">
       {/*
         Map: lines of the md file top to bottom, one bar per found snippet in the colour of its state.
         Bars sharing lines stand side by side, so what overlaps what is visible without reading numbers.
@@ -382,7 +493,17 @@ export default function SnippetRows({ rows, lines, busy = false, active = null, 
                   )}
                 </span>
 
-                <span className="chip">{state === "not_listed" && grouped ? "needs decision" : LABEL[state]}</span>
+                {/* row of an overlap group waiting for a decision: no words, a small red bulb */}
+                {state === "not_listed" && grouped ? (
+                  <span
+                    className="bulb"
+                    title={`needs decision: "pick" this one, or "pick" / "swap" a snippet overlapping it`}
+                    aria-label="needs decision"
+                    data-testid={`agents-md-rows-bulb-${row.snippet}`}
+                  />
+                ) : (
+                  <span className="chip">{LABEL[state]}</span>
+                )}
 
                 <span className="meta">
                   {found(row) && (
@@ -419,6 +540,7 @@ export default function SnippetRows({ rows, lines, busy = false, active = null, 
           })
         )}
       </ul>
+      </div>
 
       {/* shared tooltip with the body of the hovered snippet. Size: .agents_md_snippet_tip of SearchTab.css (max 50vw) */}
       <div
