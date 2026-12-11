@@ -82,14 +82,23 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
 `ProjectsTab.tsx` + `ProjectsTab.css`, endpoints `/agents_md/project...` (`../express/ENDPOINTS.md` "Projects").
 
 - table of all projects (`GET /agents_md/project/list`, loaded when the page is opened + button "Refresh"):
-  name, directory (tooltip: absolute path), md files, buttons "Edit" / "Delete"
-- "Create" / "Edit": one modal (`/lib/popover/PopoverModal.tsx`)
+  name, directory (tooltip: absolute path), md files, buttons "Edit" / "Clone" / "Delete"
+- "Create" / "Clone" / "Edit": one modal with one form (`ProjectEditor.tsx`, `/lib/popover/PopoverModal.tsx`).
+  The mode is shown as a badge in the header (`agents-md-projects-mode`: CREATE / EDIT) and in the label of the
+  button ("Create project" / "Save changes")
   - create: field "git url" (ssh or https form), below it live the name of the project it gives
     (`normaliseGitUrl()` of `../lib/projectName.ts` - the same function the server uses)
-  - edit: name can't be changed
+  - clone: **create mode** (`POST`), the form only starts filled with the cloned project: its ssh url, directory,
+    md files with their `snippets` (the whole json)
+  - edit: the same fields, "git url" is filled but disabled - the name can't be changed
+  - collisions with existing projects (`GET /agents_md/project/list` on every opening) are shown in red under the
+    field and the button is disabled: git url giving the name of an existing project (create and clone,
+    `agents-md-projects-name-taken`), directory used by another project (every mode,
+    `agents-md-projects-dir-taken`). A clone starts with both, so both fields have to be changed
   - "directory of the project": relative to `AGENTS_MD_WORKDIR` or absolute
   - "md files": rows with a path relative to the directory of the project (`AGENTS.md`, `docs/MY_FILE.md`),
-    "Add md file" / "Remove". `snippets` of a row are not edited yet - sent back as received.
+    "Add md file" / "Remove". Under every row its `snippets`: textarea, one path per line. A new form starts with
+    one empty row, rows left completely empty are not sent.
 - "Delete": after `confirm()`, removes only the json file of the project
 
 ## Tab "Project"

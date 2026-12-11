@@ -12,10 +12,35 @@
  *     onSaved={(project) => { setEditing(undefined); ... }}   // response of POST / PUT /agents_md/project
  *   />
  *
- *   create - git url is typed (ssh or https form), the name it gives is shown live below the field
- *   edit   - the name can't be changed, only the directory and md files
- * "snippets" of every md file are not edited here: sent back as they were received
- * (they are saved by the editor of an md file, MdFileEditor.tsx).
+ *   // clone: CREATE mode (POST), only the form starts filled with that project - its git url, directory,
+ *   // md files and their snippets (the whole json of the project)
+ *   <ProjectEditor editing={project} clone onClose={...} onSaved={...} />
+ *
+ * One form for everything of a project, with the same fields in every mode: git url, directory, md files.
+ * Clone is not a special case: it is create with the fields filled in.
+ *
+ *   new    (editing={null})           CREATE: empty form
+ *   clone  (editing={project} clone)  CREATE: form filled with that project. Its name and directory are taken
+ *                                     (by the project it was copied from), so both fields start in the error state
+ *                                     and have to be changed before saving. "snippets" of every md file are
+ *                                     saved with the new project as they were cloned
+ *   edit   (editing={project})        EDIT: form filled with that project, the git url (= its name) is shown
+ *                                     but disabled - it can't be changed
+ *
+ * The mode is visible all the time: badge CREATE (green) / EDIT (orange) in the header and the label of the button
+ * ("Create project" / "Save changes").
+ *
+ * Creating (new and clone) can never overwrite an existing project, on two levels:
+ *   - it always sends POST - the api only creates, existing name is refused (409). Only edit sends PUT.
+ *   - before that, collisions with existing projects (GET /agents_md/project/list, loaded on every opening)
+ *     are shown under the fields and the save button is disabled:
+ *       - git url: gives a name of an existing project (create only)
+ *       - directory of the project: used by another project (every mode; compared with its "project_dir" and
+ *         "project_dir_abs", trailing "/" ignored)
+ *
+ * Md files: every one has its path and its "snippets" (textarea, one path per line) - visible and editable in
+ * every mode. A new form starts with one empty md file, rows left completely empty are not sent.
+ * (The same list of snippets is saved also by the editor of an md file, MdFileEditor.tsx.)
  *
  * Modal: /lib/popover/PopoverModal.tsx ("popover-react-modal-dialog" skill).
  */
@@ -29,30 +54,61 @@ import { api } from "./api.ts";
 
 import type { MdFile, Project } from "./ProjectsTab.tsx";
 
+// "textarea-resize" skill: height of <textarea data-textareaautoresize> follows its content
+import "../../../../../lib/textareaResize/textareaResize.ts";
+
 // styles of the form (.agents_md_projects_form)
 import "./ProjectsTab.css";
 
-// state of the modal. name: null = new project (url is used), string = edited project
+// badge of the mode in the header (.agents_md_mode), the same as in the form of a snippet
+import "./SnippetEditor.css";
+
+// "dir/sub/ " -> "dir/sub": the form of a directory used to compare two of them
+const normaliseDir = (dir: string) => dir.trim().replace(/\/+$/, "");
+
+// state of the modal. name: null = create (new or clone, url is used), string = edited project
 type Form = {
   name: string | null;
   url: string;
   project_dir: string;
-  md_files: MdFile[];
+  md_files: FormMdFile[];
 };
+
+// one md file of the form. snippets: text of the textarea as typed, one path per line (toSnippets() makes the list)
+type FormMdFile = {
+  md_file: string;
+  snippets: string;
+};
+
+// the form always has at least this: one empty md file, so every mode shows the same fields
+const EMPTY_MD_FILE: FormMdFile = { md_file: "", snippets: "" };
+
+const toFormMdFiles = (md_files: MdFile[]): FormMdFile[] =>
+  md_files.length > 0
+    ? md_files.map((row) => ({ md_file: row.md_file, snippets: row.snippets.join("\n") }))
+    : [EMPTY_MD_FILE];
+
+// "css/a.md\n node/b.md, css/a.md" -> ["css/a.md", "node/b.md"]
+const toSnippets = (text: string) => [...new Set(text.split(/[\s,]+/).filter((path) => path !== ""))];
 
 type Props = {
   // undefined = closed, null = new project, project = edit it
   editing: Project | null | undefined;
+  // true + project in "editing": not edit but create, the form only starts filled with that project
+  clone?: boolean;
   onClose: () => void;
   // saved: the project as the server returned it
   onSaved: (project: Project) => void;
 };
 
-export default function ProjectEditor({ editing, onClose, onSaved }: Props) {
+export default function ProjectEditor({ editing, clone = false, onClose, onSaved }: Props) {
   const id = useId();
 
   // null = modal closed
   const [form, setForm] = useState<Form | null>(null);
+
+  // all projects, loaded on every opening: to detect collisions when creating
+  const [existing, setExisting] = useState<Project[]>([]);
 
   const [saving, setSaving] = useState(false);
 
@@ -62,29 +118,45 @@ export default function ProjectEditor({ editing, onClose, onSaved }: Props) {
    * Opened / closed. Edit: the form doesn't start from the given project but from the project loaded again
    * (GET /agents_md/project) - the one of the caller can be old (tabs stay mounted), and "snippets" of md files are
    * sent back as received: old ones would overwrite snippets saved in the meantime by the editor of an md file.
+   * Clone: the same fresh project, but as a new one - name: null (create), its ssh url in the field "git url".
    */
   useEffect(() => {
     setFormError(null);
 
-    setForm(editing === null ? { name: null, url: "", project_dir: "", md_files: [] } : null);
+    setForm(editing === null ? { name: null, url: "", project_dir: "", md_files: [EMPTY_MD_FILE] } : null);
+
+    if (editing === undefined) {
+      return;
+    }
+
+    // closed / another project before the response: ignored
+    let current = true;
+
+    // for collisions. Failed: no hints in the form, the server still refuses an existing name (409)
+    api<{ list: Project[] }>("GET", "/project/list")
+      .then((json) => current && setExisting(json.list))
+      .catch(() => current && setExisting([]));
 
     if (editing) {
-      // closed / another project before the response: ignored
-      let current = true;
-
       api<Project>("GET", `/project?name=${encodeURIComponent(editing.name)}`)
         .then(
           (fresh) =>
             current &&
-            setForm({ name: fresh.name, url: "", project_dir: fresh.project_dir, md_files: fresh.md_files })
+            setForm({
+              name: clone ? null : fresh.name,
+              // always filled: the form has the same fields in every mode
+              url: fresh.ssh,
+              project_dir: fresh.project_dir,
+              md_files: toFormMdFiles(fresh.md_files),
+            })
         )
         .catch((e) => current && setFormError((e as Error).message));
-
-      return () => {
-        current = false;
-      };
     }
-  }, [editing]);
+
+    return () => {
+      current = false;
+    };
+  }, [editing, clone]);
 
   // one md file of the form changed / removed (md_file: null)
   function setMdFile(index: number, md_file: string | null) {
@@ -100,6 +172,17 @@ export default function ProjectEditor({ editing, onClose, onSaved }: Props) {
     );
   }
 
+  // text of the field "snippets" of one md file changed
+  function setSnippets(index: number, snippets: string) {
+    setForm(
+      (current) =>
+        current && {
+          ...current,
+          md_files: current.md_files.map((row, i) => (i === index ? { ...row, snippets } : row)),
+        }
+    );
+  }
+
   async function save() {
     if (form === null) {
       return;
@@ -108,7 +191,13 @@ export default function ProjectEditor({ editing, onClose, onSaved }: Props) {
     setSaving(true);
     setFormError(null);
 
-    const data = { project_dir: form.project_dir, md_files: form.md_files };
+    const data = {
+      project_dir: form.project_dir,
+      md_files: form.md_files
+        .map((row) => ({ md_file: row.md_file.trim(), snippets: toSnippets(row.snippets) }))
+        // rows left completely empty (like the one every new form starts with) are not sent
+        .filter((row) => row.md_file !== "" || row.snippets.length > 0),
+    };
 
     try {
       const project =
@@ -124,11 +213,11 @@ export default function ProjectEditor({ editing, onClose, onSaved }: Props) {
     }
   }
 
-  // create: name the typed url gives, shown live
+  // name the url of the field gives, shown live (edit: the url is fixed, so it is the name of the edited project)
   let name = "";
   let nameError = "";
 
-  if (form !== null && form.name === null && form.url.trim() !== "") {
+  if (form !== null && form.url.trim() !== "") {
     try {
       name = normaliseGitUrl(form.url);
     } catch (e) {
@@ -136,11 +225,42 @@ export default function ProjectEditor({ editing, onClose, onSaved }: Props) {
     }
   }
 
+  // create mode: new project or clone. Known also before the form is loaded
+  const creating = editing === null || clone;
+
+  /**
+   * Collisions with existing projects.
+   *   name:      only when creating (edit: the git url can't be changed, so the name is its own)
+   *   directory: in every mode, against all the other projects (edit: the edited one is skipped - its directory
+   *              is its own)
+   */
+  const nameTaken = creating && name !== "" && existing.some((project) => project.name === name);
+
+  const dir = normaliseDir(form?.project_dir ?? "");
+
+  const dirTakenBy =
+    dir === ""
+      ? undefined
+      : existing.find(
+          (project) =>
+            project.name !== form?.name &&
+            (normaliseDir(project.project_dir) === dir || normaliseDir(project.project_dir_abs) === dir)
+        );
+
+  const collision = nameTaken || dirTakenBy !== undefined;
+
   return (
     <Modal
       open={editing !== undefined}
       onClose={onClose}
-      header={editing ? `Project ${editing.name}` : "New project"}
+      header={
+        <>
+          <span className={`agents_md_mode ${creating ? "create" : "edit"}`} data-testid="agents-md-projects-mode">
+            {creating ? "create" : "edit"}
+          </span>
+          {editing ? (clone ? `New project, copy of ${editing.name}` : `Project ${editing.name}`) : "New project"}
+        </>
+      }
       width="700px"
       animation="fade"
       className="gcp-css"
@@ -156,8 +276,14 @@ export default function ProjectEditor({ editing, onClose, onSaved }: Props) {
           >
             Cancel
           </button>
-          <button type="button" onClick={save} disabled={saving || form === null} data-testid="agents-md-projects-save">
-            {saving ? "Saving..." : "Save"}
+          {/* collision (create only): can't be saved until the url / directory is changed */}
+          <button
+            type="button"
+            onClick={save}
+            disabled={saving || form === null || collision}
+            data-testid="agents-md-projects-save"
+          >
+            {saving ? "Saving..." : creating ? "Create project" : "Save changes"}
           </button>
         </>
       }
@@ -171,28 +297,37 @@ export default function ProjectEditor({ editing, onClose, onSaved }: Props) {
 
       {form !== null && (
         <div className="agents_md_projects_form">
-          {form.name === null && (
-            <>
-              {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
-              <div className="input-wrapper">
-                <input
-                  type="text"
-                  id={`${id}-url`}
-                  value={form.url}
-                  onChange={(e) => setForm({ ...form, url: e.target.value })}
-                  placeholder=" "
-                  disabled={saving}
-                  data-testid="agents-md-projects-url"
-                />
-                <label htmlFor={`${id}-url`}>git url (ssh or https)</label>
-              </div>
-              <p className="hint" data-testid="agents-md-projects-name">
-                {nameError !== "" && <span className="invalid">{nameError}</span>}
-                {name !== "" && <>project: {name}</>}
-                {nameError === "" && name === "" && "git@github.com:owner/repo.git or https://github.com/owner/repo.git"}
-              </p>
-            </>
-          )}
+          {/* the same fields in every mode. Edit: the git url (= name of the project) is shown but can't be changed */}
+          {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
+          <div className="input-wrapper">
+            <input
+              type="text"
+              id={`${id}-url`}
+              value={form.url}
+              onChange={(e) => setForm({ ...form, url: e.target.value })}
+              placeholder=" "
+              disabled={saving || !creating}
+              aria-invalid={nameTaken || nameError !== ""}
+              data-testid="agents-md-projects-url"
+            />
+            <label htmlFor={`${id}-url`}>git url (ssh or https)</label>
+            {/* gcp-css helper text: inside of the wrapper, after the label - rendered right under the input */}
+            <div className="helper-text" data-testid="agents-md-projects-name">
+              {nameError !== "" && <span className="invalid">{nameError}</span>}
+              {name !== "" && !nameTaken && (
+                <>
+                  project: {name}
+                  {!creating && " - the git url of an existing project can't be changed"}
+                </>
+              )}
+              {nameTaken && (
+                <span className="invalid" data-testid="agents-md-projects-name-taken">
+                  project {name} already exists - change the git url
+                </span>
+              )}
+              {nameError === "" && name === "" && "git@github.com:owner/repo.git or https://github.com/owner/repo.git"}
+            </div>
+          </div>
 
           <div className="input-wrapper">
             <input
@@ -202,45 +337,73 @@ export default function ProjectEditor({ editing, onClose, onSaved }: Props) {
               onChange={(e) => setForm({ ...form, project_dir: e.target.value })}
               placeholder=" "
               disabled={saving}
+              aria-invalid={dirTakenBy !== undefined}
               data-testid="agents-md-projects-dir"
             />
             <label htmlFor={`${id}-dir`}>directory of the project</label>
+            <div className="helper-text">
+              {dirTakenBy ? (
+                <span className="invalid" data-testid="agents-md-projects-dir-taken">
+                  this directory is already used by the project {dirTakenBy.name} - change it
+                </span>
+              ) : (
+                "relative to AGENTS_MD_WORKDIR or absolute path"
+              )}
+            </div>
           </div>
-          <p className="hint">relative to AGENTS_MD_WORKDIR or absolute path</p>
 
           <h4>md files</h4>
           <p className="hint">relative to the directory of the project: AGENTS.md, docs/MY_FILE.md</p>
 
+          {/* every md file: its path + its snippets. The same in every mode, a new form starts with one empty */}
           {form.md_files.map((row, index) => (
-            <div className="md_file" key={index}>
-              <div className="input-wrapper">
-                <input
-                  type="text"
-                  id={`${id}-md-${index}`}
-                  value={row.md_file}
-                  onChange={(e) => setMdFile(index, e.target.value)}
-                  placeholder=" "
+            <React.Fragment key={index}>
+              <div className="md_file">
+                <div className="input-wrapper">
+                  <input
+                    type="text"
+                    id={`${id}-md-${index}`}
+                    value={row.md_file}
+                    onChange={(e) => setMdFile(index, e.target.value)}
+                    placeholder=" "
+                    disabled={saving}
+                    data-testid={`agents-md-projects-md-file-${index}`}
+                  />
+                  <label htmlFor={`${id}-md-${index}`}>md file</label>
+                </div>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setMdFile(index, null)}
                   disabled={saving}
-                  data-testid={`agents-md-projects-md-file-${index}`}
-                />
-                <label htmlFor={`${id}-md-${index}`}>md file</label>
+                  data-testid={`agents-md-projects-md-file-remove-${index}`}
+                >
+                  Remove
+                </button>
               </div>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setMdFile(index, null)}
-                disabled={saving}
-                data-testid={`agents-md-projects-md-file-remove-${index}`}
-              >
-                Remove
-              </button>
-            </div>
+              <div className="input-wrapper">
+                <textarea
+                  id={`${id}-snippets-${index}`}
+                  value={row.snippets}
+                  onChange={(e) => setSnippets(index, e.target.value)}
+                  placeholder=" "
+                  // height follows the content ("textarea-resize" skill), rows = minimal height.
+                  // The value has to be unique on the page: only one of these modals is open at a time
+                  data-textareaautoresize={`agents-md-projects-snippets-${index}`}
+                  rows={2}
+                  disabled={saving}
+                  data-testid={`agents-md-projects-md-file-snippets-${index}`}
+                />
+                <label htmlFor={`${id}-snippets-${index}`}>snippets of {row.md_file || "this md file"}</label>
+                <div className="helper-text">paths of snippets relative to the snippets directory, one per line</div>
+              </div>
+            </React.Fragment>
           ))}
 
           <button
             type="button"
             className="secondary"
-            onClick={() => setForm({ ...form, md_files: [...form.md_files, { md_file: "", snippets: [] }] })}
+            onClick={() => setForm({ ...form, md_files: [...form.md_files, EMPTY_MD_FILE] })}
             disabled={saving}
             data-testid="agents-md-projects-md-file-add"
           >

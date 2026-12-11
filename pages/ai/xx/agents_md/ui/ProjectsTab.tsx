@@ -8,7 +8,9 @@
  * Create and edit: one modal (/lib/popover/PopoverModal.tsx, "popover-react-modal-dialog" skill) -
  * ProjectEditor.tsx, shared with the tab "Project" (ProjectTab.tsx).
  *   create - git url is typed (ssh or https form), the name it gives is shown live below the field
+ *   clone  - create, with the form filled with the data of the cloned project (button "Clone" of a row)
  *   edit   - the name can't be changed, only the directory and md files
+ * Create and clone: collision of the name / directory with an existing project blocks saving (ProjectEditor.tsx).
  * "snippets" of every md file are not edited here (yet): sent back as they were received.
  *
  *   <ProjectsTab />
@@ -54,6 +56,16 @@ export default function ProjectsTab() {
   // modal (ProjectEditor.tsx): undefined = closed, null = new project, project = edit it
   const [editing, setEditing] = useState<Project | null | undefined>(undefined);
 
+  // true: the project in "editing" is not edited but copied - create mode, form filled with its data
+  const [clone, setClone] = useState(false);
+
+  // opens the modal: project = null - new, project - edit it, project + copy - new one filled with it
+  function open(project: Project | null, copy = false) {
+    setClone(copy);
+
+    setEditing(project);
+  }
+
   async function load() {
     setLoading(true);
     setError(null);
@@ -94,7 +106,7 @@ export default function ProjectsTab() {
     <div className="agents_md_projects">
       <p>
         Projects: {list.length}.{" "}
-        <button type="button" onClick={() => setEditing(null)} data-testid="agents-md-projects-create">
+        <button type="button" onClick={() => open(null)} data-testid="agents-md-projects-create">
           Create
         </button>{" "}
         <button
@@ -160,10 +172,19 @@ export default function ProjectsTab() {
                 <button
                   type="button"
                   className="secondary"
-                  onClick={() => setEditing(project)}
+                  onClick={() => open(project)}
                   data-testid={`agents-md-projects-edit-${project.name}`}
                 >
                   Edit
+                </button>{" "}
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => open(project, true)}
+                  title="new project filled with the data of this one"
+                  data-testid={`agents-md-projects-clone-${project.name}`}
+                >
+                  Clone
                 </button>{" "}
                 <button
                   type="button"
@@ -179,9 +200,10 @@ export default function ProjectsTab() {
         </tbody>
       </table>
 
-      {/* create / edit of a project */}
+      {/* create / clone / edit of a project */}
       <ProjectEditor
         editing={editing}
+        clone={clone}
         onClose={() => setEditing(undefined)}
         onSaved={() => {
           setEditing(undefined);
