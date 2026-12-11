@@ -80,6 +80,30 @@ Tab "Matcher" loads it with every "Run matcher" (edit the file, run again - new 
 - tabs: `<Tabs>` of `/pages/tabs/Tabs.tsx` (`vanilla-tabs` skill, React mode). Only one for now:
   - "editor": whole file in `<ace-editor lang="markdown">` (`ace-editor-web-component` skill, the component is
     loaded in `index.html`), loaded with `GET /agents_md/project/md_file`, free to edit
+- not saved changes are tracked: "dirty" = content of the editor differs from what was loaded / saved last
+  (`- not saved` next to the name of the file, `data-testid="agents-md-md-file-dirty"`)
 - button "Save" (`data-testid="agents-md-md-file-save"`, gcp-css): `position: fixed` in the right bottom corner of
-  the screen, `PUT /agents_md/project/md_file` with the content of the editor - the file on the disk is overwritten.
-  Label "Saved" until the next edit.
+  the screen, **active only when dirty**. `PUT /agents_md/project/md_file` with the content of the editor and `md5`
+  of the version which was loaded. Label "Saved" until the next edit.
+- button "Pull" (`data-testid="agents-md-md-file-pull"`) next to "Save": loads the file from the disk again
+  (`GET /agents_md/project/md_file`), content of the editor is replaced. Not on one click:
+  1. popconfirm (`popover-react-popconfirm` skill, `/lib/popover/popover.css`): "Yes, pull"
+     (`agents-md-md-file-pull-yes`), "No" / click outside / Esc cancel
+  2. only when dirty: modal (`agents-md-md-file-question`) asks once more, because not saved changes would be lost
+
+### Save sequence
+
+The server side is described in `../express/ENDPOINTS.md` "Save sequence". **Every future way of saving a file from
+this UI has to follow the same logic** - a file on the disk is never overwritten blindly:
+
+1. loading (`GET`) gives `content` + `md5`. The `md5` is kept next to the edited content.
+2. "Save": `PUT` with the content and that `md5`
+3. `200`: saved. `md5` of the response replaces the kept one (the next save needs it), not dirty anymore.
+4. `409` with `changed: true`: somebody changed the file on the disk after it was loaded here - **nothing was saved**.
+   Modal (`/lib/popover/PopoverModal.tsx`, `popover-react-modal-dialog` skill, `agents-md-md-file-question`):
+   "File has changed on the disk ... overwrite?"
+   - "Overwrite the file" (`agents-md-md-file-question-yes`): `PUT` again with **`md5` of the `409` response**,
+     back to point 3 (file changed once more in the meantime = asked once more)
+   - "Cancel": nothing, edits stay in the editor, still dirty. "Pull" gets the version from the disk instead.
+
+There is no "force": the only way to overwrite is to send `md5` of the version which is going to be lost.

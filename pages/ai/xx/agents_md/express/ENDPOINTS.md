@@ -743,29 +743,69 @@ curl "http://localhost:${NODE_API_PORT}/agents_md/project/md_file?name=github.co
 
 curl -X PUT "http://localhost:${NODE_API_PORT}/agents_md/project/md_file" \
   -H "Content-Type: application/json" \
-  -d '{"name": "github.com:stopsopa__select-component.git", "md_file": "AGENTS.md", "content": "# Language\n"}' | jq
+  -d '{"name": "github.com:stopsopa__select-component.git", "md_file": "AGENTS.md", "content": "# Language\n", "md5": "900150983cd24fb0d6963f7d28e17f72"}' | jq
 ```
 
 - `name` - name of the project, `md_file` - **exactly as listed in `md_files` of the project** (`resolveMdFile()` of
   `lib/projectFile.ts`). Anything not listed there is refused, so only those files can be read / written.
 - `PUT`: `content` - string (can be empty), written as it is. The file is overwritten, or created when it doesn't
   exist yet (its directory has to exist).
+- `PUT`: `md5` - mandatory, see "Save sequence" below
 - size of the `PUT` body is limited by `express.json()` of `server.ts` (default 100kb)
 
-Response of both:
+Response of both (`200`):
 
 ```json
 {
   "name": "github.com:stopsopa__select-component.git",
   "md_file": "AGENTS.md",
   "md_file_abs": "/Users/me/Workspace/select-component/AGENTS.md",
+  "md5": "900150983cd24fb0d6963f7d28e17f72",
   "content": "# Language\n\nSpeak English\n..."
 }
 ```
 
+- `md5` - hex md5 of the bytes of the file on the disk (`md5()` of `lib/projectFile.ts`): `GET` - of what was read,
+  `PUT` - of what was just written
+
+#### Save sequence
+
+**Rule for this endpoint and for every future endpoint which saves a file edited in the UI: a file is never
+overwritten blindly.** The client always says which version of the file it has seen (`md5`), and the server refuses
+to save over a different one until the user approves it.
+
+1. `GET` returns `content` + `md5`. The client keeps that `md5` next to the content it edits.
+2. `PUT` sends `content` + **that `md5`** (`null` = "the file doesn't exist"). Missing `md5`: `400`.
+3. the server counts md5 of the file on the disk right now (`null` when it doesn't exist) and compares:
+   - **the same**: nobody touched the file. It is written, `200` with `md5` of the new content -
+     the client replaces the `md5` it keeps (needed for the next save).
+   - **different**: the file has changed on the disk since the client loaded it. **Nothing is written**, `409`:
+
+     ```json
+     {
+       "error": "md file >/abs/AGENTS.md< has changed on the disk since it was loaded, not saved",
+       "changed": true,
+       "md5": "md5 of the file on the disk now, null when it was removed",
+       "name": "...",
+       "md_file": "AGENTS.md",
+       "md_file_abs": "/abs/AGENTS.md"
+     }
+     ```
+
+4. on that `409` (`changed: true`) the client asks the user (modal) if the file on the disk should be overwritten.
+   - no: nothing happens, the edited content stays in the editor (the user can "Pull" the new version instead)
+   - yes: the same `PUT` again, with **`md5` of the `409` response**. Back to point 3 - so when the file changed
+     once more in the meantime, the user is asked once more.
+
+There is no "force" flag on purpose: the only way to overwrite is to name the version which is going to be lost.
+
+In the UI: `../ui/MdFileEditor.tsx` (`../ui/UI.md` "Tab "Project"").
+
 | status | when                                                                                |
 | ------ | ----------------------------------------------------------------------------------- |
-| `400`  | wrong `name`, `md_file` not listed in `md_files` of the project, `PUT`: no `content` |
+| `400`  | wrong `name`, `md_file` not listed in `md_files` of the project,                    |
+|        | `PUT`: no `content`, no `md5`                                                       |
 | `404`  | project doesn't exist, `GET`: md file doesn't exist on the disk                     |
+| `409`  | `PUT`: file on the disk is not the version of `md5` ("Save sequence"), not saved    |
 | `422`  | json file of the project is invalid                                                 |
 | `500`  | `AGENTS_MD_PROJECTS_DIR` / `AGENTS_MD_WORKDIR` not set / wrong, any other exception |

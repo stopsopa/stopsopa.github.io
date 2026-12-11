@@ -1,11 +1,30 @@
 .agents_md_md_file {
   margin-top: 20px;
 
-  /* button "Save": always in the right bottom corner of the screen */
+  /* buttons "Pull" and "Save": always in the right bottom corner of the screen */
   .agents_md_md_file_save {
     position: fixed;
     right: 20px;
     bottom: 20px;
     z-index: 10;
+    display: flex;
+    gap: 10px;
+  }
+
+  /* confirmation of "Pull". No "display" here: it would show the closed popover */
+  .agents_md_popconfirm {
+    padding: 12px 16px;
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.15);
+    background: white;
+
+    p {
+      margin: 0 0 8px;
+    }
+
+    button + button {
+      margin-left: 10px;
+    }
   }
 }
