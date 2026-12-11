@@ -15,15 +15,15 @@ once as a regular file (`query.json`).
 
 | case                                               | expected                                                                        |
 | -------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `tags: [typescript]`                               | two snippets, both `100` -> sorted by path. Snippets with score `0` are dropped |
+| `tags: [typescript]`                               | two snippets, both `100` -> sorted by path. Then the rest with score `0`        |
 | `tags: [node, " TypeScript ", node]`               | counting: 2 of 2 -> `100`, 1 of 2 -> `50`. Case / spaces / repeats don't matter |
 | `dir: [node_js, typescript]`                       | `project/node_js/typescript/` -> `100`, `typescript/` -> `50`                   |
 | `dir: ["node_js/typescript"]`                      | the same as two segments                                                        |
-| `dir: [strip.md, bash.md]`                         | file name is not a directory: `"list":[]`, exit code 0                          |
+| `dir: [strip.md, bash.md]`                         | file name is not a directory: all snippets with score `0`, sorted by path       |
 | `description: typescript`                          | exact word -> `100`                                                             |
 | `description: "typscript nestin"`                  | fuzzy: part of a word (`97`) and a typo (`90`), each is half of the query       |
 | `description: BASH`                                | case doesn't matter, `descripton` typo key of the snippet is read               |
-| `body: strict`                                     | only the snippet with that word in the body                                     |
+| `body: strict`                                     | the snippet with that word in the body first (`100`), the rest with score `0`   |
 | `tags: [css]` + `dir: [typescript]`                | default priority: tags weigh 2, dir 1 -> css snippet first (`67` vs `33`)       |
 | the same + `priority: [dir]`                       | dir weighs 2 -> order reversed                                                  |
 | `query.json` (regular file, formatted)             | `priority: [dir, tags]`: strip `100`, tsconfig `(0*2 + 50*1) / 3 = 17`          |

@@ -9,7 +9,8 @@
  * 2. priority: order of the four criteria, changed with arrows - the first one matters the most.
  *    Next to it the formula of the score for the current query and order (formula() below)
  *    (how the score is built: ../matcher/MATCHER.md "Score")
- * 3. table of results with score of every criterion, the best first
+ * 3. table of results with score of every criterion, the best first. The filters never limit the table:
+ *    always all snippets, matching ones (any score above 0) on the top and green, the rest below them
  * 4. CRUD: "New snippet", "edit" / "clone" / "delete" in every row (SnippetEditor.tsx - modal,
  *    DELETE /agents_md/snippet). "clone" = new snippet filled with the data of that row.
  *    After every change the search is executed again.

@@ -98,13 +98,13 @@ function failure {
 # ---- tags: counting
 
 COMMAND="search '{\"tags\":[\"typescript\"]}'"
-EXPECTED_STDOUT="$(ok "$(strip 100 null null 100 null),$(tsconfig 100 null null 100 null)")"
+EXPECTED_STDOUT="$(ok "$(strip 100 null null 100 null),$(tsconfig 100 null null 100 null),$(bash_md 0 null null 0 null),$(nesting 0 null null 0 null)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "tags: both snippets with the tag, the same score -> sorted by path, others dropped"
+test "tags: both snippets with the tag, the same score -> sorted by path, others stay in the list after them with score 0"
 
 COMMAND="search '{\"tags\":[\"node\",\" TypeScript \",\"node\"]}'"
-EXPECTED_STDOUT="$(ok "$(strip 100 null null 100 null),$(tsconfig 50 null null 50 null)")"
+EXPECTED_STDOUT="$(ok "$(strip 100 null null 100 null),$(tsconfig 50 null null 50 null),$(bash_md 0 null null 0 null),$(nesting 0 null null 0 null)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "tags: 2 of 2 -> 100, 1 of 2 -> 50. Case and spaces don't matter, repeated tag counts once"
@@ -112,65 +112,65 @@ test "tags: 2 of 2 -> 100, 1 of 2 -> 50. Case and spaces don't matter, repeated 
 # ---- dir: counting
 
 COMMAND="search '{\"dir\":[\"node_js\",\"typescript\"]}'"
-EXPECTED_STDOUT="$(ok "$(strip 100 null null null 100),$(tsconfig 50 null null null 50)")"
+EXPECTED_STDOUT="$(ok "$(strip 100 null null null 100),$(tsconfig 50 null null null 50),$(bash_md 0 null null null 0),$(nesting 0 null null null 0)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "dir: project/node_js/typescript/ has both segments -> 100, typescript/ only one -> 50"
 
 COMMAND="search '{\"dir\":[\"node_js/typescript\"]}'"
-EXPECTED_STDOUT="$(ok "$(strip 100 null null null 100),$(tsconfig 50 null null null 50)")"
+EXPECTED_STDOUT="$(ok "$(strip 100 null null null 100),$(tsconfig 50 null null null 50),$(bash_md 0 null null null 0),$(nesting 0 null null null 0)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "dir: 'node_js/typescript' is the same as two segments"
 
 COMMAND="search '{\"dir\":[\"strip.md\",\"bash.md\"]}'"
-EXPECTED_STDOUT="$(ok "")"
+EXPECTED_STDOUT="$(ok "$(bash_md 0 null null null 0),$(nesting 0 null null null 0),$(strip 0 null null null 0),$(tsconfig 0 null null null 0)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "dir: name of the file is not a directory - nothing found, empty list is a valid result"
+test "dir: name of the file is not a directory - nothing found: all snippets with score 0, sorted by path"
 
 # ---- description and body: fuzzy
 
 COMMAND="search '{\"description\":\"typescript\"}'"
-EXPECTED_STDOUT="$(ok "$(strip 100 100 null null null),$(tsconfig 100 100 null null null)")"
+EXPECTED_STDOUT="$(ok "$(strip 100 100 null null null),$(tsconfig 100 100 null null null),$(bash_md 0 0 null null null),$(nesting 0 0 null null null)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "description: exact word -> 100"
 
 COMMAND="search '{\"description\":\"typscript nestin\"}'"
-EXPECTED_STDOUT="$(ok "$(nesting 49 49 null null null),$(strip 45 45 null null null),$(tsconfig 45 45 null null null)")"
+EXPECTED_STDOUT="$(ok "$(nesting 49 49 null null null),$(strip 45 45 null null null),$(tsconfig 45 45 null null null),$(bash_md 0 0 null null null)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "description fuzzy: 'nestin' is part of 'nesting' (97), typo 'typscript' (90), each is half of the query"
 
 COMMAND="search '{\"description\":\"BASH\"}'"
-EXPECTED_STDOUT="$(ok "$(bash_md 100 100 null null null)")"
+EXPECTED_STDOUT="$(ok "$(bash_md 100 100 null null null),$(nesting 0 0 null null null),$(strip 0 0 null null null),$(tsconfig 0 0 null null null)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "description: case doesn't matter, 'descripton' key in the snippet is read as description"
 
 COMMAND="search '{\"body\":\"strict\"}'"
-EXPECTED_STDOUT="$(ok "$(tsconfig 100 null 100 null null)")"
+EXPECTED_STDOUT="$(ok "$(tsconfig 100 null 100 null null),$(bash_md 0 null 0 null null),$(nesting 0 null 0 null null),$(strip 0 null 0 null null)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "body: word present only in the body of one snippet"
+test "body: word present only in the body of one snippet - that one first, the rest with score 0"
 
 # ---- priority
 
 COMMAND="search '{\"tags\":[\"css\"],\"dir\":[\"typescript\"]}'"
-EXPECTED_STDOUT="$(ok "$(nesting 67 null null 100 0),$(strip 33 null null 0 100),$(tsconfig 33 null null 0 100)")"
+EXPECTED_STDOUT="$(ok "$(nesting 67 null null 100 0),$(strip 33 null null 0 100),$(tsconfig 33 null null 0 100),$(bash_md 0 null null 0 0)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "no priority: default order, tags (weight 2) before dir (weight 1): (100*2 + 0*1) / 3 = 67"
 
 COMMAND="search '{\"tags\":[\"css\"],\"dir\":[\"typescript\"],\"priority\":[\"dir\"]}'"
-EXPECTED_STDOUT="$(ok "$(strip 67 null null 0 100),$(tsconfig 67 null null 0 100),$(nesting 33 null null 100 0)")"
+EXPECTED_STDOUT="$(ok "$(strip 67 null null 0 100),$(tsconfig 67 null null 0 100),$(nesting 33 null null 100 0),$(bash_md 0 null null 0 0)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "priority [dir]: the same query, now dir weighs more - the order is reversed"
 
 COMMAND="search \"\$(cat '${_DIR}/query.json')\""
-EXPECTED_STDOUT="$(ok "$(strip 100 null null 100 100),$(tsconfig 17 null null 50 0)")"
+EXPECTED_STDOUT="$(ok "$(strip 100 null null 100 100),$(tsconfig 17 null null 50 0),$(bash_md 0 null null 0 0),$(nesting 0 null null 0 0)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "query from a file with formatted json (new lines are removed by the bridge), priority [dir, tags]: (0*2 + 50*1) / 3 = 17"

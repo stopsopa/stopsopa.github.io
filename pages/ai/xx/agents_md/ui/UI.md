@@ -65,6 +65,10 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
 | "filters"       | (default) | result of the search: description, body, dir, tags, priority (`d`, `b`, `r`, `g`, `p`) |
 | "list of paths" | `list`    | only snippets listed in the textarea (`l`), in that order, no scores                  |
 
+- "filters" never limit the table: always all snippets, matching ones (any score above `0`) on the top and green,
+  with the score of every criterion in its column, the rest below them. Tags: `TagsField.tsx` (select of existing
+  tags only). Under "priority" the formula of the score for the filled filters and the current order
+  (`formula()` of `SnippetFilters.tsx`) - it changes with every reorder.
 - "list of paths": textarea (`agents-md-search-list`, `textarea-resize` skill, copy: `/lib/textareaResize/`) with
   paths relative to `AGENTS_MD_SNIPPETS_DIR`, separated with `,` or new lines. All snippets are fetched
   (`POST /agents_md/snippet/search` with `{}`) and filtered in the browser. Paths not in the library are listed
