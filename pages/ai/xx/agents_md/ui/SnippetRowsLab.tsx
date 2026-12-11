@@ -606,8 +606,8 @@ export default function SnippetRowsLab() {
         </pre>
       </div>
 
-      {/* shared dark tooltip of the lab (look: .agents_md_rows_hint of SnippetRows.css) */}
-      <span id={hintId} data-popover className="top agents_md_rows_hint" {...{ popover: "hint" }}>
+      {/* shared dark tooltip of the lab (look: .snippets_hint of SnippetRows.css) */}
+      <span id={hintId} data-popover className="top snippets_hint" {...{ popover: "hint" }}>
         {hint}
       </span>
     </div>
