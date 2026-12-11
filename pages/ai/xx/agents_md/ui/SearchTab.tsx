@@ -324,8 +324,9 @@ export default function SearchTab({ allTags, onTags }: Props) {
         </pre>
       )}
 
+      {/* agents_md_table_pretty + agents_md_path / agents_md_actions of cells: look of the table, agents_md.entry.css */}
       {data && (
-        <table className="agents_md_table" data-testid="agents-md-search-table">
+        <table className="agents_md_table agents_md_table_pretty" data-testid="agents-md-search-table">
           <thead>
             <tr>
               <th>snippet</th>
@@ -370,8 +371,8 @@ export default function SearchTab({ allTags, onTags }: Props) {
                 <td>
                   <TagList tags={item.tags} selected={hitTags} />
                 </td>
-                <td>{item.created ?? ""}</td>
-                <td className="actions">
+                <td className="agents_md_path agents_md_nowrap">{item.created ?? ""}</td>
+                <td className="actions agents_md_actions">
                   <button
                     type="button"
                     className="secondary"

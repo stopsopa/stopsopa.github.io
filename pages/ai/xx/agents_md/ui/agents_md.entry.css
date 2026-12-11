@@ -127,6 +127,173 @@ body[wide].layout .body .inside {
     }
   }
 
+  /*
+    Nicer look of a table, on top of .agents_md_table: <table className="agents_md_table agents_md_table_pretty">.
+    Used by the tables of the tabs "Matcher", "Projects", "Project" and "Snippets" (MatcherTab.tsx,
+    ProjectsTab.tsx, ProjectTab.tsx, SearchTab.tsx).
+      - one rounded frame around the table, no grid: only thin lines between rows
+      - header: small grey capitals on a light background
+      - more air in the cells, everything in the middle of the row
+      - <td className="agents_md_items">: a list of things in one cell (md files, snippets), each direct <div> / <a>
+        child drawn as a small pill, wrapped
+      - <td className="agents_md_actions">: buttons of the row, on the right, never wrapped
+    "table." + two classes: has to win with the rules of .agents_md_table above and of the css of both tabs.
+  */
+  table.agents_md_table.agents_md_table_pretty {
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    /* rounded corners need separate borders; lines between rows are drawn by the cells */
+    border-collapse: separate;
+    border-spacing: 0;
+    overflow: hidden;
+    margin: 12px 0 16px;
+    background: white;
+    font-size: 14px;
+
+    th,
+    td {
+      border: 0;
+      border-bottom: 1px solid #e8eaed;
+      padding: 10px 14px;
+      vertical-align: middle;
+    }
+
+    th {
+      background: #f8f9fa;
+      color: #5f6368;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+
+      /* "overflow: hidden" doesn't clip cells of a table everywhere: the corners of the header are rounded too */
+      &:first-child {
+        border-top-left-radius: 7px;
+      }
+
+      &:last-child {
+        border-top-right-radius: 7px;
+      }
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+
+      &:first-child {
+        border-bottom-left-radius: 7px;
+      }
+
+      &:last-child {
+        border-bottom-right-radius: 7px;
+      }
+    }
+
+    tbody tr {
+      /* nothing happens on a click on a row of these tables: links and buttons inside do the work */
+      cursor: default;
+
+      &:hover {
+        filter: none;
+        background: #f6f9fe;
+      }
+
+      /* the row which is opened (md file in the editor): blue edge on the left instead of the thick frame */
+      &.selected {
+        outline: 0;
+        background: #e8f0fe;
+        font-weight: normal;
+        box-shadow: inset 4px 0 0 #1a73e8;
+      }
+    }
+
+    /* the main thing of a row (name of the project, md file): a link, a bit stronger */
+    td > a:not(.agents_md_sync_flag) {
+      color: #1a73e8;
+      font-weight: 600;
+      text-decoration: none;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+
+    /* list of paths in one cell: pills */
+    td.agents_md_items {
+      > div {
+        display: inline-block;
+        margin: 2px 6px 2px 0;
+        padding: 1px 8px;
+        border: 1px solid #dadce0;
+        border-radius: 10px;
+        background: #f8f9fa;
+        color: #3c4043;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        line-height: 18px;
+        white-space: nowrap;
+      }
+    }
+
+    /* a path which is not a list (directory of a project) */
+    td.agents_md_path {
+      color: #5f6368;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+    }
+
+    /* a value which should stay in one line (date) */
+    td.agents_md_nowrap {
+      white-space: nowrap;
+    }
+
+    /*
+      Rows with a state of their own keep saying it, also under the pointer:
+        found     - green: found by the search (tab "Snippets"), matching the md file (tab "Matcher")
+        not_found - grey:  not matching (tab "Matcher"), "nothing found" (tab "Snippets")
+      (.selected, the opened row, is above)
+    */
+    tbody tr.found,
+    tbody tr.found:hover {
+      background: #e6f4ea;
+    }
+
+    tbody tr.not_found,
+    tbody tr.not_found:hover {
+      background: #f8f9fa;
+      color: #80868b;
+    }
+
+    tbody tr.selected,
+    tbody tr.selected:hover {
+      background: #e8f0fe;
+      color: inherit;
+    }
+
+    /* <table className="... agents_md_table_clickable">: a click on a row does something (tab "Matcher") */
+    &.agents_md_table_clickable tbody tr {
+      cursor: pointer;
+
+      &:hover {
+        box-shadow: inset 4px 0 0 #9aa0a6;
+      }
+
+      &.selected {
+        box-shadow: inset 4px 0 0 #1a73e8;
+      }
+    }
+
+    td.agents_md_actions {
+      width: 1%;
+      text-align: right;
+      white-space: nowrap;
+
+      button {
+        margin: 0 0 0 6px;
+      }
+    }
+  }
+
   /* MatcherTab.tsx: threshold of config.json used for the table below */
   .agents_md_threshold {
     margin: 0 0 6px;
