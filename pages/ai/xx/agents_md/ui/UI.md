@@ -114,7 +114,10 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   the tabs with the file are shown under the table (`MdFileEditor.tsx` + `MdFileEditor.css`).
   `md` not listed in the project (left in the url from another project): nothing is shown.
 - editor (no tabs around it): whole file in `<ace-editor lang="markdown">` (`ace-editor-web-component` skill, the
-  component is loaded in `index.html`), loaded with `GET /agents_md/project/md_file`, free to edit
+  component is loaded in `index.html`), loaded with `GET /agents_md/project/md_file`, free to edit.
+  Above it the dropdown "syntax" (`agents-md-md-file-syntax`): highlighting of the editor, `md` by default, then
+  `python` and others (`SYNTAXES` of `MdFileEditor.tsx`). Only the colours change. Kept in the url
+  (`useEditorParams` of `urlState.ts`): `&syntax=python`, the default `md` = no param in the url
 - md file listed in the project but not on the disk yet (`GET` gives `404` + `missing: true`): opened as a new empty
   file with a note (`agents-md-md-file-missing`), "Save" is active at once and creates the file with its directory
   (`PUT` with `"md5": null`)

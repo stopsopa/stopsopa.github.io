@@ -7,6 +7,7 @@
  *   t  opened tab                (useTabParams)     back button returns to the previous tab
  *   project  name of the project shown in the tab "Project" (useTabParams): ?t=project&project=github.com:owner__repo.git
  *   md  md file of that project opened in the editor of the tab "Project" (useTabParams): &md=AGENTS.md
+ *   syntax  highlighting of that editor (useEditorParams): &syntax=python. Default (markdown): not in the url
  *   d  search: description       (useSearchParams)
  *   b  search: body
  *   r  search: dir, as typed
@@ -68,6 +69,26 @@ export const { useQueryParams: useTabParams } = createUseQueryParams({
     history: "push",
     encode: (value) => value,
     decode: (value) => value,
+  },
+});
+
+// syntax (mode of ACE) the editor of an md file starts with - not in the url then
+export const DEFAULT_SYNTAX = "markdown";
+
+/**
+ * Own hook of the editor of an md file (MdFileEditor.tsx): changing the syntax rerenders only the editor.
+ *
+ *   const { params, setParam } = useEditorParams();
+ *   setParam("syntax", "python");  // &syntax=python
+ *   setParam("syntax", null);      // back to the default (markdown): key removed from the url
+ */
+export const { useQueryParams: useEditorParams } = createUseQueryParams({
+  syntax: {
+    default: DEFAULT_SYNTAX,
+    key: "syntax",
+    encode: (value) => value,
+    // url is user input: anything what is not a name of a mode -> default
+    decode: (value) => (/^[a-z0-9_]+$/.test(value) ? value : DEFAULT_SYNTAX),
   },
 });
 
