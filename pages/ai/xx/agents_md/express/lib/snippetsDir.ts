@@ -1,5 +1,6 @@
 /**
- * Directory with snippets for all agents_md endpoints: env var AGENTS_MD_SNIPPETS_DIR (absolute path, has to exist).
+ * Directory with snippets for all agents_md endpoints: env var AGENTS_MD_SNIPPETS_DIR (has to exist).
+ * Absolute path, or relative - then resolved from cwd of the server (project root).
  * Usually pages/ai/xx/agents_md/snippets, but can point to any directory.
  *
  * Read on every call (not cached at import), so a missing / wrong value fails only requests (500),
@@ -17,17 +18,16 @@ export function getSnippetsDir(): string {
   const value = process.env[SNIPPETS_DIR_ENV];
 
   if (typeof value !== "string" || value.trim() === "") {
-    throw new Error(`env var ${SNIPPETS_DIR_ENV} is not set (absolute path to the directory with snippets)`);
+    throw new Error(`env var ${SNIPPETS_DIR_ENV} is not set (path to the directory with snippets)`);
   }
 
-  if (!path.isAbsolute(value)) {
-    throw new Error(`env var ${SNIPPETS_DIR_ENV}=>${value}< has to be an absolute path`);
-  }
+  // relative path is resolved from cwd of the server (project root)
+  const dir = path.resolve(value);
 
-  if (!fs.existsSync(value) || !fs.statSync(value).isDirectory()) {
-    throw new Error(`env var ${SNIPPETS_DIR_ENV}=>${value}< doesn't exist or is not a directory`);
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+    throw new Error(`env var ${SNIPPETS_DIR_ENV}=>${value}< (resolved: >${dir}<) doesn't exist or is not a directory`);
   }
 
   // realpath - the same form matcher (rust) uses to compute relative paths of snippets
-  return fs.realpathSync(value);
+  return fs.realpathSync(dir);
 }
