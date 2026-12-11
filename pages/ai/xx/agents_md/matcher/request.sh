@@ -19,6 +19,9 @@
 #
 #   echo '{"cmd":"search","query":{"tags":["css"]}}' | xx --config pages/ai/xx/agents_md/matcher request
 #
+#   # is every md file of every project in sync with its "snippets" list
+#   echo '{"cmd":"projects"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh | jq
+#
 #   # stop the process now (e.g. after "xx compile", to not wait for AGENTS_MD_MATCHER_KEEP_ALIVE_SEC with the old binary)
 #   echo '{"cmd":"stop"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh
 #
@@ -33,6 +36,9 @@
 #                                      Not set: the log lands in ${AGENTS_MD_MATCHER_SOCKET}.log
 #   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - (default 60) how many seconds the process lives after the last request,
 #                                      read by the process, so used only when the process has to be started
+#   AGENTS_MD_PROJECTS_DIR           - (optional) directory with json files of projects, kept in memory for
+#                                      {"cmd":"projects"} (relative to AGENTS_MD_WORKDIR), read by the process
+#   AGENTS_MD_WORKDIR                - (optional, absolute) base of relative AGENTS_MD_PROJECTS_DIR and project_dir
 #   TIMEOUT_SEC                      - (default 10) total time for the request
 #   MATCHER                          - (optional) path to the binary. Not defined -> taken from path.sh
 #                                      (compiles when the binary is missing)
@@ -113,6 +119,15 @@ fi
 
 if [[ -n "${AGENTS_MD_MATCHER_KEEP_ALIVE_SEC}" ]]; then
   export AGENTS_MD_MATCHER_KEEP_ALIVE_SEC
+fi
+
+# projects (cmd "projects"), optional: without them the process doesn't track projects
+if [[ -n "${AGENTS_MD_PROJECTS_DIR}" ]]; then
+  export AGENTS_MD_PROJECTS_DIR
+fi
+
+if [[ -n "${AGENTS_MD_WORKDIR}" ]]; then
+  export AGENTS_MD_WORKDIR
 fi
 
 # the generic bridge knows the socket under this name

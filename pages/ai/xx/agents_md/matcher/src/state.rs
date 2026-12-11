@@ -26,6 +26,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::log;
+use crate::projects::Projects;
 use crate::snippet::{self, Snippet};
 
 // protection against loops of symlinks while walking the directory
@@ -40,13 +41,16 @@ pub struct State {
     pub stop_requested: bool,
     // sorted by path, so every list built from it is sorted too
     entries: BTreeMap<String, Result<Snippet, String>>,
+    // json files of AGENTS_MD_PROJECTS_DIR (projects.rs), behind the same mutex - changes don't touch `version`
+    pub projects: Projects,
 }
 
 impl State {
-    // empty state, call sync_all() to load the directory
-    pub fn new(dir: PathBuf) -> State {
+    // empty state, call sync_all() (snippets) and projects.sync_all() to load the directories
+    pub fn new(dir: PathBuf, projects: Projects) -> State {
         State {
             dir,
+            projects,
             version: 0,
             stop_requested: false,
             entries: BTreeMap::new(),

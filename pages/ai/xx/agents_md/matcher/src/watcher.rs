@@ -12,6 +12,10 @@
  *   3. for every distinct path: state.sync_path(). Watcher error / "rescan needed" / path outside: state.sync_all()
  *   4. state changed -> event {"event":"changed","tags":[...],"errors":[...]} to subscribers
  *
+ * Also AGENTS_MD_PROJECTS_DIR (not recursively, only when set): its events go to state.projects.sync_path()
+ * (projects.rs) - json files of projects are written by express, every save / delete lands in memory this way.
+ * They don't change tags / errors, so no event to subscribers for them.
+ *
  * Events caused by our own crud commands arrive here too - the state is already in sync then, nothing happens.
  */
 
@@ -35,13 +39,21 @@ const DEBOUNCE: Duration = Duration::from_millis(50);
  * Starts watching. The returned watcher has to be kept alive by the caller - dropping it stops watching.
  */
 pub fn start(shared: Arc<Shared>) -> notify::Result<RecommendedWatcher> {
-    let dir = shared.state().dir.clone();
+    let (dir, projects_dir) = {
+        let state = shared.state();
+
+        (state.dir.clone(), state.projects.dir.clone())
+    };
 
     let (tx, rx) = mpsc::channel::<notify::Result<Event>>();
 
     let mut watcher = notify::recommended_watcher(tx)?;
 
     watcher.watch(&dir, RecursiveMode::Recursive)?;
+
+    if let Some(projects_dir) = &projects_dir {
+        watcher.watch(projects_dir, RecursiveMode::NonRecursive)?;
+    }
 
     thread::spawn(move || loop {
         let first = match rx.recv() {
@@ -57,6 +69,9 @@ pub fn start(shared: Arc<Shared>) -> notify::Result<RecommendedWatcher> {
         }
 
         let mut paths: BTreeSet<PathBuf> = BTreeSet::new();
+
+        // paths inside of AGENTS_MD_PROJECTS_DIR
+        let mut project_paths: BTreeSet<PathBuf> = BTreeSet::new();
 
         // true = events can't be trusted, read the whole directory again
         let mut full = false;
@@ -74,7 +89,9 @@ pub fn start(shared: Arc<Shared>) -> notify::Result<RecommendedWatcher> {
                     }
 
                     for path in event.paths {
-                        if path.starts_with(&dir) {
+                        if projects_dir.as_ref().is_some_and(|p| path.starts_with(p)) {
+                            project_paths.insert(path);
+                        } else if path.starts_with(&dir) {
                             paths.insert(path);
                         } else {
                             full = true;
@@ -98,10 +115,23 @@ pub fn start(shared: Arc<Shared>) -> notify::Result<RecommendedWatcher> {
 
             if full {
                 state.sync_all();
+                state.projects.sync_all();
             } else {
                 for path in &paths {
                     state.sync_path(path);
                 }
+            }
+
+            let mut projects_changed = false;
+
+            for path in &project_paths {
+                if state.projects.sync_path(path) {
+                    projects_changed = true;
+                }
+            }
+
+            if projects_changed {
+                log(&format!("watcher: projects changed, {} projects in memory", state.projects.len()));
             }
 
             if state.version != before {

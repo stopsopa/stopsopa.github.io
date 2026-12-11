@@ -6,12 +6,12 @@
  *
  *   AGENTS_MD_MATCHER_CONFIG="pages/ai/xx/agents_md/config.json"
  *
- *   { "min_section_coverage": 50 }
+ *   { "min_section_coverage": 50, "similarity_threshold_percentage": 77 }   // the second one optional, needed by cmd "projects"
  *
  * 1. main.rs calls config::init() on start: any problem with the file stops the start with a clear message
  * 2. cmd "match" calls config::load() on every request: change of the file works without restart of the process
  *
- *   config::load() -> Ok(Config { min_section_coverage: 50 })
+ *   config::load() -> Ok(Config { min_section_coverage: 50, similarity_threshold_percentage: Some(77) })
  *   config::load() -> Err("config AGENTS_MD_MATCHER_CONFIG=>/abs/config.json<: 'min_section_coverage' is missing (integer 0-100 is required)")
  */
 
@@ -30,6 +30,8 @@ static CONFIG_PATH: OnceLock<PathBuf> = OnceLock::new();
 pub struct Config {
     // default of "min_section_coverage" of cmd "match", see MATCHER.md "Which chunks the match belongs to"
     pub min_section_coverage: usize,
+    // optional, required only by cmd "projects": snippet with similarity >= this is "matching" the md file
+    pub similarity_threshold_percentage: Option<usize>,
 }
 
 // required integer 0-100 of the config
@@ -65,6 +67,10 @@ fn read(path: &PathBuf) -> Result<Config, String> {
 
     let config = Config {
         min_section_coverage: percent(&data, "min_section_coverage", &mut problems),
+        similarity_threshold_percentage: match data.get("similarity_threshold_percentage") {
+            None => None,
+            Some(_) => Some(percent(&data, "similarity_threshold_percentage", &mut problems)),
+        },
     };
 
     if problems.is_empty() {

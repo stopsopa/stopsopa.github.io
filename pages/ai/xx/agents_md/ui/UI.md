@@ -81,8 +81,14 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
 
 `ProjectsTab.tsx` + `ProjectsTab.css`, endpoints `/agents_md/project...` (`../express/ENDPOINTS.md` "Projects").
 
-- table of all projects (`GET /agents_md/project/list`, loaded when the page is opened + button "Refresh"):
-  name, directory (tooltip: absolute path), md files, buttons "Edit" / "Clone" / "Delete"
+- table of all projects (`GET /agents_md/project/list?sync=1`, loaded when the page is opened + button "Refresh"):
+  sync flag, name, directory (tooltip: absolute path), md files, buttons "Edit" / "Clone" / "Delete"
+- sync flag, the very left column (`agents-md-projects-sync-${name}`, `data-sync` = `bad` / `unknown`, nothing rendered when in sync):
+  are all md files of the project in sync with their `snippets` (`../matcher/MATCHER.md` "Projects": every listed
+  snippet is matching the md file, no other snippet is matching it - "matching" as in "Matching snippets").
+  in sync - nothing, not in sync - black and white "X" svg (tooltip: per md file what is listed but not in the file, what is in the
+  file but not listed), "?" - matcher didn't answer (`agents-md-projects-sync-error` above the table).
+  A link to the tab "Project" with the first md file which is not in sync opened
 - "Create" / "Clone" / "Edit": one modal with one form (`ProjectEditor.tsx`, `/lib/popover/PopoverModal.tsx`).
   The mode is shown as a badge in the header (`agents-md-projects-mode`: CREATE / EDIT) and in the label of the
   button ("Create project" / "Save changes")

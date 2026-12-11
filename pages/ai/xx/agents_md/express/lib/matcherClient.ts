@@ -13,6 +13,7 @@
  *   const { list, tags, errors } = await matcherRequest({ cmd: "search", query: { tags: ["css"] } });
  *   const { md_file, list, tags, errors } = await matcherRequest({ cmd: "match", file: "/abs/AGENTS.md" });
  *   const { meta, body, tags, errors } = await matcherRequest({ cmd: "get", file: "css/nesting.md" });
+ *   const { threshold, projects } = await matcherRequest({ cmd: "projects" });   // sync of md files of projects
  *
  * Every answer of matcher has "tags" (all tags of all snippets, current) and "errors" (invalid snippets of the
  * library) - handlers pass both to the browser.
@@ -35,6 +36,8 @@
  *                              invalid snippets, watcher
  *   AGENTS_MD_MATCHER_CONFIG - (required) config.json of agents_md read by the process, relative to the root of
  *                              the project (the process is always started with pwd = root of the project)
+ *   AGENTS_MD_PROJECTS_DIR, AGENTS_MD_WORKDIR - (./projectFile.ts) passed to the process resolved (absolute), it keeps
+ *                              json files of projects in memory for cmd "projects". Not set: not passed
  *   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - (default of the process: 60) how many seconds the process lives after the
  *                              last request. Passed to the process only when it is started, so a new value
  *                              needs: restart of server.ts + stop of the running process
@@ -58,6 +61,8 @@ import { createClient, type Client } from "../../../../../../bash/socket/socket_
 import { HttpError } from "./snippetFile.ts";
 
 import { getSnippetsDir, SNIPPETS_DIR_ENV } from "./snippetsDir.ts";
+
+import { getProjectsDir, getWorkdir, PROJECTS_DIR_ENV, WORKDIR_ENV } from "./projectFile.ts";
 
 const SOCKET_ENV = "AGENTS_MD_MATCHER_SOCKET";
 const LOCK_ENV = "AGENTS_MD_MATCHER_LOCK";
@@ -116,6 +121,15 @@ function getClient(snippetsDir: string): Client {
     // the process writes its log to `log` itself, here only what it prints outside of it (problems on start, panics)
     const append = (chunk: any) => fs.appendFileSync(log, chunk);
 
+    // projects tracked by the process (cmd "projects") - optional: not configured = the process doesn't track them
+    let projectsDir: string | undefined;
+    let workdir: string | undefined;
+
+    try {
+      projectsDir = getProjectsDir();
+      workdir = getWorkdir();
+    } catch (e) {}
+
     client = createClient({
       socket,
       spawn: {
@@ -132,6 +146,8 @@ function getClient(snippetsDir: string): Client {
             [SNIPPETS_DIR_ENV]: snippetsDir,
             [KEEP_ALIVE_ENV]: env(KEEP_ALIVE_ENV),
             [CONFIG_ENV]: config,
+            [PROJECTS_DIR_ENV]: projectsDir,
+            [WORKDIR_ENV]: workdir,
           },
           onStdout: append,
           onStderr: append,

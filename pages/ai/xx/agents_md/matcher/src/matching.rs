@@ -327,3 +327,31 @@ pub fn run(snippets: &[&Snippet], md_content: &str, min_similarity: usize, min_s
 
     items.join(",")
 }
+
+// default "min_similarity" of cmd "match": below it a match has no position (MATCHER.md "Not found")
+pub const DEFAULT_MIN_SIMILARITY: usize = 50;
+
+/**
+ * Paths of the snippets which are "matching" the md file - the same rule as "Matching snippets" of the UI
+ * (../ui/MdFileSnippets.tsx): position found (with the default min_similarity) and similarity >= threshold.
+ * Used by cmd "projects" (projects.rs).
+ *
+ *   matching::matching(&state.snippets(), &md_content, 77) -> ["css/nesting.md", "node_js/strip.md"]
+ */
+pub fn matching(snippets: &[&Snippet], md_content: &str, threshold: usize) -> Vec<String> {
+    let md_lines: Vec<&str> = md_content.lines().collect();
+    let md_joined = md_lines.join("\n");
+    let md_chars: Vec<Vec<char>> = md_lines.iter().map(|l| l.trim_end().chars().collect()).collect();
+
+    let min = threshold.max(DEFAULT_MIN_SIMILARITY);
+
+    snippets
+        .iter()
+        .filter(|snippet| {
+            let (similarity, range) = find_match(&snippet.body, &md_joined, &md_chars);
+
+            range.is_some() && similarity >= min
+        })
+        .map(|snippet| snippet.path.clone())
+        .collect()
+}

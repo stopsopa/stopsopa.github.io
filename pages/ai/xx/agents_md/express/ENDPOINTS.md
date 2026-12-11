@@ -15,7 +15,7 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
   `snippet/paths.ts` (`/snippet/paths`)
 - `project/index.ts` - router of `/project` (CRUD of projects, section "Projects" at the end), one module per http
   verb next to it: `project/list.ts` (`/project/list`), `project/get.ts`, `project/post.ts`, `project/put.ts`,
-  `project/delete.ts`, and `project/mdFileGet.ts`, `project/mdFilePut.ts` (`/project/md_file`). Shared logic: `lib/projectFile.ts`. The matcher process is not involved.
+  `project/delete.ts`, and `project/mdFileGet.ts`, `project/mdFilePut.ts` (`/project/md_file`). Shared logic: `lib/projectFile.ts`. The matcher process is involved only in `/project/list?sync=1` (cmd `projects`).
 - `lib/` - directory for libraries of this express setup: shared modules used by handlers
   (not handlers, not routes - those live next to `index.ts`). New shared logic goes there.
   - `lib/matcherClient.ts` - `matcherRequest()`: **the only way handlers talk to matcher** - json over a unix
@@ -734,6 +734,16 @@ Response of `GET`, `POST`, `PUT /project` (and every element of `list` of `/proj
 
 - `GET /project/list`: `{ "list": [...], "errors": [] }` - sorted by `name`, `errors`: one message per invalid json
   file. Files whose name is not a name of a project are skipped.
+- `GET /project/list?sync=1`: also sync of md files with their `snippets` (cmd `projects` of matcher,
+  `../matcher/MATCHER.md` "Projects"). Every element of `list` gets `in_sync` (`true` / `false` / `null` = matcher
+  didn't answer) and `sync` (`[{ md_file, md_file_abs, exists, in_sync, missing, extra, error }]` / `null`), top level
+  gets `threshold` and `sync_error` (message / `null`). Matcher failing doesn't fail the list.
+  Matcher gets `AGENTS_MD_PROJECTS_DIR` + `AGENTS_MD_WORKDIR` (resolved) when express starts it.
+
+  ```bash
+  curl "http://localhost:${NODE_API_PORT}/agents_md/project/list?sync=1" | jq '.list[] | {name, in_sync}'
+  ```
+
 - `DELETE /project`: `{ "deleted": "github.com:stopsopa__select-component.git" }`
 
 | status | when                                                                                |

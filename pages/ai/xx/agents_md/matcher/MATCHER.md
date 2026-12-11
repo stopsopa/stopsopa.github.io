@@ -8,6 +8,8 @@ about it on a unix socket:
 - `search` - ranking of snippets against a query
 - `tags` - list of all tags
 - `get`, `create`, `update`, `delete` - reading and writing of snippets. Matcher is the only one who writes them.
+- `projects` - is every md file of every project (json files of `AGENTS_MD_PROJECTS_DIR`, kept in memory too) in
+  sync with its `"snippets"` list, see "Projects"
 
 It never modifies the md file.
 
@@ -56,6 +58,8 @@ The binary takes no arguments, only env vars:
 | `AGENTS_MD_MATCHER_LOCK`           | default `${AGENTS_MD_MATCHER_SOCKET}.lock`. Lock file, taken before the socket is bound |
 | `AGENTS_MD_MATCHER_LOG`            | optional. Log file, lines are appended. Not set: the log goes to stderr                 |
 | `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` | default `60`. The process stops that many seconds after the last incoming message       |
+| `AGENTS_MD_PROJECTS_DIR`           | optional. Directory with json files of projects (see "Projects"), relative to `AGENTS_MD_WORKDIR` |
+| `AGENTS_MD_WORKDIR`                | optional, absolute, default: cwd. Base of relative `AGENTS_MD_PROJECTS_DIR` and `project_dir`  |
 
 **The same `AGENTS_MD_*` variables are read by everybody**: the matcher binary, `request.sh` and the express
 endpoints (`../express/lib/matcherClient.ts`). Defined once (`.env` of the project) they make all three talk
@@ -204,6 +208,7 @@ with `new_file`: the second delivery answers `409` / `404` although the first on
 | `cmd`    | other fields                                                 | answer (+ `tags`, `errors`) |
 | -------- | ------------------------------------------------------------ | --------------------------- |
 | `match`  | `file`, `min_similarity`, `min_section_coverage`, `snippets` | `md_file`, `list`           |
+| `projects` | -                                                          | `threshold`, `projects`     |
 | `search` | `query`                                                      | `list`                      |
 | `dirs`   | `query`                                                      | `list`                      |
 | `tags`   | -                                                            | -                           |
@@ -211,7 +216,7 @@ with `new_file`: the second delivery answers `409` / `404` although the first on
 | `create` | `file`, `meta`, `body`                                       | `meta`, `body`              |
 | `update` | `file`, `new_file`, `meta`, `body`                           | `meta`, `body`              |
 | `delete` | `file`                                                       | `deleted`                   |
-| `sync`   | -                                                            | -                           |
+| `sync`   | -  (+ projects)                                              | -                           |
 | `stop`   | -                                                            | -                           |
 
 Unknown `cmd`, no `cmd`, `data` which is not an object: `400`.
@@ -293,6 +298,14 @@ All four positions are **line numbers of the md file, 1-based, inclusive** (like
 
 Problems of the request are collected and returned together (`400`, joined with `; `): wrong `min_*`, no `file`,
 md file which doesn't exist / is not a file / is empty / can't be read, wrong `snippets`.
+
+### projects
+
+```json
+{ "cmd": "projects" }
+```
+
+See "Projects".
 
 ### search
 
@@ -495,6 +508,67 @@ How each operation keeps the state in sync:
 `tags` and `errors` of every answer are computed from the state **after** the request was executed, so the answer
 of `create` / `update` / `delete` already has the new list of tags.
 
+## Projects
+
+A project = one json file `${AGENTS_MD_PROJECTS_DIR}/${name}.json` (written by express,
+`../express/lib/projectFile.ts`, never by matcher). Matcher keeps all of them parsed in memory (`src/projects.rs`,
+field `projects` of the state), so the whole list of projects can be iterated fast (e.g. "which projects list this
+snippet"), without reading every file again.
+
+```json
+{
+  "project_dir": "SPECIAL_web/SPECIAL_web",
+  "md_files": [{ "md_file": "AGENTS.md", "snippets": ["css/nesting.md"] }]
+}
+```
+
+- only `*.json` files directly in the directory (no subdirectories), name = file name without `.json`
+- `project_dir`: relative to `AGENTS_MD_WORKDIR` (cwd of the process when not set) or absolute
+- the state follows the disk: on start, cmd `sync`, and the watcher (every save / delete of a json file by express,
+  editor, git). Changes of projects don't change `tags` / `errors`, so no event `changed` for them
+- invalid json file: the project is reported with `error`, logged once
+- `AGENTS_MD_PROJECTS_DIR` not set: nothing tracked, cmd `projects` answers `500`.
+  **The process reads it only on start**: express passes it (resolved, absolute) together with `AGENTS_MD_WORKDIR`,
+  `request.sh` exports both when set. A process started without them has to be stopped to get them.
+
+### In sync
+
+cmd `projects`, for every md file of every project (md files are not watched - read from the disk on every request):
+
+- **matching** = valid snippets of the library found in the md file: position found (default `min_similarity`
+  `50`) and `similarity >= similarity_threshold_percentage` of `../config.json` - the same rule as
+  "Matching snippets" of the UI. `similarity_threshold_percentage` missing in the config: `500`
+- `missing` = listed in `snippets`, not matching (also a listed path which is not in the library)
+- `extra` = matching, not listed in `snippets` (add it to the list, or remove it from the md file)
+- `in_sync` = no `missing`, no `extra`, the file could be read. Not existing md file = empty file (nothing matches)
+- `in_sync` of a project = all its md files in sync (project without md files: `true`, invalid json: `false`)
+
+```json
+{
+  "threshold": 77,
+  "projects": [
+    {
+      "name": "github.com:stopsopa__stopsopa.github.io.git",
+      "in_sync": false,
+      "error": null,
+      "md_files": [
+        {
+          "md_file": "AGENTS.md",
+          "md_file_abs": "/abs/SPECIAL_web/SPECIAL_web/AGENTS.md",
+          "exists": true,
+          "in_sync": false,
+          "missing": [],
+          "extra": ["context/grug.md"],
+          "error": null
+        }
+      ]
+    }
+  ],
+  "tags": [],
+  "errors": []
+}
+```
+
 ## Watcher
 
 The process watches `AGENTS_MD_SNIPPETS_DIR` recursively (crate `notify`: FSEvents on macOS, inotify on Linux),
@@ -510,6 +584,7 @@ so changes made outside of matcher (editor, `git checkout`, `mv`, `rm -rf`) land
 - when the watcher can't be started the process still works (the reason is in the log), changes made outside of
   matcher need `sync` then
 - only `*.md` files are snippets, other files are ignored
+- `AGENTS_MD_PROJECTS_DIR` (when set) is watched too, not recursively: its events go to `projects.sync_path()`
 
 ## Errors
 
@@ -914,6 +989,7 @@ adding crates for them: `flock`, `signal`, `localtime_r`. Unix only (macOS, Linu
 | `src/server.rs`   | the process: lock, socket, one thread per connection, protocol, subscribers, idle stop, signals     |
 | `src/handler.rs`  | `cmd` of a request -> module which executes it. Adds `tags` + `errors` (or `error` + `status`)      |
 | `src/matching.rs` | `match`: exact check, Sellers on lines, chunks                                                      |
+| `src/projects.rs` | json files of projects in memory, cmd `projects` (md files in sync with their `snippets`)           |
 | `src/search.rs`   | `search`: query, scores, ranking                                                                    |
 | `src/dirs.rs`     | `dirs`: directories of the library matching a phrase                                                |
 | `src/crud.rs`     | `get` / `create` / `update` / `delete`: validation of `file`, writes, refresh of the state          |
