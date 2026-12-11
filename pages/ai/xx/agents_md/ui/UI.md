@@ -138,8 +138,8 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   `agents-md-md-file-save-padlock`) on the button "Save" (`data-locked="true"`).
   - reload, closing the tab, link to another page: native "Leave site?" dialog of the browser (`beforeunload`)
   - navigation inside the page changing `t` / `project` / `md` (other tab, other md file, back button):
-    `confirm()`, "Cancel" stops it, "OK" unlocks (padlock off, no question on the way back, changes still not
-    saved - the next edit locks again) (`navigate` event of the Navigation API - browser without it: not locked).
+    `confirm()`, "Cancel" stops it, "OK" = changes are lost: unlocked and the file is loaded from the disk
+    again (like "Pull"), so the way back shows the saved state (`navigate` event of the Navigation API - browser without it: not locked).
     Other params (`syntax`, filters ...) change freely.
   - list of snippets different from the json alone (no edit of the content) doesn't lock
 - button "Save" (`data-testid="agents-md-md-file-save"`, gcp-css): `position: fixed` in the right bottom corner of
