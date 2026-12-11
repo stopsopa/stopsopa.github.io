@@ -117,6 +117,73 @@ type Props = {
 export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) {
   const editor = useRef<AceEditorElement | null>(null);
 
+  // id of the Ace marker added by showLines(), null: nothing is marked
+  const marker = useRef<number | null>(null);
+
+  /**
+   * Marks lines of the editor (1-based, inclusive) and scrolls the page to them when they are not on the screen.
+   * null: the mark is removed. Used by MdFileSnippets.tsx (hover over a row: where matcher found that snippet).
+   *
+   *   showLines([12, 20]);
+   *   showLines(null);
+   *
+   * Native Ace (getEditor()): marker of type "fullLine" in the session. The editor has no scrollbar of its own
+   * (<ace-editor> is as high as its content), so the element of the marker is scrolled into view.
+   */
+  function showLines(range: [number, number] | null) {
+    const ace = (editor.current as any)?.getEditor?.();
+
+    if (!ace) {
+      return;
+    }
+
+    if (marker.current !== null) {
+      ace.session.removeMarker(marker.current);
+
+      marker.current = null;
+    }
+
+    if (range === null) {
+      return;
+    }
+
+    // css of the marker: once, in the root the editor is rendered in (document, or a shadow root)
+    const root = ace.container.getRootNode() as Document | ShadowRoot;
+
+    const parent = root instanceof Document ? root.head : root;
+
+    if (!parent.querySelector("style[data-agents-md-match]")) {
+      const style = document.createElement("style");
+
+      style.setAttribute("data-agents-md-match", "");
+
+      style.textContent = `.ace_marker-layer .agents_md_md_file_match { position: absolute; background: rgb(249 171 0 / 0.35); }`;
+
+      parent.appendChild(style);
+    }
+
+    // any Range object of Ace (no access to its constructor here), pointed at the lines
+    const lines = ace.selection.getRange();
+
+    lines.start = { row: range[0] - 1, column: 0 };
+
+    lines.end = { row: range[1] - 1, column: 1 };
+
+    marker.current = ace.session.addMarker(lines, "agents_md_md_file_match", "fullLine");
+
+    // the marker is drawn with the next render of Ace
+    setTimeout(() => {
+      const element = ace.container.querySelector(".agents_md_md_file_match") as HTMLElement | null;
+
+      const top = element?.getBoundingClientRect().top;
+
+      // scrolled only when its first line is not on the screen: no jumping while moving over rows of one place
+      if (element && typeof top === "number" && (top < 0 || top > window.innerHeight - 80)) {
+        element.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+    }, 60);
+  }
+
   const [file, setFile] = useState<MdFileResponse | null>(null);
 
   const [loading, setLoading] = useState(false);
@@ -612,6 +679,8 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
 
           return ace ? ace.getCursorPosition().row + 1 : undefined;
         }}
+        // hover over a row of the box: lines of the match of that snippet marked in the editor
+        onShow={showLines}
       />
 
       {/* second question of "Pull": only with not saved changes */}
