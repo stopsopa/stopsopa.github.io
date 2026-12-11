@@ -22,6 +22,7 @@
   }
 
   .agents_md_snippets_threshold {
+    cursor: help;
     color: #5f6368;
     font-size: 12px;
   }
@@ -60,6 +61,13 @@
       gap: 6px;
       margin-bottom: 2px;
       font-size: 13px;
+    }
+
+    /* line between the colours and "how to read the list" */
+    hr {
+      margin: 8px 0;
+      border: 0;
+      border-top: 1px solid #80868b;
     }
 
     /* the same colours as the rows: background + thick left border */

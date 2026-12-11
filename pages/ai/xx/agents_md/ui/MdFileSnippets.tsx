@@ -72,7 +72,7 @@ import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
 import { api, type Snippet } from "./api.ts";
 
-import { loadConfig } from "./config.ts";
+import { CONFIG_URL, loadConfig } from "./config.ts";
 
 import { snippetsListUrl, useSearchParams, useTabParams } from "./urlState.ts";
 
@@ -555,6 +555,35 @@ export default function MdFileSnippets({
     setRemoved((removed) => [...removed.filter((row) => row !== item.snippet && !out.includes(row)), ...out]);
   }
 
+  /**
+   * Pointer over "similarity >= N%": popup "Copy | Open link" of <link-popup> ("link-popup" skill) with the url of
+   * config.json - the file the threshold comes from. "Open link" opens it in a new tab.
+   *
+   * The element is the one of the page (js/github.js -> js/mobileLinks/link-popup.js), taken from the DOM: importing
+   * the module here would put a second copy of it in the bundle. show() reads attribute "target" of the element
+   * when called, so it is set to "_blank" only for this call - other links of the page open as they did.
+   */
+  function showConfigLink(e: React.MouseEvent<HTMLElement>) {
+    const popup = document.querySelector("link-popup") as any;
+
+    if (typeof popup?.show !== "function") {
+      return;
+    }
+
+    const target = popup.getAttribute("target");
+
+    popup.setAttribute("target", "_blank");
+
+    // "hover": the popup hides itself when the pointer leaves the text and the popup
+    popup.show(new URL(CONFIG_URL, location.href).href, e.currentTarget.getBoundingClientRect(), e.clientX, "hover");
+
+    if (target === null) {
+      popup.removeAttribute("target");
+    } else {
+      popup.setAttribute("target", target);
+    }
+  }
+
   // "remove" of a row: the popconfirm is opened next to that button, nothing is removed yet
   function askRemove(snippet: string, button: HTMLElement) {
     setRemoving(snippet);
@@ -852,9 +881,21 @@ export default function MdFileSnippets({
                   {tip}
                 </section>
               ))}
+              {/* in what order to go through the rows */}
+              <hr />
+              <section>
+                {`How to read the list:
+1. first find the "excluded" rows - skip them, they are ignored
+2. then go to the rows with "≠ differs" - open "diff" and make both sides the same`}
+              </section>
             </div>
             {/* the same row, on the right: threshold of "matching" (config.json) */}
-            <span className="agents_md_snippets_threshold" data-testid="agents-md-md-file-snippets-threshold">
+            {/* hover: popup "Copy | Open link" with the url of config.json (showConfigLink()) */}
+            <span
+              className="agents_md_snippets_threshold"
+              onMouseEnter={showConfigLink}
+              data-testid="agents-md-md-file-snippets-threshold"
+            >
               similarity &gt;= {matched.threshold}%
             </span>
           </div>
