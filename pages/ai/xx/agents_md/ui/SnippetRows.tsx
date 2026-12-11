@@ -41,7 +41,7 @@
  * Tooltips: "popover-react-tooltip" skill (popover.css + popover.js loaded in agents_md.entry.tsx). One shared for
  * the bodies (left of the name), one shared for the buttons (short label on the button, explanation in the tooltip).
  */
-import React, { useId, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 
 import "./SnippetRows.css";
 
@@ -216,6 +216,12 @@ export default function SnippetRows({ rows, lines, busy = false, onAction, onHov
   // text of the tooltip of the hovered button
   const [hint, setHint] = useState("");
 
+  // the whole component: its left edge is where the body tooltip stands
+  const root = useRef<HTMLDivElement | null>(null);
+
+  // distance of the body tooltip from the hovered name in px (--popover-offset), see showBody()
+  const [offset, setOffset] = useState(6);
+
   const groups = groupsOf(rows);
 
   const lanes = lanesOf(rows);
@@ -240,8 +246,17 @@ export default function SnippetRows({ rows, lines, busy = false, onAction, onHov
   }
 
   // pointer over the name of a row: its body goes to the shared tooltip (shown / placed by popover.js)
-  async function showBody(snippet: string) {
+  async function showBody(snippet: string, name: HTMLElement) {
     if (getBody) {
+      /**
+       * The tooltip is anchored to the name (popover.css, class "left"), but the name starts in the middle of the
+       * row: with the regular offset the tooltip would lie on the sync badge and on the map. Its distance is set to
+       * reach the left edge of the whole component, so it stands beside it, covering nothing of it.
+       */
+      const edge = root.current?.getBoundingClientRect().left ?? name.getBoundingClientRect().left;
+
+      setOffset(Math.max(name.getBoundingClientRect().left - edge, 0) + 6);
+
       setTip({ snippet, text: null });
 
       let text: string;
@@ -270,7 +285,7 @@ export default function SnippetRows({ rows, lines, busy = false, onAction, onHov
   }
 
   return (
-    <div className="agents_md_rows no-gcp-css" data-testid="agents-md-rows">
+    <div ref={root} className="agents_md_rows no-gcp-css" data-testid="agents-md-rows">
       {/*
         Map: lines of the md file top to bottom, one bar per found snippet in the colour of its state.
         Bars sharing lines stand side by side, so what overlaps what is visible without reading numbers.
@@ -346,7 +361,7 @@ export default function SnippetRows({ rows, lines, busy = false, onAction, onHov
                 <span
                   className="name"
                   {...(getBody ? { popovertarget: bodyTipId, "data-popover-hover": "", "aria-describedby": bodyTipId } : {})}
-                  onMouseEnter={() => showBody(row.snippet)}
+                  onMouseEnter={(e) => showBody(row.snippet, e.currentTarget)}
                   data-testid={`agents-md-rows-name-${row.snippet}`}
                 >
                   <small>{row.snippet.slice(0, cut)}</small>
@@ -402,6 +417,8 @@ export default function SnippetRows({ rows, lines, busy = false, onAction, onHov
         id={bodyTipId}
         data-popover
         className={`left agents_md_snippet_tip${tip?.text == null ? " loading" : ""}`}
+        // inline: wins with --popover-offset of the class
+        style={{ "--popover-offset": `${offset}px` } as React.CSSProperties}
         data-testid="agents-md-rows-body-tip"
         {...{ popover: "hint" }}
       >

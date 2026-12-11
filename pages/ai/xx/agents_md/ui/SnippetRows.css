@@ -252,33 +252,49 @@
     }
 
     /*
-      Drawn with two backgrounds: a horizontal tick from the row to the trunk, at the middle of the height of EVERY
-      row of the group (the trunk forks to each row, not only to the first and the last one), and the trunk itself
-      on the right: from the middle down in the first row, whole height in the middle ones, down to the middle in
-      the last one.
+      A horizontal tick from the row to the trunk, at the middle of the height of EVERY row of the group (the trunk
+      forks to each row, not only to the first and the last one), and the trunk itself on the right: from the
+      middle down in the first row, whole height in the middle ones, down to the middle in the last one.
     */
     &.first,
     &.mid,
     &.last {
+      position: relative;
       margin-right: 3px;
+    }
+
+    /* middle rows: straight tick + the trunk through the whole height */
+    &.mid {
       background:
         linear-gradient(currentColor, currentColor) no-repeat left center / 100% 2px,
-        linear-gradient(currentColor, currentColor) no-repeat right var(--trunk-from) / 2px var(--trunk-height);
+        linear-gradient(currentColor, currentColor) no-repeat right top / 2px 100%;
     }
 
-    &.first {
-      --trunk-from: bottom;
-      --trunk-height: calc(50% + 1px);
+    /*
+      Ends of the trunk: tick and trunk are two borders of one box filling the half of the row towards the group,
+      so the corner where they meet is rounded.
+    */
+    &.first::before,
+    &.last::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      border-right: 2px solid currentColor;
     }
 
-    &.mid {
-      --trunk-from: top;
-      --trunk-height: 100%;
+    &.first::before {
+      top: calc(50% - 1px);
+      bottom: 0;
+      border-top: 2px solid currentColor;
+      border-top-right-radius: 7px;
     }
 
-    &.last {
-      --trunk-from: top;
-      --trunk-height: calc(50% + 1px);
+    &.last::before {
+      top: 0;
+      bottom: calc(50% - 1px);
+      border-bottom: 2px solid currentColor;
+      border-bottom-right-radius: 7px;
     }
   }
 }
