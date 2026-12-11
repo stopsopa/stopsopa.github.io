@@ -423,6 +423,7 @@ stays as is.
 
 `.github/urlwizzard.sh`, `.github/sha384.sh` (`sha384.sh::path` markers, see .github/sha384.md) and
 `.github/clicksecure.sh` (injects blocking code - the "difficult to open" part, `?disableclicksecure` in url switches
+
 it off) run in dry-run mode locally and for real only with `CI` env var or `--run`.
 `build.sh` also runs `markdown-toc -i README.md` (TOC in README is generated, don't edit it by hand) and prettier on
 the whole project.
