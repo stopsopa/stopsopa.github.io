@@ -764,7 +764,9 @@ curl -X PUT "http://localhost:${NODE_API_PORT}/agents_md/project/md_file" \
 - `name` - name of the project, `md_file` - **exactly as listed in `md_files` of the project** (`resolveMdFile()` of
   `lib/projectFile.ts`). Anything not listed there is refused, so only those files can be read / written.
 - `PUT`: `content` - string (can be empty), written as it is. The file is overwritten, or created when it doesn't
-  exist yet (its directory has to exist).
+  exist yet (its directory is created too).
+- `GET` of a file which is not on the disk (yet): `404` with `"missing": true` + `name`, `md_file`, `md_file_abs`,
+  `snippets`. The UI opens it as a new empty file, `PUT` with `"md5": null` creates it.
 - `PUT`: `md5` - mandatory, see "Save sequence" below
 - `PUT`: `snippets` - optional array of paths of snippets (`["css/nesting.md"]`): replaces `snippets` of that md file
   in the json of the project (`writeMdFileSnippets()` of `lib/projectFile.ts`), duplicates removed.

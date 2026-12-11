@@ -5,6 +5,9 @@
  *
  *   <MdFileEditor name="github.com:owner__repo.git" md_file="AGENTS.md" />
  *
+ *   // optional: called after "Save" with the list of snippets written to the json of the project
+ *   <MdFileEditor name="..." md_file="AGENTS.md" onSnippetsSaved={(snippets) => { ... }} />
+ *
  * Endpoints (../express/ENDPOINTS.md "Md file of a project"):
  *   GET /agents_md/project/md_file?name=...&md_file=...   on every change of name / md_file, and "Pull"
  *   PUT /agents_md/project/md_file { name, md_file, content, md5 }   button "Save"
@@ -61,8 +64,8 @@ type MdFileResponse = {
   name: string;
   md_file: string;
   md_file_abs: string;
-  // version of the file on the disk, sent back with PUT
-  md5: string;
+  // version of the file on the disk, sent back with PUT. null: the file doesn't exist yet (GET 404 + missing)
+  md5: string | null;
   content: string;
   // "snippets" of the md file from the json of the project
   snippets: string[];
@@ -93,14 +96,19 @@ type Props = {
   name: string;
   // one of md_files[].md_file of that project
   md_file: string;
+  // "Save" wrote this list to "snippets" of the md file in the json of the project
+  onSnippetsSaved?: (snippets: string[]) => void;
 };
 
-export default function MdFileEditor({ name, md_file }: Props) {
+export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) {
   const editor = useRef<AceEditorElement | null>(null);
 
   const [file, setFile] = useState<MdFileResponse | null>(null);
 
   const [loading, setLoading] = useState(false);
+
+  // the file is listed in the project but not on the disk yet: empty editor, the first "Save" creates it
+  const [missing, setMissing] = useState(false);
 
   const [saving, setSaving] = useState(false);
 
@@ -162,9 +170,24 @@ export default function MdFileEditor({ name, md_file }: Props) {
     setLoading(true);
 
     api<MdFileResponse>("GET", `/project/md_file?name=${encodeURIComponent(name)}&md_file=${encodeURIComponent(md_file)}`)
+      .catch((e) => {
+        const { status, json } = e as ApiError;
+
+        /**
+         * Listed in the project, but not on the disk yet (404 + missing): opened as a new empty file.
+         * md5 null = "the file doesn't exist" of the save sequence - "Save" creates the file.
+         */
+        if (status === 404 && json?.missing) {
+          return { ...json, md5: null, content: "" } as MdFileResponse;
+        }
+
+        throw e;
+      })
       .then((json) => {
         if (current === request.current) {
           setFile(json);
+
+          setMissing(json.md5 === null);
 
           // new array: MdFileSnippets starts its list again from it
           setStored(json.snippets ?? []);
@@ -199,6 +222,7 @@ export default function MdFileEditor({ name, md_file }: Props) {
     setFile(null);
     setDirty(false);
     setSnippets(null);
+    setMissing(false);
 
     load();
 
@@ -250,7 +274,13 @@ export default function MdFileEditor({ name, md_file }: Props) {
 
       if (snippets !== null) {
         setStored(json.snippets ?? snippets);
+
+        // the parent shows the list too (column "snippets" of ProjectTab.tsx)
+        onSnippetsSaved?.(json.snippets ?? snippets);
       }
+
+      // a new file exists now
+      setMissing(false);
 
       version.current = json.md5;
 
@@ -350,6 +380,12 @@ export default function MdFileEditor({ name, md_file }: Props) {
             {md_file} {loading && "- loading..."} {unsaved && <span data-testid="agents-md-md-file-dirty">- not saved</span>}
           </p>
 
+          {missing && (
+            <p data-testid="agents-md-md-file-missing">
+              New file: <b>{file?.md_file_abs}</b> doesn't exist on the disk yet - "Save" creates it (with its directory).
+            </p>
+          )}
+
           {error && (
             <pre className="agents_md_error" data-testid="agents-md-md-file-error">
               {error}
@@ -411,7 +447,8 @@ export default function MdFileEditor({ name, md_file }: Props) {
         <button
           type="button"
           onClick={saveEditor}
-          disabled={file === null || loading || saving || !unsaved}
+          // missing: always active - also an empty file can be created
+          disabled={file === null || loading || saving || !(unsaved || missing)}
           data-testid="agents-md-md-file-save"
         >
           {saving ? "Saving..." : saved && !unsaved ? "Saved" : "Save"}

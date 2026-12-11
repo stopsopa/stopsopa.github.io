@@ -250,9 +250,12 @@ export default function MdFileSnippets({
     let result: Matched | null = null;
 
     try {
+      // empty editor (new md file, everything deleted): matcher refuses an empty md file - nothing can match anyway
       const [config, json] = await Promise.all([
         loadConfig(),
-        api<{ list: MatchItem[] }>("POST", "/matcher", { content }),
+        content.trim() === ""
+          ? { list: [] as MatchItem[] }
+          : api<{ list: MatchItem[] }>("POST", "/matcher", { content }),
       ]);
 
       const threshold = config.similarity_threshold_percentage;
