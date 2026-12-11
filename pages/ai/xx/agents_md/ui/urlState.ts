@@ -6,6 +6,7 @@
  *
  *   t  opened tab                (useTabParams)     back button returns to the previous tab
  *   project  name of the project shown in the tab "Project" (useTabParams): ?t=project&project=github.com:owner__repo.git
+ *   md  md file of that project opened in the editor of the tab "Project" (useTabParams): &md=AGENTS.md
  *   d  search: description       (useSearchParams)
  *   b  search: body
  *   r  search: dir, as typed
@@ -53,6 +54,14 @@ export const { useQueryParams: useTabParams } = createUseQueryParams({
   project: {
     default: "",
     key: "project",
+    history: "push",
+    encode: (value) => value,
+    decode: (value) => value,
+  },
+  // md file of that project opened in the editor under the table of the tab "Project" (MdFileEditor.tsx)
+  md_file: {
+    default: "",
+    key: "md",
     history: "push",
     encode: (value) => value,
     decode: (value) => value,

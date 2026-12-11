@@ -1,0 +1,11 @@
+.agents_md_md_file {
+  margin-top: 20px;
+
+  /* button "Save": always in the right bottom corner of the screen */
+  .agents_md_md_file_save {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 10;
+  }
+}

@@ -7,6 +7,15 @@
     <!-- buttons and inputs of the UI: class "gcp-css" (gcp-css skill), see agents_md.entry.tsx -->
     <link rel="stylesheet" href="/css/gcp-css.css" />
     <link rel="stylesheet" href="/dist/agents_md.entry.bundle.css" />
+    <!--
+      <ace-editor> web component (ace-editor-web-component skill), used by MdFileEditor.tsx.
+      data-main-ace: the same ACE build js/github.js loads (when window.ace is already there the component reuses it)
+    -->
+    <script
+      type="module"
+      src="https://stopsopa.github.io/ace-editor-webcomponent/ace-web-component.js"
+      data-main-ace="/noprettier/ace/ace-builds-1.5.0/src-min-noconflict/ace.js"
+    ></script>
   </head>
   <body class="layout bg" wide>
     <div class="body">

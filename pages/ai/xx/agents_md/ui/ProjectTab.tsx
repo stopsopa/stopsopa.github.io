@@ -5,11 +5,16 @@
  * Loaded with GET /agents_md/project?name=... on every change of the param (see ../express/ENDPOINTS.md "Projects").
  * Without the param: only a hint to choose a project in "Projects".
  *
+ * Column "md file": links. Click puts the file in the url (&md=AGENTS.md) and MdFileEditor.tsx (tabs with the
+ * editor of the whole file) is shown under the table. Value of "md" not listed in the project shows nothing.
+ *
  *   <ProjectTab />
  */
 import React, { useEffect, useState } from "react";
 
 import { api } from "./api.ts";
+
+import MdFileEditor from "./MdFileEditor.tsx";
 
 import type { Project } from "./ProjectsTab.tsx";
 
@@ -19,7 +24,7 @@ import "./ProjectTab.css";
 
 export default function ProjectTab() {
   // name of the project lives in the url (?project=...)
-  const { params } = useTabParams();
+  const { params, setParam } = useTabParams();
 
   const name = params.project;
 
@@ -82,7 +87,17 @@ export default function ProjectTab() {
             <tbody>
               {project.md_files.map((row) => (
                 <tr key={row.md_file}>
-                  <td>{row.md_file}</td>
+                  <td>
+                    {/* opens the file in the editor under the table */}
+                    <a
+                      href="javascript:;"
+                      className={row.md_file === params.md_file ? "active" : ""}
+                      onClick={() => setParam("md_file", row.md_file)}
+                      data-testid={`agents-md-project-md-file-${row.md_file}`}
+                    >
+                      {row.md_file}
+                    </a>
+                  </td>
                   <td>
                     {row.snippets.map((snippet) => (
                       <div key={snippet}>{snippet}</div>
@@ -92,6 +107,11 @@ export default function ProjectTab() {
               ))}
             </tbody>
           </table>
+
+          {/* only a file of this project: "md" in the url can be left from another project */}
+          {project.md_files.some((row) => row.md_file === params.md_file) && (
+            <MdFileEditor name={project.name} md_file={params.md_file} />
+          )}
         </>
       )}
     </div>
