@@ -8,6 +8,10 @@
  * Column "md file": links. Click puts the file in the url (&md=AGENTS.md) and MdFileEditor.tsx (tabs with the
  * editor of the whole file) is shown under the table. Value of "md" not listed in the project shows nothing.
  *
+ * First column: black and white "X" (SyncX.tsx) for an md file NOT in sync with its "snippets" (GET
+ * /agents_md/project/sync, cmd "project" of matcher), nothing when in sync, "?" when matcher didn't answer
+ * (tooltip: the reason). Loaded with the project and again after every save of the editor (onSnippetsSaved).
+ *
  * Button "Edit / add md file": modal of ProjectEditor.tsx (the same as "Edit" in the tab "Projects") - directory of
  * the project and its md files (add / remove). Saved: the table shows the new list.
  *
@@ -21,7 +25,9 @@ import MdFileEditor from "./MdFileEditor.tsx";
 
 import ProjectEditor from "./ProjectEditor.tsx";
 
-import type { Project } from "./ProjectsTab.tsx";
+import type { MdFileSync, Project } from "./ProjectsTab.tsx";
+
+import SyncX from "./SyncX.tsx";
 
 import { useTabParams } from "./urlState.ts";
 
@@ -41,6 +47,53 @@ export default function ProjectTab() {
 
   // modal with the form of the project (ProjectEditor.tsx) is opened
   const [editing, setEditing] = useState(false);
+
+  // sync of md files with their snippets, by md_file. null: not loaded (yet). syncError: matcher didn't answer
+  const [sync, setSync] = useState<Record<string, MdFileSync> | null>(null);
+
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  // bumped after a save of the editor: sync is loaded again
+  const [syncReload, setSyncReload] = useState(0);
+
+  useEffect(() => {
+    setSync(null);
+    setSyncError(null);
+
+    if (name === "") {
+      return;
+    }
+
+    // response for a project which is not the current one anymore is ignored
+    let current = true;
+
+    api<{ project: { md_files: MdFileSync[] } }>("GET", `/project/sync?name=${encodeURIComponent(name)}`)
+      .then((json) => current && setSync(Object.fromEntries(json.project.md_files.map((row) => [row.md_file, row]))))
+      .catch((e) => current && setSyncError((e as Error).message));
+
+    return () => {
+      current = false;
+    };
+  }, [name, syncReload]);
+
+  // tooltip of the first column: what is not in sync
+  function syncTitle(row: MdFileSync): string {
+    const lines: string[] = [];
+
+    if (row.error) {
+      lines.push(row.error);
+    }
+
+    if (row.missing.length > 0) {
+      lines.push(`listed, not in the file: ${row.missing.join(", ")}`);
+    }
+
+    if (row.extra.length > 0) {
+      lines.push(`in the file, not listed: ${row.extra.join(", ")}`);
+    }
+
+    return lines.join("\n");
+  }
 
   useEffect(() => {
     setProject(null);
@@ -110,6 +163,7 @@ export default function ProjectTab() {
           <table className="agents_md_table" data-testid="agents-md-project-md-files">
             <thead>
               <tr>
+                <th title="md file in sync with its snippets"></th>
                 <th>md file</th>
                 <th>snippets</th>
               </tr>
@@ -118,6 +172,14 @@ export default function ProjectTab() {
               {project.md_files.map((row) => (
                 // selected: the md file opened in the editor under the table (style: agents_md.entry.css)
                 <tr key={row.md_file} className={row.md_file === params.md_file ? "selected" : ""}>
+                  <td className="sync" data-testid={`agents-md-project-sync-${row.md_file}`}>
+                    {sync?.[row.md_file]?.in_sync === false && (
+                      <span title={syncTitle(sync[row.md_file])}>
+                        <SyncX />
+                      </span>
+                    )}
+                    {syncError !== null && <span title={syncError}>?</span>}
+                  </td>
                   <td>
                     {/* opens the file in the editor under the table */}
                     <a
@@ -145,7 +207,7 @@ export default function ProjectTab() {
               name={project.name}
               md_file={params.md_file}
               // "Save" of the editor wrote the list to the json: column "snippets" of the table follows
-              onSnippetsSaved={(snippets) =>
+              onSnippetsSaved={(snippets) => {
                 setProject(
                   (current) =>
                     current && {
@@ -154,8 +216,11 @@ export default function ProjectTab() {
                         row.md_file === params.md_file ? { ...row, snippets } : row
                       ),
                     }
-                )
-              }
+                );
+
+                // md file and its list changed: is it in sync now
+                setSyncReload((n) => n + 1);
+              }}
             />
           )}
         </>

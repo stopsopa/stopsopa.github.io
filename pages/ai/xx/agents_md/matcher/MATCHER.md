@@ -209,6 +209,7 @@ with `new_file`: the second delivery answers `409` / `404` although the first on
 | -------- | ------------------------------------------------------------ | --------------------------- |
 | `match`  | `file`, `min_similarity`, `min_section_coverage`, `snippets` | `md_file`, `list`           |
 | `projects` | -                                                          | `threshold`, `projects`     |
+| `project` | `name`                                                    | `threshold`, `project`      |
 | `search` | `query`                                                      | `list`                      |
 | `dirs`   | `query`                                                      | `list`                      |
 | `tags`   | -                                                            | -                           |
@@ -306,6 +307,16 @@ md file which doesn't exist / is not a file / is empty / can't be read, wrong `s
 ```
 
 See "Projects".
+
+### project
+
+```json
+{ "cmd": "project", "name": "github.com:stopsopa__stopsopa.github.io.git" }
+```
+
+The same as `projects`, only one project: `{"threshold":77,"project":{...one element of "projects"...}}`.
+Its json file is read again first (`refresh()`, not waiting for the watcher), so the answer is current right after
+a save. `400` no `name`, `404` no such project.
 
 ### search
 

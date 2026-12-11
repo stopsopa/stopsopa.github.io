@@ -3,6 +3,7 @@
  * Used by ../index.ts: router.use(projectRouter), so paths here are relative to /agents_md.
  *
  *   GET    /agents_md/project/list   all projects  list.ts
+ *   GET    /agents_md/project/sync   md files of one project in sync with their snippets (matcher)  sync.ts
  *
  *   GET    /agents_md/project   read    get.ts
  *   POST   /agents_md/project   create  post.ts
@@ -12,12 +13,13 @@
  *   GET    /agents_md/project/md_file   content of one md file of a project        mdFileGet.ts
  *   PUT    /agents_md/project/md_file   save content of one md file of a project   mdFilePut.ts
  *
- * Shared logic: ../lib/projectFile.ts. Only node, the matcher process is not involved.
+ * Shared logic: ../lib/projectFile.ts. Only node, except list.ts with ?sync=1 and sync.ts: they ask the matcher process.
  * Documented in ../ENDPOINTS.md "Projects"
  */
 import express from "express";
 
 import list from "./list.ts";
+import sync from "./sync.ts";
 import get from "./get.ts";
 import post from "./post.ts";
 import put from "./put.ts";
@@ -28,6 +30,8 @@ import mdFilePut from "./mdFilePut.ts";
 const router = express.Router({ caseSensitive: true, strict: true });
 
 router.get("/project/list", list);
+
+router.get("/project/sync", sync);
 
 router.get("/project", get);
 

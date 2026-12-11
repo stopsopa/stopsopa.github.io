@@ -4,6 +4,7 @@
  *   {"cmd":"tags"}                                   -> {"tags":[...],"errors":[...]}
  *   {"cmd":"match","file":"/abs/AGENTS.md"}          -> {"md_file":"...","list":[...],"tags":[...],"errors":[...]}
  *   {"cmd":"projects"}                               -> {"threshold":77,"projects":[...],"tags":[...],"errors":[...]} (projects.rs)
+ *   {"cmd":"project","name":"github.com:a__b.git"}   -> {"threshold":77,"project":{...},"tags":[...],"errors":[...]}
  *   {"cmd":"search","query":{"tags":["css"]}}        -> {"list":[...],"tags":[...],"errors":[...]}
  *   {"cmd":"dirs","query":"no"}                     -> {"list":["fild/no/directory/",...],"tags":[...],"errors":[...]}
  *   {"cmd":"get" | "create" | "update" | "delete"}   -> see crud.rs
@@ -29,7 +30,7 @@ use crate::search;
 use crate::snippet::Snippet;
 use crate::state::State;
 
-const COMMANDS: &str = "match, projects, search, dirs, tags, get, create, update, delete, sync, stop";
+const COMMANDS: &str = "match, projects, project, search, dirs, tags, get, create, update, delete, sync, stop";
 
 // optional integer 0-100 of cmd "match", `default` when not given
 fn percent(data: &Json, key: &str, default: usize, problems: &mut Vec<String>) -> usize {
@@ -127,20 +128,51 @@ fn match_md(state: &State, data: &Json) -> Result<String, Failure> {
  * 500 when AGENTS_MD_PROJECTS_DIR was not set on start or similarity_threshold_percentage is not in config.json.
  */
 fn projects_status(state: &State) -> Result<String, Failure> {
+    let threshold = projects_threshold(state)?;
+
+    Ok(format!(
+        "\"threshold\":{},\"projects\":[{}]",
+        threshold,
+        state.projects.status(&state.snippets(), threshold, None)
+    ))
+}
+
+// both cmd "projects" and "project" need AGENTS_MD_PROJECTS_DIR and similarity_threshold_percentage of config.json
+fn projects_threshold(state: &State) -> Result<usize, Failure> {
     if state.projects.dir.is_none() {
         return Err(fail(500, "env var AGENTS_MD_PROJECTS_DIR was not set when the matcher process started"));
     }
 
     let config = config::load().map_err(|message| fail(500, &message))?;
 
-    let threshold = config
+    config
         .similarity_threshold_percentage
-        .ok_or_else(|| fail(500, "'similarity_threshold_percentage' is missing in config.json (integer 0-100 is required by cmd projects)"))?;
+        .ok_or_else(|| fail(500, "'similarity_threshold_percentage' is missing in config.json (integer 0-100 is required by cmd projects)"))
+}
+
+/**
+ * {"cmd":"project","name":"github.com:a__b.git"} - the same as "projects", only one project: {"project":{...}}.
+ * Its json file is read again first (not waiting for the watcher): right after a save the answer is current.
+ * 400 no name, 404 no such project.
+ */
+fn project_status(state: &mut State, data: &Json) -> Result<String, Failure> {
+    let threshold = projects_threshold(state)?;
+
+    let name = match data.get("name").and_then(|v| v.as_str()).map(|s| s.trim()) {
+        Some(name) if !name.is_empty() && !name.contains('/') => name.to_string(),
+        _ => return Err(fail(400, "'name' is required (name of the project, json file without .json)")),
+    };
+
+    state.projects.refresh(&name);
+
+    if !state.projects.has(&name) {
+        return Err(fail(404, &format!("project not found: {}", name)));
+    }
 
     Ok(format!(
-        "\"threshold\":{},\"projects\":[{}]",
+        "\"threshold\":{},\"project\":{}",
         threshold,
-        state.projects.status(&state.snippets(), threshold)
+        state.projects.status(&state.snippets(), threshold, Some(&name))
     ))
 }
 
@@ -184,6 +216,7 @@ fn dispatch(state: &mut State, data: &Json) -> Result<String, Failure> {
     match data.get("cmd").and_then(|v| v.as_str()) {
         Some("match") => match_md(state, data),
         Some("projects") => projects_status(state),
+        Some("project") => project_status(state, data),
         Some("search") => search_snippets(state, data),
         Some("dirs") => search_dirs(state, data),
         Some("tags") => Ok(String::new()),

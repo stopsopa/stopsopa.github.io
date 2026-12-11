@@ -1,0 +1,325 @@
+/*
+ * Projects: all *.json files of AGENTS_MD_PROJECTS_DIR (top level only) parsed and kept in memory, plus cmd
+ * "projects" - for every md file of every project: is it in sync with its "snippets" list?
+ * Full spec: MATCHER.md "Projects".
+ *
+ * Why in memory: the list of projects is iterated as a whole (which projects list a given snippet, which are
+ * out of sync) - without reading every json file again on every request.
+ *
+ * Json files are written by express (../../express/lib/projectFile.ts), never by matcher. The state follows the
+ * disk through the watcher (watcher.rs -> sync_path()) and cmd "sync" (-> sync_all()).
+ *
+ *   {
+ *     "project_dir": "SPECIAL_web/SPECIAL_web",          // relative to AGENTS_MD_WORKDIR or absolute
+ *     "md_files": [{ "md_file": "AGENTS.md", "snippets": ["css/nesting.md"] }]
+ *   }
+ *
+ * In sync (one md file):
+ *   matching = valid snippets of the library found in the md file: position found and
+ *              similarity >= similarity_threshold_percentage of config.json (the same rule as "Matching snippets"
+ *              of the UI, ../ui/MdFileSnippets.tsx)
+ *   missing  = listed in "snippets", not matching (also a listed path which is not in the library)
+ *   extra    = matching, not listed in "snippets" (should be added to the list or removed from the md file)
+ *   in_sync  = no missing, no extra, md file could be read (not existing md file = empty file)
+ */
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+
+use crate::json::{self, Json};
+use crate::log;
+use crate::matching;
+use crate::snippet::Snippet;
+
+pub struct MdFile {
+    pub md_file: String,
+    pub snippets: Vec<String>,
+}
+
+pub struct Project {
+    pub project_dir: String,
+    pub md_files: Vec<MdFile>,
+}
+
+pub struct Projects {
+    // canonical path of AGENTS_MD_PROJECTS_DIR, None when the env var was not set: nothing is tracked
+    pub dir: Option<PathBuf>,
+    // base of relative "project_dir" (AGENTS_MD_WORKDIR, cwd of the process when not set)
+    pub workdir: PathBuf,
+    // key = name of the project (file name without .json), sorted
+    entries: BTreeMap<String, Result<Project, String>>,
+    // raw content of every file - to tell a real change from the same file seen twice
+    raw: BTreeMap<String, String>,
+}
+
+// "md_files[].md_file": relative, ends with .md, no empty / "." / ".." segment (the same rules as express)
+fn valid_md_file(md_file: &str) -> bool {
+    md_file.ends_with(".md")
+        && !md_file.starts_with('/')
+        && !md_file.contains('\\')
+        && !md_file.split('/').any(|s| s.is_empty() || s == "." || s == "..")
+}
+
+// content of a json file -> Project, Err with the reason
+fn parse(content: &str) -> Result<Project, String> {
+    let data = json::parse(content).map_err(|e| format!("is not a valid json ({})", e))?;
+
+    let project_dir = match data.get("project_dir").and_then(|v| v.as_str()).map(|s| s.trim()) {
+        Some(dir) if !dir.is_empty() => dir.to_string(),
+        _ => return Err("'project_dir' is required".to_string()),
+    };
+
+    let mut project = Project {
+        project_dir,
+        md_files: Vec::new(),
+    };
+
+    let rows = match data.get("md_files") {
+        None | Some(Json::Null) => return Ok(project),
+        Some(Json::Arr(rows)) => rows,
+        Some(other) => return Err(format!("'md_files' has to be an array, got {}", other.kind())),
+    };
+
+    for row in rows {
+        let md_file = row.get("md_file").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+
+        if !valid_md_file(&md_file) {
+            return Err(format!("'md_files[].md_file' >{}< has to be a relative path of an .md file", md_file));
+        }
+
+        let snippets = match row.get("snippets") {
+            None | Some(Json::Null) => Vec::new(),
+            Some(Json::Arr(items)) => {
+                let mut list = Vec::new();
+
+                for item in items {
+                    match item.as_str() {
+                        Some(s) => list.push(s.trim().to_string()),
+                        None => return Err(format!("'md_files[].snippets' of >{}< has to be an array of strings", md_file)),
+                    }
+                }
+
+                list
+            }
+            Some(_) => return Err(format!("'md_files[].snippets' of >{}< has to be an array of strings", md_file)),
+        };
+
+        project.md_files.push(MdFile { md_file, snippets });
+    }
+
+    Ok(project)
+}
+
+impl Projects {
+    pub fn new(dir: Option<PathBuf>, workdir: PathBuf) -> Projects {
+        Projects {
+            dir,
+            workdir,
+            entries: BTreeMap::new(),
+            raw: BTreeMap::new(),
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    // project with this name is in memory (valid or not)
+    pub fn has(&self, name: &str) -> bool {
+        self.entries.contains_key(name)
+    }
+
+    // all projects, sorted by name. Err = invalid json file (message)
+    // e.g. projects whose md files list a given snippet - not used by any cmd yet
+    #[allow(dead_code)]
+    pub fn all(&self) -> &BTreeMap<String, Result<Project, String>> {
+        &self.entries
+    }
+
+    /**
+     * One project (name = file name without .json) in sync with the disk: read + parsed again,
+     * removed when the file is gone. Returns true when the state changed.
+     */
+    pub fn refresh(&mut self, name: &str) -> bool {
+        let dir = match &self.dir {
+            Some(dir) => dir.clone(),
+            None => return false,
+        };
+
+        let content = match fs::read_to_string(dir.join(format!("{}.json", name))) {
+            Ok(content) => content,
+            Err(_) => {
+                self.raw.remove(name);
+
+                return self.entries.remove(name).is_some();
+            }
+        };
+
+        if self.raw.get(name) == Some(&content) {
+            return false;
+        }
+
+        let parsed = parse(&content).map_err(|e| format!("project >{}< - invalid json file: {}", name, e));
+
+        if let Err(message) = &parsed {
+            log(&format!("error: {}", message));
+        }
+
+        self.raw.insert(name.to_string(), content);
+        self.entries.insert(name.to_string(), parsed);
+
+        true
+    }
+
+    // the whole AGENTS_MD_PROJECTS_DIR again (start, cmd "sync", watcher lost events)
+    pub fn sync_all(&mut self) -> bool {
+        let dir = match &self.dir {
+            Some(dir) => dir.clone(),
+            None => return false,
+        };
+
+        let mut found: BTreeSet<String> = BTreeSet::new();
+
+        if let Ok(entries) = fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                let file = entry.file_name().to_string_lossy().into_owned();
+
+                if let Some(name) = file.strip_suffix(".json") {
+                    if entry.path().is_file() {
+                        found.insert(name.to_string());
+                    }
+                }
+            }
+        }
+
+        let before = self.entries.len();
+
+        self.entries.retain(|name, _| found.contains(name));
+        self.raw.retain(|name, _| found.contains(name));
+
+        let mut changed = self.entries.len() != before;
+
+        for name in &found {
+            if self.refresh(name) {
+                changed = true;
+            }
+        }
+
+        changed
+    }
+
+    /**
+     * Watcher: "something happened with this path". Only *.json files directly in AGENTS_MD_PROJECTS_DIR count,
+     * the dir itself = everything again. Returns true when the state changed.
+     */
+    pub fn sync_path(&mut self, path: &Path) -> bool {
+        let dir = match &self.dir {
+            Some(dir) => dir,
+            None => return false,
+        };
+
+        if path == dir.as_path() {
+            return self.sync_all();
+        }
+
+        if path.parent() != Some(dir.as_path()) {
+            return false;
+        }
+
+        let file = path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+
+        match file.strip_suffix(".json") {
+            Some(name) => self.refresh(name),
+            None => false,
+        }
+    }
+
+    /**
+     * Json of cmd "projects" (without the brackets of the list): one element per project, sorted by name.
+     * `only`: Some(name) - only that project (cmd "project"), None - all of them (cmd "projects").
+     *
+     *   {"name":"github.com:a__b.git","in_sync":false,"error":null,"md_files":[
+     *     {"md_file":"AGENTS.md","md_file_abs":"/abs/AGENTS.md","exists":true,"in_sync":false,
+     *      "missing":["css/nesting.md"],"extra":["node_js/strip.md"],"error":null}
+     *   ]}
+     */
+    pub fn status(&self, snippets: &[&Snippet], threshold: usize, only: Option<&str>) -> String {
+        let mut items: Vec<String> = Vec::new();
+
+        for (name, entry) in &self.entries {
+            if only.is_some_and(|only| only != name) {
+                continue;
+            }
+
+            let project = match entry {
+                Ok(project) => project,
+                Err(message) => {
+                    items.push(format!(
+                        "{{\"name\":{},\"in_sync\":false,\"error\":{},\"md_files\":[]}}",
+                        json::string(name),
+                        json::string(message)
+                    ));
+
+                    continue;
+                }
+            };
+
+            // absolute project_dir replaces workdir (the same as path.resolve() of express)
+            let project_dir = self.workdir.join(&project.project_dir);
+
+            let mut all_in_sync = true;
+
+            let mut rows: Vec<String> = Vec::new();
+
+            for row in &project.md_files {
+                let abs = project_dir.join(&row.md_file);
+
+                let (exists, content, error) = match fs::read_to_string(&abs) {
+                    Ok(content) => (true, content, None),
+                    // not on the disk (yet) = empty md file: nothing can match
+                    Err(e) if e.kind() == ErrorKind::NotFound => (false, String::new(), None),
+                    Err(e) => (true, String::new(), Some(format!("md file can't be read: {} ({})", abs.display(), e))),
+                };
+
+                let matching: BTreeSet<String> = if content.trim().is_empty() {
+                    BTreeSet::new()
+                } else {
+                    matching::matching(snippets, &content, threshold).into_iter().collect()
+                };
+
+                let listed: BTreeSet<String> = row.snippets.iter().filter(|s| !s.is_empty()).cloned().collect();
+
+                let missing: Vec<String> = listed.difference(&matching).cloned().collect();
+                let extra: Vec<String> = matching.difference(&listed).cloned().collect();
+
+                let in_sync = error.is_none() && missing.is_empty() && extra.is_empty();
+
+                if !in_sync {
+                    all_in_sync = false;
+                }
+
+                rows.push(format!(
+                    "{{\"md_file\":{},\"md_file_abs\":{},\"exists\":{},\"in_sync\":{},\"missing\":{},\"extra\":{},\"error\":{}}}",
+                    json::string(&row.md_file),
+                    json::string(&abs.to_string_lossy()),
+                    exists,
+                    in_sync,
+                    json::string_list(&missing),
+                    json::string_list(&extra),
+                    json::optional_string(&error),
+                ));
+            }
+
+            items.push(format!(
+                "{{\"name\":{},\"in_sync\":{},\"error\":null,\"md_files\":[{}]}}",
+                json::string(name),
+                all_in_sync,
+                rows.join(",")
+            ));
+        }
+
+        items.join(",")
+    }
+}

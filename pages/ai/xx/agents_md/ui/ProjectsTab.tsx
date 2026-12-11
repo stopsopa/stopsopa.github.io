@@ -27,6 +27,8 @@ import { api } from "./api.ts";
 
 import ProjectEditor from "./ProjectEditor.tsx";
 
+import SyncX from "./SyncX.tsx";
+
 import { useTabParams } from "./urlState.ts";
 
 import "./ProjectsTab.css";
@@ -240,7 +242,9 @@ export default function ProjectsTab() {
 
                   return (
                     <a
-                      href={`?t=project&project=${encodeURIComponent(project.name)}${md ? `&md=${encodeURIComponent(md)}` : ""}`}
+                      href={`?t=project&project=${encodeURIComponent(project.name)}${
+                        md ? `&md=${encodeURIComponent(md)}` : ""
+                      }`}
                       className={`agents_md_sync_flag ${state}`}
                       title={syncTitle(project)}
                       onClick={(e) => {
@@ -254,14 +258,7 @@ export default function ProjectsTab() {
                       data-sync={state}
                       data-no-link-popup=""
                     >
-                      {state === "bad" ? (
-                        <svg viewBox="0 0 16 16" width="16" height="16" aria-label="not in sync">
-                          <rect x="0.5" y="0.5" width="15" height="15" fill="white" stroke="black" />
-                          <path d="M4 4 L12 12 M12 4 L4 12" stroke="black" strokeWidth="2" strokeLinecap="round" />
-                        </svg>
-                      ) : (
-                        "?"
-                      )}
+                      {state === "bad" ? <SyncX /> : "?"}
                     </a>
                   );
                 })()}
