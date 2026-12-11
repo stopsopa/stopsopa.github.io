@@ -251,23 +251,34 @@
       color: var(--rows-bad);
     }
 
+    /*
+      Drawn with two backgrounds: a horizontal tick from the row to the trunk, at the middle of the height of EVERY
+      row of the group (the trunk forks to each row, not only to the first and the last one), and the trunk itself
+      on the right: from the middle down in the first row, whole height in the middle ones, down to the middle in
+      the last one.
+    */
     &.first,
     &.mid,
     &.last {
       margin-right: 3px;
-      border-right: 2px solid currentColor;
+      background:
+        linear-gradient(currentColor, currentColor) no-repeat left center / 100% 2px,
+        linear-gradient(currentColor, currentColor) no-repeat right var(--trunk-from) / 2px var(--trunk-height);
     }
 
     &.first {
-      margin-top: 5px;
-      border-top: 2px solid currentColor;
-      border-top-right-radius: 5px;
+      --trunk-from: bottom;
+      --trunk-height: calc(50% + 1px);
+    }
+
+    &.mid {
+      --trunk-from: top;
+      --trunk-height: 100%;
     }
 
     &.last {
-      margin-bottom: 5px;
-      border-bottom: 2px solid currentColor;
-      border-bottom-right-radius: 5px;
+      --trunk-from: top;
+      --trunk-height: calc(50% + 1px);
     }
   }
 }

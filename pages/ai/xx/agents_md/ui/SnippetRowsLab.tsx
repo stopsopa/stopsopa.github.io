@@ -3,6 +3,9 @@
  * Nothing here talks to the server: rows are made by hand, to drive the component into every state it can have
  * in the box "Matching snippets", without preparing real snippets and md files for each case.
  *
+ * State of the left column (and positions of the bars) is kept in the url: ?t=lab&w=...&n=...&y=... (useLabParams
+ * of urlState.ts) - a case can be reloaded and shared as a link.
+ *
  * Three columns over the whole width of the screen:
  *   1. left   - rows: name of the snippet (with suggestions), listed, found in the md file, lines, similarity,
  *               in sync / differs, not saved. Presets fill the list with typical cases. State of a row
@@ -26,23 +29,12 @@ import React, { useRef, useState } from "react";
 
 import SnippetRows, { listedOver, stateOf, type RowAction, type SnippetRow } from "./SnippetRows.tsx";
 
+import { useLabParams, type LabRow } from "./urlState.ts";
+
 import "./SnippetRowsLab.css";
 
-// row of the lab: SnippetRow + what only the lab needs
-type Item = {
-  id: number;
-  snippet: string;
-  listed: boolean;
-  // found in the md file. Lines are kept also when not found, to get them back when switched on again
-  found: boolean;
-  from: number;
-  to: number;
-  similarity: number;
-  sync: boolean;
-  unsaved: boolean;
-  // position of the bar on the board from its left edge, px. Only for the eyes
-  x: number;
-};
+// row of the lab as it is kept in the url (LabRow of urlState.ts) + its index on the list, as id
+type Item = LabRow & { id: number };
 
 // height of one line of the md file on the board, px
 const LINE = 14;
@@ -61,6 +53,38 @@ const NAMES = [
   "stopsopa/popover/overlap/a.md",
   "stopsopa/popover/overlap/b.md",
   "stopsopa/popover/overlap/c.md",
+  "AGENTS.md",
+  "README.md",
+  "context/attention_control.md",
+  "context/no_summary.md",
+  "context/allowed_commands.md",
+  "node_js/esm.md",
+  "node_js/native_tests.md",
+  "node_js/ts/big.md",
+  "node_js/ts/small.md",
+  "node_js/typescript/new_file.md",
+  "node_js/typescript/strict.md",
+  "react/no_use_callback.md",
+  "react/components.md",
+  "react/testid.md",
+  "css/no_scss.md",
+  "css/local_styles.md",
+  "bash/scripting.md",
+  "bash/colours.md",
+  "git/commit_message.md",
+  "git/branches.md",
+  "docker/compose.md",
+  "docker/coding_style.md",
+  "testing/playwright.md",
+  "testing/vitest.md",
+  "testing/e2e_testid.md",
+  "package_manager/pnpm.md",
+  "package_manager/asdf.md",
+  "comments/keep_existing.md",
+  "comments/create_description.md",
+  "stopsopa/github/project_features.md",
+  "stopsopa/github/project_overview.md",
+  "a/very/deep/directory/structure/of/the/library/with/a_long_file_name.md",
 ];
 
 let nextId = 1;
@@ -124,12 +148,30 @@ const toRow = ({ snippet, listed, found, from, to, similarity, sync, unsaved }: 
 });
 
 export default function SnippetRowsLab() {
-  const [items, setItems] = useState<Item[]>(PRESETS["chain a-b-c (a and c don't overlap)"]);
+  /**
+   * Everything set in the left column lives in the url (useLabParams of urlState.ts, "queryparams-react" skill):
+   * reload and a shared link restore the case. No copy in useState - the url is the state.
+   */
+  const { params, setParam, setParams } = useLabParams();
+
+  // id of a row = its index on the list
+  const items: Item[] = params.rows.map((row, id) => ({ ...row, id }));
+
+  // the same way of calling as a setter of useState: new list, or a function of the current one
+  const setItems = (next: Item[] | ((items: Item[]) => Item[])) =>
+    setParam(
+      "rows",
+      (typeof next === "function" ? next(items) : next).map(({ id, ...row }) => row)
+    );
 
   // number of lines of the simulated md file: height of the board, scale of the map of the component
-  const [lines, setLines] = useState(40);
+  const lines = params.lines;
 
-  const [busy, setBusy] = useState(false);
+  const setLines = (value: number) => setParam("lines", value);
+
+  const busy = params.busy;
+
+  const setBusy = (value: boolean) => setParam("busy", value);
 
   // last things the component reported, the newest first
   const [log, setLog] = useState<string[]>([]);
@@ -236,6 +278,15 @@ export default function SnippetRowsLab() {
           </button>
           <button type="button" onClick={() => setItems([])} data-testid="agents-md-lab-clear">
             clear
+          </button>
+          {/* everything of the lab back to its defaults (null): rows, lines, busy - their keys leave the url */}
+          <button
+            type="button"
+            onClick={() => setParams({ rows: null, lines: null, busy: null })}
+            title="back to the defaults: chain a-b-c, 40 lines, not busy"
+            data-testid="agents-md-lab-reset"
+          >
+            reset
           </button>
           <label>
             lines of md file{" "}
