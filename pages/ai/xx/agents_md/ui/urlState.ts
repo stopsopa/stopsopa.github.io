@@ -5,6 +5,7 @@
  *   ?t=snippets&d=type+stripping&b=strict&r=node_js+typescript&g=node,css&p=gdrb
  *
  *   t  opened tab                (useTabParams)     back button returns to the previous tab
+ *   project  name of the project shown in the tab "Project" (useTabParams): ?t=project&project=github.com:owner__repo.git
  *   d  search: description       (useSearchParams)
  *   b  search: body
  *   r  search: dir, as typed
@@ -34,9 +35,9 @@ export const DEFAULT_PRIORITY: Field[] = ["description", "tags", "dir", "body"];
 // letter of a criterion in the "p" param - the same as its own key in the url
 const LETTERS: Record<Field, string> = { description: "d", body: "b", dir: "r", tags: "g" };
 
-export type Tab = "matcher" | "snippets" | "tags" | "projects";
+export type Tab = "matcher" | "snippets" | "tags" | "projects" | "project";
 
-const TABS: Tab[] = ["matcher", "snippets", "tags", "projects"];
+const TABS: Tab[] = ["matcher", "snippets", "tags", "projects", "project"];
 
 export const { useQueryParams: useTabParams } = createUseQueryParams({
   tab: {
@@ -47,6 +48,14 @@ export const { useQueryParams: useTabParams } = createUseQueryParams({
     encode: (value) => value,
     // url is user input: unknown tab -> default
     decode: (value) => (TABS.includes(value as Tab) ? (value as Tab) : "matcher"),
+  },
+  // name of the project shown in the tab "Project". In this hook, so it changes together with the tab in one url change
+  project: {
+    default: "",
+    key: "project",
+    history: "push",
+    encode: (value) => value,
+    decode: (value) => value,
   },
 });
 

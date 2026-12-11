@@ -1,7 +1,8 @@
 /**
- * UI for the /agents_md/... endpoints of the local dev server (see ../express/ENDPOINTS.md). Four tabs:
+ * UI for the /agents_md/... endpoints of the local dev server (see ../express/ENDPOINTS.md). Five tabs:
  *
  *   Matcher  (MatcherTab.tsx) - which snippets are present in a given *.md file
+ *   Project  (ProjectTab.tsx) - one project, named in the url (?project=...), opened from the list in Projects
  *   Snippets (SearchTab.tsx)  - search in the library of snippets + create / edit / delete
  *   Tags     (TagsTab.tsx)    - all tags of the library, click on a tag opens Snippets with the search by it
  *   Projects (ProjectsTab.tsx) - list of projects (git repository + its directory + its md files), create / edit / delete
@@ -34,6 +35,8 @@ import TagsTab from "./TagsTab.tsx";
 
 import ProjectsTab from "./ProjectsTab.tsx";
 
+import ProjectTab from "./ProjectTab.tsx";
+
 import { useTabParams, type Tab } from "./urlState.ts";
 
 import "./agents_md.entry.css";
@@ -47,6 +50,7 @@ import "../../../../../lib/popover/popover.js";
 const TABS: { id: Tab; label: string }[] = [
   { id: "matcher", label: "Matcher" },
   { id: "projects", label: "Projects" },
+  { id: "project", label: "Project" },
   { id: "snippets", label: "Snippets" },
   { id: "tags", label: "Tags" },
 ];
@@ -92,6 +96,10 @@ function App() {
 
       <div hidden={tab !== "projects"}>
         <ProjectsTab />
+      </div>
+
+      <div hidden={tab !== "project"}>
+        <ProjectTab />
       </div>
     </div>
   );

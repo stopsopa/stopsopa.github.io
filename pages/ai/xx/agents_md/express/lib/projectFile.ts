@@ -13,9 +13,10 @@
  *   }
  *
  * Env vars, read on every call (missing / wrong value fails only requests with 500, not the server on start):
- *   AGENTS_MD_PROJECTS_DIR - directory with the json files, relative to the root of the project or absolute,
+ *   AGENTS_MD_PROJECTS_DIR - directory with the json files, relative to AGENTS_MD_WORKDIR or absolute,
  *                            created when missing
- *   AGENTS_MD_WORKDIR      - absolute path, base of relative "project_dir"
+ *   AGENTS_MD_WORKDIR      - absolute path, base of relative "project_dir", AGENTS_MD_PROJECTS_DIR
+ *                            and AGENTS_MD_SNIPPETS_DIR (./snippetsDir.ts)
  *
  *   const dir = getProjectsDir();
  *
@@ -55,7 +56,8 @@ export function getProjectsDir(): string {
     throw new Error(`env var ${PROJECTS_DIR_ENV} is not set (directory with json files of projects)`);
   }
 
-  const dir = path.resolve(value);
+  // relative path is resolved from AGENTS_MD_WORKDIR (needed only then)
+  const dir = path.isAbsolute(value) ? value : path.resolve(getWorkdir(), value);
 
   fsSync.mkdirSync(dir, { recursive: true });
 
@@ -66,7 +68,7 @@ export function getWorkdir(): string {
   const value = process.env[WORKDIR_ENV];
 
   if (typeof value !== "string" || value.trim() === "") {
-    throw new Error(`env var ${WORKDIR_ENV} is not set (absolute path, base of relative 'project_dir')`);
+    throw new Error(`env var ${WORKDIR_ENV} is not set (absolute path, base of relative paths)`);
   }
 
   if (!path.isAbsolute(value)) {
