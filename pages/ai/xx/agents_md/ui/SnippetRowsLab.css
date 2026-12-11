@@ -63,6 +63,13 @@
       flex: 1 1 auto;
       min-width: 0;
     }
+
+    /* the pointer is over this snippet in any of the three columns */
+    &.active {
+      border-color: #1a73e8;
+      background: #e8f0fe;
+      box-shadow: 0 0 0 1px #1a73e8;
+    }
   }
 
   /*
@@ -119,6 +126,12 @@
         border-color: #80868b;
         border-style: dashed;
         background: rgb(154 160 166 / 0.35);
+      }
+
+      /* the pointer is over this snippet in any of the three columns: blue ring, above the other bars */
+      &.active {
+        z-index: 1;
+        box-shadow: 0 0 0 3px #1a73e8;
       }
 
       /* edges: first / last line of the match */

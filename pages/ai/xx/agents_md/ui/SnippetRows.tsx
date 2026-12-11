@@ -22,6 +22,8 @@
  *     ]}
  *     lines={120}                                   // lines of the md file: scale of the map (default: last "end")
  *     busy={false}                                  // true: buttons disabled
+ *     active="node_js/tsx.md"                       // marked like a hovered row, pointed from outside (e.g. the
+ *                                                   // cursor of the editor is in its lines). Own hover wins
  *     onAction={(action, row) => { ... }}           // button of a row pressed, see RowAction
  *     onHover={(row) => { ... }}                    // pointer over a row / bar (row.start - row.end: lines to mark
  *                                                   // in the editor), null: left
@@ -69,6 +71,8 @@ type Props = {
   rows: SnippetRow[];
   lines?: number;
   busy?: boolean;
+  // snippet to mark as if the pointer was over its row (something outside points at it), null: none
+  active?: string | null;
   onAction: (action: RowAction, row: SnippetRow) => void;
   onHover?: (row: SnippetRow | null) => void;
   getBody?: (snippet: string) => Promise<string>;
@@ -199,7 +203,7 @@ const GROUP_TITLE = {
 // width of one lane of the map in px (bar + gap)
 const LANE = 9;
 
-export default function SnippetRows({ rows, lines, busy = false, onAction, onHover, getBody }: Props) {
+export default function SnippetRows({ rows, lines, busy = false, active = null, onAction, onHover, getBody }: Props) {
   const id = useId();
 
   // ids of the two shared tooltips
@@ -231,7 +235,8 @@ export default function SnippetRows({ rows, lines, busy = false, onAction, onHov
   // scale of the map: lines of the md file, never less than the last line of a match
   const total = Math.max(lines ?? 0, 1, ...rows.map((row) => row.end ?? 0));
 
-  const hovered = rows.find((row) => row.snippet === hover) ?? null;
+  // own hover wins, otherwise the snippet pointed from outside (prop "active")
+  const hovered = rows.find((row) => row.snippet === (hover ?? active)) ?? null;
 
   function enter(row: SnippetRow) {
     setHover(row.snippet);
