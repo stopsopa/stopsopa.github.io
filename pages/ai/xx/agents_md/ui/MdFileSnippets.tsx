@@ -40,7 +40,7 @@
  *      the md file ("Save"). List = "stored" (snippets from the json) + added - removed. Matching alone does NOT put
  *      a snippet on the list (that is what the project X of ProjectsTab.tsx / ProjectTab.tsx checks). States of a row:
  *        listed (green)      - on the list, found in the md file           diff, remove
- *        not listed (amber)  - found in the md file, not on the list       "add to list", diff, remove
+ *        not listed (amber)  - found in the md file, not on the list       "add", diff, remove
  *        not in md file (red)- on the list, not found in the md file       insert, remove
  *        removed (grey)      - removed, not saved yet                      undo (only the list, cut text stays cut)
  *      "•" after the name: state on the list differs from the json on the disk ("Save" needed).
@@ -56,7 +56,7 @@
  *      matching snippets whose lines share at least one line are drawn as one group (overlapGroups()). Only one of
  *      two overlapping snippets can be on the list - the other one is "excluded": still shown, not counted by
  *      "in sync" (the same rule in ../matcher/src/projects.rs). Buttons with short labels + tooltips
- *      ("popover-react-tooltip" skill): "use" / "swap" / "keep" - all three are choose(): the snippet goes on the list,
+ *      ("popover-react-tooltip" skill): "pick" / "swap" / "keep" - all three are choose(): the snippet goes on the list,
  *      listed ones overlapping it go off. Header of the group says: resolved / N need decision / conflict.
  *
  * Box: <Modal backdrop={false}> ("popover-react-non-modal-dialog" skill), diff: <Modal> + <MonacoDiff>
@@ -133,6 +133,34 @@ type Props = {
   // hover over a row: lines of the md file (1-based, inclusive) where the snippet was matched, null: nothing to show
   onShow: (range: [number, number] | null) => void;
 };
+
+// legend of the colours of rows: class of the colour (MdFileSnippets.css), label, text of the tooltip
+const LEGEND = [
+  {
+    state: "listed",
+    label: "listed",
+    tip: `On the list: it is in "snippets": [] of this md file in the json of the project (after "Save"), and its text was found in the md file. This is the snippet the md file is kept in sync with.`,
+  },
+  {
+    state: "not_listed",
+    label: "not listed / needs decision",
+    // new lines are kept (white-space: pre-line of .agents_md_snippets_tip)
+    tip: `Found in the md file, not in "snippets": []. Decide:
+• "add" (row on its own) / "pick" (row of an overlap group) - adds it to "snippets": [], the md file is kept in sync with this snippet
+• "pick" / "swap" on a snippet overlapping it - that one wins, this one is ignored
+• "remove" - cut its text out of the md file`,
+  },
+  {
+    state: "excluded",
+    label: "excluded / removed",
+    tip: `NOT in "snippets": []. Excluded: found in the md file, but a listed snippet overlaps its lines, so it is ignored - not counted as out of sync ("swap" to use it instead). Removed: taken off the list with "remove", not saved yet.`,
+  },
+  {
+    state: "missing",
+    label: "not in md file / conflict",
+    tip: `In "snippets": [], but something is wrong. Not in md file: its text is not found in the md file ("insert" it or "remove" it from the list). Conflict: another listed snippet overlaps its lines - "keep" one of them.`,
+  },
+];
 
 // state of a row of the list, see the comment above the list in the JSX
 type State = "listed" | "not_listed" | "excluded" | "conflict" | "missing" | "removed";
@@ -444,8 +472,13 @@ export default function MdFileSnippets({
     }
   }, [matched, reload, stored, added, removed]);
 
-  // prefix of ids of the tooltips of the buttons "use" / "swap" / "keep"
+  // prefix of ids of the tooltips of the buttons "pick" / "swap" / "keep"
   const tipsId = useId();
+
+  // row of an overlap group the pointer is over (path of its snippet): rows overlapping it are marked ("related")
+  const [hover, setHover] = useState<string | null>(null);
+
+  const hoverItem = hover === null ? undefined : matched?.list.find((item) => item.snippet === hover);
 
   // id of the one tooltip with the body of a snippet, shared by all rows
   const bodyTipId = `${tipsId}-body`;
@@ -509,7 +542,7 @@ export default function MdFileSnippets({
   const blocks: (MatchItem | string)[][] = [...overlapGroups(matched?.list ?? []), ...extra.map((snippet) => [snippet])];
 
   /**
-   * "use" / "swap" / "keep" of a row of an overlap group: the snippet goes on the list and every listed snippet
+   * "pick" / "swap" / "keep" of a row of an overlap group: the snippet goes on the list and every listed snippet
    * overlapping it goes off it, in one step - so the list never has two overlapping snippets after a click.
    * Snippets which don't overlap it are not touched (a and c of the chain a-b-c can be both in use).
    * Only the list changes, the md file in the editor stays as it is.
@@ -534,7 +567,7 @@ export default function MdFileSnippets({
     setRemoved((removed) => removed.filter((row) => row !== snippet));
   }
 
-  // "add" of the popup (not in the md file yet), and "add to list" of a row found in the md file but not listed
+  // "add" of the popup (not in the md file yet), and "add" of a row found in the md file but not listed
   function add(snippet: string) {
     setAdded((added) => [...added, snippet]);
 
@@ -789,10 +822,42 @@ export default function MdFileSnippets({
           </pre>
         )}
 
+
+        {/* legend: what the background colour of a row means (states of rows, see the comment above the list) */}
         {matched && (
-          <p className="agents_md_snippets_threshold" data-testid="agents-md-md-file-snippets-threshold">
-            similarity &gt;= {matched.threshold}%
-          </p>
+          <div className="agents_md_snippets_legend">
+            {/* one icon, hover / focus: one dark tooltip on the left with the whole legend ("popover-react-tooltip" skill) */}
+            <span
+              popoverTarget={`${tipsId}-legend`}
+              data-popover-hover
+              tabIndex={0}
+              aria-describedby={`${tipsId}-legend`}
+              data-testid="agents-md-md-file-snippets-legend"
+            >
+              ⓘ legend
+            </span>
+            <div
+              id={`${tipsId}-legend`}
+              data-popover
+              className="left agents_md_snippets_tip"
+              data-testid="agents-md-md-file-snippets-legend-tip"
+              {...{ popover: "hint" }}
+            >
+              {/* every colour: small box + short label, the explanation under it */}
+              {LEGEND.map(({ state, label, tip }) => (
+                <section key={state} className={state}>
+                  <b>
+                    <i /> {label}
+                  </b>
+                  {tip}
+                </section>
+              ))}
+            </div>
+            {/* the same row, on the right: threshold of "matching" (config.json) */}
+            <span className="agents_md_snippets_threshold" data-testid="agents-md-md-file-snippets-threshold">
+              similarity &gt;= {matched.threshold}%
+            </span>
+          </div>
         )}
 
         {matched && matched.list.length === 0 && <p>no matching snippets</p>}
@@ -857,11 +922,11 @@ export default function MdFileSnippets({
           Every row: state from two questions - on the list ("snippets" of the json + added - removed)? found in the
           md file? (UI.md "List of snippets of the md file"):
             listed     - green, on the list and in the md file          diff, remove
-            not_listed - amber, in the md file, not on the list         add to list, diff, remove
+            not_listed - amber, in the md file, not on the list         add, diff, remove
             missing    - red,   on the list, not in the md file         insert, remove
             removed    - grey,  removed, not saved yet                  undo
           Matching snippets whose lines overlap are drawn together as an overlap group, there also:
-            not_listed - amber, "needs decision"                        use (overlapping listed ones go off the list)
+            not_listed - amber, "needs decision"                        pick (overlapping listed ones go off the list)
             excluded   - grey,  not on the list, a listed one covers its lines: ignored by "in sync"    swap
             conflict   - red,   on the list, and another listed one covers its lines                    keep
           Rows found in the md file also say if the text is the same as the snippet (in sync / differs).
@@ -896,7 +961,7 @@ export default function MdFileSnippets({
             // short label on the button, the whole story in its tooltip ("popover-react-tooltip" skill)
             const picks: Record<string, { label: string; tip: string } | undefined> = {
               not_listed: {
-                label: "use",
+                label: "pick",
                 tip: `Put it on "snippets" of the md file (saved with "Save"). Snippets overlapping it become "excluded": still shown here, not counted as not listed.`,
               },
               excluded: {
@@ -913,6 +978,9 @@ export default function MdFileSnippets({
 
             const tipId = `${tipsId}-${snippet}`;
 
+            // the pointer is over another row of the group, and that row overlaps this one
+            const related = Boolean(item && hoverItem && overlap(item, hoverItem));
+
             // where the match sits inside the lines of the whole group, in percent - for the small bar of the row
             const from = Math.min(...(group ?? []).map((other) => other.similarity_start as number));
 
@@ -924,7 +992,11 @@ export default function MdFileSnippets({
             return (
               <li
                 key={snippet}
-                className={state}
+                className={`${state}${related ? " related" : ""}`}
+                data-related={related || undefined}
+                // row of an overlap group: rows overlapping it (the ones it competes with) pop out while hovered
+                onMouseEnter={group ? () => setHover(snippet) : undefined}
+                onMouseLeave={group ? () => setHover(null) : undefined}
                 data-state={state}
                 data-sync={item ? item.sync === true : undefined}
                 data-testid={`agents-md-md-file-snippets-row-${snippet}`}
@@ -965,10 +1037,11 @@ export default function MdFileSnippets({
                         <em className={item.sync === true ? "sync_ok" : "sync_differs"}>
                           {item.sync === true ? "✓ in sync" : "≠ differs"}
                         </em>{" "}
-                        · {item.similarity}% · lines {range(item).join("-")}
+                        {/* lines of the match itself: what overlapping and the mark in the editor use */}
+                        · {item.similarity}% · lines {item.similarity_start}-{item.similarity_end}
                       </>
                     )}
-                    {state === "excluded" && <> · covered by {over.map((path) => path.split("/").pop()).join(", ")}</>}
+                    {state === "excluded" && <> · overlaps {over.map((path) => path.split("/").pop()).join(", ")}</>}
                   </small>
                   {/* lines of the match on the scale of the group: bars of listed rows never share a column */}
                   {item && group && (
@@ -1013,7 +1086,7 @@ export default function MdFileSnippets({
                     title={`put it on "snippets" of the md file (saved with "Save")`}
                     data-testid={`agents-md-md-file-snippets-add-to-list-${snippet}`}
                   >
-                    add to list
+                    add
                   </button>
                 )}
                 {/* small button on the right: opens the diff of this snippet */}
@@ -1060,6 +1133,8 @@ export default function MdFileSnippets({
                     undo
                   </button>
                 )}
+                {/* row of an overlap group: dot shown while a row of the group is hovered (MdFileSnippets.css) */}
+                {group && <i className="overlap_dot" />}
               </li>
             );
            };
@@ -1090,7 +1165,7 @@ export default function MdFileSnippets({
             const sentence = {
               conflict: `conflict: ${conflict} listed snippets overlap - "keep" one`,
               open: `${undecided} of ${group.length} need${undecided === 1 ? "s" : ""} decision`,
-              resolved: `resolved: ${inUse.join(" + ")} in use, ${group.length - inUse.length} excluded`,
+              resolved: `resolved: ${inUse.join(" + ")} listed, ${group.length - inUse.length} excluded`,
             }[status];
 
             const first = Math.min(...group.map((item) => item.similarity_start as number));

@@ -22,9 +22,73 @@
   }
 
   .agents_md_snippets_threshold {
-    margin: 0 0 8px;
     color: #5f6368;
     font-size: 12px;
+  }
+
+  /*
+    Legend of the colours of rows: one icon, the whole legend in its tooltip (.agents_md_snippets_tip).
+    No "display" on the tooltip itself (closed popover has to stay hidden), only on what is inside.
+  */
+  .agents_md_snippets_legend {
+    /* one row: icon "legend" on the left, the threshold on the right */
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 0 0 8px;
+    color: #5f6368;
+    font-size: 11px;
+    line-height: 14px;
+
+    > span:first-child {
+      cursor: help;
+    }
+
+    /* one colour: box + label in one line, the explanation under it */
+    section {
+      display: block;
+      margin: 0 0 10px;
+
+      &:last-child {
+        margin-bottom: 0;
+      }
+    }
+
+    b {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 2px;
+      font-size: 13px;
+    }
+
+    /* the same colours as the rows: background + thick left border */
+    i {
+      flex: none;
+      width: 14px;
+      height: 12px;
+      border-left: 3px solid;
+    }
+
+    .listed i {
+      border-color: #188038;
+      background: #e6f4ea;
+    }
+
+    .not_listed i {
+      border-color: #f9ab00;
+      background: #fef7e0;
+    }
+
+    .excluded i {
+      border-color: #9aa0a6;
+      background: #f1f3f4;
+    }
+
+    .missing i {
+      border-color: #d93025;
+      background: #fce8e6;
+    }
   }
 
   .agents_md_snippets_list {
@@ -68,7 +132,7 @@
         }
       }
 
-      /* found in the md file, not on the list: "add to list" */
+      /* found in the md file, not on the list: "add" / "pick" */
       &.not_listed {
         border-left-color: #f9ab00;
         background: #fef7e0;
@@ -185,6 +249,32 @@
       }
     }
 
+    /*
+      Pointer over a row of an overlap group: rows overlapping it (the ones "pick" / "swap" / "keep" of that row
+      would take off the list, or which exclude it) get a full blue dot on their right edge, the hovered row
+      an empty one. The dot (i.overlap_dot) always takes its place, so nothing moves when it shows up.
+    */
+    .overlap_dot {
+      flex: none;
+      box-sizing: border-box;
+      width: 10px;
+      height: 10px;
+      border: 2px solid #1a73e8;
+      border-radius: 50%;
+      visibility: hidden;
+    }
+
+    li.overlap_group > ul > li {
+      &:hover .overlap_dot {
+        visibility: visible;
+      }
+
+      &.related .overlap_dot {
+        visibility: visible;
+        background: #1a73e8;
+      }
+    }
+
     /* lines of the match on the scale of the lines of the whole group: bar (i) in the color of the state */
     .overlap_bar {
       position: relative;
@@ -245,7 +335,7 @@
 }
 
 /*
-  tooltip of the buttons "use" / "swap" / "keep" of an overlap group (MdFileSnippets.tsx, "popover-react-tooltip"
+  tooltip of the buttons "pick" / "swap" / "keep" of an overlap group (MdFileSnippets.tsx, "popover-react-tooltip"
   skill). No "display" here: closed popover has to stay hidden
 */
 .agents_md_snippets_tip {
@@ -258,6 +348,8 @@
   font-size: 12px;
   line-height: 16px;
   word-break: break-word;
+  /* new lines of the text are kept: list of options in the tooltips of the legend */
+  white-space: pre-line;
   text-decoration: none;
   --popover-offset: 6px;
 }

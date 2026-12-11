@@ -193,14 +193,14 @@ Every row has a state (`data-state`, row `agents-md-md-file-snippets-row-${snipp
 | state        | colour | on the list | in md file | buttons                   |
 | ------------ | ------ | ----------- | ---------- | ------------------------- |
 | `listed`     | green  | yes         | yes        | diff, remove              |
-| `not_listed` | amber  | no          | yes        | add to list, diff, remove |
+| `not_listed` | amber  | no          | yes        | add, diff, remove         |
 | `missing`    | red    | yes         | no         | insert, remove            |
 | `removed`    | grey   | -           | -          | undo (removed, not saved) |
 
 - rows found in the md file also have the badge `✓ in sync` / `≠ differs` (text of the md file === body of the
   snippet, see above)
 - `•` after the name: the state of the row on the list differs from the json on the disk - "Save" needed
-- "add to list" (`agents-md-md-file-snippets-add-to-list-${snippet}`): only on the list, the text is in the md file
+- "add" (`agents-md-md-file-snippets-add-to-list-${snippet}`): only on the list, the text is in the md file
   already
 - "undo" (`agents-md-md-file-snippets-undo-${snippet}`): back on the list as it was. Text cut out of the editor by
   "remove" stays cut (Cmd+Z in the editor)
@@ -221,7 +221,7 @@ Every row has a state (`data-state`, row `agents-md-md-file-snippets-row-${snipp
 - saving: "Save" of `MdFileEditor.tsx` sends the list as `snippets` of the same `PUT /agents_md/project/md_file` -
   the server writes it to the json only when the md file itself was saved (`../express/ENDPOINTS.md`).
   List different from the json = "not saved": "Save" is active also when the content was not edited
-  (e.g. after "add to list").
+  (e.g. after "add").
 - file loaded / pulled / saved: added and removed are forgotten, the list starts again from the json
 
 #### Overlapping snippets
@@ -239,7 +239,7 @@ Header of the group + colour of its border (`data-state`):
 
 | state      | colour | header                                         |
 | ---------- | ------ | ---------------------------------------------- |
-| `resolved` | green  | `resolved: a.md + c.md in use, 1 excluded`     |
+| `resolved` | green  | `resolved: a.md + c.md listed, 1 excluded`     |
 | `open`     | amber  | `1 of 3 needs decision`                        |
 | `conflict` | red    | `conflict: 2 listed snippets overlap`          |
 
@@ -248,12 +248,12 @@ scale of the lines of the group, and extra states:
 
 | state        | colour | meaning                                               | button |
 | ------------ | ------ | ----------------------------------------------------- | ------ |
-| `listed`     | green  | in use                                                |        |
-| `not_listed` | amber  | "needs decision": no listed snippet covers its lines   | use    |
+| `listed`     | green  | on the list                                           |        |
+| `not_listed` | amber  | "needs decision": no listed snippet covers its lines   | pick   |
 | `excluded`   | grey   | not on the list, "covered by" a listed one: ignored    | swap   |
 | `conflict`   | red    | on the list together with an overlapping listed one    | keep   |
 
-- "use" / "swap" / "keep" (`agents-md-md-file-snippets-use-${snippet}`, `data-action` = the label) do the same: the
+- "pick" / "swap" / "keep" (`agents-md-md-file-snippets-use-${snippet}`, `data-action` = the label) do the same: the
   snippet goes on the list, **listed snippets overlapping it go off the list in the same click**. Snippets not
   overlapping it are not touched (`a` and `c` can be both in use). So after any click no two listed snippets
   overlap - plain checkboxes would allow that, radios would not allow `a` + `c`.
