@@ -265,18 +265,48 @@ scale of the lines of the group, and extra states:
 
 ### `<SnippetRows>` and the tab "Rows lab"
 
-`SnippetRows.tsx`: the list of snippets of an md file as a component of its own - rows of one line, a map of
-overlaps on the left (one bar per snippet on the scale of the lines of the md file, overlapping bars side by side),
-brackets of overlap groups in the right margin, excluded rows faded + hatched, orange badge "≠ differs". Only
-presentation: props `rows`, `lines`, `busy`, `onAction(action, row)`, `onHover(row | null)`, `getBody(snippet)` -
-described in its top comment. **Not used by the box "Matching snippets" yet** (`MdFileSnippets.tsx` still draws
-its own list).
+`SnippetRows.tsx`: the list of snippets of an md file as a component of its own. Only presentation: it gets rows,
+derives everything from them, reports what the user did. Full description (props, states, buttons, exported
+helpers): its top comment. **The box "Matching snippets" draws its list with it** (`MdFileSnippets.tsx` builds the
+rows and handles `onAction` / `onAdd` / `onHover` / `getBody`).
+
+WARNING: the sections "List of snippets of the md file" and "Overlapping snippets" above were written for the list
+the box drew itself. What they say about the meaning of states and buttons still holds; what they say about looks
+(colours of rows, header of a group, legend icon, "•") and their `agents-md-md-file-snippets-*` test ids of rows and
+buttons is replaced by this component: rows `agents-md-rows-row-${snippet}`, buttons
+`agents-md-rows-${action}-${snippet}` (add, pick, swap, keep, diff, insert, remove, undo),
+`agents-md-rows-add-snippet`, `agents-md-rows-status`. Still of the box: popconfirm of "remove", diff modal,
+picker, threshold, "Refresh", link "open these in Snippets".
+
+One row = one line, one channel = one meaning:
+
+| channel                  | meaning                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------ |
+| background               | plain: the row counts. Grey hatched + faded: ignored (excluded / removed)            |
+| left edge                | verdict: green fine, red needs action, grey ignored                                  |
+| lights "list" / "\*.md"  | on `"snippets": []`? text found in the md file? Full = yes. Both full: joined by a line |
+| floppy disk "save"       | place on the list saved to the json: green yes, red no                               |
+| "≠" / "✓"                | text in the md file differs from / equals the snippet - only for rows on the list    |
+| bracket (right margin)   | rows of one overlap group. Green resolved, red needs decision / conflict             |
+| map (left)               | one bar per snippet on the scale of the lines of the md file, overlapping bars side by side |
+
+Above the rows: status bar (`agents-md-rows-status`, `data-in-sync`) - green "in sync" or red with a chip per
+reason (to decide, in conflict, not in md file, differ, not saved), always derived from the rows, hover over a chip
+lights its rows - and a compact legend. Under the rows: "+ add snippet" (`onAdd`). All explanations: dark tooltips
+(`popover-react-tooltip` skill), no `title` attributes. Body of a snippet: tooltip on the left of the component
+while the pointer is over its row.
 
 Tab "Rows lab" (`SnippetRowsLab.tsx`, `?t=lab`, `agents-md-lab`): the component driven by hand, no server.
-Left: rows (name, listed, in md file, lines, similarity, in sync / differs, not saved) + presets. Middle: board -
-the md file as a rectangle, every row a bar: top / bottom edge dragged = first / last line, middle dragged = bar
-moved aside (only for the eyes). Right: the component and a log of its `onAction` / `onHover`. Lines reported by
-`onHover` are marked on the board with an amber band (what the Ace editor would highlight).
+State of the left column is in the url (`w`, `n`, `y`, `useLabParams` of `urlState.ts`).
+
+- left: rows - name (`SnippetNameSelect.tsx`: choose from examples or type a new one), listed, in md file, lines,
+  similarity, in sync / differs, not saved - presets, "+ row", "clear", "reset". Derived state of a row is shown
+  read only
+- middle: board - the md file as a rectangle, every row a bar: top / bottom edge dragged = first / last line,
+  middle dragged = the whole bar moved (up / down by lines, aside by pixel - aside is only for the eyes)
+- right: the component and a log of its `onAction` / `onAdd` / `onHover`
+- the snippet under the pointer is marked in all three columns, its lines get an amber band on the board (what
+  the Ace editor would highlight)
 
 ### Save sequence
 

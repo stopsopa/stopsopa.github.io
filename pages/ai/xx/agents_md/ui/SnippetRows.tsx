@@ -8,16 +8,25 @@
  * (one channel = one meaning, never two facts mixed into one colour):
  *   background   does the row count: plain - yes, grey hatched + faded - ignored (excluded / removed)
  *   left edge    verdict: green fine, red needs action, grey ignored
- *   two lights   two independent facts, each in its own column: on "snippets": []? text found in the md file?
- *   floppy disk  place of the row on the list saved to the json: green yes, red no
+ *   two lights   two independent facts, each in its own column ("list", "*.md"): on "snippets": []? text found in
+ *                the md file? Full = yes, empty = no. Both full: a short line joins them
+ *   floppy disk  column "save": place of the row on the list saved to the json: green yes, red no (row.unsaved)
  *   orange "≠"   text in the md file is not the body of the snippet, needs review (green "✓": the same)
  *   bracket      in the right margin: rows of one overlap group, forking to each of them
  *   map          on the left: one bar per snippet on the scale of the lines of the md file, bars which share
  *                lines stand side by side (lanes). a-b and b-c overlapping, a and c not: a and c in one lane, b next
  *                to them. Hover over a row or a bar: that one and the ones overlapping it stay, the rest fades.
- * Above the rows: state of the whole list (in sync / what needs attention) and a compact legend.
+ * Above the rows:
+ *   status bar   state of the whole list, always derived from the rows (attention()): green "in sync" when nothing
+ *                needs attention, otherwise red with one chip per reason - to decide, in conflict, not in md file,
+ *                differ, not saved (+ reasons of the prop "extra"). Hover over a chip lights the rows it is about.
+ *                There is no prop to set the verdict: it can't contradict the rows. busy: shown faded.
+ *   legend       compact, every colour / pattern / symbol with a sample (prop "legend")
+ * Under the rows: button "+ add snippet" (only with the prop onAdd).
  *
- * Tested in isolation in the tab "Rows lab" (SnippetRowsLab.tsx) - every state can be produced there by hand.
+ * Used by the box "Matching snippets" (MdFileSnippets.tsx: it builds the rows from the match and does what is
+ * reported here). Tried in isolation in the tab "Rows lab" (SnippetRowsLab.tsx) - every state can be produced there
+ * by hand.
  *
  *   <SnippetRows
  *     rows={[
@@ -33,27 +42,43 @@
  *     extra={["md file not saved"]}                 // the bar "in sync / needs attention" is derived from the rows
  *                                                   // only. This adds reasons the rows can't know: one chip each,
  *                                                   // the bar is red while there is any. No way to force "in sync"
- *     onAction={(action, row) => { ... }}           // button of a row pressed, see RowAction
+ *     onAction={(action, row, button) => { ... }}   // button of a row pressed, see RowAction. "button": the pressed
+ *                                                   // element (to open a popconfirm next to it)
  *     onAdd={() => { ... }}                         // button "+ add snippet" under the rows pressed (a snippet which
  *                                                   // is not among the rows: the parent opens its picker).
  *                                                   // Not given: the button is not rendered
  *     onHover={(row) => { ... }}                    // pointer over a row / bar (row.start - row.end: lines to mark
  *                                                   // in the editor), null: left
- *     getBody={async (snippet) => "text"}           // body of a snippet for the tooltip on the left of its name
+ *     getBody={async (snippet) => "text"}           // body of a snippet for the tooltip shown while the pointer is
+ *                                                   // over its row. Not given: no such tooltip
  *   />
  *
- * State of a row is derived (stateOf()), nothing about overlapping is given from outside:
+ * State of a row is derived (stateOf()), nothing about overlapping is given from outside. Buttons follow the state,
+ * each reported with onAction(action, row):
  *   listed      on the list, found in the md file                                   diff, remove
- *   not_listed  found, not on the list, no listed snippet overlaps it               add (alone) / pick (in a group)
- *   excluded    found, not on the list, a listed snippet overlaps it: ignored       swap
- *   conflict    on the list, another listed snippet overlaps it                     keep
+ *   not_listed  found, not on the list, no listed snippet overlaps it               add (alone) / pick (in a group),
+ *                                                                                   diff, remove
+ *   excluded    found, not on the list, a listed snippet overlaps it: ignored       swap, diff, remove
+ *   conflict    on the list, another listed snippet overlaps it                     keep, diff, remove
  *   missing     on the list, not found in the md file                               insert, remove
  *   removed     not on the list, not found (removed, not saved yet)                 undo
+ * The component changes nothing: what "pick" / "swap" / "keep" mean (the snippet goes on the list, listed ones
+ * overlapping it - listedOver() - go off) is done by the parent, see action() of SnippetRowsLab.tsx.
  *
  * "in sync" and "differs" are one flag (sync: true / false) - only for rows found in the md file, null otherwise.
+ * It is shown ("≠" / "✓") and counted only for rows on the list: text of a not listed / excluded snippet
+ * doesn't matter.
  *
- * Tooltips: "popover-react-tooltip" skill (popover.css + popover.js loaded in agents_md.entry.tsx). One shared for
- * the bodies (left of the name), one shared for the buttons (short label on the button, explanation in the tooltip).
+ * Paths of snippets have to be unique among the rows (they are the keys).
+ *
+ * Exported for the parent: overlap(), listedOver(), stateOf(), groupsOf(), lanesOf(), attention() - the same rules
+ * the component draws with.
+ *
+ * Tooltips: "popover-react-tooltip" skill (popover.css + popover.js loaded in agents_md.entry.tsx), dark.
+ * No "title" attribute anywhere. Two shared ones:
+ *   body of a snippet   pointer anywhere over its row, placed on the left of the whole component (showBody())
+ *   everything else     buttons (short label on the button, explanation in the tooltip), lights, disk, "≠" / "✓",
+ *                       bracket, bars of the map, items of the legend - tipOf()
  */
 import React, { useId, useRef, useState } from "react";
 
@@ -89,7 +114,8 @@ type Props = {
   legend?: boolean;
   // reasons for "needs attention" which are not in the rows (e.g. "md file not saved"): added to the derived ones
   extra?: string[];
-  onAction: (action: RowAction, row: SnippetRow) => void;
+  // button of a row pressed. "button": the pressed element, e.g. to open a popconfirm next to it
+  onAction: (action: RowAction, row: SnippetRow, button: HTMLElement) => void;
   // button "+ add snippet" under the rows pressed. Not given: no button
   onAdd?: () => void;
   onHover?: (row: SnippetRow | null) => void;
@@ -577,7 +603,7 @@ export default function SnippetRows({
                 key={action}
                 type="button"
                 disabled={busy}
-                onClick={() => onAction(action, row)}
+                onClick={(e) => onAction(action, row, e.currentTarget)}
                 onMouseEnter={() => setHint(text)}
                 onFocus={() => setHint(text)}
                 aria-describedby={hintId}
