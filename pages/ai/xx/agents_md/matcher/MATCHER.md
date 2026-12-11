@@ -763,7 +763,7 @@ With `"priority": ["dir"]` weights swap and the order of the result is reversed 
 
 | field                    | meaning                                                                      |
 | ------------------------ | ---------------------------------------------------------------------------- |
-| `list`                   | found snippets, the best first. The same `score`: by `snippet`               |
+| `list`                   | **all** snippets, the best first. The same `score`: by `snippet`             |
 | `snippet`                | path relative to `AGENTS_MD_SNIPPETS_DIR`                                    |
 | `score`                  | integer `0`-`100`, rounded. `null` when the query has no criteria            |
 | `scores`                 | score of every criterion, rounded. `null` = criterion not given in the query |
@@ -771,7 +771,8 @@ With `"priority": ["dir"]` weights swap and the order of the result is reversed 
 | `tags` (of a snippet)    | its tags: lowercase, distinct, in the order of the file. `[]` when none      |
 | `tags` (top level)       | all tags of all snippets (not only of the found ones), see "Tags"            |
 
-- snippets with `score` `0` (after rounding) are **not in the list**. Nothing found: `"list": []` - a valid answer.
+- the search **only orders, it never limits**: snippets with `score` `0` are in the list too, after the matching ones.
+  Who shows the list marks rows with a score above `0` as found (the UI: green). `"list": []` only for an empty library.
 - query without any criterion (`{}`, or only empty values): **all** snippets, `"score": null`, sorted by `snippet` -
   the way to list the whole library
 

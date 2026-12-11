@@ -89,7 +89,9 @@ EXPECTED_CODE="0"
 test "matching: tags of every snippet in its element, top level 'tags' are tags of the whole library (not only of 'snippets')"
 
 COMMAND="req '{\"cmd\":\"search\",\"query\":{\"tags\":[\"GAMMA\"]}}'"
-EXPECTED_STDOUT="{\"ok\":true,\"data\":{\"list\":[{\"snippet\":\"group/b.md\",\"score\":100,\"scores\":{\"description\":null,\"body\":null,\"tags\":100,\"dir\":null},\"description\":\"second\",\"created\":null,\"tags\":[\"gamma\",\"alpha\"]}],${TAGS},\"errors\":[]}}"
+# snippets without the tag: in the list too, after the found one, sorted by path
+ZERO='"score":0,"scores":{"description":null,"body":null,"tags":0,"dir":null}'
+EXPECTED_STDOUT="{\"ok\":true,\"data\":{\"list\":[{\"snippet\":\"group/b.md\",\"score\":100,\"scores\":{\"description\":null,\"body\":null,\"tags\":100,\"dir\":null},\"description\":\"second\",\"created\":null,\"tags\":[\"gamma\",\"alpha\"]},{\"snippet\":\"a.md\",${ZERO},\"description\":\"first\",\"created\":null,\"tags\":[\"beta\",\"alpha\"]},{\"snippet\":\"c.md\",${ZERO},\"description\":\"third\",\"created\":null,\"tags\":[]},{\"snippet\":\"inline.md\",${ZERO},\"description\":\"yaml inline list\",\"created\":null,\"tags\":[\"epsilon\",\"zeta\"]},{\"snippet\":\"yaml.md\",${ZERO},\"description\":\"yaml list: quoted, with a colon\",\"created\":\"2025-06-10 12:50:40\",\"tags\":[\"delta\",\"node.js\"]}],${TAGS},\"errors\":[]}}"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "search: top level 'tags' are all tags, not only of the found snippets"

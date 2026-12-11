@@ -16,7 +16,7 @@
  * Steps:
  *   1. every criterion given in the query gives a score 0-100 for every snippet
  *   2. scores are joined into one "score" 0-100: weighted average, weight halves with every position in priority
- *   3. snippets with score 0 are dropped, the rest is sorted: the best first
+ *   3. all snippets are returned (also the ones with score 0), sorted: the best first, the same score: by path
  *
  * Words of the description and of the body of every snippet are split once, when the snippet is loaded
  * (snippet.rs), here only words of the query are split.
@@ -277,7 +277,7 @@ fn json_score(score: Option<f64>) -> String {
 }
 
 /**
- * Ranks snippets and returns json of "list" (without the brackets).
+ * Ranks snippets and returns json of "list" (without the brackets). Always all snippets: matching ones on the top.
  * Query without any criterion (everything empty): all snippets, "score": null, sorted by path.
  */
 pub fn run(snippets: &[&Snippet], query: &Query) -> String {
@@ -329,11 +329,7 @@ pub fn run(snippets: &[&Snippet], query: &Query) -> String {
 
         let total = if active.is_empty() { None } else { Some(sum / weights) };
 
-        // nothing matched (or so little that it is 0 after rounding)
-        if total.map_or(false, |t| t.round() < 1.0) {
-            continue;
-        }
-
+        // snippets where nothing matched (score 0) stay in the list too: the search only orders, never limits
         rows.push((
             total.unwrap_or(0.0),
             snippet.path.clone(),
