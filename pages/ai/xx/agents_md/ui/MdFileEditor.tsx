@@ -141,6 +141,12 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
   // anything to save: content of the md file or its list of snippets. "Save" sends both in one request
   const unsaved = dirty || snippetsDirty;
 
+  // the user pressed "OK" in the confirm() of the lock of navigation: lock is off until the next edit
+  const [forced, setForced] = useState(false);
+
+  // navigation is locked (see the effect with "beforeunload"), padlock on "Save"
+  const locked = dirty && !forced;
+
   // true from a successful save to the next edit
   const [saved, setSaved] = useState(false);
 
@@ -255,6 +261,9 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
 
       setSaved(false);
 
+      // new edit: navigation is locked again
+      setForced(false);
+
       setDirty(element?.value !== baseline.current);
     };
 
@@ -272,7 +281,7 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
    *      Other params (syntax, filters ...) are free to change. Browser without the Navigation API: only point 1.
    */
   useEffect(() => {
-    if (!dirty) {
+    if (!locked) {
       return;
     }
 
@@ -296,8 +305,13 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
 
       const leaving = ["t", "project", "md"].some((key) => from.get(key) !== to.get(key));
 
-      if (leaving && !confirm(`${md_file} has changes which are not saved. Leave anyway?`)) {
-        e.preventDefault();
+      if (leaving) {
+        if (confirm(`${md_file} has changes which are not saved. Leave anyway?`)) {
+          // "OK": asked once, no question on the way back. Changes are still not saved, the next edit locks again
+          setForced(true);
+        } else {
+          e.preventDefault();
+        }
       }
     };
 
@@ -312,7 +326,7 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
 
       navigation?.removeEventListener("navigate", onNavigate);
     };
-  }, [dirty, md_file]);
+  }, [locked, md_file]);
 
   /**
    * One step of the save sequence (see the top comment): PUT of the content.
@@ -540,11 +554,11 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
           disabled={file === null || loading || saving || !(unsaved || missing)}
           data-testid="agents-md-md-file-save"
           // padlock: navigation is locked until saved (see the effect with "beforeunload")
-          data-locked={dirty ? "true" : "false"}
-          title={dirty ? "Not saved changes: leaving this page is locked until saved" : undefined}
+          data-locked={locked ? "true" : "false"}
+          title={locked ? "Not saved changes: leaving this page is locked until saved" : undefined}
         >
           {/* monochrome padlock, colour of the label of the button (currentColor) */}
-          {dirty && (
+          {locked && (
             <svg
               viewBox="0 0 24 24"
               width="14"
@@ -577,6 +591,8 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
 
           // assigning .value doesn't fire "input"
           setSaved(false);
+
+          setForced(false);
 
           setDirty(content !== baseline.current);
         }}

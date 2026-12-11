@@ -9,3 +9,10 @@
     font-weight: bold;
   }
 }
+
+/* first column: "X" of an md file not in sync with its snippets (SyncX.tsx) */
+.agents_md .agents_md_project .agents_md_table td.sync {
+  width: 1%;
+  color: #9aa0a6;
+  font-weight: bold;
+}

@@ -110,6 +110,10 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
 
 ## Tab "Project"
 
+- first column of the table of md files (`agents-md-project-sync-${md_file}`): black and white "X" (`SyncX.tsx`) for an
+  md file not in sync with its `snippets` (`GET /agents_md/project/sync`, tooltip: what is listed but not in the file,
+  what is in the file but not listed), nothing when in sync, "?" when matcher didn't answer. Loaded with the project
+  and again after every "Save" of the editor
 `ProjectTab.tsx` + `ProjectTab.css`: one project, the one from the url (`?t=project&project=github.com:owner__repo.git`),
 `GET /agents_md/project`. Table of its md files: columns "md file" and "snippets".
 
@@ -134,7 +138,8 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   `agents-md-md-file-save-padlock`) on the button "Save" (`data-locked="true"`).
   - reload, closing the tab, link to another page: native "Leave site?" dialog of the browser (`beforeunload`)
   - navigation inside the page changing `t` / `project` / `md` (other tab, other md file, back button):
-    `confirm()`, "Cancel" stops it (`navigate` event of the Navigation API - browser without it: not locked).
+    `confirm()`, "Cancel" stops it, "OK" unlocks (padlock off, no question on the way back, changes still not
+    saved - the next edit locks again) (`navigate` event of the Navigation API - browser without it: not locked).
     Other params (`syntax`, filters ...) change freely.
   - list of snippets different from the json alone (no edit of the content) doesn't lock
 - button "Save" (`data-testid="agents-md-md-file-save"`, gcp-css): `position: fixed` in the right bottom corner of

@@ -15,7 +15,7 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
   `snippet/paths.ts` (`/snippet/paths`)
 - `project/index.ts` - router of `/project` (CRUD of projects, section "Projects" at the end), one module per http
   verb next to it: `project/list.ts` (`/project/list`), `project/get.ts`, `project/post.ts`, `project/put.ts`,
-  `project/delete.ts`, and `project/mdFileGet.ts`, `project/mdFilePut.ts` (`/project/md_file`). Shared logic: `lib/projectFile.ts`. The matcher process is involved only in `/project/list?sync=1` (cmd `projects`).
+  `project/delete.ts`, and `project/mdFileGet.ts`, `project/mdFilePut.ts` (`/project/md_file`). Shared logic: `lib/projectFile.ts`. The matcher process is involved only in `/project/list?sync=1` (cmd `projects`) and `/project/sync` (cmd `project`, `project/sync.ts`).
 - `lib/` - directory for libraries of this express setup: shared modules used by handlers
   (not handlers, not routes - those live next to `index.ts`). New shared logic goes there.
   - `lib/matcherClient.ts` - `matcherRequest()`: **the only way handlers talk to matcher** - json over a unix
@@ -695,6 +695,7 @@ A segment of the path with `__` or starting / ending with `_` is refused - the w
 | verb     | path            | action | module              | success |
 | -------- | --------------- | ------ | ------------------- | ------- |
 | `GET`    | `/project/list` | all    | `project/list.ts`   | `200`   |
+| `GET`    | `/project/sync` | sync   | `project/sync.ts`   | `200`   |
 | `GET`    | `/project`      | read   | `project/get.ts`    | `200`   |
 | `POST`   | `/project`      | create | `project/post.ts`   | `201`   |
 | `PUT`    | `/project`      | update | `project/put.ts`    | `200`   |
@@ -742,6 +743,14 @@ Response of `GET`, `POST`, `PUT /project` (and every element of `list` of `/proj
 
   ```bash
   curl "http://localhost:${NODE_API_PORT}/agents_md/project/list?sync=1" | jq '.list[] | {name, in_sync}'
+  ```
+
+- `GET /project/sync?name=...`: the same for one project (cmd `project` of matcher, json of the project read again
+  first, so current right after a save): `{ "threshold": 77, "project": { name, in_sync, error, md_files: [...] },
+  "tags", "errors", "left_sec" }`. `400` wrong `name`, `404` no such project, `500` matcher not configured.
+
+  ```bash
+  curl "http://localhost:${NODE_API_PORT}/agents_md/project/sync?name=github.com:stopsopa__stopsopa.github.io.git" | jq
   ```
 
 - `DELETE /project`: `{ "deleted": "github.com:stopsopa__select-component.git" }`
