@@ -536,6 +536,14 @@ export default function SnippetRowsLab() {
             // pointer over a row of the form / a bar of the board: the component marks that snippet too
             active={active}
             onAction={action}
+            // the real box opens the picker of the library here. The lab: a new row, listed, not in the md file
+            onAdd={() => {
+              say("onAdd()");
+
+              const free = names.find((name) => !items.some((row) => row.snippet === name)) ?? `new/snippet_${items.length}.md`;
+
+              setItems((items) => [...items, item(free, 1, 5, { listed: true, found: false, unsaved: true })]);
+            }}
             onHover={(row) => {
               setActive(row ? row.snippet : null);
 
