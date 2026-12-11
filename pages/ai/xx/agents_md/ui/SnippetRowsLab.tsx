@@ -25,7 +25,7 @@
  *   remove - off the list and not in the md file anymore                         insert - found, in sync
  *   undo   - back on the list
  */
-import React, { useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 
 import SnippetRows, { listedOver, stateOf, type RowAction, type SnippetRow } from "./SnippetRows.tsx";
 
@@ -185,6 +185,25 @@ export default function SnippetRowsLab() {
   // bar being dragged: which one, what part of it, where the pointer and the bar were when it started
   const drag = useRef<{ id: number; part: "top" | "bottom" | "move"; x: number; y: number; start: Item } | null>(null);
 
+  // one dark tooltip shared by everything in the lab ("popover-react-tooltip" skill), no "title" attributes
+  const hintId = useId();
+
+  const [hint, setHint] = useState("");
+
+  /**
+   * Attributes which give an element a tooltip with the given text (the same idea as tipOf() of SnippetRows.tsx).
+   *
+   *   <label {...tipOf("explanation")}>...</label>
+   */
+  const tipOf = (text: string) => ({
+    popovertarget: hintId,
+    popovertargetaction: "show",
+    "data-popover-hover": "",
+    "aria-describedby": hintId,
+    onMouseEnter: () => setHint(text),
+    onFocus: () => setHint(text),
+  });
+
   const rows = items.map(toRow);
 
   // its lines get the amber band on the board: what the Ace editor would highlight
@@ -289,7 +308,7 @@ export default function SnippetRowsLab() {
           <button
             type="button"
             onClick={() => setParams({ rows: null, lines: null, busy: null })}
-            title="back to the defaults: chain a-b-c, 40 lines, not busy"
+            {...tipOf("back to the defaults: chain a-b-c, 40 lines, not busy")}
             data-testid="agents-md-lab-reset"
           >
             reset
@@ -338,14 +357,14 @@ export default function SnippetRowsLab() {
               <button
                 type="button"
                 onClick={() => setItems((items) => items.filter((other) => other.id !== row.id))}
-                title="delete this row"
+                {...tipOf("delete this row")}
                 data-testid={`agents-md-lab-delete-${row.id}`}
               >
                 ✕
               </button>
             </p>
             <p>
-              <label title={`on "snippets": [] of the md file`}>
+              <label {...tipOf(`on "snippets": [] of the md file`)}>
                 <input
                   type="checkbox"
                   checked={row.listed}
@@ -354,7 +373,7 @@ export default function SnippetRowsLab() {
                 />{" "}
                 listed
               </label>
-              <label title="its text was found in the md file">
+              <label {...tipOf("its text was found in the md file")}>
                 <input
                   type="checkbox"
                   checked={row.found}
@@ -363,7 +382,7 @@ export default function SnippetRowsLab() {
                 />{" "}
                 in md file
               </label>
-              <label title={`"listed" differs from the json on the disk`}>
+              <label {...tipOf(`"listed" differs from the json on the disk`)}>
                 <input
                   type="checkbox"
                   checked={row.unsaved}
@@ -469,10 +488,14 @@ export default function SnippetRowsLab() {
               <div
                 key={row.id}
                 className={`bar ${stateOf(toRow(row), rows)}${row.snippet === active ? " active" : ""}`}
-                onMouseEnter={() => setActive(row.snippet)}
+                {...tipOf(`${row.snippet} · lines ${row.from}-${row.to}`)}
+                onMouseEnter={() => {
+                  setActive(row.snippet);
+
+                  setHint(`${row.snippet} · lines ${row.from}-${row.to}`);
+                }}
                 onMouseLeave={() => setActive(null)}
                 style={{ top: (row.from - 1) * LINE, height: (row.to - row.from + 1) * LINE, left: row.x }}
-                title={`${row.snippet} · lines ${row.from}-${row.to}`}
                 data-testid={`agents-md-lab-bar-${row.id}`}
               >
                 <i
@@ -530,6 +553,11 @@ export default function SnippetRowsLab() {
           {log.join("\n") || "nothing yet: hover a row, press a button"}
         </pre>
       </div>
+
+      {/* shared dark tooltip of the lab (look: .agents_md_rows_hint of SnippetRows.css) */}
+      <span id={hintId} data-popover className="top agents_md_rows_hint" {...{ popover: "hint" }}>
+        {hint}
+      </span>
     </div>
   );
 }

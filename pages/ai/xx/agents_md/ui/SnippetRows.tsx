@@ -236,6 +236,11 @@ const GROUP_TITLE = {
   conflict: `overlap group, conflict: two listed snippets share lines - "keep" one of them`,
 };
 
+// texts of tooltips used in more than one place
+const NEEDS_DECISION = `row of an overlap group still waiting for a decision: "pick" it, or "pick" / "swap" a snippet overlapping it`;
+
+const NOT_SAVED = `"listed" was changed and is not saved to the json yet - press Save`;
+
 // width of one lane of the map in px (bar + gap)
 const LANE = 9;
 
@@ -324,6 +329,23 @@ export default function SnippetRows({
     }
   }
 
+  /**
+   * Attributes which give an element a tooltip with the given text: the one dark tooltip shared by everything in
+   * the component ("popover-react-tooltip" skill). No "title" attribute is used anywhere here.
+   * Shown on hover / focus by popover.js (data-popover-hover), a click only shows it (popovertargetaction).
+   *
+   *   <span {...tipOf("explanation")}>label</span>
+   */
+  const tipOf = (text: string) => ({
+    popovertarget: hintId,
+    popovertargetaction: "show",
+    "data-popover-hover": "",
+    "aria-describedby": hintId,
+    tabIndex: 0,
+    onMouseEnter: () => setHint(text),
+    onFocus: () => setHint(text),
+  });
+
   // class of a row / bar while something is hovered: the hovered one, the ones overlapping it, the rest
   function mark(row: SnippetRow): string {
     if (hovered === null) {
@@ -368,34 +390,51 @@ export default function SnippetRows({
       */}
       {legend && (
         <div className="legend" data-testid="agents-md-rows-legend">
-          <span title={`on "snippets": [] of this md file, and its text was found in the md file`}>
+          {/* sample + a few words, the explanation in the dark tooltip (tipOf()) */}
+          <span {...tipOf(`on "snippets": [] of this md file, and its text was found in the md file`)}>
             <i className="listed" /> listed in "snippets": [] + in md file
           </span>
-          <span title={`its text was found in the md file, but it is not on "snippets": [] - add / pick it, or remove the text`}>
+          <span {...tipOf(`its text was found in the md file, but it is not on "snippets": [] - add / pick it, or remove the text`)}>
             <i className="not_listed" /> in md file, not listed
           </span>
-          <span title={`on "snippets": [], but its text is not in the md file (insert it or remove it from the list). Also: conflict - two listed snippets share lines`}>
+          <span
+            {...tipOf(
+              `on "snippets": [], but its text is not in the md file (insert it or remove it from the list). Also: conflict - two listed snippets share lines`
+            )}
+          >
             <i className="missing" /> listed, not in md file / conflict
           </span>
-          <span title={`in the md file, not listed, and a listed snippet shares its lines: ignored, not counted as out of sync. Also: removed, not saved yet`}>
+          <span
+            {...tipOf(
+              `in the md file, not listed, and a listed snippet shares its lines: ignored, not counted as out of sync. Also: removed, not saved yet`
+            )}
+          >
             <i className="excluded" /> excluded: ignored
           </span>
-          <span title={`row of an overlap group still waiting for a decision: "pick" it, or "pick" / "swap" a snippet overlapping it`}>
+          <span {...tipOf(NEEDS_DECISION)}>
             <b className="bulb" /> needs decision
           </span>
-          <span title="text in the md file is not the same as the body of the snippet: open diff and review">
+          <span {...tipOf("text in the md file is not the same as the body of the snippet: open diff and review")}>
             <em className="differs">≠ differs</em> md text ≠ snippet
           </span>
-          <span title="text in the md file is exactly the body of the snippet">
+          <span {...tipOf("text in the md file is exactly the body of the snippet")}>
             <em className="ok">✓</em> same text
           </span>
-          <span title={`"listed" was changed and is not saved to the json yet - press Save`}>
+          <span {...tipOf(NOT_SAVED)}>
             <b className="unsaved">•</b> not saved
           </span>
-          <span title="rows joined by a bracket share lines of the md file: only one of two overlapping snippets can be listed. Colour: green resolved, amber needs decision, red conflict">
+          <span
+            {...tipOf(
+              "rows joined by a bracket share lines of the md file: only one of two overlapping snippets can be listed. Colour: green resolved, amber needs decision, red conflict"
+            )}
+          >
             <b className="fork">⊐</b> overlap group
           </span>
-          <span title="map on the left: one bar per snippet found in the md file, top to bottom = lines of the md file. Bars side by side share lines">
+          <span
+            {...tipOf(
+              "map on the left: one bar per snippet found in the md file, top to bottom = lines of the md file. Bars side by side share lines"
+            )}
+          >
             <b className="bar" /> map: lines in md file
           </span>
         </div>
@@ -416,8 +455,13 @@ export default function SnippetRows({
               height: `${(((row.end as number) - (row.start as number) + 1) / total) * 100}%`,
               left: 3 + (lanes.get(row.snippet) ?? 0) * LANE,
             }}
-            title={`${row.snippet} · lines ${row.start}-${row.end}`}
-            onMouseEnter={() => enter(row)}
+            {...tipOf(`${row.snippet} · lines ${row.start}-${row.end}`)}
+            tabIndex={undefined}
+            onMouseEnter={() => {
+              enter(row);
+
+              setHint(`${row.snippet} · lines ${row.start}-${row.end}`);
+            }}
             onMouseLeave={leave}
             data-testid={`agents-md-rows-bar-${row.snippet}`}
           />
@@ -486,7 +530,7 @@ export default function SnippetRows({
                   <small>{row.snippet.slice(0, cut)}</small>
                   <b>{row.snippet.slice(cut)}</b>
                   {row.unsaved && (
-                    <i className="unsaved" title="not saved yet - press Save">
+                    <i className="unsaved" {...tipOf(NOT_SAVED)} tabIndex={undefined}>
                       {" "}
                       •
                     </i>
@@ -497,7 +541,8 @@ export default function SnippetRows({
                 {state === "not_listed" && grouped ? (
                   <span
                     className="bulb"
-                    title={`needs decision: "pick" this one, or "pick" / "swap" a snippet overlapping it`}
+                    {...tipOf(NEEDS_DECISION)}
+                    tabIndex={undefined}
                     aria-label="needs decision"
                     data-testid={`agents-md-rows-bulb-${row.snippet}`}
                   />
@@ -533,7 +578,7 @@ export default function SnippetRows({
                 {/* 3. groups: bracket in the right margin joining the rows of one overlap group */}
                 <span
                   className={grouped ? `bracket ${groupState(group, rows)} ${index === 0 ? "first" : index === group.length - 1 ? "last" : "mid"}` : "bracket"}
-                  title={grouped ? GROUP_TITLE[groupState(group, rows)] : undefined}
+                  {...(grouped ? { ...tipOf(GROUP_TITLE[groupState(group, rows)]), tabIndex: undefined } : {})}
                 />
               </li>
             );
