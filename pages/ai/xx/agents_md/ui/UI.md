@@ -123,6 +123,14 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   (`PUT` with `"md5": null`)
 - not saved changes are tracked: "dirty" = content of the editor differs from what was loaded / saved last
   (visible only as the active button "Save". Which file is opened: the selected row of the table above)
+- dirty = **navigation locked** (also after "Apply" / "insert" / "remove" of the box "Matching snippets", they change
+  the content of the editor), until "Save" / "Pull" / undoing all edits. Padlock (monochrome svg,
+  `agents-md-md-file-save-padlock`) on the button "Save" (`data-locked="true"`).
+  - reload, closing the tab, link to another page: native "Leave site?" dialog of the browser (`beforeunload`)
+  - navigation inside the page changing `t` / `project` / `md` (other tab, other md file, back button):
+    `confirm()`, "Cancel" stops it (`navigate` event of the Navigation API - browser without it: not locked).
+    Other params (`syntax`, filters ...) change freely.
+  - list of snippets different from the json alone (no edit of the content) doesn't lock
 - button "Save" (`data-testid="agents-md-md-file-save"`, gcp-css): `position: fixed` in the right bottom corner of
   the screen, **active only when dirty**. `PUT /agents_md/project/md_file` with the content of the editor and `md5`
   of the version which was loaded. Label "Saved" until the next edit.
