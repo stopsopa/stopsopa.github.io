@@ -5,6 +5,7 @@
  *   {"cmd":"match","file":"/abs/AGENTS.md"}          -> {"md_file":"...","list":[...],"tags":[...],"errors":[...]}
  *   {"cmd":"projects"}                               -> {"threshold":77,"projects":[...],"tags":[...],"errors":[...]} (projects.rs)
  *   {"cmd":"project","name":"github.com:a__b.git"}   -> {"threshold":77,"project":{...},"tags":[...],"errors":[...]}
+ *   {"cmd":"snippets"}                               -> {"snippets":[{"snippet","in_sync","md_files"}],"tags":[...],"errors":[...]}
  *   {"cmd":"search","query":{"tags":["css"]}}        -> {"list":[...],"tags":[...],"errors":[...]}
  *   {"cmd":"dirs","query":"no"}                     -> {"list":["fild/no/directory/",...],"tags":[...],"errors":[...]}
  *   {"cmd":"get" | "create" | "update" | "delete"}   -> see crud.rs
@@ -30,7 +31,7 @@ use crate::search;
 use crate::snippet::Snippet;
 use crate::state::State;
 
-const COMMANDS: &str = "match, projects, project, search, dirs, tags, get, create, update, delete, sync, stop";
+const COMMANDS: &str = "match, projects, project, snippets, search, dirs, tags, get, create, update, delete, sync, stop";
 
 // optional integer 0-100 of cmd "match", `default` when not given
 fn percent(data: &Json, key: &str, default: usize, problems: &mut Vec<String>) -> usize {
@@ -176,6 +177,19 @@ fn project_status(state: &mut State, data: &Json) -> Result<String, Failure> {
     ))
 }
 
+/**
+ * {"cmd":"snippets"} - every valid snippet of the library: is it exactly the same (similarity 100) in every md
+ * file of every project which lists it in "snippets" (projects.rs snippets_status(), MATCHER.md "Snippets in sync").
+ * 500 when AGENTS_MD_PROJECTS_DIR was not set on start.
+ */
+fn snippets_status(state: &State) -> Result<String, Failure> {
+    if state.projects.dir.is_none() {
+        return Err(fail(500, "env var AGENTS_MD_PROJECTS_DIR was not set when the matcher process started"));
+    }
+
+    Ok(format!("\"snippets\":[{}]", state.projects.snippets_status(&state.snippets())))
+}
+
 // {"cmd":"search","query":{...}} - no "query" is the same as {}: all snippets
 fn search_snippets(state: &State, data: &Json) -> Result<String, Failure> {
     let empty = Json::Obj(Vec::new());
@@ -217,6 +231,7 @@ fn dispatch(state: &mut State, data: &Json) -> Result<String, Failure> {
         Some("match") => match_md(state, data),
         Some("projects") => projects_status(state),
         Some("project") => project_status(state, data),
+        Some("snippets") => snippets_status(state),
         Some("search") => search_snippets(state, data),
         Some("dirs") => search_dirs(state, data),
         Some("tags") => Ok(String::new()),

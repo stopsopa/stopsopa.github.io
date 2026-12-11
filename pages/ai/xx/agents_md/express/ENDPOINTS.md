@@ -98,7 +98,7 @@ and return its answer. Matcher keeps all snippets parsed in memory, in sync with
   | `POST /agents_md/snippet`        | `create` |
   | `PUT /agents_md/snippet`         | `update` |
   | `DELETE /agents_md/snippet`      | `delete` |
-  | `POST /agents_md/snippet/search` | `search` |
+  | `POST /agents_md/snippet/search` | `search` (+ `snippets` with `?sync=1`) |
   | `GET /agents_md/snippet/tags`    | `tags`   |
   | `GET /agents_md/snippet/dirs`    | `dirs`   |
 
@@ -533,6 +533,27 @@ Answer of matcher as it is (+ top level `errors`, see "`tags` and `errors` in ev
 - `list` - the best first. `snippet` is ready to be passed as `file` to `/agents_md/snippet`
 - `scores` - score of every key, `null` = key not given in the query
 - top level `tags` - all tags of all snippets (not only of the found ones), see "Tags" above
+
+### `?sync=1`: snippets in sync with md files of projects
+
+`POST /agents_md/snippet/search?sync=1` - also asks matcher cmd `snippets` (`../matcher/MATCHER.md`
+"Snippets in sync"): is every snippet **exactly** the same (similarity `100`) in every md file of every project which
+lists it in `snippets`. Used by the list of the tab "Snippets".
+
+```bash
+curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/snippet/search?sync=1" \
+  -H "Content-Type: application/json" -d '{}' | jq '.list[] | {snippet, in_sync}'
+```
+
+Every element of `list` gets:
+
+- `in_sync` - `true`: the same in all md files which list it (also: listed nowhere), `false`: differs / not found
+  in at least one of them, `null`: matcher didn't say (see `sync_error`)
+- `sync` - `[{ project, md_file, md_file_abs, exists, similarity, in_sync, error }]` (one per md file which lists
+  the snippet, `[]` when none) / `null`
+
+Top level gets `sync_error` (message / `null`): cmd `snippets` failing (e.g. `AGENTS_MD_PROJECTS_DIR` not set)
+doesn't fail the search.
 
 ### Errors
 

@@ -14,6 +14,7 @@
  *   const { md_file, list, tags, errors } = await matcherRequest({ cmd: "match", file: "/abs/AGENTS.md" });
  *   const { meta, body, tags, errors } = await matcherRequest({ cmd: "get", file: "css/nesting.md" });
  *   const { threshold, projects } = await matcherRequest({ cmd: "projects" });   // sync of md files of projects
+ *   const { snippets } = await matcherRequest({ cmd: "snippets" });   // snippets exactly the same in md files listing them
  *
  * Every answer of matcher has "tags" (all tags of all snippets, current) and "errors" (invalid snippets of the
  * library) - handlers pass both to the browser.

@@ -368,3 +368,21 @@ pub fn matching_ranges(snippets: &[&Snippet], md_content: &str, threshold: usize
         })
         .collect()
 }
+
+/**
+ * Only the number: similarity (0-100, 100 = exact substring) of every given snippet in the md file, in the given
+ * order. No thresholds, no positions - for "is this snippet exactly in that md file" (projects.rs snippets_status(),
+ * MATCHER.md "Snippets in sync").
+ *
+ *   matching::similarities(&listed, &md_content) -> [("css/nesting.md", 100), ("node_js/strip.md", 83)]
+ */
+pub fn similarities(snippets: &[&Snippet], md_content: &str) -> Vec<(String, usize)> {
+    let md_lines: Vec<&str> = md_content.lines().collect();
+    let md_joined = md_lines.join("\n");
+    let md_chars: Vec<Vec<char>> = md_lines.iter().map(|l| l.trim_end().chars().collect()).collect();
+
+    snippets
+        .iter()
+        .map(|snippet| (snippet.path.clone(), find_match(&snippet.body, &md_joined, &md_chars).0))
+        .collect()
+}

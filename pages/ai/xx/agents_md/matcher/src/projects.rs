@@ -352,4 +352,92 @@ impl Projects {
 
         items.join(",")
     }
+
+    /**
+     * Json of cmd "snippets" (without the brackets of the list): the other direction of status() - one element per
+     * valid snippet of the library (sorted by path): is it exactly the same in every md file which lists it?
+     *
+     *   md files checked = md files of all projects which have the snippet in their "snippets" (nothing else)
+     *   in_sync of a row = similarity 100 (exact substring of the md file). 99 and less, md file not on the disk
+     *                      (similarity 0) or not readable = false
+     *   in_sync of a snippet = all its rows in sync. Listed nowhere: true, "md_files":[]
+     *
+     * Projects with an invalid json file are skipped (reported by cmd "projects"), listed paths which are not valid
+     * snippets of the library too ("missing" of cmd "projects").
+     *
+     *   {"snippet":"css/nesting.md","in_sync":false,"md_files":[
+     *     {"project":"github.com:a__b.git","md_file":"AGENTS.md","md_file_abs":"/abs/AGENTS.md","exists":true,
+     *      "similarity":93,"in_sync":false,"error":null}
+     *   ]}
+     */
+    pub fn snippets_status(&self, snippets: &[&Snippet]) -> String {
+        // key = path of the snippet, value = json of its rows (one per md file which lists it)
+        let mut rows: BTreeMap<String, Vec<String>> = BTreeMap::new();
+
+        let mut not_in_sync: BTreeSet<String> = BTreeSet::new();
+
+        for (name, entry) in &self.entries {
+            let project = match entry {
+                Ok(project) => project,
+                Err(_) => continue,
+            };
+
+            let project_dir = self.workdir.join(&project.project_dir);
+
+            for row in &project.md_files {
+                let listed: Vec<&Snippet> = snippets.iter().filter(|s| row.snippets.contains(&s.path)).copied().collect();
+
+                // md file is read only when it lists something
+                if listed.is_empty() {
+                    continue;
+                }
+
+                let abs = project_dir.join(&row.md_file);
+
+                let (exists, content, error) = match fs::read_to_string(&abs) {
+                    Ok(content) => (true, content, None),
+                    Err(e) if e.kind() == ErrorKind::NotFound => (false, String::new(), None),
+                    Err(e) => (true, String::new(), Some(format!("md file can't be read: {} ({})", abs.display(), e))),
+                };
+
+                let found: Vec<(String, usize)> = if content.trim().is_empty() {
+                    listed.iter().map(|s| (s.path.clone(), 0)).collect()
+                } else {
+                    matching::similarities(&listed, &content)
+                };
+
+                for (path, similarity) in found {
+                    let in_sync = error.is_none() && similarity == 100;
+
+                    if !in_sync {
+                        not_in_sync.insert(path.clone());
+                    }
+
+                    rows.entry(path).or_default().push(format!(
+                        "{{\"project\":{},\"md_file\":{},\"md_file_abs\":{},\"exists\":{},\"similarity\":{},\"in_sync\":{},\"error\":{}}}",
+                        json::string(name),
+                        json::string(&row.md_file),
+                        json::string(&abs.to_string_lossy()),
+                        exists,
+                        similarity,
+                        in_sync,
+                        json::optional_string(&error),
+                    ));
+                }
+            }
+        }
+
+        snippets
+            .iter()
+            .map(|snippet| {
+                format!(
+                    "{{\"snippet\":{},\"in_sync\":{},\"md_files\":[{}]}}",
+                    json::string(&snippet.path),
+                    !not_in_sync.contains(&snippet.path),
+                    rows.get(&snippet.path).map(|list| list.join(",")).unwrap_or_default()
+                )
+            })
+            .collect::<Vec<String>>()
+            .join(",")
+    }
 }
