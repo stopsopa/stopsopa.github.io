@@ -206,7 +206,7 @@ export default function MdFileSnippets({
   const confirm = useRef<HTMLDivElement | null>(null);
 
   // for the link to the tab "Snippets" in the footer of the box
-  const { setParam: setTabParam } = useTabParams();
+  const { params: tabParams, setParam: setTabParam } = useTabParams();
 
   const { setParams: setSearchParams } = useSearchParams();
 
@@ -308,6 +308,16 @@ export default function MdFileSnippets({
       request.current += 1;
     };
   }, [reload]);
+
+  /**
+   * Back in the tab "Project" from another tab: tabs stay mounted, so nothing above runs - but the library could
+   * have changed in the meantime (snippet created / edited / deleted in the tab "Snippets"). Match again.
+   */
+  useEffect(() => {
+    if (reload && tabParams.tab === "project") {
+      match();
+    }
+  }, [tabParams.tab]);
 
   // the user typed in the editor: "in sync" of the rows has to follow, so match again when the typing stops
   useEffect(() => {
