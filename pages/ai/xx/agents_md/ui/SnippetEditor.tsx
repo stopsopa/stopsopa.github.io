@@ -23,7 +23,7 @@
  * Inputs and buttons: gcp-css ("gcp-css" skill, class "gcp-css" on the modal).
  *
  * File: FileField.tsx - input with the list of existing directories / files matching what was typed.
- * Tags: text input with tags separated by "," + all known tags below it, click adds / removes a tag.
+ * Tags: TagsField.tsx - select ("composite-select-react" skill) with all known tags, typing a new one creates it.
  * onSaved() is called after successful save, onCancel() when the modal asks to close (Esc, x, Cancel).
  */
 import React, { useEffect, useId, useState } from "react";
@@ -33,6 +33,8 @@ import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 import { api, type Snippet } from "./api.ts";
 
 import FileField from "./FileField.tsx";
+
+import TagsField from "./TagsField.tsx";
 
 import "./SnippetEditor.css";
 
@@ -49,15 +51,10 @@ type Props = {
   onCancel: () => void;
 };
 
-// "Node, css,, node" -> ["node", "css"]
-function parseTags(text: string): string[] {
-  return [...new Set(text.split(",").map((tag) => tag.trim().toLowerCase()))].filter((tag) => tag !== "");
-}
-
 export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCancel }: Props) {
   const [path, setPath] = useState("");
   const [description, setDescription] = useState("");
-  const [tags, setTags] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
   const [body, setBody] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -78,7 +75,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
 
     setPath(file ?? "");
     setDescription("");
-    setTags("");
+    setTags([]);
     setBody("");
     setError(null);
     setSaving(false);
@@ -95,7 +92,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
       .then((snippet) => {
         if (!ignore) {
           setDescription(snippet.meta.description ?? "");
-          setTags(snippet.meta.tags.join(", "));
+          setTags(snippet.meta.tags);
           setBody(snippet.body);
         }
       })
@@ -120,7 +117,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
     setError(null);
 
     try {
-      const payload = { meta: { description, tags: parseTags(tags) }, body };
+      const payload = { meta: { description, tags }, body };
 
       if (editing) {
         // "file" field changed = move: api refuses (409) when the new path is taken, nothing is changed then
@@ -135,14 +132,6 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
       setError((e as Error).message);
       setSaving(false);
     }
-  }
-
-  const current = parseTags(tags);
-
-  function toggleTag(tag: string) {
-    const next = current.includes(tag) ? current.filter((t) => t !== tag) : [...current, tag];
-
-    setTags(next.join(", "));
   }
 
   // what the modal is doing right now, shown in the header
@@ -225,37 +214,8 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
           <label htmlFor={`${id}-description`}>Description *</label>
         </div>
 
-        <div className="input-wrapper">
-          <input
-            type="text"
-            id={`${id}-tags`}
-            value={tags}
-            onChange={(e) => setTags(e.target.value)}
-            placeholder="node, typescript"
-            disabled={loading}
-            aria-describedby={`${id}-tags-helper`}
-            data-testid="agents-md-editor-tags"
-          />
-          <label htmlFor={`${id}-tags`}>Tags</label>
-          <div className="helper-text" id={`${id}-tags-helper`}>
-            separated with ",". Existing tags below: click adds / removes.
-          </div>
-        </div>
-
-        <div className="agents_md_chips no-gcp-css">
-          {allTags.map((tag) => (
-            <button
-              key={tag}
-              type="button"
-              className={current.includes(tag) ? "active" : ""}
-              onClick={() => toggleTag(tag)}
-              disabled={loading}
-              data-testid={`agents-md-editor-tag-${tag}`}
-            >
-              {tag}
-            </button>
-          ))}
-        </div>
+        {/* existing tags to pick from the dropdown, typing a not existing one offers "+ create" */}
+        <TagsField value={tags} onChange={setTags} allTags={allTags} disabled={loading} />
 
         <div className="input-wrapper">
           <textarea

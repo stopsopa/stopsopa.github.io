@@ -23,10 +23,16 @@
         flex: 0 0 auto;
       }
 
-      /* DirSelect.tsx */
-      .agents_md_dir_select {
+      /* DirSelect.tsx, TagsField.tsx */
+      .agents_md_dir_select,
+      .agents_md_tags_field {
         flex: 1;
         min-width: 0;
+      }
+
+      /* in its own row, the last one: not a gcp-css field, so space before the row "priority" set here */
+      .agents_md_tags_field {
+        margin-bottom: 16px;
       }
     }
   }
