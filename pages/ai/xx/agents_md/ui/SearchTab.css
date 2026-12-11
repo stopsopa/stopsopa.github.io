@@ -88,6 +88,12 @@
     }
   }
 
+  /* popup "add snippet" (SnippetPicker.tsx): snippet already on the list "Matching snippets" */
+  &.agents_md_picker .agents_md_table tbody tr.listed {
+    background: #e0e0e0;
+    font-weight: bold;
+  }
+
   /* rows here are not clickable as in the matcher tab, only buttons are */
   .agents_md_table tbody tr {
     cursor: default;

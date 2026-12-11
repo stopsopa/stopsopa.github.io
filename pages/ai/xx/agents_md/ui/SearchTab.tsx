@@ -1,6 +1,8 @@
 /**
  * Tab "Snippets": search in the library of snippets + CRUD (see ../express/ENDPOINTS.md).
  *
+ * Points 1 and 2 (the controls + formula) are SnippetFilters.tsx, reused by the popup "add snippet" (SnippetPicker.tsx).
+ *
  * 1. query: description, body (fuzzy), tags (click to select), dir (segments of the path).
  *    dir: segments of directories picked from suggestions (DirSelect.tsx), one tag per segment.
  *    Every change runs POST /agents_md/snippet/search (debounced). Empty query lists all snippets.
@@ -32,9 +34,9 @@
  */
 import React, { useEffect, useId, useRef, useState } from "react";
 
-import { api, type Field, type SearchResponse, type Snippet } from "./api.ts";
+import { api, type SearchResponse, type Snippet } from "./api.ts";
 
-import DirSelect from "./DirSelect.tsx";
+import SnippetFilters, { searchBody } from "./SnippetFilters.tsx";
 
 import SnippetEditor, { type EditorMode } from "./SnippetEditor.tsx";
 
@@ -54,36 +56,6 @@ type Props = {
   allTags: string[];
   onTags: (tags: string[]) => void;
 };
-
-// "node_js typescript", "node_js/typescript", "node_js, typescript" - all the same
-const segments = (dir: string) => dir.split(/[\s,/]+/).filter((segment) => segment !== "");
-
-/**
- * How the binary builds the score for the given order (../matcher/MATCHER.md "Score"), as text:
- * only criteria which have something to search for count, weight halves with every position.
- *
- *   formula(["tags", "description", "dir", "body"], ["description", "tags", "dir"])
- *     -> "score = (4 × tags + 2 × description + 1 × dir) / 7"
- *   formula(order, ["tags"]) -> "score = tags"
- *   formula(order, [])       -> null (nothing to search for: all snippets are listed, no score)
- */
-function formula(priority: readonly Field[], given: readonly Field[]): string | null {
-  const active = priority.filter((field) => given.includes(field));
-
-  if (active.length === 0) {
-    return null;
-  }
-
-  if (active.length === 1) {
-    return `score = ${active[0]}`;
-  }
-
-  const weights = active.map((_, index) => 2 ** (active.length - 1 - index));
-
-  const sum = weights.reduce((a, b) => a + b, 0);
-
-  return `score = (${active.map((field, index) => `${weights[index]} × ${field}`).join(" + ")}) / ${sum}`;
-}
 
 // what the editor is doing: undefined = closed. file: edited snippet / snippet to copy from / null for a new one
 type Editing = undefined | { mode: EditorMode; file: string | null };
@@ -160,15 +132,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
         const json = await api<SearchResponse>(
           "POST",
           "/snippet/search",
-          listMode
-            ? {}
-            : {
-                description,
-                body,
-                tags,
-                dir: segments(dir),
-                priority,
-              }
+          listMode ? {} : searchBody({ description, body, dir, tags, priority })
         );
 
         if (request === lastRequest.current) {
@@ -195,40 +159,6 @@ export default function SearchTab({ allTags, onTags }: Props) {
   // paths from the textarea which are not in the library
   const missing = listMode && data ? paths.filter((path) => !data.list.some((item) => item.snippet === path)) : [];
 
-  // criteria which have something to search for - only these take part in the score
-  const given: Field[] = [];
-
-  if (/[\p{L}\p{N}_]/u.test(description)) {
-    given.push("description");
-  }
-
-  if (/[\p{L}\p{N}_]/u.test(body)) {
-    given.push("body");
-  }
-
-  if (tags.length > 0) {
-    given.push("tags");
-  }
-
-  if (segments(dir).length > 0) {
-    given.push("dir");
-  }
-
-  const scoreFormula = formula(priority, given);
-
-  function toggleTag(tag: string) {
-    setParam("tags", tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag]);
-  }
-
-  // moves criterion at index one position up (delta -1) or down (delta 1)
-  function move(index: number, delta: number) {
-    const next = [...priority];
-
-    [next[index], next[index + delta]] = [next[index + delta], next[index]];
-
-    setParam("priority", next);
-  }
-
   async function remove(file: string) {
     if (!window.confirm(`Delete snippet ${file}?`)) {
       return;
@@ -252,115 +182,12 @@ export default function SearchTab({ allTags, onTags }: Props) {
       {/* two ways of picking snippets of the table below, the opened one is in the url (&s=) */}
       <Tabs index={listMode ? 1 : 0} onChange={(index) => setParam("mode", index === 1 ? "list" : "filters")}>
       <Tab label="filters" data-testid="agents-md-search-tab-filters">
-      <div className="query">
-        {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
-        {/* .field: the input + button clearing it, on its right */}
-        <div className="field">
-          <div className="input-wrapper">
-            <input
-              type="text"
-              id={`${id}-description`}
-              value={description}
-              onChange={(e) => setParam("description", e.target.value)}
-              placeholder="e.g. type stripping"
-              data-testid="agents-md-search-description"
-            />
-            <label htmlFor={`${id}-description`}>Description (fuzzy)</label>
-          </div>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setParam("description", "")}
-            disabled={description === ""}
-            title="clear"
-            data-testid="agents-md-search-description-clear"
-          >
-            ✕
-          </button>
-        </div>
-
-        <div className="field">
-          <div className="input-wrapper">
-            <input
-              type="text"
-              id={`${id}-body`}
-              value={body}
-              onChange={(e) => setParam("body", e.target.value)}
-              placeholder="e.g. tsconfig strict"
-              data-testid="agents-md-search-body"
-            />
-            <label htmlFor={`${id}-body`}>Body (fuzzy)</label>
-          </div>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setParam("body", "")}
-            disabled={body === ""}
-            title="clear"
-            data-testid="agents-md-search-body-clear"
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* suggestions of directories from the server, own clear button: DirSelect.tsx */}
-        <div className="field">
-          <DirSelect value={dir} onChange={(value) => setParam("dir", value)} />
-        </div>
-      </div>
-
-      <div className="row">
-        <span className="label">tags</span>
-        <div className="agents_md_chips no-gcp-css">
-          {allTags.map((tag) => (
-            <button
-              key={tag}
-              type="button"
-              className={tags.includes(tag) ? "active" : ""}
-              onClick={() => toggleTag(tag)}
-              data-testid={`agents-md-search-tag-${tag}`}
-            >
-              {tag}
-            </button>
-          ))}
-          {allTags.length === 0 && <span className="empty">no tags in the library yet</span>}
-        </div>
-      </div>
-
-      <div className="row">
-        <span className="label">priority</span>
-        <ol className="priority">
-          {priority.map((field, index) => (
-            <li key={field}>
-              {field}
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => move(index, -1)}
-                disabled={index === 0}
-                title="more important"
-                data-testid={`agents-md-search-priority-up-${field}`}
-              >
-                ←
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => move(index, 1)}
-                disabled={index === priority.length - 1}
-                title="less important"
-                data-testid={`agents-md-search-priority-down-${field}`}
-              >
-                →
-              </button>
-            </li>
-          ))}
-        </ol>
-        {/* formula of the score for the current query and order, changes with every reorder */}
-        <code className="formula" data-testid="agents-md-search-formula">
-          {scoreFormula ?? "nothing to search for: all snippets listed, no score"}
-        </code>
-      </div>
+      {/* description, body, dir, tags, priority + formula: shared with the popup "add snippet" (SnippetPicker.tsx) */}
+      <SnippetFilters
+        value={{ description, body, dir, tags, priority }}
+        onChange={(key, value) => setParam(key, value)}
+        allTags={allTags}
+      />
 
       <div className="row">
         <button

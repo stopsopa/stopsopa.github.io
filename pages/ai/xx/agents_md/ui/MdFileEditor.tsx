@@ -29,6 +29,9 @@
  *
  * Snippets found in the file: floating box of MdFileSnippets.tsx (list of matching snippets, diff of each of them
  * against the part of the md file). It changes the content of the editor in memory (makes it dirty), saving stays here.
+ * The list of that box (snippets can be added / removed there) is saved too: "snippets" of the same PUT, written by
+ * the server to "snippets" of the md file in the json of the project, only when the md file itself is saved.
+ * List different from the one in the json ("stored") = not saved, "Save" is active also without edits of the content.
  *
  * Tabs: <Tabs> of the "vanilla-tabs" skill (React mode), the copy of the project: pages/tabs/Tabs.tsx.
  * More tabs will come - add next <Tab> here.
@@ -61,7 +64,12 @@ type MdFileResponse = {
   // version of the file on the disk, sent back with PUT
   md5: string;
   content: string;
+  // "snippets" of the md file from the json of the project
+  snippets: string[];
 };
+
+// the same snippets in any order = the same list
+const listKey = (snippets: string[]) => [...snippets].sort().join("\n");
 
 // <ace-editor> element: .value like in a textarea
 type AceEditorElement = HTMLElement & { value: string };
@@ -98,6 +106,18 @@ export default function MdFileEditor({ name, md_file }: Props) {
 
   // content of the editor differs from "baseline" - there is something to save
   const [dirty, setDirty] = useState(false);
+
+  // "snippets" of the md file as they are in the json of the project (from GET / the last PUT)
+  const [stored, setStored] = useState<string[]>([]);
+
+  // list of the box "Matching snippets" as it is now (MdFileSnippets.tsx), null: not known yet (no match yet)
+  const [snippets, setSnippets] = useState<string[] | null>(null);
+
+  // that list differs from the json of the project - something to save too
+  const snippetsDirty = snippets !== null && listKey(snippets) !== listKey(stored);
+
+  // anything to save: content of the md file or its list of snippets. "Save" sends both in one request
+  const unsaved = dirty || snippetsDirty;
 
   // true from a successful save to the next edit
   const [saved, setSaved] = useState(false);
@@ -146,6 +166,11 @@ export default function MdFileEditor({ name, md_file }: Props) {
         if (current === request.current) {
           setFile(json);
 
+          // new array: MdFileSnippets starts its list again from it
+          setStored(json.snippets ?? []);
+
+          setSnippets(null);
+
           baseline.current = json.content;
 
           version.current = json.md5;
@@ -173,6 +198,7 @@ export default function MdFileEditor({ name, md_file }: Props) {
   useEffect(() => {
     setFile(null);
     setDirty(false);
+    setSnippets(null);
 
     load();
 
@@ -212,7 +238,19 @@ export default function MdFileEditor({ name, md_file }: Props) {
     let ok = false;
 
     try {
-      const json = await api<MdFileResponse>("PUT", "/project/md_file", { name, md_file, content, md5 });
+      // snippets: list of the box "Matching snippets", saved to the json of the project by the same request
+      // (only when the md file is written). null (not known yet): not sent, the json is not touched
+      const json = await api<MdFileResponse>("PUT", "/project/md_file", {
+        name,
+        md_file,
+        content,
+        md5,
+        snippets: snippets ?? undefined,
+      });
+
+      if (snippets !== null) {
+        setStored(json.snippets ?? snippets);
+      }
 
       version.current = json.md5;
 
@@ -281,7 +319,7 @@ export default function MdFileEditor({ name, md_file }: Props) {
   function pull() {
     pullConfirm.current?.hidePopover();
 
-    if (dirty) {
+    if (unsaved) {
       // second question: not saved changes would be lost
       setPullOpen(true);
     } else {
@@ -309,7 +347,7 @@ export default function MdFileEditor({ name, md_file }: Props) {
       <Tabs>
         <Tab label="editor" data-testid="agents-md-md-file-tab-editor">
           <p title={file?.md_file_abs} data-testid="agents-md-md-file-path">
-            {md_file} {loading && "- loading..."} {dirty && <span data-testid="agents-md-md-file-dirty">- not saved</span>}
+            {md_file} {loading && "- loading..."} {unsaved && <span data-testid="agents-md-md-file-dirty">- not saved</span>}
           </p>
 
           {error && (
@@ -373,10 +411,10 @@ export default function MdFileEditor({ name, md_file }: Props) {
         <button
           type="button"
           onClick={saveEditor}
-          disabled={file === null || loading || saving || !dirty}
+          disabled={file === null || loading || saving || !unsaved}
           data-testid="agents-md-md-file-save"
         >
-          {saving ? "Saving..." : saved && !dirty ? "Saved" : "Save"}
+          {saving ? "Saving..." : saved && !unsaved ? "Saved" : "Save"}
         </button>
       </div>
 
@@ -399,6 +437,9 @@ export default function MdFileEditor({ name, md_file }: Props) {
 
           setDirty(content !== baseline.current);
         }}
+        stored={stored}
+        // list changed (snippet added / removed / found by matcher): "Save" becomes active when it differs from the json
+        onSnippets={setSnippets}
       />
 
       {/* second question of "Pull": only with not saved changes */}

@@ -13,13 +13,18 @@
  *      browser. md5 of the file on the disk is not checked, the file is written.
  *      Never send it from anywhere else - it switches the protection off.
  *
+ * Optional "snippets" (array of paths of snippets): saved as "snippets" of that md file in the json of the project
+ * (lib/projectFile.ts), ONLY when the md file itself was written (points 4 and 5). Not sent: the json is not touched.
+ *
+ *   { name, md_file: "AGENTS.md", content, md5, snippets: ["css/nesting.md"] }
+ *
  * Documented in ../ENDPOINTS.md
  */
 import fs from "node:fs/promises";
 
 import type { Request, Response } from "express";
 
-import { getProjectsDir, md5, resolveMdFile } from "../lib/projectFile.ts";
+import { getProjectsDir, md5, resolveMdFile, writeMdFileSnippets } from "../lib/projectFile.ts";
 import { HttpError, sendError } from "../lib/snippetFile.ts";
 
 // value of "md5" reserved for saving the result of the diff resolved in the browser: no check of the file on the disk
@@ -39,6 +44,13 @@ export default async function mdFilePut(req: Request, res: Response) {
       throw new HttpError(400, "'md5' is required: md5 received with the content of the file (null: file doesn't exist)");
     }
 
+    // optional: undefined = json of the project is not touched
+    const snippets = req.body?.snippets;
+
+    if (snippets !== undefined && (!Array.isArray(snippets) || snippets.some((snippet) => typeof snippet !== "string"))) {
+      throw new HttpError(400, "'snippets' has to be an array of strings (paths of snippets) when sent");
+    }
+
     const file = await resolveMdFile(getProjectsDir(), req.body?.name, req.body?.md_file);
 
     // null: file doesn't exist / is not a file
@@ -49,6 +61,15 @@ export default async function mdFilePut(req: Request, res: Response) {
     // RESOLVED: content is the result of resolving the diff in the browser, no check (see the top comment)
     if (seen === RESOLVED || onDiskMd5 === seen) {
       await fs.writeFile(file.md_file_abs, content);
+
+      // only together with a saved md file
+      if (snippets !== undefined) {
+        const unique = [...new Set<string>(snippets)];
+
+        await writeMdFileSnippets(getProjectsDir(), file.name, file.md_file, unique);
+
+        file.snippets = unique;
+      }
 
       res.json({ ...file, md5: md5(Buffer.from(content, "utf8")), content });
     } else {

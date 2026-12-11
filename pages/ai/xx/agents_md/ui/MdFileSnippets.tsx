@@ -9,6 +9,8 @@
  *     edited={edits}                              // new value = the user typed in the editor: match again (debounced)
  *     getContent={() => editor.current?.value}    // content of the editor now
  *     onApply={(content) => { ... }}              // new content of the whole md file, to put in the editor
+ *     stored={["css/nesting.md"]}                 // "snippets" of the md file from the json of the project
+ *     onSnippets={(snippets) => { ... }}          // the list as it would be saved now, after every change of it
  *   />
  *
  * How it works:
@@ -31,11 +33,22 @@
  *      body of the snippet is fetched and compared with === against the chunk of the md file (center piece of
  *      cutMd()) - the same two texts the diff shows. Equal - green "in sync", not - orange "differs". It is always current: the match is run again after every applied diff
  *      and after every edit in the editor ("edited", debounced).
+ *   6. the list is also what is saved as "snippets" of the md file in the json of the project. Kept only in memory
+ *      here, reported to the parent with onSnippets() after every change - MdFileEditor.tsx saves it together with
+ *      the md file ("Save"). List = matching snippets + "stored" (snippets from the json) + added - removed:
+ *        - "remove" in a row (after popconfirm, "popover-react-popconfirm" skill): the chunk of the snippet is cut
+ *          out of the md file IN MEMORY (onApply) and the row stays, marked as removed (not in the saved list)
+ *        - "Add snippet": popup with the search of the library (SnippetPicker.tsx), "add" puts the snippet on the
+ *          list. It is not in the md file yet: row "not in md file" (inserting it into the md file: not done yet)
+ *        - rows "not in md file" also: snippets from the json which matcher doesn't find in the md file anymore
+ *      New "stored" (file loaded / saved): added and removed are forgotten.
  *
  * Box: <Modal backdrop={false}> ("popover-react-non-modal-dialog" skill), diff: <Modal> + <MonacoDiff>
  * ("popover-react-modal-dialog" + "monaco-wc-react" skills). Copy of the project: lib/popover/PopoverModal.tsx.
  */
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
+
+import SnippetPicker from "./SnippetPicker.tsx";
 
 import { MonacoDiff } from "composite-monaco-diff/react";
 
@@ -66,6 +79,8 @@ type MatchItem = {
 
 // result of one match: line numbers of "list" index lines of "content"
 type Matched = {
+  // value of the prop "reload" the match was made for: result for a previous file is not reported (onSnippets)
+  of: unknown;
   content: string;
   threshold: number;
   list: MatchItem[];
@@ -91,6 +106,10 @@ type Props = {
   getContent: () => string | undefined;
   // new content of the whole md file after a diff was applied
   onApply: (content: string) => void;
+  // "snippets" of the md file as stored in the json of the project. New array = loaded / saved: start again from it
+  stored: string[];
+  // paths of snippets which would be saved now: matching + stored + added - removed
+  onSnippets: (snippets: string[]) => void;
 };
 
 // range of lines of the md file shown in the diff: the chunk(s) of the match, or the match itself
@@ -126,8 +145,31 @@ function bodyOf(text: string, cut: Cut): string {
   );
 }
 
-export default function MdFileSnippets({ md_file, reload, edited, getContent, onApply }: Props) {
+export default function MdFileSnippets({
+  md_file,
+  reload,
+  edited,
+  getContent,
+  onApply,
+  stored,
+  onSnippets,
+}: Props) {
   const [matched, setMatched] = useState<Matched | null>(null);
+
+  // snippets picked in the popup "Add snippet" (SnippetPicker.tsx)
+  const [added, setAdded] = useState<string[]>([]);
+
+  // snippets removed with "remove" of a row: still shown, marked as removed, not saved
+  const [removed, setRemoved] = useState<string[]>([]);
+
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  // one popconfirm for "remove" of all rows: the snippet it asks about
+  const [removing, setRemoving] = useState<string | null>(null);
+
+  const confirmId = useId();
+
+  const confirm = useRef<HTMLDivElement | null>(null);
 
   // for the link to the tab "Snippets" in the footer of the box
   const { setParam: setTabParam } = useTabParams();
@@ -202,7 +244,7 @@ export default function MdFileSnippets({ md_file, reload, edited, getContent, on
         })
       );
 
-      result = { content, threshold, list };
+      result = { of: reload, content, threshold, list };
     } catch (e) {
       if (current === request.current) {
         setError((e as Error).message);
@@ -241,6 +283,73 @@ export default function MdFileSnippets({ md_file, reload, edited, getContent, on
       return () => clearTimeout(timer);
     }
   }, [edited]);
+
+  // file loaded / saved: the list starts again from what is in the json of the project
+  useEffect(() => {
+    setAdded([]);
+    setRemoved([]);
+  }, [stored]);
+
+  const matching = matched?.list.map((item) => item.snippet) ?? [];
+
+  // rows under the matching ones: on the list (or removed from it), but not found in the md file
+  const extra = [...new Set([...stored, ...added, ...removed])].filter((snippet) => !matching.includes(snippet));
+
+  // what would be saved now. null: no match for the file of the editor yet
+  const wanted =
+    matched && matched.of === reload ? [...matching, ...extra.filter((snippet) => !removed.includes(snippet))] : null;
+
+  useEffect(() => {
+    if (wanted) {
+      onSnippets(wanted);
+    }
+  }, [matched, reload, stored, added, removed]);
+
+  // "remove" of a row: the popconfirm is opened next to that button, nothing is removed yet
+  function askRemove(snippet: string, button: HTMLElement) {
+    setRemoving(snippet);
+
+    (confirm.current as any)?.showPopover({ source: button });
+  }
+
+  // "add" of the popup: on the list, not in the md file yet
+  function add(snippet: string) {
+    setAdded((added) => [...added, snippet]);
+
+    setRemoved((removed) => removed.filter((row) => row !== snippet));
+  }
+
+  /**
+   * "Yes" of the popconfirm of "remove": the snippet is marked as removed, and when it is in the md file
+   * its chunk is cut out of the content of the editor (in memory, saved later with "Save").
+   */
+  async function remove(snippet: string) {
+    let current: Matched | null = matched;
+
+    // the editor was edited since the match: line numbers are not valid anymore
+    if (current === null || current.content !== getContent()) {
+      current = await match();
+    }
+
+    if (current === null) {
+      return;
+    }
+
+    const item = current.list.find((row) => row.snippet === snippet);
+
+    setAdded((added) => added.filter((row) => row !== snippet));
+
+    setRemoved((removed) => [...removed.filter((row) => row !== snippet), snippet]);
+
+    if (item) {
+      const cut = cutMd(current.content, ...range(item));
+
+      onApply(cut.before + cut.above + cut.below + cut.after);
+
+      // new content of the editor: new line numbers
+      await match();
+    }
+  }
 
   // click on a row: both sides of the diff are prepared and the modal is opened
   async function open(item: MatchItem) {
@@ -385,6 +494,10 @@ export default function MdFileSnippets({ md_file, reload, edited, getContent, on
                 open these in "Snippets"
               </a>
             )}
+            {/* popup with the search of the library, "add" there puts a snippet on this list */}
+            <button type="button" onClick={() => setPickerOpen(true)} data-testid="agents-md-md-file-snippets-add">
+              Add snippet
+            </button>
             <button type="button" onClick={match} disabled={busy} data-testid="agents-md-md-file-snippets-refresh">
               {busy ? "..." : "Refresh"}
             </button>
@@ -404,6 +517,46 @@ export default function MdFileSnippets({ md_file, reload, edited, getContent, on
         )}
 
         {matched && matched.list.length === 0 && <p>no matching snippets</p>}
+
+        {/*
+          One popconfirm for "remove" of all rows ("popover-react-popconfirm" skill): opened next to the pressed
+          button (showPopover({ source })), the snippet is in "removing". Click outside / Esc / "No" = no.
+          Attributes lowercase in an object: react 18 types don't know them.
+        */}
+        <div
+          ref={confirm}
+          id={confirmId}
+          data-popover
+          className="left agents_md_snippets_popconfirm"
+          data-testid="agents-md-md-file-snippets-remove-confirm"
+          {...{ popover: "auto" }}
+        >
+          <p>
+            Remove <b>{removing}</b> from the list
+            {removing !== null && matching.includes(removing) && " and its text from the md file in the editor"}?
+          </p>
+          <button
+            type="button"
+            autoFocus
+            data-testid="agents-md-md-file-snippets-remove-no"
+            {...{ popovertarget: confirmId, popovertargetaction: "hide" }}
+          >
+            No
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              confirm.current?.hidePopover();
+
+              if (removing !== null) {
+                remove(removing);
+              }
+            }}
+            data-testid="agents-md-md-file-snippets-remove-yes"
+          >
+            Yes, remove
+          </button>
+        </div>
 
         <ul className="agents_md_snippets_list no-gcp-css">
           {matched?.list.map((item) => {
@@ -434,11 +587,48 @@ export default function MdFileSnippets({ md_file, reload, edited, getContent, on
                 >
                   diff
                 </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={(e) => askRemove(item.snippet, e.currentTarget)}
+                  data-testid={`agents-md-md-file-snippets-remove-${item.snippet}`}
+                >
+                  remove
+                </button>
+              </li>
+            );
+          })}
+
+          {/* on the list (json of the project / "Add snippet") but not found in the md file, and removed ones */}
+          {extra.map((snippet) => {
+            const gone = removed.includes(snippet);
+
+            return (
+              <li key={snippet} className={gone ? "removed" : "missing"} data-removed={gone}>
+                <div>
+                  <span>{snippet}</span>
+                  <small>
+                    <b>{gone ? "✕ removed" : "not in md file"}</b>
+                  </small>
+                </div>
+                {!gone && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={(e) => askRemove(snippet, e.currentTarget)}
+                    data-testid={`agents-md-md-file-snippets-remove-${snippet}`}
+                  >
+                    remove
+                  </button>
+                )}
               </li>
             );
           })}
         </ul>
       </Modal>
+
+      {/* opened after the box, so it is above it (top layer) */}
+      <SnippetPicker open={pickerOpen} onClose={() => setPickerOpen(false)} listed={wanted ?? []} onAdd={add} />
 
       {/* opened after the box, so it is above it (top layer). Closing = nothing is changed */}
       <Modal
