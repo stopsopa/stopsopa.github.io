@@ -56,7 +56,25 @@
       color: #3c4043;
       font-size: 11px;
       white-space: nowrap;
+      /* hover lights the rows the chip is about */
+      cursor: pointer;
+
+      &:hover {
+        box-shadow: 0 0 0 2px var(--rows-hover);
+      }
     }
+  }
+
+  /*
+    Button "+ add snippet" under the rows, on the right. The same free space above it (to the table) as the parent
+    usually leaves under the component (8px), so it sits in the middle of that margin. Own class name: "tools" is
+    used by pages around (SnippetRowsLab.css) and its margins were winning here.
+  */
+  > .add_snippet {
+    display: flex;
+    justify-content: flex-end;
+    margin: 8px 0 0;
+    padding: 0;
   }
 
   /* map on the left, rows on the right */
@@ -230,7 +248,8 @@
       }
 
       &.hovered,
-      &.related {
+      &.related,
+      &.lit {
         outline: 2px solid var(--rows-hover);
         z-index: 1;
       }
@@ -316,6 +335,13 @@
     &.related {
       outline: 1px solid var(--rows-hover);
       outline-offset: -1px;
+    }
+
+    /* a chip of the status bar is hovered and this row is one of the rows it is about */
+    &.lit {
+      outline: 2px solid var(--rows-hover);
+      outline-offset: -2px;
+      background-color: #e8f0fe;
     }
   }
 

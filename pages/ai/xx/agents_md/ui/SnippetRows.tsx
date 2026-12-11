@@ -34,6 +34,9 @@
  *                                                   // only. This adds reasons the rows can't know: one chip each,
  *                                                   // the bar is red while there is any. No way to force "in sync"
  *     onAction={(action, row) => { ... }}           // button of a row pressed, see RowAction
+ *     onAdd={() => { ... }}                         // button "+ add snippet" under the rows pressed (a snippet which
+ *                                                   // is not among the rows: the parent opens its picker).
+ *                                                   // Not given: the button is not rendered
  *     onHover={(row) => { ... }}                    // pointer over a row / bar (row.start - row.end: lines to mark
  *                                                   // in the editor), null: left
  *     getBody={async (snippet) => "text"}           // body of a snippet for the tooltip on the left of its name
@@ -87,6 +90,8 @@ type Props = {
   // reasons for "needs attention" which are not in the rows (e.g. "md file not saved"): added to the derived ones
   extra?: string[];
   onAction: (action: RowAction, row: SnippetRow) => void;
+  // button "+ add snippet" under the rows pressed. Not given: no button
+  onAdd?: () => void;
   onHover?: (row: SnippetRow | null) => void;
   getBody?: (snippet: string) => Promise<string>;
 };
@@ -210,25 +215,27 @@ function groupState(group: SnippetRow[], rows: SnippetRow[]): "conflict" | "open
  *
  *   attention(rows) -> [{ kind: "decide", count: 1, label: "1 to decide" }, { kind: "differs", count: 2, label: "2 differ" }]
  */
-export function attention(rows: SnippetRow[]): { kind: string; count: number; label: string }[] {
+export function attention(rows: SnippetRow[]): { kind: string; count: number; label: string; snippets: string[] }[] {
   const states = rows.map((row) => stateOf(row, rows));
 
-  const count = (state: RowState) => states.filter((other) => other === state).length;
+  // paths of the rows which pass the test: the rows a reason is about (lit when its chip is hovered)
+  const of = (test: (row: SnippetRow, state: RowState) => boolean) =>
+    rows.filter((row, i) => test(row, states[i])).map((row) => row.snippet);
 
   return [
-    { kind: "decide", count: count("not_listed"), label: "to decide" },
-    { kind: "conflict", count: count("conflict"), label: "in conflict" },
-    { kind: "missing", count: count("missing"), label: "not in md file" },
+    { label: "to decide", kind: "decide", snippets: of((row, state) => state === "not_listed") },
+    { label: "in conflict", kind: "conflict", snippets: of((row, state) => state === "conflict") },
+    { label: "not in md file", kind: "missing", snippets: of((row, state) => state === "missing") },
     // text of an excluded / not listed snippet doesn't matter
     {
-      kind: "differs",
-      count: rows.filter((row, i) => row.sync === false && (states[i] === "listed" || states[i] === "conflict")).length,
       label: "differ",
+      kind: "differs",
+      snippets: of((row, state) => row.sync === false && (state === "listed" || state === "conflict")),
     },
-    { kind: "unsaved", count: rows.filter((row) => row.unsaved).length, label: "not saved" },
+    { label: "not saved", kind: "unsaved", snippets: of((row) => row.unsaved === true) },
   ]
-    .filter((item) => item.count > 0)
-    .map((item) => ({ ...item, label: `${item.count} ${item.label}` }));
+    .filter((item) => item.snippets.length > 0)
+    .map((item) => ({ ...item, count: item.snippets.length, label: `${item.snippets.length} ${item.label}` }));
 }
 
 /**
@@ -281,6 +288,7 @@ export default function SnippetRows({
   legend = true,
   extra = [],
   onAction,
+  onAdd,
   onHover,
   getBody,
 }: Props) {
@@ -313,7 +321,13 @@ export default function SnippetRows({
    * from outside, so the bar can never contradict the rows under it. The parent can only add reasons the rows
    * can't know about (prop "extra"): each is one more chip, and makes the bar red.
    */
-  const todo = [...attention(rows), ...extra.map((label, i) => ({ kind: `extra-${i}`, count: 1, label }))];
+  const todo = [
+    ...attention(rows),
+    ...extra.map((label, i) => ({ kind: `extra-${i}`, count: 1, label, snippets: [] as string[] })),
+  ];
+
+  // chip of the status bar the pointer is over: the rows it is about are lit, the rest steps back. null: none
+  const [lit, setLit] = useState<string[] | null>(null);
 
   const lanes = lanesOf(rows);
 
@@ -382,6 +396,11 @@ export default function SnippetRows({
 
   // class of a row / bar while something is hovered: the hovered one, the ones overlapping it, the rest
   function mark(row: SnippetRow): string {
+    // a chip of the status bar is hovered: its rows are lit, the others step back
+    if (lit !== null) {
+      return lit.includes(row.snippet) ? " lit" : " dimmed";
+    }
+
     if (hovered === null) {
       return "";
     }
@@ -411,7 +430,15 @@ export default function SnippetRows({
           <>
             <b>✕ needs attention:</b>
             {todo.map((item) => (
-              <span key={item.kind} className={item.kind} data-testid={`agents-md-rows-status-${item.kind}`}>
+              <span
+                key={item.kind}
+                className={item.kind}
+                // hover: the rows (and bars of the map) this reason is about are lit
+                // (a reason from prop "extra" is about no row: nothing changes)
+                onMouseEnter={() => setLit(item.snippets.length > 0 ? item.snippets : null)}
+                onMouseLeave={() => setLit(null)}
+                data-testid={`agents-md-rows-status-${item.kind}`}
+              >
                 {item.label}
               </span>
             ))}
@@ -671,6 +698,26 @@ export default function SnippetRows({
         )}
       </ul>
       </div>
+
+      {/*
+        "add snippet": a snippet which is not among the rows yet. The component only reports the press (onAdd) -
+        choosing which snippet (a picker, a search) belongs to the parent. Not the same as "add" of a row, which
+        puts a snippet already found in the md file on the list.
+      */}
+      {onAdd && (
+        <p className="add_snippet">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onAdd}
+            data-testid="agents-md-rows-add-snippet"
+            {...tipOf(`Choose a snippet from the library and put it on "snippets": [] of the md file. It is not in the md file yet: "insert" puts it there.`)}
+            tabIndex={undefined}
+          >
+            + add snippet
+          </button>
+        </p>
+      )}
 
       {/* shared tooltip with the body of the hovered snippet. Size: .agents_md_snippet_tip of SearchTab.css (max 50vw) */}
       <div
