@@ -11,7 +11,7 @@
  * "Projects"). Added to every project of "list":
  *
  *   in_sync - true: all md files in sync, false: something to correct, null: matcher didn't say (see sync_error)
- *   sync    - [{ md_file, md_file_abs, exists, in_sync, missing, extra, error }] | null
+ *   sync    - [{ md_file, md_file_abs, exists, in_sync, missing, extra, conflicts, error }] | null
  *
  * and at the top level: "threshold" (similarity_threshold_percentage used) and "sync_error" (message | null) -
  * the list is returned also when matcher fails.

@@ -550,8 +550,11 @@ cmd `projects`, for every md file of every project (md files are not watched - r
   `50`) and `similarity >= similarity_threshold_percentage` of `../config.json` - the same rule as
   "Matching snippets" of the UI. `similarity_threshold_percentage` missing in the config: `500`
 - `missing` = listed in `snippets`, not matching (also a listed path which is not in the library)
-- `extra` = matching, not listed in `snippets` (add it to the list, or remove it from the md file)
-- `in_sync` = no `missing`, no `extra`, the file could be read. Not existing md file = empty file (nothing matches)
+- `extra` = matching, not listed in `snippets` (add it to the list, or remove it from the md file) - except the ones
+  excluded by a listed snippet, see "Overlapping snippets"
+- `conflicts` = listed snippets which overlap each other, see "Overlapping snippets"
+- `in_sync` = no `missing`, no `extra`, no `conflicts`, the file could be read. Not existing md file = empty file
+  (nothing matches)
 - `in_sync` of a project = all its md files in sync (project without md files: `true`, invalid json: `false`)
 
 ```json
@@ -570,6 +573,7 @@ cmd `projects`, for every md file of every project (md files are not watched - r
           "in_sync": false,
           "missing": [],
           "extra": ["context/grug.md"],
+          "conflicts": [],
           "error": null
         }
       ]
@@ -579,6 +583,31 @@ cmd `projects`, for every md file of every project (md files are not watched - r
   "errors": []
 }
 ```
+
+### Overlapping snippets
+
+The library can have more than one snippet for the same text: versions of a snippet for different projects, or a
+bigger snippet and a smaller one which is a part of it. All of them match the same lines of the md file, and only one
+can be the one the md file is kept in sync with.
+
+- two matching snippets **overlap** when the lines of their matches (`similarity_start` - `similarity_end`) share at
+  least one line
+- nothing about it is stored. The choice is what is in `snippets`: **a not listed matching snippet which overlaps a
+  listed matching one is excluded** - not reported in `extra`, ignored by `in_sync`
+- a not listed matching snippet which overlaps no listed one is a regular `extra`: somebody has to be chosen
+- two listed matching snippets which overlap each other: both in `conflicts`, not in sync (the UI can't produce it -
+  its "use" takes overlapping ones off the list - only a json edited by hand)
+- a listed snippet which doesn't match anymore is `missing` and excludes nobody
+
+Overlapping doesn't have to be complete. `a` lines 1-7, `b` lines 5-11, `c` lines 9-16 (`a` and `c` share nothing):
+
+| `snippets` | `extra`         | `conflicts` | `in_sync` |
+| ---------- | --------------- | ----------- | --------- |
+| `[]`       | `a`, `b`, `c`   |             | `false`   |
+| `[b]`      |                 |             | `true`    |
+| `[a]`      | `c`             |             | `false`   |
+| `[a, c]`   |                 |             | `true`    |
+| `[a, b]`   |                 | `a`, `b`    | `false`   |
 
 ## Watcher
 

@@ -125,6 +125,94 @@
       }
     }
 
+    /* overlap group: not on the list, a listed snippet covers its lines - ignored by "in sync", "swap" */
+    li.excluded {
+      border-left-color: #9aa0a6;
+      background: #f1f3f4;
+      color: #80868b;
+
+      b {
+        color: #5f6368;
+      }
+    }
+
+    /* overlap group: on the list together with another listed snippet over the same lines - "keep" */
+    li.conflict {
+      border-left-color: #d93025;
+      background: #fce8e6;
+
+      b {
+        color: #c5221f;
+      }
+    }
+
+    /*
+      Overlap group (MdFileSnippets.tsx): box around rows of matching snippets which share lines of the md file.
+      Header (p) says the state, border in its color: resolved - green, open - amber, conflict - red
+    */
+    li.overlap_group {
+      display: block;
+      margin: 6px 0;
+      padding: 0;
+      border: 2px solid #f9ab00;
+      border-radius: 4px;
+      background: none;
+
+      &[data-state="resolved"] {
+        border-color: #188038;
+      }
+
+      &[data-state="conflict"] {
+        border-color: #d93025;
+      }
+
+      > p {
+        margin: 0;
+        padding: 2px 6px;
+        background: #f1f3f4;
+        color: #5f6368;
+        font-size: 11px;
+      }
+
+      > ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+
+        li:last-child {
+          border-bottom: 0;
+        }
+      }
+    }
+
+    /* lines of the match on the scale of the lines of the whole group: bar (i) in the color of the state */
+    .overlap_bar {
+      position: relative;
+      display: block;
+      height: 4px;
+      margin-top: 2px;
+      background: #dadce0;
+
+      i {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: #f9ab00;
+      }
+    }
+
+    li.listed .overlap_bar i {
+      background: #188038;
+    }
+
+    li.excluded .overlap_bar i {
+      background: #9aa0a6;
+    }
+
+    li.conflict .overlap_bar i {
+      background: #d93025;
+    }
+
     /* every size given: styles of buttons of the page (gcp-css) must not make it big */
     button {
       flex: none;
@@ -154,6 +242,24 @@
       }
     }
   }
+}
+
+/*
+  tooltip of the buttons "use" / "swap" / "keep" of an overlap group (MdFileSnippets.tsx, "popover-react-tooltip"
+  skill). No "display" here: closed popover has to stay hidden
+*/
+.agents_md_snippets_tip {
+  max-width: 300px;
+  border: 0;
+  border-radius: 4px;
+  padding: 4px 8px;
+  background: #3c4043;
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  word-break: break-word;
+  text-decoration: none;
+  --popover-offset: 6px;
 }
 
 /* popconfirm of "remove" of a row (MdFileSnippets.tsx). No "display" here: closed popover has to stay hidden */

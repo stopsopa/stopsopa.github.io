@@ -337,8 +337,19 @@ pub const DEFAULT_MIN_SIMILARITY: usize = 50;
  * Used by cmd "projects" (projects.rs).
  *
  *   matching::matching(&state.snippets(), &md_content, 77) -> ["css/nesting.md", "node_js/strip.md"]
+ *
+ * With the range of lines of each match (1-based, inclusive, similarity_start - similarity_end) - to tell which
+ * matching snippets overlap each other (projects.rs, MATCHER.md "Overlapping snippets"):
+ *
+ *   matching::matching_ranges(&state.snippets(), &md_content, 77) -> [("css/nesting.md", (12, 20)), ...]
  */
+#[allow(dead_code)]
 pub fn matching(snippets: &[&Snippet], md_content: &str, threshold: usize) -> Vec<String> {
+    matching_ranges(snippets, md_content, threshold).into_iter().map(|(path, _)| path).collect()
+}
+
+// see matching() above
+pub fn matching_ranges(snippets: &[&Snippet], md_content: &str, threshold: usize) -> Vec<(String, (usize, usize))> {
     let md_lines: Vec<&str> = md_content.lines().collect();
     let md_joined = md_lines.join("\n");
     let md_chars: Vec<Vec<char>> = md_lines.iter().map(|l| l.trim_end().chars().collect()).collect();
@@ -347,11 +358,13 @@ pub fn matching(snippets: &[&Snippet], md_content: &str, threshold: usize) -> Ve
 
     snippets
         .iter()
-        .filter(|snippet| {
+        .filter_map(|snippet| {
             let (similarity, range) = find_match(&snippet.body, &md_joined, &md_chars);
 
-            range.is_some() && similarity >= min
+            match range {
+                Some(range) if similarity >= min => Some((snippet.path.clone(), range)),
+                _ => None,
+            }
         })
-        .map(|snippet| snippet.path.clone())
         .collect()
 }

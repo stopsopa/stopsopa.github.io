@@ -92,6 +92,10 @@ export default function ProjectTab() {
       lines.push(`in the file, not listed: ${row.extra.join(", ")}`);
     }
 
+    if (row.conflicts?.length > 0) {
+      lines.push(`listed, but overlapping each other (choose one): ${row.conflicts.join(", ")}`);
+    }
+
     return lines.join("\n");
   }
 
