@@ -9,6 +9,30 @@
     z-index: 10;
     display: flex;
     gap: 10px;
+    /* white rectangle, almost not transparent, so the buttons are readable over the content of the page */
+    background: rgb(255 255 255 / 0.99);
+    /* half of the height of a gcp-css button (36px) */
+    padding: 18px;
+    border-radius: 4px;
+  }
+
+  /* diff to resolve in the modal on the whole screen: MonacoDiff fills this box, so it needs the height */
+  .agents_md_md_file_conflict_diff {
+    height: calc(100vh - 310px);
+    min-height: 200px;
+    border: 1px solid #dadce0;
+  }
+
+  /* buttons "Previous difference" / "Next difference" above the diff */
+  .agents_md_md_file_conflict_nav {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .agents_md_md_file_conflict_status {
+    margin-right: auto;
+    align-self: center;
   }
 
   /* confirmation of "Pull". No "display" here: it would show the closed popover */

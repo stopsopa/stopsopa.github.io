@@ -53,6 +53,9 @@ importers:
       colors:
         specifier: ^1.4.0
         version: 1.4.0
+      composite-monaco-diff:
+        specifier: ^1.2.0
+        version: 1.2.0(react@18.3.1)
       composite-select:
         specifier: ^1.1.0
         version: 1.1.0
@@ -2548,6 +2551,17 @@ packages:
   commander@13.1.0:
     resolution: {integrity: sha512-/rFeCpNJQbhSZjGVwO9RFV3xPqbnERS8MmIQzCtD/zl6gpJuV/bMLuN92oG3F7d8oDEHHRrujSXNUr8fpjntKw==}
     engines: {node: '>=18'}
+
+  composite-monaco-diff@1.2.0:
+    resolution: {integrity: sha512-2AJUP7l5JKJpozSrmzdpmxoobczS/ld0NJHfPEpxMmOYfiEF+wC0OYa84Sums1k0B7qd4LLSyC1ClXk5J0EU0A==}
+    peerDependencies:
+      monaco-editor: '>=0.50.0'
+      react: '>=18'
+    peerDependenciesMeta:
+      monaco-editor:
+        optional: true
+      react:
+        optional: true
 
   composite-select@1.1.0:
     resolution: {integrity: sha512-7PSTciGpQJAt6yur+zwxAMtDki0t9e0IV80aeMBO6kzRN57mgsDcljmssk7ATmwviWaLlgfLSV5AklCMGCPT7Q==}
@@ -7301,6 +7315,10 @@ snapshots:
       delayed-stream: 1.0.0
 
   commander@13.1.0: {}
+
+  composite-monaco-diff@1.2.0(react@18.3.1):
+    optionalDependencies:
+      react: 18.3.1
 
   composite-select@1.1.0: {}
 
