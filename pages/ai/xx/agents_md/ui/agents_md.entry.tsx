@@ -20,8 +20,10 @@
  * never for a tab which is not visible. State of a tab which is not in the url is lost when leaving it.
  *
  * Buttons and inputs: gcp-css (/css/gcp-css.css loaded in index.html, "gcp-css" skill) - class "gcp-css" on the
- * root styles all of them. Excluded with "no-gcp-css": main tabs and lists of tags (.agents_md_chips) -
+ * root styles all of them. Excluded with "no-gcp-css": lists of tags (.agents_md_chips) -
  * these are switches with their own look, not action buttons.
+ *
+ * Main tabs: <Tabs> of pages/tabs/Tabs.tsx ("vanilla-tabs" skill), labels are links to the url of the tab.
  */
 import React, { useState } from "react";
 
@@ -43,6 +45,11 @@ import SnippetRowsLab from "./SnippetRowsLab.tsx";
 
 import { useTabParams, type Tab } from "./urlState.ts";
 
+// main tabs: "vanilla-tabs" skill, React mode (the copy of the project: pages/tabs/)
+import { Tabs, Tab as TabPanel } from "../../../../tabs/Tabs.tsx";
+
+import "../../../../tabs/vanilla-tabs.css";
+
 import "./agents_md.entry.css";
 
 // "popover-react-tooltip" skill: placement of popovers next to their anchor + popoverTarget / data-popover-hover
@@ -60,11 +67,25 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "lab", label: "Rows lab" },
 ];
 
+/**
+ * Url of a tab, from "/" (href of its link). The default tab (matcher) has no param:
+ *   tabHref("matcher")  -> "/pages/ai/xx/agents_md/ui/index.html"
+ *   tabHref("projects") -> "/pages/ai/xx/agents_md/ui/index.html?t=projects"
+ */
+function tabHref(id: Tab): string {
+  return id === "matcher" ? location.pathname : `${location.pathname}?t=${id}`;
+}
+
 function App() {
   // opened tab lives in the url (?t=snippets)
-  const { params, setParam } = useTabParams();
+  const { params, setParams } = useTabParams();
 
   const tab = params.tab;
+
+  // click on a tab: url as in the href of the tab - project and md file of the tab "Project" are dropped (null = default)
+  function open(id: Tab) {
+    setParams({ tab: id, project: null, md_file: null });
+  }
 
   const [allTags, setAllTags] = useState<string[]>([]);
 
@@ -72,35 +93,50 @@ function App() {
     <div className="agents_md gcp-css">
       <MatcherStatus />
 
-      <div className="agents_md_tabs no-gcp-css">
+      {/*
+        Main tabs: <Tabs> ("vanilla-tabs" skill, React mode), controlled by the url (?t=...).
+        Button of every tab is <a href> with the url of that tab (tabHref()):
+          plain click            - open(): no reload of the page, the url becomes that href
+                                   (params of the tab "Project" are dropped, the query of the search stays)
+          CMD / CTRL + click ... - the browser opens the link (new browser tab)
+        unmountOnHide: only the opened tab is mounted - no requests of tabs which are not visible,
+        fresh load on every open.
+      */}
+      <Tabs
+        className="agents_md_tabs"
+        index={TABS.findIndex(({ id }) => id === tab)}
+        onChange={(index) => open(TABS[index].id)}
+      >
         {TABS.map(({ id, label }) => (
-          <button
+          <TabPanel
             key={id}
-            type="button"
-            className={tab === id ? "active" : ""}
-            onClick={() => setParam("tab", id)}
-            data-testid={`agents-md-tab-${id}`}
+            unmountOnHide
+            // the button of the tab is <a href> (Tabs.tsx "href")
+            href={tabHref(id)}
+            buttonProps={{ "data-testid": `agents-md-tab-${id}`, "data-no-link-popup": "" }}
+            label={
+              <>
+                {label}
+                {/* known only after a response which carries tags (matcher, search, tags) */}
+                {id === "tags" && allTags.length > 0 && ` (${allTags.length})`}
+              </>
+            }
           >
-            {label}
-            {/* known only after a response which carries tags (matcher, search, tags) */}
-            {id === "tags" && allTags.length > 0 && ` (${allTags.length})`}
-          </button>
+            {id === "matcher" && <MatcherTab onTags={setAllTags} />}
+
+            {id === "snippets" && <SearchTab allTags={allTags} onTags={setAllTags} />}
+
+            {id === "tags" && <TagsTab allTags={allTags} onTags={setAllTags} />}
+
+            {id === "projects" && <ProjectsTab />}
+
+            {id === "project" && <ProjectTab />}
+
+            {/* playground of <SnippetRows>, nothing of the server is used there */}
+            {id === "lab" && <SnippetRowsLab />}
+          </TabPanel>
         ))}
-      </div>
-
-      {/* only the opened tab is mounted: no requests of tabs which are not visible, fresh load on every open */}
-      {tab === "matcher" && <MatcherTab onTags={setAllTags} />}
-
-      {tab === "snippets" && <SearchTab allTags={allTags} onTags={setAllTags} />}
-
-      {tab === "tags" && <TagsTab allTags={allTags} onTags={setAllTags} />}
-
-      {tab === "projects" && <ProjectsTab />}
-
-      {tab === "project" && <ProjectTab />}
-
-      {/* playground of <SnippetRows>, nothing of the server is used there */}
-      {tab === "lab" && <SnippetRowsLab />}
+      </Tabs>
     </div>
   );
 }

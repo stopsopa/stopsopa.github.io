@@ -26,24 +26,46 @@ body[wide].layout .body .inside {
   padding: 4px 12px 12px;
 
   /* main tabs: Matcher / Snippets / Tags */
+  /* main tabs: <Tabs> of pages/tabs/Tabs.tsx, look from vanilla-tabs.css. Labels are links (agents_md.entry.tsx) */
   .agents_md_tabs {
-    display: flex;
-    gap: 4px;
-    border-bottom: 1px solid #565656;
     margin: 10px 0;
+  }
 
-    button {
-      padding: 6px 16px;
-      border: 1px solid #ccc;
-      border-bottom: none;
-      background: #eee;
-      cursor: pointer;
+  /**
+   * js/github.js loads /noprettier/vanilla-tabs.css (old version, for plain html pages) after the bundle with
+   * pages/tabs/vanilla-tabs.css (new version, used by <Tabs>). Both have the same selectors, the old one wins and
+   * breaks the look: line under the active button, border on the top of the panel, wrong paddings.
+   * Here (one class more = wins with both): values of the new version for every property the old one sets.
+   * Works for all <Tabs> of this UI (main tabs, sub tabs of "Snippets" ...).
+   */
+  [data-vanilla-tabs] {
+    > [data-buttons] > * {
+      margin: 0 -1px 0 0;
+      border: 0 solid var(--_vanilla-tabs-lines);
+      border-bottom-width: 1px;
+      padding: 11px 11px 10px 11px;
+    }
 
-      &.active {
-        background: white;
-        border-color: #565656;
-        font-weight: bold;
+    > [data-buttons] > :hover {
+      border-width: 1px;
+      padding: 10px;
+    }
+
+    > [data-buttons] > .active {
+      /* no bottom border = gap in the line */
+      border-width: 1px 1px 0 1px;
+      padding: 10px 10px 11px 10px;
+      position: static;
+
+      /* "pixelfix" of the old version */
+      &::before {
+        content: none;
       }
+    }
+
+    > [data-tabs] > div {
+      border: 1px solid var(--_vanilla-tabs-lines);
+      border-top: 0;
     }
   }
 
