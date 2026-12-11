@@ -596,7 +596,7 @@ can be the one the md file is kept in sync with.
   listed matching one is excluded** - not reported in `extra`, ignored by `in_sync`
 - a not listed matching snippet which overlaps no listed one is a regular `extra`: somebody has to be chosen
 - two listed matching snippets which overlap each other: both in `conflicts`, not in sync (the UI can't produce it -
-  its "use" takes overlapping ones off the list - only a json edited by hand)
+  its "pick" takes overlapping ones off the list - only a json edited by hand)
 - a listed snippet which doesn't match anymore is `missing` and excludes nobody
 
 Overlapping doesn't have to be complete. `a` lines 1-7, `b` lines 5-11, `c` lines 9-16 (`a` and `c` share nothing):
