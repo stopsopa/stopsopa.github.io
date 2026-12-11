@@ -103,14 +103,13 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
 - column "md file": every row is a link. Click puts the file in the url (`&md=AGENTS.md`, `urlState.ts`) and
   the tabs with the file are shown under the table (`MdFileEditor.tsx` + `MdFileEditor.css`).
   `md` not listed in the project (left in the url from another project): nothing is shown.
-- tabs: `<Tabs>` of `/pages/tabs/Tabs.tsx` (`vanilla-tabs` skill, React mode). Only one for now:
-  - "editor": whole file in `<ace-editor lang="markdown">` (`ace-editor-web-component` skill, the component is
-    loaded in `index.html`), loaded with `GET /agents_md/project/md_file`, free to edit
+- editor (no tabs around it): whole file in `<ace-editor lang="markdown">` (`ace-editor-web-component` skill, the
+  component is loaded in `index.html`), loaded with `GET /agents_md/project/md_file`, free to edit
 - md file listed in the project but not on the disk yet (`GET` gives `404` + `missing: true`): opened as a new empty
   file with a note (`agents-md-md-file-missing`), "Save" is active at once and creates the file with its directory
   (`PUT` with `"md5": null`)
 - not saved changes are tracked: "dirty" = content of the editor differs from what was loaded / saved last
-  (`- not saved` next to the name of the file, `data-testid="agents-md-md-file-dirty"`)
+  (visible only as the active button "Save". Which file is opened: the selected row of the table above)
 - button "Save" (`data-testid="agents-md-md-file-save"`, gcp-css): `position: fixed` in the right bottom corner of
   the screen, **active only when dirty**. `PUT /agents_md/project/md_file` with the content of the editor and `md5`
   of the version which was loaded. Label "Saved" until the next edit.
