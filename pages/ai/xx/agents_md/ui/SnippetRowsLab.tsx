@@ -176,13 +176,19 @@ export default function SnippetRowsLab() {
   // last things the component reported, the newest first
   const [log, setLog] = useState<string[]>([]);
 
-  // row the component asks to mark in the editor (onHover)
-  const [shown, setShown] = useState<SnippetRow | null>(null);
+  /**
+   * Snippet the pointer is over - in any of the three columns: its row of the form, its bar on the board, its row /
+   * bar in the component (onHover). The same snippet is marked in all three.
+   */
+  const [active, setActive] = useState<string | null>(null);
 
   // bar being dragged: which one, what part of it, where the pointer and the bar were when it started
   const drag = useRef<{ id: number; part: "top" | "bottom" | "move"; x: number; y: number; start: Item } | null>(null);
 
   const rows = items.map(toRow);
+
+  // its lines get the amber band on the board: what the Ace editor would highlight
+  const shown = rows.find((row) => row.snippet === active) ?? null;
 
   const update = (id: number, patch: Partial<Item>) =>
     setItems((items) => items.map((row) => (row.id === id ? { ...row, ...patch } : row)));
@@ -312,7 +318,13 @@ export default function SnippetRowsLab() {
         </datalist>
 
         {items.map((row) => (
-          <fieldset key={row.id} data-testid={`agents-md-lab-row-${row.id}`}>
+          <fieldset
+            key={row.id}
+            className={row.snippet === active ? "active" : ""}
+            onMouseEnter={() => setActive(row.snippet)}
+            onMouseLeave={() => setActive(null)}
+            data-testid={`agents-md-lab-row-${row.id}`}
+          >
             <p>
               <input
                 type="text"
@@ -456,7 +468,9 @@ export default function SnippetRowsLab() {
             .map((row) => (
               <div
                 key={row.id}
-                className={`bar ${stateOf(toRow(row), rows)}`}
+                className={`bar ${stateOf(toRow(row), rows)}${row.snippet === active ? " active" : ""}`}
+                onMouseEnter={() => setActive(row.snippet)}
+                onMouseLeave={() => setActive(null)}
                 style={{ top: (row.from - 1) * LINE, height: (row.to - row.from + 1) * LINE, left: row.x }}
                 title={`${row.snippet} · lines ${row.from}-${row.to}`}
                 data-testid={`agents-md-lab-bar-${row.id}`}
@@ -497,9 +511,11 @@ export default function SnippetRowsLab() {
             rows={rows}
             lines={lines}
             busy={busy}
+            // pointer over a row of the form / a bar of the board: the component marks that snippet too
+            active={active}
             onAction={action}
             onHover={(row) => {
-              setShown(row);
+              setActive(row ? row.snippet : null);
 
               say(row ? `onHover(${row.snippet}, lines ${row.start}-${row.end})` : "onHover(null)");
             }}
