@@ -78,18 +78,37 @@
       gap: 2px;
       border: 1px solid #ccc;
       background: white;
-      padding: 0 0 0 8px;
+      padding: 4px 10px 4px 4px;
+
+      /* drag and drop of criteria (SnippetFilters.tsx): the only part the criterion can be dragged by */
+      .handle {
+        /* before the number (li::before) */
+        order: -1;
+        padding: 0 4px;
+        color: #777;
+        cursor: grab;
+        user-select: none;
+
+        &:active {
+          cursor: grabbing;
+        }
+      }
+
+      /* the one being dragged */
+      &.dragging {
+        opacity: 0.4;
+      }
+
+      /* the one under the pointer: the dragged one will take its place */
+      &.over {
+        outline: 2px dashed #1e6fd9;
+        outline-offset: 1px;
+      }
 
       &::before {
         content: counter(priority) ".";
         color: #777;
         margin-right: 4px;
-      }
-
-      /* arrows: gcp-css secondary buttons, only made narrow */
-      button {
-        min-width: 0;
-        padding: 4px 8px;
       }
     }
   }

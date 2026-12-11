@@ -1,0 +1,7 @@
+/* part of a text which gave the score in the search (Highlight.tsx). Top level: used also in the tooltip (popover) */
+.agents_md_hit {
+  background: #ffe066;
+  color: inherit;
+  padding: 0 1px;
+  border-radius: 2px;
+}
