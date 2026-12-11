@@ -10,6 +10,7 @@ about it on a unix socket:
 - `get`, `create`, `update`, `delete` - reading and writing of snippets. Matcher is the only one who writes them.
 - `projects` - is every md file of every project (json files of `AGENTS_MD_PROJECTS_DIR`, kept in memory too) in
   sync with its `"snippets"` list, see "Projects"
+- `snippets` - is every snippet exactly the same in every md file which lists it, see "Snippets in sync"
 
 It never modifies the md file.
 
@@ -210,6 +211,7 @@ with `new_file`: the second delivery answers `409` / `404` although the first on
 | `match`  | `file`, `min_similarity`, `min_section_coverage`, `snippets` | `md_file`, `list`           |
 | `projects` | -                                                          | `threshold`, `projects`     |
 | `project` | `name`                                                    | `threshold`, `project`      |
+| `snippets` | -                                                         | `snippets`                  |
 | `search` | `query`                                                      | `list`                      |
 | `dirs`   | `query`                                                      | `list`                      |
 | `tags`   | -                                                            | -                           |
@@ -317,6 +319,14 @@ See "Projects".
 The same as `projects`, only one project: `{"threshold":77,"project":{...one element of "projects"...}}`.
 Its json file is read again first (`refresh()`, not waiting for the watcher), so the answer is current right after
 a save. `400` no `name`, `404` no such project.
+
+### snippets
+
+```json
+{ "cmd": "snippets" }
+```
+
+See "Snippets in sync".
 
 ### search
 
@@ -608,6 +618,52 @@ Overlapping doesn't have to be complete. `a` lines 1-7, `b` lines 5-11, `c` line
 | `[a]`      | `c`             |             | `false`   |
 | `[a, c]`   |                 |             | `true`    |
 | `[a, b]`   |                 | `a`, `b`    | `false`   |
+
+### Snippets in sync
+
+cmd `snippets` - the other direction of cmd `projects`: for every valid snippet of the library, is it **exactly**
+the same in every md file which lists it (`src/projects.rs` `snippets_status()`)? E.g. the snippet was edited in the
+library and md files of some projects still have the old text.
+
+```bash
+echo '{"cmd":"snippets"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh | jq '.snippets[] | select(.in_sync == false)'
+```
+
+- md files checked for a snippet = md files of all projects which have it in their `snippets`. Nothing else: an md
+  file where the snippet only matches (not listed) is not checked (that is `extra` of cmd `projects`)
+- `in_sync` of a row = `similarity` `100` (exact substring, "Similarity"). `99` and less = `false` - **stricter than
+  cmd `projects`**, where `similarity_threshold_percentage` is enough (so no config is needed here).
+  md file not on the disk: `similarity` `0`, `exists` `false`. md file which can't be read: `error`, `false`
+- `in_sync` of a snippet = all its rows in sync. Snippet listed nowhere: `true`, `"md_files": []`
+- skipped: projects with an invalid json file (reported by cmd `projects`), listed paths which are not valid
+  snippets of the library (`missing` of cmd `projects`)
+- md files are read from the disk on every request, only the ones which list something
+- `AGENTS_MD_PROJECTS_DIR` not set on start: `500`
+
+```json
+{
+  "snippets": [
+    {
+      "snippet": "context/grug.md",
+      "in_sync": false,
+      "md_files": [
+        {
+          "project": "github.com:stopsopa__stopsopa.github.io.git",
+          "md_file": "AGENTS.md",
+          "md_file_abs": "/abs/SPECIAL_web/SPECIAL_web/AGENTS.md",
+          "exists": true,
+          "similarity": 93,
+          "in_sync": false,
+          "error": null
+        }
+      ]
+    },
+    { "snippet": "css/nesting.md", "in_sync": true, "md_files": [] }
+  ],
+  "tags": [],
+  "errors": []
+}
+```
 
 ## Watcher
 
