@@ -1,5 +1,17 @@
 /* ProjectsTab.tsx: list of projects + form in the modal */
 .agents_md_projects {
+  /*
+    rows have different heights (list of md files): content of every cell in the middle of the row.
+    "table." on purpose: one element more specific than the shared rule of agents_md.entry.css
+    (vertical-align: top), which is loaded later and would win otherwise
+  */
+  table.agents_md_table {
+    th,
+    td {
+      vertical-align: middle;
+    }
+  }
+
   .actions {
     white-space: nowrap;
   }
@@ -9,10 +21,18 @@
 .agents_md_projects_form {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  /* fields bring their own space below (--gcp-css-field-gap, agents_md.entry.css) */
+  gap: 4px;
 
   h4 {
     margin: 12px 0 0;
+    /* headings of the page have negative letter-spacing: letters of this small one were overlapping */
+    letter-spacing: 0.02em;
+  }
+
+  /* collision / wrong value, in the gcp-css helper text under an input (ProjectEditor.tsx) */
+  .helper-text .invalid {
+    color: #d93025;
   }
 
   .hint {

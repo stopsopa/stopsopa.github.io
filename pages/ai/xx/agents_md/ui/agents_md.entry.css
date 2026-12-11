@@ -8,6 +8,17 @@ body[wide].layout .body .inside {
   margin: 0 auto;
 }
 
+/*
+  Space under every gcp-css field (input, textarea): variable of /css/gcp-css.css, default 19px - too loose for
+  the forms of this tool. Set on the page and on the forms of the modals (they are rendered outside of .agents_md).
+  Selects of composite-select (TagsField.tsx) are not gcp-css fields: their margin uses the same variable.
+*/
+.agents_md.gcp-css,
+.agents_md_editor,
+.agents_md_projects_form {
+  --gcp-css-field-gap: 8px;
+}
+
 .agents_md {
   font-size: 14px;
   /* white panel: gcp-css floating labels cover the border of a field with --gcp-css-bg (white) */

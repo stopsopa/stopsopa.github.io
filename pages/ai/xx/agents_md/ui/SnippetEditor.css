@@ -10,7 +10,8 @@
 
   /* select of tags (TagsField.tsx) is not a gcp-css field: space before the next field (body) set here */
   .agents_md_tags_field {
-    margin-bottom: 24px;
+    /* the same as under gcp-css fields (variable set in agents_md.entry.css) + room for the label of the next field */
+    margin-bottom: calc(var(--gcp-css-field-gap) + 8px);
   }
 
   .agents_md_error {
