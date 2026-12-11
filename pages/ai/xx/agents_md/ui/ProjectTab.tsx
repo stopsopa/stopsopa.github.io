@@ -8,6 +8,9 @@
  * Column "md file": links. Click puts the file in the url (&md=AGENTS.md) and MdFileEditor.tsx (tabs with the
  * editor of the whole file) is shown under the table. Value of "md" not listed in the project shows nothing.
  *
+ * Button "Edit / add md file": modal of ProjectEditor.tsx (the same as "Edit" in the tab "Projects") - directory of
+ * the project and its md files (add / remove). Saved: the table shows the new list.
+ *
  *   <ProjectTab />
  */
 import React, { useEffect, useState } from "react";
@@ -15,6 +18,8 @@ import React, { useEffect, useState } from "react";
 import { api } from "./api.ts";
 
 import MdFileEditor from "./MdFileEditor.tsx";
+
+import ProjectEditor from "./ProjectEditor.tsx";
 
 import type { Project } from "./ProjectsTab.tsx";
 
@@ -33,6 +38,9 @@ export default function ProjectTab() {
   const [loading, setLoading] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
+
+  // modal with the form of the project (ProjectEditor.tsx) is opened
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     setProject(null);
@@ -75,7 +83,29 @@ export default function ProjectTab() {
 
       {project && (
         <>
-          <p title={project.project_dir_abs}>directory: {project.project_dir}</p>
+          <p title={project.project_dir_abs}>
+            directory: {project.project_dir}{" "}
+            {/* the same modal as "Edit" in the tab "Projects": directory + md files (add / remove) */}
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setEditing(true)}
+              data-testid="agents-md-project-edit"
+            >
+              Edit / add md file
+            </button>
+          </p>
+
+          <ProjectEditor
+            editing={editing ? project : undefined}
+            onClose={() => setEditing(false)}
+            onSaved={(saved) => {
+              setEditing(false);
+
+              // new list of md files in the table. A removed file opened in the editor: the editor disappears
+              setProject(saved);
+            }}
+          />
 
           <table className="agents_md_table" data-testid="agents-md-project-md-files">
             <thead>
@@ -110,7 +140,22 @@ export default function ProjectTab() {
 
           {/* only a file of this project: "md" in the url can be left from another project */}
           {project.md_files.some((row) => row.md_file === params.md_file) && (
-            <MdFileEditor name={project.name} md_file={params.md_file} />
+            <MdFileEditor
+              name={project.name}
+              md_file={params.md_file}
+              // "Save" of the editor wrote the list to the json: column "snippets" of the table follows
+              onSnippetsSaved={(snippets) =>
+                setProject(
+                  (current) =>
+                    current && {
+                      ...current,
+                      md_files: current.md_files.map((row) =>
+                        row.md_file === params.md_file ? { ...row, snippets } : row
+                      ),
+                    }
+                )
+              }
+            />
           )}
         </>
       )}

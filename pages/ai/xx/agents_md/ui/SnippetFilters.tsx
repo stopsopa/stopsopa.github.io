@@ -36,8 +36,9 @@ export type Query = {
   body: string;
   // as typed: "node_js typescript"
   dir: string;
-  tags: string[];
-  priority: Field[];
+  // readonly: values coming from the url (useSearchParams) are readonly arrays
+  tags: readonly string[];
+  priority: readonly Field[];
 };
 
 // nothing to search for: all snippets are listed

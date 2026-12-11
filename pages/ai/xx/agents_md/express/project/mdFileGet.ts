@@ -2,6 +2,7 @@
  * GET /agents_md/project/md_file?name=github.com:stopsopa__select-component.git&md_file=AGENTS.md
  * - content of one md file of a project (only files listed in "md_files" of the project) + "md5" of it.
  *   That md5 has to be sent back with PUT (./mdFilePut.ts) - see ../ENDPOINTS.md "Save sequence".
+ *   File not on the disk (yet): 404 with "missing": true + name, md_file, md_file_abs, snippets.
  *
  * Documented in ../ENDPOINTS.md
  */
@@ -20,7 +21,12 @@ export default async function mdFileGet(req: Request, res: Response) {
     try {
       buffer = await fs.readFile(file.md_file_abs);
     } catch {
-      throw new HttpError(404, `md file >${file.md_file_abs}< doesn't exist / is not a file`);
+      // missing: true - listed in the project, only not on the disk yet. The client opens it as a new empty file,
+      // PUT with "md5": null creates it
+      throw new HttpError(404, `md file >${file.md_file_abs}< doesn't exist / is not a file`, {
+        ...file,
+        missing: true,
+      });
     }
 
     // md5 of the bytes on the disk, the same way PUT counts it before saving

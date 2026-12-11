@@ -8,7 +8,7 @@
  *   2. md5 of the file on the disk right now is counted (null when it doesn't exist)
  *   3. different: nothing is written, 409 + "md5" and "content" of the file on the disk. The client shows the
  *      user a diff (file on the disk vs the editor) to resolve.
- *   4. the same: file is written (created when missing, its directory has to exist), 200 + "md5" of the new content
+ *   4. the same: file is written (created when missing, together with its directory), 200 + "md5" of the new content
  *   5. "md5": "resolved" - RESERVED for one case: the content is the result of resolving the diff of point 3 in the
  *      browser. md5 of the file on the disk is not checked, the file is written.
  *      Never send it from anywhere else - it switches the protection off.
@@ -21,6 +21,7 @@
  * Documented in ../ENDPOINTS.md
  */
 import fs from "node:fs/promises";
+import path from "node:path";
 
 import type { Request, Response } from "express";
 
@@ -60,6 +61,9 @@ export default async function mdFilePut(req: Request, res: Response) {
 
     // RESOLVED: content is the result of resolving the diff in the browser, no check (see the top comment)
     if (seen === RESOLVED || onDiskMd5 === seen) {
+      // new file in a directory which doesn't exist yet (docs/NEW.md): the directory is created
+      await fs.mkdir(path.dirname(file.md_file_abs), { recursive: true });
+
       await fs.writeFile(file.md_file_abs, content);
 
       // only together with a saved md file
