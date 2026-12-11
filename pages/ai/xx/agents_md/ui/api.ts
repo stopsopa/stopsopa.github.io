@@ -5,7 +5,10 @@
  *   const { list, tags } = await api<SearchResponse>("POST", "/snippet/search", { tags: ["css"] });
  *   const snippet = await api<Snippet>("GET", `/snippet?file=${encodeURIComponent("css/nesting.md")}`);
  *
- * Not 2xx response -> throws Error with "error" of the response as the message.
+ * Not 2xx response -> throws Error with "error" of the response as the message,
+ * + "status" (http status) and "json" (whole response) on it:
+ *
+ *   try { ... } catch (e) { const { status, json } = e as ApiError; }
  *
  * Every response of an endpoint which talks to matcher has "left_sec" (seconds to the idle stop of the matcher
  * process, ../express/ENDPOINTS.md). api() passes it to whoever listens - MatcherStatus.tsx counts down from it:
@@ -56,6 +59,9 @@ export type Snippet = {
   body: string;
 };
 
+// error thrown by api() for a not 2xx response
+export type ApiError = Error & { status?: number; json?: any };
+
 export async function api<T>(method: string, url: string, body?: unknown): Promise<T> {
   const res = await fetch(`/agents_md${url}`, {
     method,
@@ -74,5 +80,6 @@ export async function api<T>(method: string, url: string, body?: unknown): Promi
     return json;
   }
 
-  throw new Error(json.error || `HTTP ${res.status}`);
+  // status and the whole response: for callers which need more than the message (409 of PUT /project/md_file)
+  throw Object.assign(new Error(json.error || `HTTP ${res.status}`), { status: res.status, json });
 }

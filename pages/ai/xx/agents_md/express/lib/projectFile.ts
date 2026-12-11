@@ -27,6 +27,7 @@
  *
  * Only node, the matcher process is not involved.
  */
+import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
@@ -211,4 +212,24 @@ export async function resolveMdFile(projectsDir: string, name: unknown, md_file:
     md_file: found.md_file,
     md_file_abs: path.join(project.project_dir_abs, found.md_file),
   };
+}
+
+/**
+ * md5 (hex) of a content - the "version" of an md file in GET / PUT /agents_md/project/md_file
+ * (../ENDPOINTS.md "Save sequence").
+ *
+ *   md5("abc")                        // "900150983cd24fb0d6963f7d28e17f72"
+ *   md5(await fs.readFile(file))      // Buffer: of the bytes on the disk
+ */
+export function md5(content: string | Buffer): string {
+  return crypto.createHash("md5").update(content).digest("hex");
+}
+
+// md5 of what is on the disk right now, null when the file doesn't exist / is not a file
+export async function md5OfFile(file: string): Promise<string | null> {
+  try {
+    return md5(await fs.readFile(file));
+  } catch {
+    return null;
+  }
 }
