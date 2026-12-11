@@ -29,6 +29,8 @@ import type { Field } from "./api.ts";
 
 import DirSelect from "./DirSelect.tsx";
 
+import TagsField from "./TagsField.tsx";
+
 import { DEFAULT_PRIORITY } from "./urlState.ts";
 
 export type Query = {
@@ -115,10 +117,6 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
 
   const scoreFormula = formula(priority, given);
 
-  function toggleTag(tag: string) {
-    onChange("tags", tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag]);
-  }
-
   // moves criterion at index one position up (delta -1) or down (delta 1)
   function move(index: number, delta: number) {
     const next = [...priority];
@@ -187,21 +185,18 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
         </div>
       </div>
 
-      <div className="row">
-        <span className="label">tags</span>
-        <div className="agents_md_chips no-gcp-css">
-          {allTags.map((tag) => (
-            <button
-              key={tag}
-              type="button"
-              className={tags.includes(tag) ? "active" : ""}
-              onClick={() => toggleTag(tag)}
-              data-testid={`${testid}-tag-${tag}`}
-            >
-              {tag}
-            </button>
-          ))}
-          {allTags.length === 0 && <span className="empty">no tags in the library yet</span>}
+      {/* own row (second .query) below the three inputs above, full width */}
+      <div className="query">
+        {/* multi select of existing tags only (no creating here), own clear button: TagsField.tsx */}
+        <div className="field">
+          <TagsField
+            value={tags}
+            onChange={(value) => onChange("tags", value)}
+            allTags={allTags}
+            allowCreate={false}
+            label="Tags"
+            testid={`${testid}-tags`}
+          />
         </div>
       </div>
 
