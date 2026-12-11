@@ -61,7 +61,7 @@ if (server) {
         // countdown to the idle stop, for the dashboard
         stopsInSec: Math.ceil(server.remainingMs() / 1000),
       }),
-    500,
+    500
   );
 
   // the process talks on its own

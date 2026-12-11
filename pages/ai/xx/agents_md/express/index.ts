@@ -13,6 +13,7 @@ import matcher from "./matcher.ts";
 import matcherStatus from "./matcherStatus.ts";
 import matcherStop from "./matcherStop.ts";
 import snippet from "./snippet/index.ts";
+import project from "./project/index.ts";
 
 const router = express.Router({ caseSensitive: true, strict: true });
 
@@ -29,5 +30,9 @@ router.post("/matcher/stop", matcherStop);
 // CRUD of snippets from AGENTS_MD_SNIPPETS_DIR (no way out of that directory): GET, POST, PUT, DELETE /snippet,
 // see snippet/index.ts
 router.use(snippet);
+
+// CRUD of projects (json files in AGENTS_MD_PROJECTS_DIR): GET /project/list, GET, POST, PUT, DELETE /project,
+// see project/index.ts
+router.use(project);
 
 export default router;

@@ -7,7 +7,7 @@ The library of this test (`out.snippets`) starts empty and everything in it is m
 
 What is checked:
 
-- **create**: missing directories are created, tags are normalised (`CSS`, ` node `, `css` -> `css`, `node`),
+- **create**: missing directories are created, tags are normalised (`CSS`, `node`, `css` -> `css`, `node`),
   body loses empty lines around it. File on the disk: leading `---`, value with `: ` quoted (valid yaml),
   tags in one line. Top level `tags` of the answer have the new tags at once.
 - **get**: the same form as the answer of create.

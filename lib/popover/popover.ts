@@ -33,9 +33,7 @@ const HIDE_DELAY = 500;
 const HOVER = "[popovertarget][data-popover-hover]";
 
 function popoverOf(invoker: Element): HTMLElement | null {
-  const popover = document.getElementById(
-    invoker.getAttribute("popovertarget") || "",
-  );
+  const popover = document.getElementById(invoker.getAttribute("popovertarget") || "");
   return popover && popover.hasAttribute("popover") ? popover : null;
 }
 
@@ -58,9 +56,7 @@ function hide(popover: HTMLElement) {
 // ─── 1. [popovertarget] on any element ───────────────────────────────────────
 
 /** invoker which is NOT handled by the browser itself and was not pressed inside of its own popover */
-function customInvoker(
-  target: EventTarget | null,
-): { invoker: HTMLElement; popover: HTMLElement } | null {
+function customInvoker(target: EventTarget | null): { invoker: HTMLElement; popover: HTMLElement } | null {
   if (!(target instanceof Element)) return null;
   const invoker = target.closest<HTMLElement>("[popovertarget]");
   if (!invoker || invoker.matches("button, input")) return null;
@@ -87,18 +83,13 @@ let pressed: { invoker: HTMLElement; wasOpen: boolean } | null = null;
 
 function onPointerDown(event: PointerEvent) {
   const found = customInvoker(event.target);
-  pressed = found
-    ? { invoker: found.invoker, wasOpen: isOpen(found.popover) }
-    : null;
+  pressed = found ? { invoker: found.invoker, wasOpen: isOpen(found.popover) } : null;
 }
 
 function onClick(event: MouseEvent) {
   const found = customInvoker(event.target);
   if (!found) return;
-  const wasOpen =
-    pressed?.invoker === found.invoker
-      ? pressed.wasOpen
-      : isOpen(found.popover);
+  const wasOpen = pressed?.invoker === found.invoker ? pressed.wasOpen : isOpen(found.popover);
   pressed = null;
   act(found.invoker, found.popover, wasOpen);
 }
@@ -107,12 +98,7 @@ function onKeyDown(event: KeyboardEvent) {
   if (event.key !== "Enter" && event.key !== " ") return;
   const found = customInvoker(event.target);
   // only when the invoker itself has focus. <a href> gets "click" from Enter on its own
-  if (
-    !found ||
-    found.invoker !== event.target ||
-    found.invoker.matches("a[href]")
-  )
-    return;
+  if (!found || found.invoker !== event.target || found.invoker.matches("a[href]")) return;
   event.preventDefault();
   act(found.invoker, found.popover, isOpen(found.popover));
 }
@@ -129,9 +115,7 @@ type Hover = {
 const hovered = new Map<HTMLElement, Hover>();
 
 function delays(invoker: HTMLElement): { show: number; hide: number } {
-  const [s, h] = (invoker.getAttribute("data-popover-hover") || "")
-    .split(":")
-    .map((v) => parseInt(v, 10));
+  const [s, h] = (invoker.getAttribute("data-popover-hover") || "").split(":").map((v) => parseInt(v, 10));
   return { show: s >= 0 ? s : SHOW_DELAY, hide: h >= 0 ? h : HIDE_DELAY };
 }
 
@@ -140,11 +124,8 @@ function delays(invoker: HTMLElement): { show: number; hide: number } {
  * placed inside of its row (or inside of the popover) counts, wherever the top layer shows it. So moving from
  * a row to a row of its submenu, any level deep, never closes the levels above
  */
-const inside = (
-  node: EventTarget | null,
-  popover: HTMLElement,
-  { invoker }: Hover,
-) => node instanceof Node && (popover.contains(node) || invoker.contains(node));
+const inside = (node: EventTarget | null, popover: HTMLElement, { invoker }: Hover) =>
+  node instanceof Node && (popover.contains(node) || invoker.contains(node));
 
 /** show the popover of the invoker after its delay */
 function scheduleShow(invoker: HTMLElement, popover: HTMLElement) {
@@ -179,19 +160,14 @@ function scheduleHide(popover: HTMLElement, state: Hover) {
 }
 
 /** moving inside (also into a nested level) is not leaving */
-const left = (
-  from: EventTarget | null,
-  to: EventTarget | null,
-  popover: HTMLElement,
-  state: Hover,
-) => inside(from, popover, state) && !inside(to, popover, state);
+const left = (from: EventTarget | null, to: EventTarget | null, popover: HTMLElement, state: Hover) =>
+  inside(from, popover, state) && !inside(to, popover, state);
 
 /** focus given by the keyboard (not by a mouse click) is on the invoker or inside of the popover */
 const hasFocus = (popover: HTMLElement, { invoker }: Hover) =>
   invoker.matches(":focus-visible") || popover.matches(":has(:focus-visible)");
 
-const hasMouse = (popover: HTMLElement, { invoker }: Hover) =>
-  invoker.matches(":hover") || popover.matches(":hover");
+const hasMouse = (popover: HTMLElement, { invoker }: Hover) => invoker.matches(":hover") || popover.matches(":hover");
 
 function onMouseOver(event: MouseEvent) {
   // back inside: cancel the hiding
@@ -200,10 +176,7 @@ function onMouseOver(event: MouseEvent) {
   }
 
   // over an invoker (the innermost one): show its popover after the delay
-  const invoker =
-    event.target instanceof Element
-      ? event.target.closest<HTMLElement>(HOVER)
-      : null;
+  const invoker = event.target instanceof Element ? event.target.closest<HTMLElement>(HOVER) : null;
   const popover = invoker && popoverOf(invoker);
   if (invoker && popover) scheduleShow(invoker, popover);
 }
@@ -221,12 +194,7 @@ function onMouseOut(event: MouseEvent) {
 // the same for the keyboard: Tab to the invoker shows the popover, Tab away hides it
 function onFocusIn(event: FocusEvent) {
   const invoker = event.target;
-  if (
-    !(invoker instanceof HTMLElement) ||
-    !invoker.matches(HOVER) ||
-    !invoker.matches(":focus-visible")
-  )
-    return;
+  if (!(invoker instanceof HTMLElement) || !invoker.matches(HOVER) || !invoker.matches(":focus-visible")) return;
   const popover = popoverOf(invoker);
   // focus given back by the popover which has just been closed (its "Close" button, Esc): do not open it again
   if (!popover || popover.contains(event.relatedTarget as Node | null)) return;

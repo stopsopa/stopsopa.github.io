@@ -140,16 +140,10 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
         <>
           <p className="agents_md_threshold" data-testid="agents-md-threshold">
             matching: similarity ≥ {threshold}% (<code>similarity_threshold_percentage</code> of{" "}
-            <a
-              href={CONFIG_URL}
-              target="_blank"
-              rel="noreferrer"
-              data-testid="agents-md-threshold-config-link"
-            >
+            <a href={CONFIG_URL} target="_blank" rel="noreferrer" data-testid="agents-md-threshold-config-link">
               config.json
             </a>
-            ),{" "}
-            {data.list.filter(matching).length} of {data.list.length} snippets
+            ), {data.list.filter(matching).length} of {data.list.length} snippets
           </p>
 
           <table className="agents_md_table" data-testid="agents-md-table">
@@ -168,10 +162,7 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
               {data.list.map((m, i) => (
                 <tr
                   key={m.snippet}
-                  className={[
-                    matching(m) ? "found" : "not_found",
-                    selected === i ? "selected" : "",
-                  ].join(" ")}
+                  className={[matching(m) ? "found" : "not_found", selected === i ? "selected" : ""].join(" ")}
                   onClick={() => setSelected(selected === i ? null : i)}
                   data-testid={`agents-md-row-${i}`}
                 >

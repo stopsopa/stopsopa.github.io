@@ -163,7 +163,10 @@ export type ClientConfig = {
 export type Client = {
   request: (data?: any) => Promise<any>;
   // returns function to unsubscribe
-  subscribe: (onEvent: (data: any) => void, hooks?: { onConnect?: () => void; onDisconnect?: () => void }) => () => void;
+  subscribe: (
+    onEvent: (data: any) => void,
+    hooks?: { onConnect?: () => void; onDisconnect?: () => void }
+  ) => () => void;
 };
 
 /**
@@ -194,7 +197,7 @@ async function acquireLock(file: string): Promise<(() => void) | null> {
     const fd = fs.openSync(
       file,
       fs.constants.O_RDWR | fs.constants.O_CREAT | fs.constants.O_NONBLOCK | O_EXLOCK,
-      0o600,
+      0o600
     );
     return () => fs.closeSync(fd);
   } catch (e: any) {
@@ -400,7 +403,9 @@ export function createClient(config: ClientConfig): Client {
           spawnError = null;
         } else {
           // last lines of stderr usually say why
-          spawnError = `exit code=>${result.code}< signal=>${result.signal}< stderr: ${result.stderr.trim().slice(-500)}`;
+          spawnError = `exit code=>${result.code}< signal=>${result.signal}< stderr: ${result.stderr
+            .trim()
+            .slice(-500)}`;
           log(`process ended: ${spawnError}`);
         }
         onExit?.(result);
@@ -409,7 +414,7 @@ export function createClient(config: ClientConfig): Client {
       (e) => {
         spawnError = String(e?.message ?? e);
         log(`spawn error: ${spawnError}`);
-      },
+      }
     );
   }
 
@@ -500,7 +505,7 @@ export function createClient(config: ClientConfig): Client {
         if (Date.now() + delay > deadline) {
           const spawnInfo = spawnError ? `, last spawn error: ${spawnError}` : "";
           throw new Error(
-            `onDemandSocket error: no response from socket=>${socketPath}< in ${timeoutMs} ms, last error: ${e.message}${spawnInfo}`,
+            `onDemandSocket error: no response from socket=>${socketPath}< in ${timeoutMs} ms, last error: ${e.message}${spawnInfo}`
           );
         }
         spawnProcess();
@@ -526,7 +531,7 @@ export function createClient(config: ClientConfig): Client {
    */
   function subscribe(
     onEvent: (data: any) => void,
-    hooks: { onConnect?: () => void; onDisconnect?: () => void } = {},
+    hooks: { onConnect?: () => void; onDisconnect?: () => void } = {}
   ): () => void {
     let active = true;
     let current: net.Socket | null = null;

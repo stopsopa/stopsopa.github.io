@@ -110,7 +110,7 @@ export default function MatcherStatus() {
           setStatus(json);
           // a response of a tab might have come first - it is newer
           setStopAt((current) =>
-            current === null && typeof json.left_sec === "number" ? Date.now() + json.left_sec * 1000 : current,
+            current === null && typeof json.left_sec === "number" ? Date.now() + json.left_sec * 1000 : current
           );
           setError(null);
         } else {
@@ -158,12 +158,16 @@ export default function MatcherStatus() {
     label = `matcher: running, stops in ${human((stopAt - now) / 1000)}`;
 
     if (status) {
-      title = `process listens on ${status.socket}, it stops ${human(status.keep_alive_sec)} after the last request (AGENTS_MD_MATCHER_KEEP_ALIVE_SEC)`;
+      title = `process listens on ${status.socket}, it stops ${human(
+        status.keep_alive_sec
+      )} after the last request (AGENTS_MD_MATCHER_KEEP_ALIVE_SEC)`;
     }
   } else if (status) {
     state = "stopped";
     label = "matcher: stopped";
-    title = `nobody listens on ${status.socket}, the next request starts the process (it then lives ${human(status.keep_alive_sec)} after the last request)`;
+    title = `nobody listens on ${status.socket}, the next request starts the process (it then lives ${human(
+      status.keep_alive_sec
+    )} after the last request)`;
   }
 
   const command = status ? watchCommand(status.binary) : "";

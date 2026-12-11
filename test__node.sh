@@ -32,6 +32,7 @@ RESET=$'\033[0m'
 # list of all native node.js test files executed when no arguments are given
 TESTS=(
   "lib/cli.test.ts"
+  "pages/ai/xx/agents_md/lib/projectName.test.ts"
 )
 
 if [[ "${1}" = "--help" ]]; then

@@ -28,8 +28,8 @@
  * Everything else (light dismiss, Esc, close buttons inside the popover, top layer) is native.
  */
 declare global {
-    interface Window {
-        __popoverBound?: boolean;
-    }
+  interface Window {
+    __popoverBound?: boolean;
+  }
 }
 export {};

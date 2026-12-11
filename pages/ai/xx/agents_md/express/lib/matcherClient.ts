@@ -79,7 +79,7 @@ const projectRoot = path.resolve(agentsMdDir, "..", "..", "..", "..");
 // config.json of agents_md read by the process (../../matcher/src/config.rs), relative to the root of the project
 const CONFIG_ENV = "AGENTS_MD_MATCHER_CONFIG";
 
-const matcherBinary =path.join(agentsMdDir, "matcher", "target", "release", "matcher");
+const matcherBinary = path.join(agentsMdDir, "matcher", "target", "release", "matcher");
 
 // trimmed value of an env var, undefined when not set or empty
 function env(name: string): string | undefined {
@@ -102,7 +102,7 @@ function getClient(snippetsDir: string): Client {
 
   if (config === undefined) {
     throw th(
-      `env var ${CONFIG_ENV} is not set (path to config.json of agents_md relative to the root of the project, e.g. pages/ai/xx/agents_md/config.json)`,
+      `env var ${CONFIG_ENV} is not set (path to config.json of agents_md relative to the root of the project, e.g. pages/ai/xx/agents_md/config.json)`
     );
   }
 

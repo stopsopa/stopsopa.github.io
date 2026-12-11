@@ -1,4 +1,3 @@
-
 # Node server talking to a daemon behind a socket on demand
 
 Design notes. Generic implementation of option A (library + demo): [/viewer.html?file=%2Fbash%2Fsocket%2Fsocket_on_demand%2FSERVER_AND_PROCESS.md](/viewer.html?file=%2Fbash%2Fsocket%2Fsocket_on_demand%2FSERVER_AND_PROCESS.md).
@@ -31,12 +30,12 @@ The connection attempt is the check:
 
 What is different from `send.sh`:
 
-|                          | `send.sh` (nc)                       | node                                             |
-| ------------------------ | ------------------------------------ | ------------------------------------------------ |
-| connect failed?          | guess from exit code of `nc`         | exact error code, before any byte is written     |
-| was the message handled? | unknown, one way stream              | known: response arrived = handled (ack)          |
-| safe to send again?      | no (could duplicate log lines)       | yes, matcher only reads - requests are idempotent |
-| many callers at once     | many processes, redundant spawns     | one process, spawn can be shared                 |
+|                          | `send.sh` (nc)                   | node                                              |
+| ------------------------ | -------------------------------- | ------------------------------------------------- |
+| connect failed?          | guess from exit code of `nc`     | exact error code, before any byte is written      |
+| was the message handled? | unknown, one way stream          | known: response arrived = handled (ack)           |
+| safe to send again?      | no (could duplicate log lines)   | yes, matcher only reads - requests are idempotent |
+| many callers at once     | many processes, redundant spawns | one process, spawn can be shared                  |
 
 ## Why no request is lost
 
@@ -46,14 +45,14 @@ One rule on the client side covers every case:
 
 It is safe because requests to matcher change nothing (idempotent), so sending the same one twice is harmless.
 
-| what happens                                               | client sees                          | result                  |
-| ---------------------------------------------------------- | ------------------------------------ | ----------------------- |
-| daemon not running, no socket file                         | `ENOENT`                             | spawn, retry            |
-| daemon crashed earlier, stale socket file                  | `ECONNREFUSED`                       | spawn, retry            |
-| daemon is just starting (other request spawned it)         | `ENOENT` / `ECONNREFUSED` for a moment | retry                 |
-| daemon is stopping (`KEEP_ALIVE_SEC` just passed)          | `ENOENT`, or EOF without response    | spawn, retry            |
-| daemon crashed in the middle of our request                | EOF / `ECONNRESET` without response  | spawn, retry            |
-| daemon answered with an application error (`ok: false`)    | complete response                    | **no retry**, pass the error up |
+| what happens                                            | client sees                            | result                          |
+| ------------------------------------------------------- | -------------------------------------- | ------------------------------- |
+| daemon not running, no socket file                      | `ENOENT`                               | spawn, retry                    |
+| daemon crashed earlier, stale socket file               | `ECONNREFUSED`                         | spawn, retry                    |
+| daemon is just starting (other request spawned it)      | `ENOENT` / `ECONNREFUSED` for a moment | retry                           |
+| daemon is stopping (`KEEP_ALIVE_SEC` just passed)       | `ENOENT`, or EOF without response      | spawn, retry                    |
+| daemon crashed in the middle of our request             | EOF / `ECONNRESET` without response    | spawn, retry                    |
+| daemon answered with an application error (`ok: false`) | complete response                      | **no retry**, pass the error up |
 
 So the first request after a long silence is not special: it fails to connect, starts the daemon, is sent again.
 The only visible effect is that it takes longer (start + loading of files).
@@ -197,14 +196,14 @@ Notes:
 
 ## Options compared
 
-| option                                              | lifecycle managed by   | request lost when daemon is down? | verdict |
-| --------------------------------------------------- | ---------------------- | --------------------------------- | ------- |
-| **A. lazy spawn by the client + retry** (above)     | nobody (self managed)  | no - connect fails before send, ack + retry for the rest | **recommended** |
-| B. child process of node, talk via stdin / stdout   | node server            | no - node knows when the child is dead | simplest, but dies with every restart of node |
-| C. socket activation (launchd / systemd)            | OS supervisor          | no - kernel holds the connection until daemon is up | the most robust, but config per OS outside of the project |
-| D. node owns the listening socket, passes it to the daemon as inherited fd | node server | no - connections wait in the backlog of the socket node keeps open | C done by hand: a lot of code, no gain over A |
-| E. http server (tcp port or unix socket)            | the same as A          | the same as A                     | A with heavier protocol, needs http stack in rust |
-| F. status quo: cli per request                      | -                      | -                                 | reads everything every time - the problem we solve |
+| option                                                                     | lifecycle managed by  | request lost when daemon is down?                                  | verdict                                                   |
+| -------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------ | --------------------------------------------------------- |
+| **A. lazy spawn by the client + retry** (above)                            | nobody (self managed) | no - connect fails before send, ack + retry for the rest           | **recommended**                                           |
+| B. child process of node, talk via stdin / stdout                          | node server           | no - node knows when the child is dead                             | simplest, but dies with every restart of node             |
+| C. socket activation (launchd / systemd)                                   | OS supervisor         | no - kernel holds the connection until daemon is up                | the most robust, but config per OS outside of the project |
+| D. node owns the listening socket, passes it to the daemon as inherited fd | node server           | no - connections wait in the backlog of the socket node keeps open | C done by hand: a lot of code, no gain over A             |
+| E. http server (tcp port or unix socket)                                   | the same as A         | the same as A                                                      | A with heavier protocol, needs http stack in rust         |
+| F. status quo: cli per request                                             | -                     | -                                                                  | reads everything every time - the problem we solve        |
 
 ### B in more detail - worth considering, because there is no socket at all
 

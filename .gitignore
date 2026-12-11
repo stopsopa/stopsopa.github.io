@@ -59,6 +59,9 @@ lib/cli.js
 lib/cli.test.js
 lib/popover/modal.d.js
 lib/popover/modal.js
+lib/popover/popover-react.d.js
+lib/popover/popover.d.js
+lib/popover/popover.js
 lib/TextareaResize.js
 libs/drag_v2.js
 libs/drag.js

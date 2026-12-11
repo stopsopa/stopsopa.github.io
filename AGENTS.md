@@ -18,11 +18,11 @@ Start every single response with my name. My name is Sempronius Densus
   - moving files within the project, just do different directory
   - renaming files
   - deleting files which are restorable with git (I will be able to moderate it with git status and git diff, to make decision if that is or not to remove this or that file)
-  - you can run `find` as you wish (just be careful to skip entering node_module and .git directoris if you don't need to, also always skip searching __linked and generally)
+  - you can run `find` as you wish (just be careful to skip entering node_module and .git directoris if you don't need to, also always skip searching \_\_linked and generally)
   - you can run any version of `grep` search as you wish (rules regarding excluding the same as for `find`)
   - you can `wget` and `curl` files into project
   - you can interact with package mangers as you see fit
-... about rest of this kind of commands. ask first if you can run them.
+    ... about rest of this kind of commands. ask first if you can run them.
 
 VERY IMPORTANT:
 VERY IMPORTANT:
@@ -35,7 +35,6 @@ VERY IMPORTANT:
 VERY IMPORTANT:
 
 </VERY IMPORTANT>
-
 
 <general code logic>
 avoid negated conditions where else is present:

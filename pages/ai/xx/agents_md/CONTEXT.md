@@ -1,4 +1,5 @@
 Read files:
+
 - [express/ENDPOINTS.md](express/ENDPOINTS.md)
 - [matcher/MATCHER.md](matcher/MATCHER.md)
 - [ui/UI.md](ui/UI.md)
@@ -23,10 +24,10 @@ given **md file** (`AGENTS.md`, `CLAUDE.md`, ...):
 }
 ```
 
-| key                               | type           | meaning                                                                                                                                                          |
-| --------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `min_section_coverage` | integer 0 - 100 | read by **matcher** (env var `AGENTS_MD_MATCHER_CONFIG`, `matcher/src/config.rs`): how much of a chunk the match has to cover to report `md_section_start` / `md_section_end` (`matcher/MATCHER.md` "Which chunks the match belongs to"). Required: matcher doesn't start without it |
-| `similarity_threshold_percentage` | integer 0 - 100 | acceptance threshold: a snippet is accepted as **matching** the md file when its `similarity` (`matcher/MATCHER.md` "Similarity") is equal or higher than this |
+| key                               | type            | meaning                                                                                                                                                                                                                                                                              |
+| --------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `min_section_coverage`            | integer 0 - 100 | read by **matcher** (env var `AGENTS_MD_MATCHER_CONFIG`, `matcher/src/config.rs`): how much of a chunk the match has to cover to report `md_section_start` / `md_section_end` (`matcher/MATCHER.md` "Which chunks the match belongs to"). Required: matcher doesn't start without it |
+| `similarity_threshold_percentage` | integer 0 - 100 | acceptance threshold: a snippet is accepted as **matching** the md file when its `similarity` (`matcher/MATCHER.md` "Similarity") is equal or higher than this                                                                                                                       |
 
 Who reads it:
 
