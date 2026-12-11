@@ -224,12 +224,3 @@ export async function resolveMdFile(projectsDir: string, name: unknown, md_file:
 export function md5(content: string | Buffer): string {
   return crypto.createHash("md5").update(content).digest("hex");
 }
-
-// md5 of what is on the disk right now, null when the file doesn't exist / is not a file
-export async function md5OfFile(file: string): Promise<string | null> {
-  try {
-    return md5(await fs.readFile(file));
-  } catch {
-    return null;
-  }
-}

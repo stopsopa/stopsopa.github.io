@@ -100,10 +100,20 @@ this UI has to follow the same logic** - a file on the disk is never overwritten
 2. "Save": `PUT` with the content and that `md5`
 3. `200`: saved. `md5` of the response replaces the kept one (the next save needs it), not dirty anymore.
 4. `409` with `changed: true`: somebody changed the file on the disk after it was loaded here - **nothing was saved**.
-   Modal (`/lib/popover/PopoverModal.tsx`, `popover-react-modal-dialog` skill, `agents-md-md-file-question`):
-   "File has changed on the disk ... overwrite?"
-   - "Overwrite the file" (`agents-md-md-file-question-yes`): `PUT` again with **`md5` of the `409` response**,
-     back to point 3 (file changed once more in the meantime = asked once more)
-   - "Cancel": nothing, edits stay in the editor, still dirty. "Pull" gets the version from the disk instead.
+   Modal on the whole screen (`/lib/popover/PopoverModal.tsx`, `popover-react-modal-dialog` skill,
+   `agents-md-md-file-conflict`) with `<MonacoDiff resolve>` (`monaco-wc-react` skill, npm package
+   `composite-monaco-diff`, Monaco itself is downloaded by it at runtime):
+   - left: file on the disk now (`content` of the `409`), right: content of the editor
+   - the user makes both sides the same: arrows in the margins copy a block to the other side, both sides can be
+     typed in. Below: how many differences are left (`agents-md-md-file-conflict-status`).
+   - above the diff: buttons "Previous difference" / "Next difference" (`agents-md-md-file-conflict-previous`,
+     `agents-md-md-file-conflict-next`) - `goToDiff()` of the diff editor of Monaco, cursor jumps to that difference
+   - "Cancel" / x / Esc (`agents-md-md-file-conflict-cancel`): nothing, edits stay in the editor, still dirty.
+     "Pull" gets the version from the disk instead.
+5. both sides the same: "Save resolved" (`agents-md-md-file-conflict-save`) is active. `PUT` with the resolved text
+   and **`"md5": "resolved"`** - the server doesn't check the file on the disk then. The resolved text becomes the
+   content of the editor.
 
-There is no "force": the only way to overwrite is to send `md5` of the version which is going to be lost.
+`"md5": "resolved"` is **reserved for point 5**: it is sent only by `saveResolved()` of `MdFileEditor.tsx`, only with a
+text which went through the diff. Never add another place sending it (it switches the protection off) - any other
+save sends the md5 it keeps.

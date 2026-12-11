@@ -6,9 +6,12 @@
  *   1. "md5" of the request = md5 of the file the client has seen (from GET, last PUT or from 409 of this endpoint),
  *      null = "the file doesn't exist"
  *   2. md5 of the file on the disk right now is counted (null when it doesn't exist)
- *   3. different: nothing is written, 409 + "md5" of the file on the disk. The client asks the user and only
- *      after approval sends the request again with that md5.
+ *   3. different: nothing is written, 409 + "md5" and "content" of the file on the disk. The client shows the
+ *      user a diff (file on the disk vs the editor) to resolve.
  *   4. the same: file is written (created when missing, its directory has to exist), 200 + "md5" of the new content
+ *   5. "md5": "resolved" - RESERVED for one case: the content is the result of resolving the diff of point 3 in the
+ *      browser. md5 of the file on the disk is not checked, the file is written.
+ *      Never send it from anywhere else - it switches the protection off.
  *
  * Documented in ../ENDPOINTS.md
  */
@@ -16,8 +19,11 @@ import fs from "node:fs/promises";
 
 import type { Request, Response } from "express";
 
-import { getProjectsDir, md5, md5OfFile, resolveMdFile } from "../lib/projectFile.ts";
+import { getProjectsDir, md5, resolveMdFile } from "../lib/projectFile.ts";
 import { HttpError, sendError } from "../lib/snippetFile.ts";
+
+// value of "md5" reserved for saving the result of the diff resolved in the browser: no check of the file on the disk
+const RESOLVED = "resolved";
 
 export default async function mdFilePut(req: Request, res: Response) {
   try {
@@ -35,9 +41,13 @@ export default async function mdFilePut(req: Request, res: Response) {
 
     const file = await resolveMdFile(getProjectsDir(), req.body?.name, req.body?.md_file);
 
-    const onDisk = await md5OfFile(file.md_file_abs);
+    // null: file doesn't exist / is not a file
+    const onDisk = await fs.readFile(file.md_file_abs).catch(() => null);
 
-    if (onDisk === seen) {
+    const onDiskMd5 = onDisk === null ? null : md5(onDisk);
+
+    // RESOLVED: content is the result of resolving the diff in the browser, no check (see the top comment)
+    if (seen === RESOLVED || onDiskMd5 === seen) {
       await fs.writeFile(file.md_file_abs, content);
 
       res.json({ ...file, md5: md5(Buffer.from(content, "utf8")), content });
@@ -45,7 +55,9 @@ export default async function mdFilePut(req: Request, res: Response) {
       throw new HttpError(409, `md file >${file.md_file_abs}< has changed on the disk since it was loaded, not saved`, {
         ...file,
         changed: true,
-        md5: onDisk,
+        md5: onDiskMd5,
+        // what is on the disk now: one side of the diff the user resolves, null when the file was removed
+        content: onDisk === null ? null : onDisk.toString("utf8"),
       });
     }
   } catch (e) {

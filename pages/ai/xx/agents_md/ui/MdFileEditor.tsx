@@ -19,8 +19,13 @@
  *   1. GET gives content + md5, the md5 is kept here (ref "version")
  *   2. "Save": PUT with the content and that md5
  *   3. 200: saved, md5 of the response is kept for the next save
- *   4. 409 + changed: file on the disk is not the version we loaded - NOT saved. Modal asks if it should be
- *      overwritten. Yes: PUT again with md5 of the 409 response (back to 3). No: nothing, edits stay in the editor.
+ *   4. 409 + changed: file on the disk is not the version we loaded - NOT saved. Modal on the whole screen with
+ *      <MonacoDiff resolve> ("monaco-wc-react" skill, npm package composite-monaco-diff): left = file on the disk
+ *      ("content" of the 409), right = content of the editor. The user makes both sides the same (arrows, typing).
+ *      Cancel: nothing, edits stay in the editor.
+ *   5. both sides the same: "Save resolved" is active - PUT with that text and md5: "resolved" (RESOLVED below).
+ *      The server doesn't check md5 then. That value is reserved for this one place: never send it from a save
+ *      which didn't go through the diff.
  *
  * Tabs: <Tabs> of the "vanilla-tabs" skill (React mode), the copy of the project: pages/tabs/Tabs.tsx.
  * More tabs will come - add next <Tab> here.
@@ -30,6 +35,8 @@
  * (stays mounted also when closed). Buttons: gcp-css ("gcp-css" skill).
  */
 import React, { useEffect, useId, useRef, useState } from "react";
+
+import { MonacoDiff, type MonacoDiffElement } from "composite-monaco-diff/react";
 
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
@@ -55,11 +62,18 @@ type MdFileResponse = {
 type AceEditorElement = HTMLElement & { value: string };
 
 /**
- * What the modal asks about:
- *   pull     - "Pull" with not saved changes: lose them?
- *   override - "Save" refused with 409: file has changed on the disk, overwrite it?
+ * Value of "md5" of PUT reserved for saving the result of the diff resolved by the user: the server skips the check
+ * of the file on the disk (../express/ENDPOINTS.md "Save sequence" point 5). Only saveResolved() sends it.
  */
-type Question = "pull" | "override";
+const RESOLVED = "resolved";
+
+// both sides of the diff shown after 409: they change while the user resolves it
+type Conflict = {
+  // file on the disk ("" when it was removed)
+  disk: string;
+  // content of the editor
+  mine: string;
+};
 
 type Props = {
   // name of the project
@@ -85,19 +99,20 @@ export default function MdFileEditor({ name, md_file }: Props) {
 
   const [error, setError] = useState<string | null>(null);
 
-  // the modal: kept separately from "open", so the text doesn't change while the modal is closing
-  const [question, setQuestion] = useState<Question>("pull");
+  // modal of "Pull" with not saved changes
+  const [pullOpen, setPullOpen] = useState(false);
 
-  const [questionOpen, setQuestionOpen] = useState(false);
+  // modal with the diff to resolve (after 409), null: no conflict
+  const [conflict, setConflict] = useState<Conflict | null>(null);
+
+  // number of differences left in the diff
+  const [differences, setDifferences] = useState(0);
 
   // content as it was loaded / saved last: what "dirty" is compared with
   const baseline = useRef("");
 
   // md5 of the version of the file we work on (from GET or the last PUT), sent with the next PUT
   const version = useRef<string | null>(null);
-
-  // md5 of the file on the disk from the 409 response: sent when the user approves overwriting
-  const diskVersion = useRef<string | null>(null);
 
   // number of the last GET: response of an older one (another file, "Pull" pressed again) is ignored
   const request = useRef(0);
@@ -175,22 +190,16 @@ export default function MdFileEditor({ name, md_file }: Props) {
   }, []);
 
   /**
-   * One step of the save sequence (see the top comment): PUT with md5 of the version which is going to be replaced.
-   *   save(version.current)      - "Save": the version we loaded
-   *   save(diskVersion.current)  - after approval in the modal: the version which is on the disk now
+   * One step of the save sequence (see the top comment): PUT of the content.
+   *   save(editor.current.value, version.current)  - "Save": md5 of the version we loaded, the server checks it
+   *   save(resolvedText, RESOLVED)                 - only saveResolved(): result of the diff, no check
+   * Returns true when saved.
    */
-  async function save(md5: string | null) {
-    const content = editor.current?.value;
-
-    // undefined: the web component is not loaded (see index.html)
-    if (typeof content !== "string") {
-      setError("editor is not ready");
-
-      return;
-    }
-
+  async function save(content: string, md5: string | null): Promise<boolean> {
     setSaving(true);
     setError(null);
+
+    let ok = false;
 
     try {
       const json = await api<MdFileResponse>("PUT", "/project/md_file", { name, md_file, content, md5 });
@@ -203,22 +212,59 @@ export default function MdFileEditor({ name, md_file }: Props) {
       setDirty(editor.current?.value !== content);
 
       setSaved(true);
+
+      ok = true;
     } catch (e) {
       const { status, json, message } = e as ApiError;
 
       if (status === 409 && json?.changed) {
-        // not saved: file on the disk is not the version we loaded. The user decides in the modal
-        diskVersion.current = json.md5 ?? null;
+        // not saved: file on the disk is not the version we loaded. The user resolves the diff in the modal
+        setDifferences(0);
 
-        setQuestion("override");
-
-        setQuestionOpen(true);
+        setConflict({ disk: json.content ?? "", mine: content });
       } else {
         setError(message);
       }
     }
 
     setSaving(false);
+
+    return ok;
+  }
+
+  // button "Save"
+  function saveEditor() {
+    const content = editor.current?.value;
+
+    // undefined: the web component is not loaded (see index.html)
+    if (typeof content === "string") {
+      save(content, version.current);
+    } else {
+      setError("editor is not ready");
+    }
+  }
+
+  /**
+   * "Save resolved" of the diff modal, active only when both sides are the same.
+   * The only place allowed to send RESOLVED. The resolved text becomes the content of the editor.
+   */
+  async function saveResolved() {
+    if (conflict === null || conflict.disk !== conflict.mine) {
+      return;
+    }
+
+    const content = conflict.mine;
+
+    if (await save(content, RESOLVED)) {
+      // only after it is really saved: the resolved text replaces the content of the editor
+      if (editor.current) {
+        editor.current.value = content;
+      }
+
+      setDirty(false);
+
+      setConflict(null);
+    }
   }
 
   // "Yes" of the popconfirm of "Pull"
@@ -227,23 +273,25 @@ export default function MdFileEditor({ name, md_file }: Props) {
 
     if (dirty) {
       // second question: not saved changes would be lost
-      setQuestion("pull");
-
-      setQuestionOpen(true);
+      setPullOpen(true);
     } else {
       load();
     }
   }
 
-  // approval in the modal
-  function approve() {
-    setQuestionOpen(false);
+  const resolved = conflict !== null && conflict.disk === conflict.mine;
 
-    if (question === "pull") {
-      load();
-    } else {
-      save(diskVersion.current);
-    }
+  const diff = useRef<MonacoDiffElement | null>(null);
+
+  /**
+   * Buttons "Previous difference" / "Next difference" above the diff: moves the cursor of the diff editor to that
+   * difference and scrolls to it. goToDiff() is the method of the diff editor of Monaco itself (reached through
+   * whenReady() of <MonacoDiff>), after the last difference it goes around to the first one.
+   */
+  async function goToDiff(target: "next" | "previous") {
+    const ready = await diff.current?.whenReady();
+
+    (ready?.editor as any)?.goToDiff?.(target);
   }
 
   return (
@@ -314,7 +362,7 @@ export default function MdFileEditor({ name, md_file }: Props) {
         {/* active only when there is something to save */}
         <button
           type="button"
-          onClick={() => save(version.current)}
+          onClick={saveEditor}
           disabled={file === null || loading || saving || !dirty}
           data-testid="agents-md-md-file-save"
         >
@@ -322,11 +370,11 @@ export default function MdFileEditor({ name, md_file }: Props) {
         </button>
       </div>
 
-      {/* second question of "Pull" (not saved changes) and the question of the save sequence (409) */}
+      {/* second question of "Pull": only with not saved changes */}
       <Modal
-        open={questionOpen}
-        onClose={() => setQuestionOpen(false)}
-        header={question === "pull" ? "Not saved changes" : "File has changed on the disk"}
+        open={pullOpen}
+        onClose={() => setPullOpen(false)}
+        header="Not saved changes"
         width="500px"
         animation="fade"
         className="gcp-css"
@@ -336,29 +384,108 @@ export default function MdFileEditor({ name, md_file }: Props) {
             <button
               type="button"
               className="secondary"
-              onClick={() => setQuestionOpen(false)}
+              onClick={() => setPullOpen(false)}
               data-testid="agents-md-md-file-question-no"
             >
               Cancel
             </button>
-            <button type="button" onClick={approve} data-testid="agents-md-md-file-question-yes">
-              {question === "pull" ? "Pull, lose my changes" : "Overwrite the file"}
+            <button
+              type="button"
+              onClick={() => {
+                setPullOpen(false);
+
+                load();
+              }}
+              data-testid="agents-md-md-file-question-yes"
+            >
+              Pull, lose my changes
             </button>
           </>
         }
       >
-        {question === "pull" ? (
-          <p>
-            <b>{md_file}</b> has changes which are not saved. Pulling replaces the content of the editor with the file from
-            the disk - those changes will be lost. Are you sure?
-          </p>
-        ) : (
-          <p>
-            <b>{md_file}</b> {diskVersion.current === null ? "was removed from" : "has changed on"} the disk since it was
-            loaded here, so it was <b>not saved</b>. Overwrite the file on the disk with the content of the editor?
-            (Cancel and "Pull" to get the version from the disk instead.)
-          </p>
-        )}
+        <p>
+          <b>{md_file}</b> has changes which are not saved. Pulling replaces the content of the editor with the file from
+          the disk - those changes will be lost. Are you sure?
+        </p>
+      </Modal>
+
+      {/*
+        Save sequence, point 4: the file has changed on the disk (409). Whole screen, diff to resolve.
+        Closing (Cancel, x, Esc) = not saved, edits stay in the editor.
+      */}
+      <Modal
+        open={conflict !== null}
+        onClose={() => setConflict(null)}
+        header={`File has changed on the disk, not saved: ${md_file}`}
+        width="96vw"
+        lightDismiss={false}
+        animation="fade"
+        className="gcp-css"
+        data-testid="agents-md-md-file-conflict"
+        footer={
+          <>
+            <span className="agents_md_md_file_conflict_status" data-testid="agents-md-md-file-conflict-status">
+              {resolved ? "Resolved - both sides are the same" : `${differences} differences left`}
+            </span>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setConflict(null)}
+              data-testid="agents-md-md-file-conflict-cancel"
+            >
+              Cancel
+            </button>
+            {/* active only when the diff is resolved: the only button which saves with md5 "resolved" */}
+            <button
+              type="button"
+              onClick={saveResolved}
+              disabled={!resolved || saving}
+              data-testid="agents-md-md-file-conflict-save"
+            >
+              {saving ? "Saving..." : "Save resolved"}
+            </button>
+          </>
+        }
+      >
+        <p>
+          Left: file on the disk now. Right: content of the editor. Make both sides the same (arrows in the margins copy
+          a block to the other side, both sides can be typed in), then "Save resolved".
+        </p>
+
+        {/* jump between differences of the diff below */}
+        <div className="agents_md_md_file_conflict_nav">
+          <button
+            type="button"
+            onClick={() => goToDiff("previous")}
+            disabled={differences === 0}
+            data-testid="agents-md-md-file-conflict-previous"
+          >
+            ↑ Previous difference
+          </button>
+          <button
+            type="button"
+            onClick={() => goToDiff("next")}
+            disabled={differences === 0}
+            data-testid="agents-md-md-file-conflict-next"
+          >
+            ↓ Next difference
+          </button>
+        </div>
+
+        {/* MonacoDiff fills its parent: the parent has the height. Rendered only while there is a conflict */}
+        <div className="agents_md_md_file_conflict_diff no-gcp-css">
+          {conflict !== null && (
+            <MonacoDiff
+              ref={diff}
+              resolve
+              language="markdown"
+              original={conflict.disk}
+              modified={conflict.mine}
+              onChange={({ original, modified }) => setConflict({ disk: original, mine: modified })}
+              onChangesUpdate={({ changes }) => setDifferences(changes.length)}
+            />
+          )}
+        </div>
       </Modal>
     </div>
   );

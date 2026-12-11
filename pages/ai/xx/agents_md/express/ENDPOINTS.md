@@ -775,7 +775,8 @@ overwritten blindly.** The client always says which version of the file it has s
 to save over a different one until the user approves it.
 
 1. `GET` returns `content` + `md5`. The client keeps that `md5` next to the content it edits.
-2. `PUT` sends `content` + **that `md5`** (`null` = "the file doesn't exist"). Missing `md5`: `400`.
+2. `PUT` sends `content` + **that `md5`** (`null` = "the file doesn't exist", `"resolved"` - point 5).
+   Missing `md5`: `400`.
 3. the server counts md5 of the file on the disk right now (`null` when it doesn't exist) and compares:
    - **the same**: nobody touched the file. It is written, `200` with `md5` of the new content -
      the client replaces the `md5` it keeps (needed for the next save).
@@ -786,20 +787,26 @@ to save over a different one until the user approves it.
        "error": "md file >/abs/AGENTS.md< has changed on the disk since it was loaded, not saved",
        "changed": true,
        "md5": "md5 of the file on the disk now, null when it was removed",
+       "content": "content of the file on the disk now, null when it was removed",
        "name": "...",
        "md_file": "AGENTS.md",
        "md_file_abs": "/abs/AGENTS.md"
      }
      ```
 
-4. on that `409` (`changed: true`) the client asks the user (modal) if the file on the disk should be overwritten.
-   - no: nothing happens, the edited content stays in the editor (the user can "Pull" the new version instead)
-   - yes: the same `PUT` again, with **`md5` of the `409` response**. Back to point 3 - so when the file changed
-     once more in the meantime, the user is asked once more.
+4. on that `409` (`changed: true`) the client shows the user a diff to resolve: `content` of the `409` (file on the
+   disk) against the content of the editor. The user makes both sides the same.
+   - cancelled: nothing happens, the edited content stays in the editor (the user can "Pull" the new version instead)
+   - resolved: `PUT` with the resolved text as `content` and **`"md5": "resolved"`**
 
-There is no "force" flag on purpose: the only way to overwrite is to name the version which is going to be lost.
+5. **`"md5": "resolved"`** - the server doesn't check md5 of the file on the disk and writes the file. `200` as in
+   point 3.
 
-In the UI: `../ui/MdFileEditor.tsx` (`../ui/UI.md` "Tab "Project"").
+   **The value is reserved for exactly this case: `content` is the result of the diff of point 4 resolved by the user
+   in the browser.** It switches the protection off, so never send it from anywhere else (no "force save" button,
+   no scripts) - a save which didn't go through the diff always sends the md5 it has.
+
+In the UI: `../ui/MdFileEditor.tsx` (`../ui/UI.md` "Save sequence").
 
 | status | when                                                                                |
 | ------ | ----------------------------------------------------------------------------------- |
