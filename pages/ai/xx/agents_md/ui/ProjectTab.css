@@ -1,5 +1,11 @@
 /* .agents_md prefix: to win with "vertical-align: top" of .agents_md_table in agents_md.entry.css */
 .agents_md .agents_md_project {
+  /* table of md files: as wide as its content, not the whole panel ("width: 100%" of .agents_md_table) */
+  table.agents_md_table {
+    width: auto;
+    max-width: 100%;
+  }
+
   .agents_md_table td {
     vertical-align: middle;
   }
@@ -12,7 +18,7 @@
 
 /* first column: "X" of an md file not in sync with its snippets (SyncX.tsx) */
 .agents_md .agents_md_project .agents_md_table td.sync {
-  width: 1%;
+  /* no "width: 1%" here: a column in % makes a "width: auto" table as wide as it can be (text = 1% of the table) */
   color: #9aa0a6;
   font-weight: bold;
 }
