@@ -128,6 +128,32 @@ function range(item: MatchItem): [number, number] {
 }
 
 /**
+ * cutMd() for a match, with empty lines at the edges of the chunk moved out of it, to the context.
+ * Why: a section reported by matcher can end with the empty line standing before the next heading, but body of a
+ * snippet is always compared / saved without empty lines around (trimEmptyLines()) - with that line in the chunk
+ * the snippet could never be "in sync" and the diff could never be resolved for good.
+ *
+ *   lines 450 - 457 where 457 is empty -> chunk = lines 450 - 456, line 457 is the first line of "below"
+ */
+function cutItem(content: string, item: MatchItem): Cut {
+  const lines = splitLines(content);
+
+  const empty = (line: number) => (lines[line - 1] ?? "x").trim() === "";
+
+  let [start, end] = range(item);
+
+  while (start < end && empty(start)) {
+    start += 1;
+  }
+
+  while (end > start && empty(end)) {
+    end -= 1;
+  }
+
+  return cutMd(content, start, end);
+}
+
+/**
  * Body of a snippet as it should stand in the place of the chunk of the md file: without empty lines around,
  * ending with a new line when the chunk ends with one. The center piece of the right side of the diff, and
  * what the chunk is compared with (===) to say "in sync".
@@ -243,7 +269,7 @@ export default function MdFileSnippets({
           try {
             const snippet = await api<Snippet>("GET", `/snippet?file=${encodeURIComponent(item.snippet)}`);
 
-            const cut = cutMd(content, ...range(item));
+            const cut = cutItem(content, item);
 
             item.sync = cut.chunk === inPlace(snippet.body, cut);
           } catch (e) {
@@ -350,7 +376,7 @@ export default function MdFileSnippets({
     setRemoved((removed) => [...removed.filter((row) => row !== snippet), snippet]);
 
     if (item) {
-      const cut = cutMd(current.content, ...range(item));
+      const cut = cutItem(current.content, item);
 
       onApply(cut.before + cut.above + cut.below + cut.after);
 
@@ -376,7 +402,7 @@ export default function MdFileSnippets({
       try {
         const snippet = await api<Snippet>("GET", `/snippet?file=${encodeURIComponent(fresh.snippet)}`);
 
-        const cut = cutMd(current.content, ...range(fresh));
+        const cut = cutItem(current.content, fresh);
 
         setDifferences(0);
 
