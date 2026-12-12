@@ -67,8 +67,18 @@
     background: #188038;
   }
 
-  /* body was edited */
+  /* body was edited, still similar enough to match md files with the old text */
   &.changed {
     background: #e37400;
+  }
+
+  /* body was edited so much that it is below "similarity_threshold_percentage" of ../config.json */
+  &.below {
+    background: #d93025;
+  }
+
+  /* "/ min 77%": the threshold of ../config.json, quieter than the score */
+  .threshold {
+    opacity: 0.8;
   }
 }

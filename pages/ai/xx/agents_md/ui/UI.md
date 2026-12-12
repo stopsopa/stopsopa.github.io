@@ -78,7 +78,10 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   `similarity N%` (`agents-md-editor-similarity`) - how similar the edited body is to the body as it was loaded
   (kept in the browser), scored by the algorithm matcher uses to find snippets in md files
   (`POST /agents_md/matcher/compare`, sent 400ms after the last change of the body). `100%` (green) = not changed,
-  otherwise orange. Hidden when the request fails.
+  otherwise orange. Hidden when the request fails. Next to it, in the same badge: `/ min N%`
+  (`agents-md-editor-similarity-threshold`) - `similarity_threshold_percentage` of `config.json` (`config.ts`,
+  loaded with every opening of the form; not shown when the config is broken). Similarity below it: red badge -
+  the edited snippet would not match md files which still have the old text.
 - "list of paths": textarea (`agents-md-search-list`, `textarea-resize` skill, source: `/skills_search_other_too/textarea-resize/`) with
   paths relative to `AGENTS_MD_SNIPPETS_DIR`, separated with `,` or new lines. All snippets are fetched
   (`POST /agents_md/snippet/search` with `{}`) and filtered in the browser. Paths not in the library are listed

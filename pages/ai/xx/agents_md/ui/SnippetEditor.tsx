@@ -26,7 +26,10 @@
  * Tags: TagsField.tsx - select ("composite-select-react" skill) with all known tags, typing a new one creates it.
  * Similarity (only edit): the body as it was loaded is kept (initialBody) and while the body is edited (debounce)
  * both are sent to POST /agents_md/matcher/compare - how much it changed by the algorithm which finds snippets
- * in md files. The score (0-100%) is shown on the left of the "Save changes" button.
+ * in md files. The score (0-100%) is shown on the left of the "Save changes" button, next to it the acceptance
+ * threshold of ../config.json ("similarity_threshold_percentage", config.ts - loaded on every opening):
+ * "similarity 85% / min 77%". Below the threshold the badge is red: after the save the snippet would not be
+ * "matching" md files which still have the old text.
  * onSaved() is called after successful save, onCancel() when the modal asks to close (Esc, x, Cancel).
  */
 import React, { useEffect, useId, useState } from "react";
@@ -34,6 +37,8 @@ import React, { useEffect, useId, useState } from "react";
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
 import { api, type CompareResponse, type Snippet } from "./api.ts";
+
+import { loadConfig } from "./config.ts";
 
 import FileField from "./FileField.tsx";
 
@@ -79,6 +84,10 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
 
   // how similar the edited body is to initialBody (0-100, matcher's algorithm). null: unknown (not edit, error)
   const [similarity, setSimilarity] = useState<number | null>(null);
+
+  // "similarity_threshold_percentage" of ../config.json: similarity equal or higher = snippet matches an md file.
+  // null: not loaded (yet) / broken config - only the similarity is shown then
+  const [threshold, setThreshold] = useState<number | null>(null);
 
   // prefix of ids: inputs (label "for") and the form (buttons in the footer of the modal point to it)
   const id = useId();
@@ -212,6 +221,39 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
     };
   }, [open, editing, initialBody, body]);
 
+  // edit: threshold of ../config.json with every opening - a change of the file works without reloading the page
+  useEffect(() => {
+    if (!open || !editing) {
+      return;
+    }
+
+    // closed before the response came
+    let ignore = false;
+
+    setThreshold(null);
+
+    loadConfig()
+      .then((config) => {
+        if (!ignore) {
+          setThreshold(config.similarity_threshold_percentage);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      ignore = true;
+    };
+  }, [open, editing]);
+
+  // what the badge of the similarity says: not changed / changed but still matching / changed too much
+  let similarityState = "changed";
+
+  if (similarity === 100) {
+    similarityState = "same";
+  } else if (similarity !== null && threshold !== null && similarity < threshold) {
+    similarityState = "below";
+  }
+
   async function save() {
     setSaving(true);
     setError(null);
@@ -269,10 +311,17 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
           {/* edit: how similar the body is to the loaded one (matcher's algorithm), 100% = not changed */}
           {editing && similarity !== null && (
             <span
-              className={`agents_md_editor_similarity ${similarity === 100 ? "same" : "changed"}`}
+              className={`agents_md_editor_similarity ${similarityState}`}
               data-testid="agents-md-editor-similarity"
             >
               similarity {similarity}%
+              {/* acceptance threshold of ../config.json: below it the snippet doesn't match an md file */}
+              {threshold !== null && (
+                <span className="threshold" data-testid="agents-md-editor-similarity-threshold">
+                  {" "}
+                  / min {threshold}%
+                </span>
+              )}
             </span>
           )}
           {/* submits the form in the body of the modal */}
