@@ -290,8 +290,9 @@ Purpose: go through the snippets found in the md file and bring the md file and 
   (`agents-md-md-file-snippets-refresh`), and before a diff is opened when the editor was edited since the last match
 - click on a row (`agents-md-md-file-snippets-item-${snippet}`): modal above everything
   (`agents-md-md-file-snippets-diff`) with `<MonacoDiff resolve>`:
-  - left: part of the md file - 5 lines above + chunk + 5 lines below. Chunk = lines `md_section_start` -
-    `md_section_end`, or `similarity_start` - `similarity_end` when those are `null`. Cut by `cutMd()` of `cutMd.ts`
+  - left: part of the md file - 5 lines above + chunk + 5 lines below. Chunk = union of lines `md_section_start` -
+    `md_section_end` and `similarity_start` - `similarity_end` (section alone would lose lines of a snippet standing
+    above its first heading: they belong to the not selected chunk of the previous heading of the md file). Cut by `cutMd()` of `cutMd.ts`
     (`before + above + chunk + below + after === content`)
   - right: the same 5 lines above + body of the snippet (`GET /agents_md/snippet`) + the same 5 lines below
   - the user makes both sides the same, then "Apply" (`agents-md-md-file-snippets-diff-apply`).

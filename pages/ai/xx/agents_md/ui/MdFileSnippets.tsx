@@ -23,7 +23,7 @@
  *      (loaded live with every match, ./config.ts). Only matching snippets are listed.
  *   3. click on a row: modal on top with <MonacoDiff resolve>:
  *        left  - part of the md file: 5 lines above + chunk + 5 lines below (cutMd() of ./cutMd.ts, chunk =
- *                md_section_start - md_section_end, or similarity_start - similarity_end when those are null)
+ *                union of md_section_start - md_section_end and similarity_start - similarity_end, see range())
  *        right - the same 5 lines above + body of the snippet (GET /agents_md/snippet) + the same 5 lines below
  *      The user makes both sides the same.
  *   4. "Apply" (active when both sides are the same):
@@ -144,12 +144,19 @@ type Props = {
   onShow: (range: [number, number] | null) => void;
 };
 
-// range of lines of the md file shown in the diff: the chunk(s) of the match, or the match itself
+/**
+ * Range of lines of the md file shown in the diff: the chunk(s) of the match AND the match itself (union of both).
+ * Why union: a snippet with a heading inside starts in the chunk of the previous heading of the md file. That chunk
+ * is big, so it is not selected (min_section_coverage) and md_section_start points to the heading inside the snippet.
+ * With the section alone lines of the snippet above that heading would be out of the diff: shown as missing,
+ * inserted again by every "Apply" and never "in sync".
+ */
 function range(item: MatchItem): [number, number] {
-  return [
-    (item.md_section_start ?? item.similarity_start) as number,
-    (item.md_section_end ?? item.similarity_end) as number,
-  ];
+  const start = item.similarity_start as number;
+
+  const end = item.similarity_end as number;
+
+  return [Math.min(item.md_section_start ?? start, start), Math.max(item.md_section_end ?? end, end)];
 }
 
 /**
