@@ -21,17 +21,32 @@
  *   "?" - matcher didn't say (sync_error)
  * The flag (X, ?) is a link to the tab "Project" with the first md file which is not in sync opened.
  *
+ * Fuzzy search above the table (ProjectFilters.tsx, state in the url: useProjectsSearchParams): name, directory,
+ * md files, snippets + priority and the formula of the score. Every change runs POST /agents_md/project/search
+ * (debounced; cmd "projects_search" of matcher - it searches its list of projects kept in memory, so it is fast).
+ * The search only orders the table, it never limits it: always all projects, the ones with any score above 0 on
+ * the top and green, with the score of every criterion in its column. What gave the score is marked (Highlight.tsx)
+ * in the name, the directory and the md files. Data of the rows (and the sync flag) still come from
+ * GET /project/list?sync=1 - the search gives only the order and the scores, merged by name.
+ *
+ * Checkbox "Not in sync" (agents-md-projects-not-in-sync, &pi=1 in the url): only projects with "in_sync": false
+ * stay in the table (filtered in the browser from the loaded list, works together with the search).
+ *
  *   <ProjectsTab />
  */
 import React, { useEffect, useId, useRef, useState } from "react";
 
-import { api } from "./api.ts";
+import { api, type ProjectSearchItem, type ProjectSearchResponse } from "./api.ts";
 
 import ProjectEditor, { type InitialProject } from "./ProjectEditor.tsx";
 
+import ProjectFilters, { givenFields } from "./ProjectFilters.tsx";
+
+import { Fuzzy } from "./Highlight.tsx";
+
 import SyncX from "./SyncX.tsx";
 
-import { useNewProjectParams, useTabParams } from "./urlState.ts";
+import { useNewProjectParams, useProjectsSearchParams, useTabParams } from "./urlState.ts";
 
 import "./ProjectsTab.css";
 
@@ -185,6 +200,76 @@ export default function ProjectsTab() {
     load();
   }, []);
 
+  // filters of the fuzzy search: values straight from the url, setParam writes them there
+  const { params: query, setParam: setQuery } = useProjectsSearchParams();
+
+  const { name, project_dir, md_files, snippets, priority, not_in_sync } = query;
+
+  // id of the checkbox "Not in sync" (label "for")
+  const notInSyncId = useId();
+
+  // answer of the search: order of the projects + their scores. null: not asked yet (the table is sorted by name)
+  const [ranking, setRanking] = useState<ProjectSearchItem[] | null>(null);
+
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  // number of the last request: responses of older ones (still typing) are ignored
+  const lastRequest = useRef(0);
+
+  /**
+   * Search on every change of the filters (debounced) and of the list (create / edit / delete / "Refresh":
+   * the same search again). Nothing to search for: no request, the table is sorted by name as the list is.
+   */
+  useEffect(() => {
+    if (givenFields(query).length === 0) {
+      lastRequest.current++;
+
+      setRanking(null);
+      setSearchError(null);
+
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      const request = ++lastRequest.current;
+
+      try {
+        const json = await api<ProjectSearchResponse>("POST", "/project/search", {
+          name,
+          project_dir,
+          md_files,
+          snippets,
+          priority,
+        });
+
+        if (request === lastRequest.current) {
+          setRanking(json.list);
+          setSearchError(null);
+        }
+      } catch (e) {
+        if (request === lastRequest.current) {
+          setSearchError((e as Error).message);
+        }
+      }
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [name, project_dir, md_files, snippets, priority, list]);
+
+  /**
+   * Rows of the table: projects of the list in the order of the search, each with its scores.
+   * Projects the search didn't return (not asked yet, project created a moment ago) stay at the end, without scores.
+   */
+  const rows: { project: ProjectWithSync; found?: ProjectSearchItem }[] = [
+    ...(ranking ?? []).flatMap((found) => {
+      const project = list.find((project) => project.name === found.name);
+
+      return project ? [{ project, found }] : [];
+    }),
+    ...list.filter((project) => !ranking?.some((found) => found.name === project.name)).map((project) => ({ project })),
+    // checkbox "Not in sync": only projects matcher reported as "in_sync": false (unknown - null - is not shown either)
+  ].filter(({ project }) => !not_in_sync || project.in_sync === false);
+
   // one popconfirm for "Delete" of all rows ("popover-react-popconfirm" skill): the project it asks about
   const [removing, setRemoving] = useState<Project | null>(null);
 
@@ -230,9 +315,40 @@ export default function ProjectsTab() {
         </button>
       </p>
 
+
+      {/* fuzzy search: name, directory, md files, snippets, priority + formula. It orders the table below */}
+      <ProjectFilters
+        value={query}
+        onChange={(key, value) => setQuery(key, value)}
+        /*
+          Checkbox "Not in sync", on the left of "priority" in the same line.
+          ticked: only projects with "in_sync": false stay in the table (state in the url: &pi=1).
+          gcp-css checkbox: flat .checkbox-wrapper, input first, label directly after it.
+          --gcp-css-field-gap 0: no space below the wrapper, it shares the line with the priority
+        */
+        rowStart={
+          <div className="checkbox-wrapper" style={{ "--gcp-css-field-gap": "0px" } as React.CSSProperties}>
+            <input
+              type="checkbox"
+              id={notInSyncId}
+              checked={not_in_sync}
+              onChange={(e) => setQuery("not_in_sync", e.target.checked)}
+              data-testid="agents-md-projects-not-in-sync"
+            />
+            <label htmlFor={notInSyncId}>Not in sync</label>
+          </div>
+        }
+      />
+
       {error && (
         <pre className="agents_md_error" data-testid="agents-md-projects-error">
           {error}
+        </pre>
+      )}
+
+      {searchError && (
+        <pre className="agents_md_error" data-testid="agents-md-projects-search-error">
+          search of projects: {searchError}
         </pre>
       )}
 
@@ -254,14 +370,28 @@ export default function ProjectsTab() {
           <tr>
             <th title="md files in sync with their snippets"></th>
             <th>project</th>
+            {/* scores of the search: the total one, then one per criterion in the order of the priority */}
+            <th>score</th>
+            {priority.map((field) => (
+              <th key={field}>{field}</th>
+            ))}
             <th>directory</th>
             <th>md files</th>
             <th></th>
           </tr>
         </thead>
         <tbody>
-          {list.map((project) => (
-            <tr key={project.name} data-testid={`agents-md-projects-row-${project.name}`}>
+          {rows.map(({ project, found }) => (
+            <tr
+              key={project.name}
+              // found (green, as in the tab "Snippets"): total score or score of any criterion above 0
+              className={
+                [found?.score, ...priority.map((field) => found?.scores[field])].some((score) => Number(score) > 0)
+                  ? "found"
+                  : ""
+              }
+              data-testid={`agents-md-projects-row-${project.name}`}
+            >
               <td className="sync">
                 {/* first md file which is not in sync, opened in the tab "Project" */}
                 {(() => {
@@ -312,15 +442,22 @@ export default function ProjectsTab() {
                   data-testid={`agents-md-projects-link-${project.name}`}
                   data-no-link-popup=""
                 >
-                  {project.name}
+                  {/* words matching the filter "Project (fuzzy)" are marked, the same below for the other filters */}
+                  <Fuzzy text={project.name} query={name} />
                 </a>
               </td>
+              <td data-testid={`agents-md-projects-score-${project.name}`}>{found?.score ?? "-"}</td>
+              {priority.map((field) => (
+                <td key={field}>{found?.scores[field] ?? "-"}</td>
+              ))}
               <td className="agents_md_path" title={project.project_dir_abs}>
-                {project.project_dir}
+                <Fuzzy text={project.project_dir} query={project_dir} />
               </td>
               <td className="agents_md_items">
                 {project.md_files.map((row) => (
-                  <div key={row.md_file}>{row.md_file}</div>
+                  <div key={row.md_file}>
+                    <Fuzzy text={row.md_file} query={md_files} />
+                  </div>
                 ))}
               </td>
               <td className="actions agents_md_actions">

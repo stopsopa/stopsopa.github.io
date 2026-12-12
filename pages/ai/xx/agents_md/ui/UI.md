@@ -118,6 +118,18 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
   in sync - nothing, not in sync - black and white "X" svg (tooltip: per md file what is listed but not in the file, what is in the
   file but not listed), "?" - matcher didn't answer (`agents-md-projects-sync-error` above the table).
   A link to the tab "Project" with the first md file which is not in sync opened
+- fuzzy search above the table (`ProjectFilters.tsx`, `agents-md-projects-search-*`): four inputs - "Project"
+  (name), "Directory", "Md files", "Snippets" (paths of snippets listed by md files of the project) - and "priority"
+  (drag and drop) with the formula of the score next to it, as in the tab "Snippets". State in the url
+  (`useProjectsSearchParams()` of `urlState.ts`: `pn`, `pd`, `pm`, `ps`, `pp`). Every change runs
+  `POST /agents_md/project/search` (debounced 250 ms; cmd `projects_search` of matcher, which searches projects it
+  keeps in memory - `../matcher/MATCHER.md` "Search of projects"). The search never limits the table: it orders it
+  (found ones - any score above `0` - on the top and green) and fills the columns "score" + one per criterion.
+  Matching words are marked in the name, the directory and the md files. Rows themselves still come from
+  `/project/list?sync=1`, merged with the answer of the search by name. Empty filters: no request, sorted by name.
+- checkbox "Not in sync" on the left of "priority", in the same line (`rowStart` of `ProjectFilters.tsx`; gcp-css `.checkbox-wrapper`, `agents-md-projects-not-in-sync`, in the url: `pi=1`): ticked - only
+  projects with `"in_sync": false` stay in the table (filtered in the browser from the loaded list; projects with
+  unknown sync - `null` - are hidden too). Works together with the fuzzy search.
 - "Create" / "Clone" / "Edit": one modal with one form (`ProjectEditor.tsx`, `/lib/popover/PopoverModal.tsx`).
   The mode is shown as a badge in the header (`agents-md-projects-mode`: CREATE / EDIT) and in the label of the
   button ("Create project" / "Save changes")

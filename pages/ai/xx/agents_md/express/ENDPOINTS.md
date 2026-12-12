@@ -15,7 +15,7 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
   `snippet/paths.ts` (`/snippet/paths`)
 - `project/index.ts` - router of `/project` (CRUD of projects, section "Projects" at the end), one module per http
   verb next to it: `project/list.ts` (`/project/list`), `project/get.ts`, `project/post.ts`, `project/put.ts`,
-  `project/delete.ts`, and `project/mdFileGet.ts`, `project/mdFilePut.ts` (`/project/md_file`). Shared logic: `lib/projectFile.ts`. The matcher process is involved only in `/project/list?sync=1` (cmd `projects`) and `/project/sync` (cmd `project`, `project/sync.ts`).
+  `project/delete.ts`, and `project/mdFileGet.ts`, `project/mdFilePut.ts` (`/project/md_file`). Shared logic: `lib/projectFile.ts`. The matcher process is involved only in `/project/list?sync=1` (cmd `projects`), `/project/sync` (cmd `project`, `project/sync.ts`) and `/project/search` (cmd `projects_search`, `project/search.ts`).
 - `lib/` - directory for libraries of this express setup: shared modules used by handlers
   (not handlers, not routes - those live next to `index.ts`). New shared logic goes there.
   - `lib/matcherClient.ts` - `matcherRequest()`: **the only way handlers talk to matcher** - json over a unix
@@ -721,6 +721,7 @@ A segment of the path with `__` or starting / ending with `_` is refused - the w
 | -------- | --------------- | ------ | ------------------- | ------- |
 | `GET`    | `/project/list` | all    | `project/list.ts`   | `200`   |
 | `GET`    | `/project/sync` | sync   | `project/sync.ts`   | `200`   |
+| `POST`   | `/project/search` | fuzzy search | `project/search.ts` | `200` |
 | `GET`    | `/project`      | read   | `project/get.ts`    | `200`   |
 | `POST`   | `/project`      | create | `project/post.ts`   | `201`   |
 | `PUT`    | `/project`      | update | `project/put.ts`    | `200`   |
@@ -777,6 +778,24 @@ Response of `GET`, `POST`, `PUT /project` (and every element of `list` of `/proj
 
   ```bash
   curl "http://localhost:${NODE_API_PORT}/agents_md/project/sync?name=github.com:stopsopa__stopsopa.github.io.git" | jq
+  ```
+
+- `POST /project/search`: fuzzy search of projects, used by the filters of the tab "Projects". Json body, every key
+  optional: `name`, `project_dir`, `md_files`, `snippets` (strings, all fuzzy: typos and parts of words are found;
+  `snippets` = paths of snippets listed by md files of the project) and `priority` (string[], names of these keys,
+  the first is the most important). **The search itself is done by the matcher process** (cmd `projects_search`,
+  `../matcher/MATCHER.md` "Search of projects"): it already keeps all json files of projects in memory and in sync
+  with the disk, so no file is read and express keeps no list of its own. The body is forwarded as `query`, the
+  answer passed through: `{ "list": [{ name, score, scores: { name, project_dir, md_files, snippets }, project_dir,
+  md_files, error }], "tags", "errors", "left_sec" }`.
+  Always **all** projects, the best first (score `0` after the found ones); no key given: `score: null`, sorted by
+  `name`. `400` wrong query (unknown key, wrong type, wrong `priority` - refused by matcher), `500` matcher not
+  configured / `AGENTS_MD_PROJECTS_DIR` not known to the matcher process.
+
+  ```bash
+  curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/project/search" \
+    -H "Content-Type: application/json" \
+    -d '{"name": "play app", "snippets": "grug", "priority": ["snippets"]}' | jq '.list[] | {name, score, scores}'
   ```
 
 - `DELETE /project`: `{ "deleted": "github.com:stopsopa__select-component.git" }`

@@ -127,6 +127,9 @@ echo "${REVERSE}tests/008/test.sh${RESET}"
 echo "${REVERSE}tests/009/test.sh${RESET}"
 /bin/bash "${_DIR}/tests/009/test.sh"
 
+echo "${REVERSE}tests/010/test.sh${RESET}"
+/bin/bash "${_DIR}/tests/010/test.sh"
+
 cat <<EEE
 
     🎉 All tests passed!

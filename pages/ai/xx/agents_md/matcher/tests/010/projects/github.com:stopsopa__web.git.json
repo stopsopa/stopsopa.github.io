@@ -1,0 +1,7 @@
+{
+  "project_dir": "SPECIAL_web/SPECIAL_web",
+  "md_files": [
+    { "md_file": "AGENTS.md", "snippets": ["css/nesting.md"] },
+    { "md_file": "CLAUDE.md", "snippets": [] }
+  ]
+}

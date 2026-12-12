@@ -62,6 +62,7 @@ mod handler;
 mod json;
 mod matching;
 mod projects;
+mod projects_search;
 mod search;
 mod server;
 mod snippet;

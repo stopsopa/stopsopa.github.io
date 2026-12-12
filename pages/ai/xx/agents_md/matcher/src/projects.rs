@@ -139,8 +139,7 @@ impl Projects {
     }
 
     // all projects, sorted by name. Err = invalid json file (message)
-    // e.g. projects whose md files list a given snippet - not used by any cmd yet
-    #[allow(dead_code)]
+    // e.g. projects whose md files list a given snippet. Used by cmd "projects_search" (projects_search.rs)
     pub fn all(&self) -> &BTreeMap<String, Result<Project, String>> {
         &self.entries
     }

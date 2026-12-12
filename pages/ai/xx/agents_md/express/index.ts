@@ -32,7 +32,7 @@ router.post("/matcher/stop", matcherStop);
 router.use(snippet);
 
 // CRUD of projects (json files in AGENTS_MD_PROJECTS_DIR): GET /project/list, GET, POST, PUT, DELETE /project,
-// see project/index.ts
+// and their fuzzy search: POST /project/search, see project/index.ts
 router.use(project);
 
 export default router;

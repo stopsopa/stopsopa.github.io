@@ -6,6 +6,7 @@
  *   {"cmd":"projects"}                               -> {"threshold":77,"projects":[...],"tags":[...],"errors":[...]} (projects.rs)
  *   {"cmd":"project","name":"github.com:a__b.git"}   -> {"threshold":77,"project":{...},"tags":[...],"errors":[...]}
  *   {"cmd":"snippets"}                               -> {"snippets":[{"snippet","in_sync","md_files"}],"tags":[...],"errors":[...]}
+ *   {"cmd":"projects_search","query":{"name":"app"}} -> {"list":[...],"tags":[...],"errors":[...]} (projects_search.rs)
  *   {"cmd":"search","query":{"tags":["css"]}}        -> {"list":[...],"tags":[...],"errors":[...]}
  *   {"cmd":"dirs","query":"no"}                     -> {"list":["fild/no/directory/",...],"tags":[...],"errors":[...]}
  *   {"cmd":"get" | "create" | "update" | "delete"}   -> see crud.rs
@@ -27,11 +28,12 @@ use crate::crud::{self, fail, Failure};
 use crate::dirs;
 use crate::json::{self, Json};
 use crate::matching;
+use crate::projects_search;
 use crate::search;
 use crate::snippet::Snippet;
 use crate::state::State;
 
-const COMMANDS: &str = "match, projects, project, snippets, search, dirs, tags, get, create, update, delete, sync, stop";
+const COMMANDS: &str = "match, projects, project, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop";
 
 // optional integer 0-100 of cmd "match", `default` when not given
 fn percent(data: &Json, key: &str, default: usize, problems: &mut Vec<String>) -> usize {
@@ -207,6 +209,32 @@ fn search_snippets(state: &State, data: &Json) -> Result<String, Failure> {
     }
 }
 
+/**
+ * {"cmd":"projects_search","query":{"name":"play app","snippets":"grug","priority":["snippets"]}} - ranks projects
+ * kept in memory (projects.rs) against a fuzzy query, nothing is read from the disk (projects_search.rs,
+ * MATCHER.md "Search of projects"). No "query" is the same as {}: all projects.
+ * 400 wrong query, 500 when AGENTS_MD_PROJECTS_DIR was not set on start.
+ */
+fn search_projects(state: &State, data: &Json) -> Result<String, Failure> {
+    if state.projects.dir.is_none() {
+        return Err(fail(500, "env var AGENTS_MD_PROJECTS_DIR was not set when the matcher process started"));
+    }
+
+    let empty = Json::Obj(Vec::new());
+
+    let query = match data.get("query") {
+        None | Some(Json::Null) => &empty,
+        Some(query) => query,
+    };
+
+    let mut problems: Vec<String> = Vec::new();
+
+    match projects_search::parse_query(query, &mut problems) {
+        Some(query) => Ok(format!("\"list\":[{}]", projects_search::run(state.projects.all(), &query))),
+        None => Err(fail(400, &problems.join("; "))),
+    }
+}
+
 // {"cmd":"dirs","query":"no"} - no "query" is the same as "": all directories
 fn search_dirs(state: &State, data: &Json) -> Result<String, Failure> {
     let query = match data.get("query") {
@@ -231,6 +259,7 @@ fn dispatch(state: &mut State, data: &Json) -> Result<String, Failure> {
         Some("match") => match_md(state, data),
         Some("projects") => projects_status(state),
         Some("project") => project_status(state, data),
+        Some("projects_search") => search_projects(state, data),
         Some("snippets") => snippets_status(state),
         Some("search") => search_snippets(state, data),
         Some("dirs") => search_dirs(state, data),

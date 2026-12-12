@@ -211,6 +211,7 @@ with `new_file`: the second delivery answers `409` / `404` although the first on
 | `match`  | `file`, `min_similarity`, `min_section_coverage`, `snippets` | `md_file`, `list`           |
 | `projects` | -                                                          | `threshold`, `projects`     |
 | `project` | `name`                                                    | `threshold`, `project`      |
+| `projects_search` | `query`                                            | `list`                      |
 | `snippets` | -                                                         | `snippets`                  |
 | `search` | `query`                                                      | `list`                      |
 | `dirs`   | `query`                                                      | `list`                      |
@@ -319,6 +320,14 @@ See "Projects".
 The same as `projects`, only one project: `{"threshold":77,"project":{...one element of "projects"...}}`.
 Its json file is read again first (`refresh()`, not waiting for the watcher), so the answer is current right after
 a save. `400` no `name`, `404` no such project.
+
+### projects_search
+
+```json
+{ "cmd": "projects_search", "query": { "name": "play app", "snippets": "grug" } }
+```
+
+See "Search of projects". No `query` is the same as `{}`: all projects.
 
 ### snippets
 
@@ -947,6 +956,73 @@ With `"priority": ["dir"]` weights swap and the order of the result is reversed 
 - query without any criterion (`{}`, or only empty values): **all** snippets, `"score": null`, sorted by `snippet` -
   the way to list the whole library
 
+## Search of projects
+
+```bash
+echo '{"cmd":"projects_search","query":{"name":"play app","snippets":"grug"}}' | /bin/bash request.sh | jq
+```
+
+cmd `projects_search` (`src/projects_search.rs`): ranks all projects (see "Projects") against a query. It works only
+on json files of projects **kept in memory** - nothing is read from the disk (also md files are not touched), so it
+is cheap enough to run on every key typed. That is why the search lives here and not in express: the list is
+already here and already follows the disk.
+
+```json
+{
+  "name": "play app",
+  "project_dir": "special web",
+  "md_files": "claude",
+  "snippets": "grug",
+  "priority": ["snippets", "name"]
+}
+```
+
+Every key is optional. Four criteria, **all fuzzy** (strings), each gives every project its own score `0`-`100`:
+
+| key           | compared with                                                             |
+| ------------- | ------------------------------------------------------------------------- |
+| `name`        | name of the project (json file without `.json`)                           |
+| `project_dir` | `project_dir` of the json file                                            |
+| `md_files`    | paths of all `md_files[].md_file` of the project                          |
+| `snippets`    | paths of all snippets listed in `md_files[].snippets` (of all md files)   |
+
+- fuzzy exactly as in "Fuzzy: `description`, `body`" of "Search" (the same code): word by word, parts of words and
+  typos are found. Paths are split into words like any text: `context/grug.md` = `context`, `grug`, `md`;
+  `github.com:stopsopa__play-app.git` = `github`, `com`, `stopsopa__play`, `app`, `git` (`_` doesn't separate words,
+  `stopsopa` and `play` are found as parts of `stopsopa__play`)
+- final `score`: as in "Score" - weighted average, the weight halves with every position. Order: `priority` first,
+  then the rest in the default order `name`, `project_dir`, `md_files`, `snippets`. Only given criteria count
+  (`""`, only whitespace, `null`, key not present = not given)
+- wrong query (not an object, unknown key, value which is not a string, unknown or repeated element of `priority`):
+  `400`, all problems in one message (each starts with `projects search query:`, joined with `; `)
+- `500` when `AGENTS_MD_PROJECTS_DIR` was not set when the process started
+
+Answer:
+
+```json
+{
+  "list": [
+    {
+      "name": "github.com:stopsopa__play-app.git",
+      "score": 67,
+      "scores": { "name": 100, "project_dir": null, "md_files": 0, "snippets": null },
+      "project_dir": "STOPSOPA__play-app/STOPSOPA__play-app",
+      "md_files": [{ "md_file": "AGENTS.md", "snippets": ["context/grug.md"] }],
+      "error": null
+    }
+  ],
+  "tags": [],
+  "errors": []
+}
+```
+
+- `list`: **all** projects, the best first, the same `score`: by `name`. The search only orders, never limits
+  (projects with score `0` after the found ones). Query without any criterion: `"score": null`, sorted by `name`
+- `scores`: score of every criterion, `null` = criterion not given in the query
+- `project_dir`, `md_files`: content of the json file as it is in memory
+- project with an invalid json file: in the list too, `"project_dir": null`, `"md_files": []`, reason in `error` -
+  only its `name` can be found
+
 ## Dirs
 
 ```bash
@@ -1086,6 +1162,7 @@ adding crates for them: `flock`, `signal`, `localtime_r`. Unix only (macOS, Linu
 | `src/handler.rs`  | `cmd` of a request -> module which executes it. Adds `tags` + `errors` (or `error` + `status`)      |
 | `src/matching.rs` | `match`: exact check, Sellers on lines, chunks                                                      |
 | `src/projects.rs` | json files of projects in memory, cmd `projects` (md files in sync with their `snippets`)           |
+| `src/projects_search.rs` | `projects_search`: fuzzy ranking of projects kept in memory (scoring shared with `search.rs`) |
 | `src/search.rs`   | `search`: query, scores, ranking                                                                    |
 | `src/dirs.rs`     | `dirs`: directories of the library matching a phrase                                                |
 | `src/crud.rs`     | `get` / `create` / `update` / `delete`: validation of `file`, writes, refresh of the state          |
@@ -1199,6 +1276,7 @@ set with the `AGENTS_MD_MATCHER_*` variables, so values from `.env` exported in 
 | `007` | tags, yaml forms, invalid yaml                                                                |
 | `008` | `create` / `get` / `update` (move) / `delete`: files and state in sync                        |
 | `009` | watcher (files changed by hand), lifecycle (one instance, `stop`, start on demand, idle stop) |
+| `010` | `projects_search`                                                                             |
 
 ## Decisions (confirmed)
 

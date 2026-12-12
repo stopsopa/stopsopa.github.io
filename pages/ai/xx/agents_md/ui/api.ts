@@ -70,6 +70,25 @@ export type SearchResponse = {
   tags: string[];
 };
 
+// criteria of the search of projects (POST /agents_md/project/search), also elements of its "priority"
+export type ProjectField = "name" | "project_dir" | "md_files" | "snippets";
+
+// one row of POST /agents_md/project/search (cmd "projects_search" of matcher)
+export type ProjectSearchItem = {
+  name: string;
+  score: number | null;
+  scores: Record<ProjectField, number | null>;
+  // null: invalid json file of the project (see error)
+  project_dir: string | null;
+  md_files: { md_file: string; snippets: string[] }[];
+  error: string | null;
+};
+
+export type ProjectSearchResponse = {
+  // all projects, the best first
+  list: ProjectSearchItem[];
+};
+
 // response of GET / POST / PUT /agents_md/snippet
 export type Snippet = {
   meta: {

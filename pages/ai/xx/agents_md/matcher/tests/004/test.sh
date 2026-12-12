@@ -184,13 +184,13 @@ test "min_section_coverage is not an integer"
 # ---- request itself
 
 COMMAND="req '{\"cmd\":\"foo\"}'"
-EXPECTED_STDOUT="$(failure "unknown cmd 'foo' (allowed: match, projects, project, search, dirs, tags, get, create, update, delete, sync, stop)")"
+EXPECTED_STDOUT="$(failure "unknown cmd 'foo' (allowed: match, projects, project, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "unknown cmd"
 
 COMMAND="req '{}'"
-EXPECTED_STDOUT="$(failure "'cmd' is required (allowed: match, projects, project, search, dirs, tags, get, create, update, delete, sync, stop)")"
+EXPECTED_STDOUT="$(failure "'cmd' is required (allowed: match, projects, project, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "no cmd"
