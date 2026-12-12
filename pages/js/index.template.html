@@ -564,6 +564,58 @@
             o.create = document.createElement("div");
           }
         </script>
+        <h2>encodeURIComponent</h2>
+        <script type="editor" data-lang="js">
+
+          /**
+           * Encodes value of a query string param (here: path of the file for ?file=...) like encodeURIComponent(),
+           * but leaves readable three characters which are legal there (RFC 3986) and have no job in a query string:
+           *
+           *     %2F -> /      %3A -> :      %2C -> ,
+           *
+           * No builtin does it: encodeURIComponent() encodes them all, encodeURI() leaves also & + # = which breaks the value.
+           * So every router has own helper, the name is taken from there:
+           *   vue-router  encodeQueryValue()  - leaves / : @ , ; $ ? =
+           *   AngularJS   encodeUriQuery()    - leaves : @ , ; $
+           *   STOPSOPA queryParams (READABLE) - leaves / : ,        <- the same set as here, the most careful one
+           * Not restored on purpose, although legal:
+           *   = ?  naive parsers split on every one of them      ;  param separator for some old server parsers
+           *   $    expands in shell: curl "...?file=a$b"          @  mail / mention linkifiers
+           *
+           * "," or ":" at the very end stays encoded: chat / e-mail linkifiers cut trailing punctuation from the url.
+           *
+           * "a/b c.md" -> "a/b%20c.md", "dir/a:b,c&d.md" -> "dir/a:b,c%26d.md", "a/b:" -> "a/b%3A"
+           *
+           * USAGE - wrap only the value, never the whole url:
+           *
+           *   const file = "bash/socket/socket_on_demand/SERVER_AND_PROCESS.md";
+           *
+           *   // build link
+           *   const url = `/viewer.html?file=${encodeQueryValue(file)}`;
+           *   // "/viewer.html?file=bash/socket/socket_on_demand/SERVER_AND_PROCESS.md"
+           *   // encodeURIComponent() would give: "...?file=bash%2Fsocket%2Fsocket_on_demand%2FSERVER_AND_PROCESS.md"
+           *
+           *   // more params - each value separately, glue with & yourself
+           *   const url2 = `/viewer.html?file=${encodeQueryValue(file)}&t=${encodeQueryValue("l")}`;
+           *
+           *   // read back - nothing special, standard decoding
+           *   new URL(url, location.origin).searchParams.get("file") === file; // true
+           *
+           *   // what stays encoded and what not
+           *   encodeQueryValue("dir/a:b,c.md");    // "dir/a:b,c.md"                / : , readable
+           *   encodeQueryValue("a b&c=d#e+f.md");  // "a%20b%26c%3Dd%23e%2Bf.md"    rest encoded as usual
+           *   encodeQueryValue("notes/todo:");     // "notes/todo%3A"               trailing : or , stays encoded
+           *   encodeQueryValue("%3A");             // "%253A"                       literal % safe, no double decode
+           *
+           *   // wrong - separators get encoded too
+           *   encodeQueryValue("file=a/b.md&t=l"); // "file%3Da/b.md%26t%3Dl"
+           */
+          function encodeQueryValue(value) {
+            return encodeURIComponent(value)
+              .replace(/%(2F|3A|2C)/g, (encoded) => decodeURIComponent(encoded))
+              .replace(/[,:]$/, (last) => encodeURIComponent(last));
+          }        
+        </script>
         <h2>template</h2>
         <script type="editor" data-lang="js">
 
