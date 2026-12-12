@@ -38,7 +38,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use crate::json::{self, Json};
+use crate::json::{self, Json, Kind};
 use crate::log;
 use crate::matching;
 use crate::snippet::Snippet;
@@ -88,7 +88,7 @@ fn parse(content: &str) -> Result<Project, String> {
 
     let rows = match data.get("md_files") {
         None | Some(Json::Null) => return Ok(project),
-        Some(Json::Arr(rows)) => rows,
+        Some(Json::Array(rows)) => rows,
         Some(other) => return Err(format!("'md_files' has to be an array, got {}", other.kind())),
     };
 
@@ -101,7 +101,7 @@ fn parse(content: &str) -> Result<Project, String> {
 
         let snippets = match row.get("snippets") {
             None | Some(Json::Null) => Vec::new(),
-            Some(Json::Arr(items)) => {
+            Some(Json::Array(items)) => {
                 let mut list = Vec::new();
 
                 for item in items {
@@ -127,25 +127,13 @@ fn parse(content: &str) -> Result<Project, String> {
  * ../../express/lib/projectFile.ts writeProject()), so a file rewritten here gives no noise in git diff.
  */
 fn encode(project: &Project) -> String {
-    let mut out = format!("{{\n  \"project_dir\": {},\n  \"md_files\": [", json::string(&project.project_dir));
+    let md_files: Vec<Json> = project
+        .md_files
+        .iter()
+        .map(|row| json::json!({ "md_file": row.md_file, "snippets": row.snippets }))
+        .collect();
 
-    for (index, row) in project.md_files.iter().enumerate() {
-        out.push_str(if index == 0 { "\n" } else { ",\n" });
-
-        out.push_str(&format!("    {{\n      \"md_file\": {},\n      \"snippets\": [", json::string(&row.md_file)));
-
-        for (i, snippet) in row.snippets.iter().enumerate() {
-            out.push_str(if i == 0 { "\n" } else { ",\n" });
-
-            out.push_str(&format!("        {}", json::string(snippet)));
-        }
-
-        out.push_str(if row.snippets.is_empty() { "]\n    }" } else { "\n      ]\n    }" });
-    }
-
-    out.push_str(if project.md_files.is_empty() { "]\n}\n" } else { "\n  ]\n}\n" });
-
-    out
+    format!("{}\n", json::pretty(&json::json!({ "project_dir": project.project_dir, "md_files": md_files })))
 }
 
 impl Projects {

@@ -22,8 +22,7 @@
  * (snippet.rs), here only words of the query are split.
  */
 
-use crate::json::Json;
-use crate::json;
+use crate::json::{self, Json, Kind};
 use crate::matching::levenshtein;
 use crate::snippet::Snippet;
 
@@ -95,7 +94,7 @@ fn normalise(list: Vec<String>) -> Vec<String> {
 
 fn string_value(key: &str, value: &Json, problems: &mut Vec<String>) -> String {
     match value {
-        Json::Str(s) => s.clone(),
+        Json::String(s) => s.clone(),
         Json::Null => String::new(),
         other => {
             problems.push(format!("search query: '{}' has to be a string, got {}", key, other.kind()));
@@ -109,10 +108,10 @@ fn list_value(key: &str, value: &Json, problems: &mut Vec<String>) -> Vec<String
     let mut list: Vec<String> = Vec::new();
 
     match value {
-        Json::Arr(items) => {
+        Json::Array(items) => {
             for item in items {
                 match item {
-                    Json::Str(s) => list.push(s.clone()),
+                    Json::String(s) => list.push(s.clone()),
                     other => problems.push(format!(
                         "search query: '{}' has to be an array of strings, it has {} inside",
                         key,
@@ -140,7 +139,7 @@ pub fn parse_query(value: &Json, problems: &mut Vec<String>) -> Option<Query> {
     let before = problems.len();
 
     let entries = match value {
-        Json::Obj(entries) => entries,
+        Json::Object(entries) => entries,
         other => {
             problems.push(format!("search query: json has to be an object, got {}", other.kind()));
 

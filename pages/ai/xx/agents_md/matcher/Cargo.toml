@@ -1,6 +1,6 @@
 # matcher - see MATCHER.md. As few dependencies as possible: the standard library + yaml parser
 # (metadata section of a snippet is yaml, see MATCHER.md "Metadata section of a snippet")
-# + filesystem watcher (see MATCHER.md "Watcher").
+# + filesystem watcher (see MATCHER.md "Watcher") + json (src/json.rs).
 [package]
 name = "matcher"
 version = "0.2.0"
@@ -11,6 +11,10 @@ edition = "2021"
 yaml-rust2 = { version = "0.13", default-features = false }
 # filesystem events (FSEvents on macOS, inotify on Linux) for AGENTS_MD_SNIPPETS_DIR
 notify = "8"
+# json: parsing of requests / config.json / json files of projects, escaping of strings of responses,
+# writing json files of projects (src/json.rs).
+# preserve_order: keys of an object are iterated in the order of the text (order of messages about a wrong query)
+serde_json = { version = "1", features = ["preserve_order"] }
 
 [profile.release]
 opt-level = 3

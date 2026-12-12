@@ -7,7 +7,7 @@
 #   /bin/bash pages/ai/xx/agents_md/matcher/compile.sh
 #   xx compile
 #
-# Requires cargo (https://rustup.rs). No dependencies are downloaded - only the standard library is used.
+# Requires cargo (https://rustup.rs). Dependencies (Cargo.toml) are downloaded by cargo on the first build.
 # Exit code: 0 = compiled, non zero = exit code of cargo.
 #
 
