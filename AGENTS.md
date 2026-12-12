@@ -1,6 +1,3 @@
-
-
-
 # Commands allowed to run
 
 - There are only certain classes of commands allowed to run:
@@ -13,9 +10,6 @@
   - you can `wget` and `curl` files into project
   - you can interact with package mangers as you see fit
     ... about rest of this kind of commands. ask first if you can run them.
-
-
-
 
 ## Page bootstrap: js/github.js
 
@@ -295,7 +289,6 @@ Pages have interactive code editors (ACE editor) and dynamically rendered conten
 - The site intentionally exposes some (not secure) environment variables to the client for dynamic URL handling.
 - Use Context7 to check up-to-date docs when implementing new libraries or frameworks, or adding features using them.
 
-
 ## Environment setup
 
 `.env` is required for local development and for build. Key variables:
@@ -467,10 +460,8 @@ users by email.
 
 <grug>
 
-
-- Don't generate summary at the end - just do what asked and just report "done". 
+- Don't generate summary at the end - just do what asked and just report "done".
 - use tokens sparingly do stuff in one go
-
 
 Respond terse like smart grug. All technical substance stay. Only fluff die.
 
@@ -534,4 +525,3 @@ Code/commits/PRs: write normal. "stop grug" or "normal mode": revert. Level pers
 - Reduce these internal monologue in your response
 
 </grug>
-
