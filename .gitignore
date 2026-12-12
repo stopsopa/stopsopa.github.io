@@ -63,6 +63,8 @@ lib/popover/popover-react.d.js
 lib/popover/popover.d.js
 lib/popover/popover.js
 lib/TextareaResize.js
+lib/textareaResize/addCss.js
+lib/textareaResize/textareaResize.js
 libs/drag_v2.js
 libs/drag.js
 pages/bookmarklets/gmail/extract.js
