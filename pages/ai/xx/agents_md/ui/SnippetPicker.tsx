@@ -11,6 +11,8 @@
  *     onAdd={(snippet) => { ... }}         // path of the snippet, relative to AGENTS_MD_SNIPPETS_DIR
  *   />
  *
+ * First column: "X" of a snippet not in sync with md files of projects which list it (SnippetSync.tsx, ?sync=1).
+ *
  * The filters live in useState here (not in the url like in the tab "Snippets") - they are forgotten on reload.
  * The search (POST /agents_md/snippet/search, debounced) runs only while the popup is opened.
  * Modal: <Modal> of the "popover-react-modal-dialog" skill (lib/popover/PopoverModal.tsx), as big as the screen.
@@ -20,6 +22,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
 import { api, type SearchResponse } from "./api.ts";
+
+import SnippetSyncFlag from "./SnippetSync.tsx";
 
 import SnippetFilters, { EMPTY_QUERY, searchBody, type Query } from "./SnippetFilters.tsx";
 
@@ -50,7 +54,7 @@ export default function SnippetPicker({ open, onClose, listed, onAdd }: Props) {
         const request = ++lastRequest.current;
 
         try {
-          const json = await api<SearchResponse>("POST", "/snippet/search", searchBody(query));
+          const json = await api<SearchResponse>("POST", "/snippet/search?sync=1", searchBody(query));
 
           if (request === lastRequest.current) {
             setData(json);
@@ -104,6 +108,8 @@ export default function SnippetPicker({ open, onClose, listed, onAdd }: Props) {
           <table className="agents_md_table" data-testid="agents-md-picker-table">
             <thead>
               <tr>
+                {/* snippet not the same in md files of projects which list it (SnippetSync.tsx) */}
+                <th></th>
                 <th>snippet</th>
                 <th>score</th>
                 {priority.map((field) => (
@@ -132,6 +138,9 @@ export default function SnippetPicker({ open, onClose, listed, onAdd }: Props) {
                     ].join(" ")}
                     data-listed={added}
                   >
+                    <td>
+                      <SnippetSyncFlag item={item} testid={`agents-md-picker-sync-${item.snippet}`} />
+                    </td>
                     <td>{item.snippet}</td>
                     <td>{item.score ?? "-"}</td>
                     {priority.map((field) => (
@@ -156,7 +165,7 @@ export default function SnippetPicker({ open, onClose, listed, onAdd }: Props) {
               })}
               {data.list.length === 0 && (
                 <tr className="not_found">
-                  <td colSpan={priority.length + 6}>nothing found</td>
+                  <td colSpan={priority.length + 7}>nothing found</td>
                 </tr>
               )}
             </tbody>

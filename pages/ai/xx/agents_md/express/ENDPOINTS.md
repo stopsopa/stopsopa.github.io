@@ -21,6 +21,7 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
   - `lib/matcherClient.ts` - `matcherRequest()`: **the only way handlers talk to matcher** - json over a unix
     socket to the matcher process (see "Matcher process" below). Used by all endpoints except `/snippet/paths`.
   - `lib/snippetFile.ts` - `HttpError` + `sendError()` (common catch block of handlers), helpers of `/snippet/paths`
+  - `lib/snippetsSync.ts` - `withSnippetsSync()`: `?sync=1` of `/snippet/search` and `/matcher`
   - `lib/snippetsDir.ts` - `getSnippetsDir()`: reads and validates env var `AGENTS_MD_SNIPPETS_DIR`
 - `server.ts` (project root) mounts the router with one line:
 
@@ -93,7 +94,7 @@ and return its answer. Matcher keeps all snippets parsed in memory, in sync with
 
   | endpoint                         | `cmd`    |
   | -------------------------------- | -------- |
-  | `GET/POST /agents_md/matcher`    | `match`  |
+  | `GET/POST /agents_md/matcher`    | `match` (+ `snippets` with `?sync=1`) |
   | `GET /agents_md/snippet`         | `get`    |
   | `POST /agents_md/snippet`        | `create` |
   | `PUT /agents_md/snippet`         | `update` |
@@ -545,11 +546,14 @@ curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/snippet/search?sync=1"
   -H "Content-Type: application/json" -d '{}' | jq '.list[] | {snippet, in_sync}'
 ```
 
+The same `?sync=1` works for `GET` / `POST /agents_md/matcher` (also with `content`). Shared code:
+`withSnippetsSync()` of `lib/snippetsSync.ts`. The UI asks for it in every list of snippets (`../ui/SnippetSync.tsx`).
+
 Every element of `list` gets:
 
 - `in_sync` - `true`: the same in all md files which list it (also: listed nowhere), `false`: differs / not found
   in at least one of them, `null`: matcher didn't say (see `sync_error`)
-- `sync` - `[{ project, md_file, md_file_abs, exists, similarity, in_sync, error }]` (one per md file which lists
+- `md_files` - `[{ project, md_file, md_file_abs, exists, similarity, in_sync, error }]` (one per md file which lists
   the snippet, `[]` when none) / `null`
 
 Top level gets `sync_error` (message / `null`): cmd `snippets` failing (e.g. `AGENTS_MD_PROJECTS_DIR` not set)

@@ -15,6 +15,9 @@
  *     so the text is written to a temporary *.md file (os.tmpdir()), matched, and the file is removed.
  *     "content" wins when both are sent. md_content of the response is that text, md_file the temporary path.
  *
+ * ?sync=1 in the url (GET and POST): also is every snippet exactly the same in every md file of every project which
+ * lists it: "in_sync" + "md_files" in every element of "list", top level "sync_error" (lib/snippetsSync.ts).
+ *
  * list[].snippet is relative to AGENTS_MD_SNIPPETS_DIR (see lib/snippetsDir.ts).
  *
  * Details: ENDPOINTS.md, matcher itself: ../matcher/MATCHER.md
@@ -32,6 +35,8 @@ import type { Request, Response } from "express";
 import { matcherRequest } from "./lib/matcherClient.ts";
 
 import { sendError } from "./lib/snippetFile.ts";
+
+import { withSnippetsSync } from "./lib/snippetsSync.ts";
 
 /**
  * Validates "file" parameter: absolute path to an existing *.md file.
@@ -61,13 +66,13 @@ function validateFile(file: unknown): string | null {
  * Match of a text instead of a file ("content" of POST): temporary *.md file with the text is given to matcher
  * and removed afterwards (also on error).
  */
-async function matchContent(content: string, res: Response) {
+async function matchContent(content: string, req: Request, res: Response) {
   const tmp = path.join(os.tmpdir(), `agents_md_matcher_${process.pid}_${crypto.randomUUID()}.md`);
 
   try {
     fs.writeFileSync(tmp, content);
 
-    const output = await matcherRequest({ cmd: "match", file: tmp });
+    const output = await withSnippetsSync(req, await matcherRequest({ cmd: "match", file: tmp }));
 
     res.json({
       ...output,
@@ -82,7 +87,7 @@ async function matchContent(content: string, res: Response) {
 
 export default async function matcher(req: Request, res: Response) {
   if (req.method !== "GET" && typeof req.body?.content === "string") {
-    await matchContent(req.body.content, res);
+    await matchContent(req.body.content, req, res);
     return;
   }
 
@@ -98,7 +103,7 @@ export default async function matcher(req: Request, res: Response) {
   const mdFile = file as string;
 
   try {
-    const output = await matcherRequest({ cmd: "match", file: mdFile });
+    const output = await withSnippetsSync(req, await matcherRequest({ cmd: "match", file: mdFile }));
 
     res.json({
       ...output,

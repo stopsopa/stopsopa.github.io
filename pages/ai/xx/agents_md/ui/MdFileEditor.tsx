@@ -8,6 +8,9 @@
  *   // optional: called after "Save" with the list of snippets written to the json of the project
  *   <MdFileEditor name="..." md_file="AGENTS.md" onSnippetsSaved={(snippets) => { ... }} />
  *
+ *   // optional: told when the editor gets / loses not saved changes of the content
+ *   <MdFileEditor name="..." md_file="AGENTS.md" onDirty={(dirty) => { ... }} />
+ *
  * Endpoints (../express/ENDPOINTS.md "Md file of a project"):
  *   GET /agents_md/project/md_file?name=...&md_file=...   on every change of name / md_file, and "Pull"
  *   PUT /agents_md/project/md_file { name, md_file, content, md5 }   button "Save"
@@ -17,7 +20,8 @@
  *   - "Pull" (loads the file from the disk again, content of the editor is replaced):
  *       1. always asks in a popconfirm ("popover-react-popconfirm" skill)
  *       2. dirty: asks once more in a modal - not saved changes would be lost
- *   - dirty: navigation is locked (beforeunload + Navigation API, see the effect below), padlock on "Save"
+ *   - dirty: navigation is locked (beforeunload + Navigation API, see the effect below), padlock on "Save".
+ *     Not for another md file of the same project: ProjectTab.tsx keeps one editor per opened md file mounted
  *
  * Save sequence (../express/ENDPOINTS.md "Save sequence" - follow it in every future way of saving a file):
  *   1. GET gives content + md5, the md5 is kept here (ref "version")
@@ -112,9 +116,11 @@ type Props = {
   md_file: string;
   // "Save" wrote this list to "snippets" of the md file in the json of the project
   onSnippetsSaved?: (snippets: string[]) => void;
+  // content of the editor became different from the file on the disk (true) / the same again (false)
+  onDirty?: (dirty: boolean) => void;
 };
 
-export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) {
+export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }: Props) {
   const editor = useRef<AceEditorElement | null>(null);
 
   // id of the Ace marker added by showLines(), null: nothing is marked
@@ -207,6 +213,11 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
 
   // anything to save: content of the md file or its list of snippets. "Save" sends both in one request
   const unsaved = dirty || snippetsDirty;
+
+  // the parent marks md files with not saved changes (ProjectTab.tsx: this editor can be hidden)
+  useEffect(() => {
+    onDirty?.(dirty);
+  }, [dirty]);
 
   // the user pressed "OK" in the confirm() of the lock of navigation: lock is off until the next edit
   const [forced, setForced] = useState(false);
@@ -344,8 +355,11 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
    * "remove" of the box "Matching snippets"). Unlocked by "Save" / "Pull" / undoing all edits.
    *   1. beforeunload: reload, closing the tab, link to another page - native "Leave site?" dialog of the browser
    *   2. Navigation API ("navigate" event): navigation inside this page (pushState of urlState.ts, back button) which
-   *      changes the tab, project or md file (params t / project / md) - confirm(), "Cancel" stops it.
+   *      changes the tab or the project (params t / project) - confirm(), "Cancel" stops it.
    *      Other params (syntax, filters ...) are free to change. Browser without the Navigation API: only point 1.
+   *      Also the md file (param md) is free: ProjectTab.tsx keeps the editor of every opened md file mounted
+   *      (hidden), so going to another md file of the project and back loses nothing.
+   *      More editors with not saved changes: each asks about its own file, the first "Cancel" stops the rest.
    */
   useEffect(() => {
     if (!locked) {
@@ -365,12 +379,18 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
         return;
       }
 
+      // editor of another md file (ProjectTab.tsx keeps them mounted) already stopped this navigation
+      if (e.defaultPrevented) {
+        return;
+      }
+
       // location is still the url before the navigation
       const from = new URL(location.href).searchParams;
 
       const to = new URL(e.destination.url).searchParams;
 
-      const leaving = ["t", "project", "md"].some((key) => from.get(key) !== to.get(key));
+      // another md file of the same project (param md) is not leaving: ProjectTab.tsx keeps this editor mounted
+      const leaving = ["t", "project"].some((key) => from.get(key) !== to.get(key));
 
       if (leaving) {
         if (confirm(`${md_file} has changes which are not saved. Leave anyway?`)) {
@@ -380,7 +400,6 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
           /**
            * ... and the file is loaded from the disk again: this component can stay mounted while another tab is
            * shown, so without it the not saved content would be still here on the way back.
-           * Another md file in the url: the effect of name / md_file loads that one, this response is ignored.
            */
           load();
         } else {
@@ -573,7 +592,8 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved }: Props) 
       {/* createElement: custom element, no need to teach typescript the tag. One element for all files */}
       {React.createElement("ace-editor", {
         ref: editor,
-        id: "agents-md-md-file-editor",
+        // unique per md file: ProjectTab.tsx keeps more editors mounted, <ace-editor> refuses a repeated id
+        id: `agents-md-md-file-editor-${md_file.replace(/[^A-Za-z0-9_-]/g, "_")}`,
         // can be changed at any time: the component follows the attribute
         lang: syntax,
         "min-height-lines": "20",

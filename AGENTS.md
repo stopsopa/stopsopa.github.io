@@ -4,6 +4,7 @@ Speak English
 
 # Format of conversation
 
+
 Start every single response with my name. My name is Sempronius Densus
 
 # Project Instructions
@@ -13,6 +14,7 @@ Start every single response with my name. My name is Sempronius Densus
 - By default stick to grug skill unless asked otherwise
 - Don't generate summary at the end - just do what asked and just report "done". You might list relative paths (relative to project root) to files changed/deleted/created.
 - use tokens sparingly do stuff in one go
+
 - There are only certain classes of commands allowed to run:
   - copying asset files from skills to the project
   - moving files within the project, just do different directory
@@ -425,7 +427,7 @@ stays as is.
 `.github/clicksecure.sh` (injects blocking code - the "difficult to open" part, `?disableclicksecure` in url switches
 
 it off) run in dry-run mode locally and for real only with `CI` env var or `--run`.
-`build.sh` also runs `markdown-toc -i README.md` (TOC in README is generated, don't edit it by hand) and prettier on
+`build.sh` also runs `markdown-toc -i README.md` (TOC in README is generated, don't edit it by hand) and prettierr on from snippet
 the whole project.
 
 ## CI skip

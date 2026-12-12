@@ -7,6 +7,9 @@
  *
  * Column "md file": links. Click puts the file in the url (&md=AGENTS.md) and MdFileEditor.tsx (tabs with the
  * editor of the whole file) is shown under the table. Value of "md" not listed in the project shows nothing.
+ * Every md file opened once keeps its editor mounted (hidden while another one is shown): not saved changes
+ * survive switching between md files, such a file is marked "● not saved" in the table. Leaving the project or
+ * the tab is still locked by every editor with not saved changes (MdFileEditor.tsx).
  *
  * First column: black and white "X" (SyncX.tsx) for an md file NOT in sync with its "snippets" (GET
  * /agents_md/project/sync, cmd "project" of matcher), nothing when in sync, "?" when matcher didn't answer
@@ -131,6 +134,27 @@ export default function ProjectTab() {
     ? params.md_file
     : (project?.md_files[0]?.md_file ?? "");
 
+  /**
+   * Md files opened in the editor since the project was loaded: each keeps its own <MdFileEditor> mounted (hidden
+   * when it is not the current one), so content which is not saved is not lost by a click on another md file.
+   */
+  const [opened, setOpened] = useState<string[]>([]);
+
+  // md files whose editor has not saved changes of the content (onDirty of MdFileEditor.tsx): marked in the table
+  const [unsaved, setUnsaved] = useState<Record<string, boolean>>({});
+
+  // another project: its editors are gone
+  useEffect(() => {
+    setOpened([]);
+    setUnsaved({});
+  }, [name]);
+
+  useEffect(() => {
+    if (md_file !== "") {
+      setOpened((current) => (current.includes(md_file) ? current : [...current, md_file]));
+    }
+  }, [md_file]);
+
   if (name === "") {
     return <p data-testid="agents-md-project-empty">No project selected - click a project in the tab "Projects".</p>;
   }
@@ -204,6 +228,12 @@ export default function ProjectTab() {
                     >
                       {row.md_file}
                     </a>
+                    {/* its editor (can be hidden: another md file is opened) has changes which are not saved */}
+                    {unsaved[row.md_file] && (
+                      <span className="agents_md_project_unsaved" data-testid={`agents-md-project-unsaved-${row.md_file}`}>
+                        ● not saved
+                      </span>
+                    )}
                   </td>
                   <td className="agents_md_items">
                     {row.snippets.map((snippet) => (
@@ -215,28 +245,39 @@ export default function ProjectTab() {
             </tbody>
           </table>
 
-          {/* file from the url or the first one of the project (md_file above) */}
-          {md_file !== "" && (
-            <MdFileEditor
-              name={project.name}
-              md_file={md_file}
-              // "Save" of the editor wrote the list to the json: column "snippets" of the table follows
-              onSnippetsSaved={(snippets) => {
-                setProject(
-                  (current) =>
-                    current && {
-                      ...current,
-                      md_files: current.md_files.map((row) =>
-                        row.md_file === md_file ? { ...row, snippets } : row
-                      ),
-                    }
-                );
+          {/*
+            One editor per md file opened so far (opened above), only the one of md_file (file from the url or the
+            first one of the project) is visible. The rest stay mounted, hidden: their not saved changes survive
+            going to another md file and back, so the links of the table are never locked.
+          */}
+          {project.md_files
+            .filter((row) => row.md_file === md_file || opened.includes(row.md_file))
+            .map(({ md_file: file }) => (
+              <div
+                key={file}
+                style={file === md_file ? undefined : { display: "none" }}
+                data-testid={`agents-md-project-editor-${file}`}
+              >
+                <MdFileEditor
+                  name={project.name}
+                  md_file={file}
+                  onDirty={(dirty) => setUnsaved((current) => ({ ...current, [file]: dirty }))}
+                  // "Save" of the editor wrote the list to the json: column "snippets" of the table follows
+                  onSnippetsSaved={(snippets) => {
+                    setProject(
+                      (current) =>
+                        current && {
+                          ...current,
+                          md_files: current.md_files.map((row) => (row.md_file === file ? { ...row, snippets } : row)),
+                        }
+                    );
 
-                // md file and its list changed: is it in sync now
-                setSyncReload((n) => n + 1);
-              }}
-            />
-          )}
+                    // md file and its list changed: is it in sync now
+                    setSyncReload((n) => n + 1);
+                  }}
+                />
+              </div>
+            ))}
         </>
       )}
     </div>

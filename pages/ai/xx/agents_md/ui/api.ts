@@ -32,8 +32,30 @@ export function onLeftSec(listener: LeftSecListener): () => void {
 // criteria of the search, also elements of "priority"
 export type Field = "description" | "body" | "tags" | "dir";
 
+// one md file of a project which lists the snippet in its "snippets" (cmd "snippets" of matcher)
+export type SnippetSyncRow = {
+  project: string;
+  md_file: string;
+  md_file_abs: string;
+  exists: boolean;
+  similarity: number;
+  // similarity 100: text in the md file is exactly the body of the snippet
+  in_sync: boolean;
+  error: string | null;
+};
+
+/**
+ * Added to every element of a list of snippets asked with ?sync=1 (/snippet/search, /matcher -
+ * ../express/ENDPOINTS.md "?sync=1"), drawn by SnippetSync.tsx.
+ */
+export type SnippetSync = {
+  // true: the same in every md file which lists it (or listed nowhere), false: differs somewhere, null: unknown
+  in_sync?: boolean | null;
+  md_files?: SnippetSyncRow[] | null;
+};
+
 // one row of POST /agents_md/snippet/search
-export type SearchItem = {
+export type SearchItem = SnippetSync & {
   snippet: string;
   score: number | null;
   scores: Record<Field, number | null>;

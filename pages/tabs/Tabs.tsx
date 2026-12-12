@@ -576,6 +576,15 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(function Tabs(props, r
                   e.preventDefault();
                 }
 
+                /**
+                 * The click doesn't leave React: on a page which also loads the vanilla version (js/github.js) its
+                 * click listener on <body> would switch the "active" classes of this markup too. Normally not
+                 * visible (React renders the same), but when the parent refuses the change in onChange (controlled
+                 * "index" stays as it was, e.g. a lock of navigation with not saved changes) the DOM would show
+                 * the clicked tab while React still has the previous one - and never repairs it.
+                 */
+                e.stopPropagation();
+
                 select(i);
               }}
               onKeyDown={(e) => keyDown(e, i)}
