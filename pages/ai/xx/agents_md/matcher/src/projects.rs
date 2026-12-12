@@ -6,8 +6,11 @@
  * Why in memory: the list of projects is iterated as a whole (which projects list a given snippet, which are
  * out of sync) - without reading every json file again on every request.
  *
- * Json files are written by express (../../express/lib/projectFile.ts), never by matcher. The state follows the
+ * Json files are written by express (../../express/lib/projectFile.ts). The state follows the
  * disk through the watcher (watcher.rs -> sync_path()) and cmd "sync" (-> sync_all()).
+ * One exception, the only place where matcher writes a json file: rename_snippet() - a snippet was moved / renamed
+ * (cmd "update" with "new_file", crud.rs), its path is replaced in "snippets" of every project which lists it,
+ * in memory and in the json file.
  *
  *   {
  *     "project_dir": "SPECIAL_web/SPECIAL_web",          // relative to AGENTS_MD_WORKDIR or absolute
@@ -119,7 +122,118 @@ fn parse(content: &str) -> Result<Project, String> {
     Ok(project)
 }
 
+/**
+ * Project -> content of its json file, exactly the form express writes (JSON.stringify(data, null, 2) + "\n",
+ * ../../express/lib/projectFile.ts writeProject()), so a file rewritten here gives no noise in git diff.
+ */
+fn encode(project: &Project) -> String {
+    let mut out = format!("{{\n  \"project_dir\": {},\n  \"md_files\": [", json::string(&project.project_dir));
+
+    for (index, row) in project.md_files.iter().enumerate() {
+        out.push_str(if index == 0 { "\n" } else { ",\n" });
+
+        out.push_str(&format!("    {{\n      \"md_file\": {},\n      \"snippets\": [", json::string(&row.md_file)));
+
+        for (i, snippet) in row.snippets.iter().enumerate() {
+            out.push_str(if i == 0 { "\n" } else { ",\n" });
+
+            out.push_str(&format!("        {}", json::string(snippet)));
+        }
+
+        out.push_str(if row.snippets.is_empty() { "]\n    }" } else { "\n      ]\n    }" });
+    }
+
+    out.push_str(if project.md_files.is_empty() { "]\n}\n" } else { "\n  ]\n}\n" });
+
+    out
+}
+
 impl Projects {
+    /**
+     * A snippet was moved / renamed in the library (cmd "update" with "new_file"): its path is replaced in
+     * "snippets" of every md file of every project which lists it - in memory AND in the json file of the project.
+     *
+     *   let done = projects.rename_snippet("css/old.md", "css/new.md");
+     *   // [("github.com:a__b.git", None), ("github.com:c__d.git", Some("can't write ...: permission denied"))]
+     *
+     * For every project (valid json file) in memory:
+     *   1. read again from the disk (refresh()): what is rewritten is the file as it is now, not an old copy
+     *   2. no "snippets" with `old`: untouched, not in the result
+     *   3. `old` replaced by `new` in its place. `new` already on the same list: `old` is only removed (no duplicate)
+     *   4. json file written, then the memory replaced (also `raw`: the watcher seeing that write changes nothing)
+     * Write failed: memory of that project stays as the disk is, the error is in the result (and in the log).
+     * Returns one element per project which listed the snippet: (name, error of the write).
+     */
+    pub fn rename_snippet(&mut self, old: &str, new: &str) -> Vec<(String, Option<String>)> {
+        let mut done: Vec<(String, Option<String>)> = Vec::new();
+
+        let dir = match &self.dir {
+            Some(dir) => dir.clone(),
+            None => return done,
+        };
+
+        let names: Vec<String> = self.entries.keys().cloned().collect();
+
+        for name in names {
+            self.refresh(&name);
+
+            let project = match self.entries.get(&name) {
+                Some(Ok(project)) if project.md_files.iter().any(|row| row.snippets.iter().any(|s| s == old)) => project,
+                _ => continue,
+            };
+
+            let md_files: Vec<MdFile> = project
+                .md_files
+                .iter()
+                .map(|row| {
+                    let has_new = row.snippets.iter().any(|s| s == new);
+
+                    let mut snippets: Vec<String> = Vec::new();
+
+                    for snippet in &row.snippets {
+                        if snippet != old {
+                            snippets.push(snippet.clone());
+                        } else if !has_new && !snippets.iter().any(|s| s == new) {
+                            snippets.push(new.to_string());
+                        }
+                    }
+
+                    MdFile {
+                        md_file: row.md_file.clone(),
+                        snippets,
+                    }
+                })
+                .collect();
+
+            let renamed = Project {
+                project_dir: project.project_dir.clone(),
+                md_files,
+            };
+
+            let content = encode(&renamed);
+
+            match fs::write(dir.join(format!("{}.json", name)), &content) {
+                Ok(_) => {
+                    log(&format!("project >{}<: snippet {} renamed to {}", name, old, new));
+
+                    self.raw.insert(name.clone(), content);
+                    self.entries.insert(name.clone(), Ok(renamed));
+
+                    done.push((name, None));
+                }
+                Err(e) => {
+                    let message = format!("project >{}< - can't write json file ({})", name, e);
+
+                    log(&format!("error: {}", message));
+
+                    done.push((name, Some(message)));
+                }
+            }
+        }
+
+        done
+    }
+
     pub fn new(dir: Option<PathBuf>, workdir: PathBuf) -> Projects {
         Projects {
             dir,

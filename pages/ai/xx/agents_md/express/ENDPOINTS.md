@@ -427,6 +427,10 @@ Json body: `file` (has to exist), `meta.description`, `body` - all mandatory, th
   The snippet (with the new description / body / tags) is written to `new_file`, then the old file is removed
   together with directories left empty. `meta.relative_path` of the response is the new path.
   Not sent, empty or the same as `file` - no move.
+  **Projects follow the move**: matcher replaces the old path with the new one in `snippets` of every md file of
+  every project which lists the snippet - in its memory and in the json files of `AGENTS_MD_PROJECTS_DIR`
+  (`../matcher/MATCHER.md` "update"). Only then the response has `projects`: projects which listed the snippet,
+  `[{ "name": "github.com:a__b.git", "error": null }]` (`error`: json file of that project couldn't be written).
 
   ```bash
   curl -X PUT "http://localhost:${NODE_API_PORT}/agents_md/snippet" \

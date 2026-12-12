@@ -458,6 +458,13 @@ So snippets written by matcher always have valid yaml.
   are created. The snippet (with the new description / body / tags) is written to `new_file`, then the old file is
   removed together with directories left empty. `meta.relative_path` of the answer is the new path.
   Not sent, empty or the same as `file` - no move.
+- after a move **projects follow**: all projects in memory are iterated and in every `snippets` list which has the
+  old path it is replaced by the new one (in its place, the new one already on that list: the old one is only
+  removed) - in memory and, for every project changed that way, in its json file (see "Projects").
+  The answer of a move has one more key, projects which listed the snippet:
+  `"projects": [{ "name": "github.com:a__b.git", "error": null }]`. `error`: the json file couldn't be written
+  (the snippet is moved anyway, that project still lists the old path - reported as `missing` by cmd `projects`).
+  `AGENTS_MD_PROJECTS_DIR` not set: `[]`. Md files of the projects are not touched (the text of the snippet is the same).
 
 ### delete
 
@@ -541,7 +548,10 @@ of `create` / `update` / `delete` already has the new list of tags.
 ## Projects
 
 A project = one json file `${AGENTS_MD_PROJECTS_DIR}/${name}.json` (written by express,
-`../express/lib/projectFile.ts`, never by matcher). Matcher keeps all of them parsed in memory (`src/projects.rs`,
+`../express/lib/projectFile.ts`. Matcher writes it in one case only: a snippet was moved / renamed - cmd `update`
+with `new_file` - and its path is replaced in `snippets`, `rename_snippet()` of `src/projects.rs`. Each such file is
+read again from the disk just before, and written in the form express writes: 2 spaces, new line at the end).
+Matcher keeps all of them parsed in memory (`src/projects.rs`,
 field `projects` of the state), so the whole list of projects can be iterated fast (e.g. "which projects list this
 snippet"), without reading every file again.
 
@@ -1274,7 +1284,7 @@ set with the `AGENTS_MD_MATCHER_*` variables, so values from `.env` exported in 
 | `005` | metadata section: valid and invalid forms                                                     |
 | `006` | `search`                                                                                      |
 | `007` | tags, yaml forms, invalid yaml                                                                |
-| `008` | `create` / `get` / `update` (move) / `delete`: files and state in sync                        |
+| `008` | `create` / `get` / `update` (move, projects follow) / `delete`: files and state in sync       |
 | `009` | watcher (files changed by hand), lifecycle (one instance, `stop`, start on demand, idle stop) |
 | `010` | `projects_search`                                                                             |
 
