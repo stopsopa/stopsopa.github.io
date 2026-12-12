@@ -148,7 +148,7 @@ fn validate_payload(data: &Json) -> Result<Payload, Failure> {
 
     let tags = match meta.and_then(|m| m.get("tags")) {
         None | Some(Json::Null) => None,
-        Some(Json::Arr(items)) => {
+        Some(Json::Array(items)) => {
             let mut raw: Vec<String> = Vec::new();
 
             for item in items {
@@ -331,7 +331,7 @@ pub fn update(state: &mut State, data: &Json) -> Result<String, Failure> {
     // not sent / empty / the same path = no move
     let new_rel = match data.get("new_file") {
         None | Some(Json::Null) => None,
-        Some(Json::Str(value)) if value.is_empty() || *value == rel => None,
+        Some(Json::String(value)) if value.is_empty() || *value == rel => None,
         other => Some(validate_file(other, "new_file")?),
     };
 

@@ -20,7 +20,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use crate::json::{self, Json};
+use crate::json::{self, Json, Kind};
 
 pub const CONFIG_ENV: &str = "AGENTS_MD_MATCHER_CONFIG";
 
@@ -37,7 +37,10 @@ pub struct Config {
 // required integer 0-100 of the config
 fn percent(data: &Json, key: &str, problems: &mut Vec<String>) -> usize {
     match data.get(key) {
-        Some(Json::Num(n)) if n.fract() == 0.0 && *n >= 0.0 && *n <= 100.0 => *n as usize,
+        // 50 and 50.0 are both fine
+        Some(Json::Number(n)) if n.as_f64().is_some_and(|n| n.fract() == 0.0 && (0.0..=100.0).contains(&n)) => {
+            n.as_f64().unwrap_or(0.0) as usize
+        }
         None => {
             problems.push(format!("'{}' is missing (integer 0-100 is required)", key));
 
@@ -59,7 +62,7 @@ fn read(path: &PathBuf) -> Result<Config, String> {
 
     let data = json::parse(&content).map_err(|e| format!("{}: is not a valid json ({})", prefix, e))?;
 
-    if !matches!(data, Json::Obj(_)) {
+    if !matches!(data, Json::Object(_)) {
         return Err(format!("{}: has to be a json object, got {}", prefix, data.kind()));
     }
 

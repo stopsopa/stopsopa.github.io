@@ -26,7 +26,7 @@ use std::fs;
 use crate::config;
 use crate::crud::{self, fail, Failure};
 use crate::dirs;
-use crate::json::{self, Json};
+use crate::json::{self, Json, Kind};
 use crate::matching;
 use crate::projects_search;
 use crate::search;
@@ -39,7 +39,10 @@ const COMMANDS: &str = "match, projects, project, projects_search, snippets, sea
 fn percent(data: &Json, key: &str, default: usize, problems: &mut Vec<String>) -> usize {
     match data.get(key) {
         None | Some(Json::Null) => default,
-        Some(Json::Num(n)) if n.fract() == 0.0 && *n >= 0.0 && *n <= 100.0 => *n as usize,
+        // 50 and 50.0 are both fine
+        Some(Json::Number(n)) if n.as_f64().is_some_and(|n| n.fract() == 0.0 && (0.0..=100.0).contains(&n)) => {
+            n.as_f64().unwrap_or(0.0) as usize
+        }
         Some(_) => {
             problems.push(format!("'{}' needs an integer 0-100", key));
 
@@ -96,7 +99,7 @@ fn match_md(state: &State, data: &Json) -> Result<String, Failure> {
 
     match data.get("snippets") {
         None | Some(Json::Null) => selected = state.snippets(),
-        Some(Json::Arr(items)) => {
+        Some(Json::Array(items)) => {
             for item in items {
                 match item.as_str().map(|s| s.trim()) {
                     Some(rel) => match state.get(rel) {
@@ -194,7 +197,7 @@ fn snippets_status(state: &State) -> Result<String, Failure> {
 
 // {"cmd":"search","query":{...}} - no "query" is the same as {}: all snippets
 fn search_snippets(state: &State, data: &Json) -> Result<String, Failure> {
-    let empty = Json::Obj(Vec::new());
+    let empty = Json::Object(Default::default());
 
     let query = match data.get("query") {
         None | Some(Json::Null) => &empty,
@@ -220,7 +223,7 @@ fn search_projects(state: &State, data: &Json) -> Result<String, Failure> {
         return Err(fail(500, "env var AGENTS_MD_PROJECTS_DIR was not set when the matcher process started"));
     }
 
-    let empty = Json::Obj(Vec::new());
+    let empty = Json::Object(Default::default());
 
     let query = match data.get("query") {
         None | Some(Json::Null) => &empty,
@@ -239,7 +242,7 @@ fn search_projects(state: &State, data: &Json) -> Result<String, Failure> {
 fn search_dirs(state: &State, data: &Json) -> Result<String, Failure> {
     let query = match data.get("query") {
         None | Some(Json::Null) => "",
-        Some(Json::Str(query)) => query.as_str(),
+        Some(Json::String(query)) => query.as_str(),
         Some(other) => return Err(fail(400, &format!("'query' has to be a string, got {}", other.kind()))),
     };
 
@@ -248,7 +251,7 @@ fn search_dirs(state: &State, data: &Json) -> Result<String, Failure> {
 
 // Ok = fields of the answer ("key":value,"key":value - can be empty), Err = why it can't be executed
 fn dispatch(state: &mut State, data: &Json) -> Result<String, Failure> {
-    if !matches!(data, Json::Obj(_)) {
+    if !matches!(data, Json::Object(_)) {
         return Err(fail(
             400,
             &format!("request has to be a json object with 'cmd', got {}", data.kind()),

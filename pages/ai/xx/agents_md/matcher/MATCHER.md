@@ -1161,8 +1161,10 @@ Matcher itself always writes that form.
 
 ## Implementation
 
-Rust, the standard library + two dependencies: `yaml-rust2` (parser of the metadata section; without its default
-`encoding` feature) and `notify` (filesystem watcher). A few functions of libc are called directly instead of
+Rust, the standard library + three dependencies: `yaml-rust2` (parser of the metadata section; without its default
+`encoding` feature), `notify` (filesystem watcher) and `serde_json` (json: parsing, escaping of strings, formatted
+json files of projects; feature `preserve_order` - keys of an object in the order of the text).
+Responses are still one line built with `format!()` (fixed order of keys), only their values go through `serde_json`. A few functions of libc are called directly instead of
 adding crates for them: `flock`, `signal`, `localtime_r`. Unix only (macOS, Linux).
 
 | file              | what it is                                                                                          |
@@ -1179,7 +1181,7 @@ adding crates for them: `flock`, `signal`, `localtime_r`. Unix only (macOS, Linu
 | `src/state.rs`    | all snippets in memory + methods which bring it in sync with the disk (see "State in memory")       |
 | `src/snippet.rs`  | one file <-> `Snippet`: metadata section, yaml, tags, words for search; writing of a snippet file   |
 | `src/watcher.rs`  | filesystem events -> `state.sync_path()`                                                            |
-| `src/json.rs`     | json parser + helpers to write json (written by hand, no dependency for it)                         |
+| `src/json.rs`     | json: `serde_json` + helpers (`Json` = `serde_json::Value`, `string()`, `pretty()`, `kind()`)       |
 | `src/clock.rs`    | local time (`created`, lines of the log)                                                            |
 | `request.sh`      | `xx request` - json on stdin -> matcher (started when needed) -> one line of json on stdout         |
 | `compile.sh`      | `xx compile` - cargo build, binary in `target/release/matcher` (gitignored)                         |

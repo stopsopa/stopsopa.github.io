@@ -30,7 +30,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::json::{self, Json};
+use crate::json::{self, Json, Kind};
 use crate::projects::Project;
 use crate::search::{json_score, text_score, words};
 
@@ -70,7 +70,7 @@ pub fn parse_query(value: &Json, problems: &mut Vec<String>) -> Option<Query> {
     let before = problems.len();
 
     let entries = match value {
-        Json::Obj(entries) => entries,
+        Json::Object(entries) => entries,
         other => {
             problems.push(format!("projects search query: json has to be an object, got {}", other.kind()));
 
@@ -86,7 +86,7 @@ pub fn parse_query(value: &Json, problems: &mut Vec<String>) -> Option<Query> {
     for (key, value) in entries {
         if let Some((field, _)) = FIELDS.iter().find(|(_, name)| *name == key.as_str()) {
             match value {
-                Json::Str(text) => query.texts[*field as usize] = words(text),
+                Json::String(text) => query.texts[*field as usize] = words(text),
                 Json::Null => {}
                 other => problems.push(format!(
                     "projects search query: '{}' has to be a string, got {}",
@@ -108,7 +108,7 @@ pub fn parse_query(value: &Json, problems: &mut Vec<String>) -> Option<Query> {
         }
 
         let items = match value {
-            Json::Arr(items) => items,
+            Json::Array(items) => items,
             Json::Null => continue,
             other => {
                 problems.push(format!(
