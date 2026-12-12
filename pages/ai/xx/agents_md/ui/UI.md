@@ -166,10 +166,11 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
   the content of the editor), until "Save" / "Pull" / undoing all edits. Padlock (monochrome svg,
   `agents-md-md-file-save-padlock`) on the button "Save" (`data-locked="true"`).
   - reload, closing the tab, link to another page: native "Leave site?" dialog of the browser (`beforeunload`)
-  - navigation inside the page changing `t` / `project` / `md` (other tab, other md file, back button):
+  - navigation inside the page changing `t` / `project` (other tab, other project, back button):
     `confirm()`, "Cancel" stops it, "OK" = changes are lost: unlocked and the file is loaded from the disk
     again (like "Pull"), so the way back shows the saved state (`navigate` event of the Navigation API - browser without it: not locked).
-    Other params (`syntax`, filters ...) change freely.
+    Other params (`syntax`, filters ...) change freely, **also `md`** - another md file of the same project, see
+    "More md files of one project: one editor each" below.
   - list of snippets different from the json alone (no edit of the content) doesn't lock
 - button "Save" (`data-testid="agents-md-md-file-save"`, gcp-css): `position: fixed` in the right bottom corner of
   the screen, **active only when dirty**. `PUT /agents_md/project/md_file` with the content of the editor and `md5`
@@ -182,18 +183,50 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
 
 ### More md files of one project: one editor each
 
-`ProjectTab.tsx` keeps one `<MdFileEditor>` mounted for every md file opened since the project was loaded
-(`agents-md-project-editor-${md_file}`), only the one from the url (`md`) is visible, the rest are `display: none`.
+Links of the column "md file" of the table (`agents-md-project-md-file-${md_file}`) work **without** the confirm
+"AGENTS.md has changes which are not saved. Leave anyway?", also when the opened md file has not saved changes.
 
-- a click on another md file in the table is never locked: not saved changes of the previous one stay in its hidden
-  editor and are back when its link is pressed again
-- md file whose editor has not saved changes of the content: "● not saved" next to its link
-  (`agents-md-project-unsaved-${md_file}`, `onDirty` of `MdFileEditor.tsx`)
-- the lock of navigation (`MdFileEditor.tsx`, confirm "... has changes which are not saved. Leave anyway?") is only
-  for leaving the tab or the project (params `t` / `project`), and reload / closing the page. Every editor with not
-  saved changes asks about its own file, the first "Cancel" stops the navigation.
+How it was before, and why it asked: there was one `<MdFileEditor>` for the whole project, given the md file from
+the url (`md`). A click on another md file changed its prop `md_file`, the editor loaded that file into the same
+`<ace-editor>` - not saved content of the previous one was gone. So a change of `md` had to be treated as leaving:
+the lock of navigation of `MdFileEditor.tsx` watched params `t` / `project` / `md` and asked.
+
+How it is done now - nothing is switched off for those links (no class / attribute which disables the lock: it
+would only hide the loss of the changes). Going to another md file simply **is not leaving anymore**:
+
+1. **one editor per md file, kept mounted** (`ProjectTab.tsx`): state `opened` = md files opened since the project
+   was loaded (the current `md_file` is added by an effect, emptied when the project changes). For each of them
+   one `<MdFileEditor>` is rendered in its own wrapper (`key` = md file, `agents-md-project-editor-${md_file}`).
+   Only the wrapper of the md file from the url is visible, the rest have `display: none`. A hidden editor keeps
+   everything: content of `<ace-editor>` (with undo), `dirty`, md5 of the loaded version, the list of the box
+   "Matching snippets". Its fixed buttons ("Pull", "Save") and its floating box are hidden with it.
+   An md file never opened has no editor: it is mounted (and its file loaded) on the first click.
+2. **`md` taken out of the lock** (`MdFileEditor.tsx`, effect with `beforeunload`): `leaving` is counted only from
+   params `t` / `project`. A change of `md` passes without a question - there is nothing to lose.
+3. **the lock still works for every editor, also a hidden one**: each mounted editor with not saved changes has its
+   own `beforeunload` + `navigate` listener. Leaving the tab / project asks about every such file by its name
+   (the message starts with the md file), the first "Cancel" stops the navigation and the rest don't ask
+   (`e.defaultPrevented`). Reload / closing the page: one native dialog.
+4. **"● not saved" in the table** (`agents-md-project-unsaved-${md_file}`, `ProjectTab.css`): a hidden editor would
+   keep its changes out of sight, so `MdFileEditor` reports `dirty` up (`onDirty` prop) and `ProjectTab.tsx`
+   (state `unsaved`, by md file) marks the link of every md file with not saved content.
+5. `onSnippetsSaved` of every editor updates the row of **its own** md file in the table (not the opened one).
+
+Consequences:
+
 - `data-testid` of things inside the editor (`agents-md-md-file-...`) repeat once per mounted editor: scope them
-  with `agents-md-project-editor-${md_file}`. `id` of `<ace-editor>` is unique per md file.
+  with `agents-md-project-editor-${md_file}`.
+- `id` of `<ace-editor>` is unique per md file (`agents-md-md-file-editor-AGENTS_md`): the component refuses a
+  repeated id ("Duplicate ace-editor ID detected").
+- md file removed from the project ("Edit / add md file"): its editor is unmounted, with what was not saved in it.
+- another project, another main tab ("OK" in the confirm), reload: all editors are gone, the next opening loads
+  the files from the disk.
+
+Related, the same lock: "Cancel" of the confirm after a click on a **main tab** used to leave the page showing the
+(empty) clicked tab while the url and React stayed on "Project". The vanilla-tabs click listener of `js/github.js`
+(on `<body>`) switched the `active` classes of the React `<Tabs>` markup too, and React - whose state didn't
+change - never repaired them. Fixed in `/pages/tabs/Tabs.tsx`: a plain click on a tab button doesn't propagate out
+of React (`e.stopPropagation()`).
 
 ### Matching snippets of the md file
 
