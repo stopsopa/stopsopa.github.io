@@ -279,3 +279,27 @@
     }
   }
 }
+
+/*
+  The same compact table in the popup "Add snippet" (SnippetPicker.tsx, <div className="agents_md_search
+  agents_md_picker">). Its table is the plain .agents_md_table (no agents_md_table_pretty), so its own rule.
+  The "add" button of a row is already small (.actions above).
+*/
+.agents_md_search.agents_md_picker table.agents_md_table {
+  font-size: 12px;
+
+  th,
+  td {
+    padding: 3px 6px;
+    overflow-wrap: anywhere;
+  }
+
+  th {
+    font-size: 10px;
+  }
+
+  td.actions button {
+    padding: 1px 6px;
+    font-size: 11px;
+  }
+}
