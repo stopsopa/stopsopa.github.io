@@ -299,8 +299,8 @@ export default function ProjectsTab() {
 
   return (
     <div className="agents_md_projects">
-      <p>
-        Projects: {list.length}.{" "}
+      {/* buttons on the left, number of projects on the very right of the same row (ProjectsTab.css) */}
+      <p className="agents_md_projects_bar">
         <button type="button" onClick={() => open(null)} data-testid="agents-md-projects-create">
           Create
         </button>{" "}
@@ -313,8 +313,11 @@ export default function ProjectsTab() {
         >
           {loading ? "Loading..." : "Refresh"}
         </button>
+        {/* shown in the table / all: differ when the checkbox "Not in sync" hides some */}
+        <span className="agents_md_projects_count" data-testid="agents-md-projects-count">
+          Projects: {rows.length === list.length ? list.length : `${rows.length} of ${list.length}`}
+        </span>
       </p>
-
 
       {/* fuzzy search: name, directory, md files, snippets, priority + formula. It orders the table below */}
       <ProjectFilters

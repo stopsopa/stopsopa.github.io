@@ -1,10 +1,12 @@
-/* the badge + "stop" button, on the right above the tabs */
+/*
+  the badge + "stop" button: in <header> of the page (flex, css/main.css), just on the right of the pipeline badge.
+  (page without the header: in place of the component, above the tabs)
+*/
 .agents_md_matcher_bar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 6px;
-  margin: 0 0 6px;
+  margin: 0 0 0 12px;
 
   .stop {
     padding: 1px 8px;

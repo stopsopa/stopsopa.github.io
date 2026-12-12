@@ -18,6 +18,7 @@
  *   g  search: selected tags
  *   p  search: priority - order of the criteria, one letter each, the same letters as the keys above:
  *      d description, b body, r dir, g tags. "gdrb" = tags, description, dir, body
+ *   ns search: checkbox "Not in sync" (1) - only snippets which differ in an md file listing them
  *   s  sub tab of the tab "Snippets": "filters" (default, the search above) or "list"
  *   l  sub tab "list": paths of snippets separated with "," - only these are in the table
  *      ?t=snippets&s=list&l=css/nesting.md,node_js/strip.md   (built by snippetsListUrl())
@@ -321,6 +322,13 @@ export const { useQueryParams: useSearchParams } = createUseQueryParams({
   body: { default: "", key: "b", fastChanging: true, encode: (value) => value, decode: (value) => value },
   // kept as typed ("node_js typescript"), split into segments only for the request
   dir: { default: "", key: "r", fastChanging: true, encode: (value) => value, decode: (value) => value },
+  // checkbox "Not in sync" of the sub tab "filters": only snippets with "in_sync": false are in the table (&ns=1)
+  not_in_sync: {
+    default: false,
+    key: "ns",
+    encode: (value) => (value ? "1" : "0"),
+    decode: (value) => value === "1",
+  },
   tags: {
     default: [] as string[],
     key: "g",

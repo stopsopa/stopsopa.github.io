@@ -16,9 +16,14 @@
  * Next to the badge, only while running: button "stop" - POST /agents_md/matcher/stop, the process ends now
  * (exit 1). The next request of any tab starts it again.
  *
+ * Where it is rendered: not in the place of the component but in <header> at the very top of the page, on the right
+ * of the pipeline badge (portal, see "header" below). Only the modal stays in the tree of the component.
+ *
  *   <MatcherStatus />
  */
 import React, { useEffect, useState } from "react";
+
+import { createPortal } from "react-dom";
 
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
@@ -131,6 +136,22 @@ export default function MatcherStatus() {
     };
   }, []);
 
+  /**
+   * Where the badge + "stop" are rendered: <header> at the very top of the page, on the right of the pipeline badge
+   * (React portal). That header is created by js/github.js (buildHeader()) after this bundle has started, so it is
+   * looked for when github.js says everything is ready (window.allLoaded, AGENTS.md "Page hooks").
+   *   undefined - not ready yet, null - the page has no header (body[nohead]): rendered in place, as before
+   */
+  const [header, setHeader] = useState<Element | null | undefined>(undefined);
+
+  useEffect(() => {
+    const w = window as any;
+
+    w.allLoaded = w.allLoaded || [];
+
+    w.allLoaded.push(() => setHeader(document.querySelector("body > header")));
+  }, []);
+
   // running = countdown of the last "left_sec" didn't reach 0 yet
   const running = stopAt !== null && now < stopAt;
 
@@ -193,8 +214,8 @@ export default function MatcherStatus() {
     setTimeout(() => setCopied(false), 1500);
   }
 
-  return (
-    <>
+  // the badge + "stop": rendered into <header> of the page (see the effect with setHeader), not where this component is
+  const bar = (
       <div className="agents_md_matcher_bar no-gcp-css">
         <button
           type="button"
@@ -224,6 +245,12 @@ export default function MatcherStatus() {
           </button>
         )}
       </div>
+  );
+
+  return (
+    <>
+      {/* undefined: header not known yet - nothing. null: page without header - in place. Otherwise: in the header */}
+      {header === undefined ? null : header === null ? bar : createPortal(bar, header)}
 
       <Modal
         open={open}

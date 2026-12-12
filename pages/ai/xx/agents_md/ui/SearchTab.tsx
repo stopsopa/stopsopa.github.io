@@ -74,7 +74,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
   // the query: values straight from the url, setParam writes them there
   const { params, setParam } = useSearchParams();
 
-  const { description, body, dir, tags, priority, mode, list } = params;
+  const { description, body, dir, tags, priority, mode, list, not_in_sync } = params;
 
   // sub tab "list of paths": the table shows only snippets listed in the textarea
   const listMode = mode === "list";
@@ -164,7 +164,8 @@ export default function SearchTab({ allTags, onTags }: Props) {
   // rows of the table. List mode: only snippets from the textarea, in its order
   const rows = listMode
     ? paths.flatMap((path) => data?.list.find((item) => item.snippet === path) ?? [])
-    : (data?.list ?? []);
+    : // checkbox "Not in sync" (sub tab "filters"): only snippets reported as "in_sync": false (?sync=1 of the search)
+      (data?.list ?? []).filter((item) => !not_in_sync || item.in_sync === false);
 
   /**
    * What to mark in the table and in the tooltip with the body (Highlight.tsx): values of the filters.
@@ -220,6 +221,25 @@ export default function SearchTab({ allTags, onTags }: Props) {
         value={{ description, body, dir, tags, priority }}
         onChange={(key, value) => setParam(key, value)}
         allTags={allTags}
+        /*
+          Checkbox "Not in sync", on the left of "priority" in the same line (the same as in the tab "Projects").
+          ticked: only snippets with "in_sync": false stay in the table - the ones which are not exactly the same
+          in an md file of a project which lists them (state in the url: &ns=1).
+          gcp-css checkbox: flat .checkbox-wrapper, input first, label directly after it.
+          --gcp-css-field-gap 0: no space below the wrapper, it shares the line with the priority
+        */
+        rowStart={
+          <div className="checkbox-wrapper" style={{ "--gcp-css-field-gap": "0px" } as React.CSSProperties}>
+            <input
+              type="checkbox"
+              id={`${id}-not-in-sync`}
+              checked={not_in_sync}
+              onChange={(e) => setParam("not_in_sync", e.target.checked)}
+              data-testid="agents-md-search-not-in-sync"
+            />
+            <label htmlFor={`${id}-not-in-sync`}>Not in sync</label>
+          </div>
+        }
       />
 
       <div className="row">

@@ -6,7 +6,9 @@ Entry: `agents_md.entry.tsx` (bundled to `/dist/agents_md.entry.bundle.js` + `.c
 
 ## Status of the matcher process
 
-Badge above the tabs (`MatcherStatus.tsx` + `MatcherStatus.css`, `data-testid="agents-md-matcher-status"`):
+Badge in `<header>` at the very top of the page, on the right of the pipeline badge (React portal into the header
+created by `js/github.js`, found when `window.allLoaded` fires; page without the header: above the tabs)
+(`MatcherStatus.tsx` + `MatcherStatus.css`, `data-testid="agents-md-matcher-status"`):
 is the matcher process (`../matcher/MATCHER.md` "Process") running in the background right now.
 
 | badge                     | meaning                                                                           |
@@ -69,6 +71,9 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   with the score of every criterion in its column, the rest below them. Tags: `TagsField.tsx` (select of existing
   tags only). Under "priority" the formula of the score for the filled filters and the current order
   (`formula()` of `SnippetFilters.tsx`) - it changes with every reorder.
+- "filters": checkbox "Not in sync" on the left of "priority" (`agents-md-search-not-in-sync`, in the url: `ns=1`,
+  `rowStart` of `SnippetFilters.tsx`): ticked - only snippets with `"in_sync": false` stay in the table (filtered in
+  the browser from the answer of the search; unknown sync - `null` - is hidden too).
 - "list of paths": textarea (`agents-md-search-list`, `textarea-resize` skill, copy: `/lib/textareaResize/`) with
   paths relative to `AGENTS_MD_SNIPPETS_DIR`, separated with `,` or new lines. All snippets are fetched
   (`POST /agents_md/snippet/search` with `{}`) and filtered in the browser. Paths not in the library are listed
