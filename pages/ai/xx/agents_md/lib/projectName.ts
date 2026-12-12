@@ -22,6 +22,9 @@
  *   3. "/" at the end is removed, ".git" is added when missing (so both forms of one repository give one name)
  *   4. every "/" of the path is replaced with "__"
  *
+ * normaliseGitUrl() has a copy in bash: agents_md_project_name() of ../cli/lib.sh (scripts of "ai agents_md").
+ * KEEP BOTH IN SYNC.
+ *
  * To keep the way back unambiguous a segment of the path can't contain "__" and can't start / end with "_"
  * (normaliseGitUrl() throws).
  */

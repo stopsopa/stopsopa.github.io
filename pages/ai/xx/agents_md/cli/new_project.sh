@@ -3,7 +3,7 @@
 # opens the tab "Projects" of the UI with the form "New project" already filled in. Nothing is saved by this
 # script - the project is created when "Create project" is pressed in the form (the dev server has to run).
 #
-# Steps:
+# Steps (every piece is a function of ./lib.sh, shared with the other scripts of this directory):
 #   1. url of remote "origin" of the repository in pwd (git remote get-url origin). No repository / no origin: exit 1
 #   2. directory of the project: pwd with AGENTS_MD_WORKDIR chopped off from the beginning
 #        /Users/me/Workspace/STOPSOPA__play-app/STOPSOPA__play-app  ->  STOPSOPA__play-app/STOPSOPA__play-app
@@ -23,14 +23,10 @@
 #   /bin/bash /abs/path/pages/ai/xx/agents_md/cli/new_project.sh --print
 #   /bin/bash /abs/path/pages/ai/xx/agents_md/cli/new_project.sh --help
 #
-# Env vars - all required, validated with bash/require_non_empty_var.sh of the repository this script lives in
-# (missing / not matching: clear error, exit 1). They are loaded from .env of that repository (the one which runs
-# the dev server with the UI, bash/exportsource.sh), so it works from any directory without any setup.
-# A variable already exported in the shell wins over .env.
-#   AGENTS_MD_WORKDIR      ^/        absolute path, base of relative directories of projects
-#   LOCAL_HOSTS                      host of the dev server (first one when more are listed)
-#   NODE_API_PORT_HTTPS    ^[0-9]+$  https port of the dev server
-# Origin of the UI is assembled from them: https://${LOCAL_HOSTS}:${NODE_API_PORT_HTTPS}
+# Env vars (AGENTS_MD_WORKDIR, LOCAL_HOSTS, NODE_API_PORT_HTTPS): loaded from .env of the repository this script
+# lives in and validated by ./lib.sh (described there) - works from any directory without any setup.
+#
+# The project is registered already? Open it: ./open_project.sh (ai agents_md -- open_project)
 #
 # Exit codes: 0 url printed (and opened), 1 any error (message says what and in which directory)
 
@@ -59,11 +55,6 @@ case ${_SHELL} in
     ;;
 esac
 _PWD="$(pwd)"
-
-# root of the repository of this script (pages/ai/xx/agents_md/cli -> 5 up): its .env and bash/ helpers
-_ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
-
-_ENV="${_ROOT}/.env"
 
 PRINT="0"
 
@@ -94,102 +85,26 @@ EEE
   shift
 done
 
-# .env of the repository of this script -> env vars (already exported ones are left alone)
-if [[ ! -f "${_ENV}" ]]; then
-  echo "${0} error: file _ENV=>${_ENV}< doesn't exist (called in _PWD=>${_PWD}<)"
-  exit 1
-fi
-
-ENVEXPORTS="$(/bin/bash "${_ROOT}/bash/exportsource.sh" "${_ENV}")"
-
-if [[ "${?}" != "0" ]]; then
-  echo "${0} error: can't load _ENV=>${_ENV}< with ${_ROOT}/bash/exportsource.sh (called in _PWD=>${_PWD}<)"
-  exit 1
-fi
-
-eval "${ENVEXPORTS}"
-
-source "${_ROOT}/bash/require_non_empty_var.sh"
-
-# every env var used below: has to be defined and look right, otherwise exit 1 with the name of the variable
-require_non_empty_and_matching_var "${0}" "AGENTS_MD_WORKDIR" "^/"
-require_non_empty_var "${0}" "LOCAL_HOSTS"
-require_non_empty_and_matching_var "${0}" "NODE_API_PORT_HTTPS" "^[0-9]+$"
-
-# Value of a param of the query string: everything except characters safe (and readable) in a url is %XX encoded.
-#   urlencode "git@github.com:stopsopa/play-app.git"   ->  git@github.com:stopsopa/play-app.git
-#   urlencode "my dir/a&b"                             ->  my%20dir/a%26b
-function urlencode {
-  local LC_ALL=C
-  local TEXT="${1}"
-  local OUT=""
-  local CHAR=""
-  local I=0
-
-  for (( I = 0; I < ${#TEXT}; I++ )); do
-    CHAR="${TEXT:${I}:1}"
-
-    case "${CHAR}" in
-      [a-zA-Z0-9._~/:@,-])
-        OUT="${OUT}${CHAR}"
-        ;;
-      *)
-        OUT="${OUT}$(printf '%%%02X' "'${CHAR}")"
-        ;;
-    esac
-  done
-
-  printf '%s' "${OUT}"
-}
+# after the arguments (--help needs nothing): env vars loaded + validated, functions agents_md_*
+source "${_DIR}/lib.sh"
 
 # 1. url of remote "origin"
-if ! git -C "${_PWD}" rev-parse --is-inside-work-tree 1> /dev/null 2> /dev/null; then
-  echo "${0} error: not a git repository (called in _PWD=>${_PWD}<)"
-  exit 1
-fi
-
-GIT_URL="$(git -C "${_PWD}" remote get-url origin 2> /dev/null)"
-
-if [[ -z "${GIT_URL}" ]]; then
-  echo "${0} error: git repository has no remote 'origin' - 'git remote get-url origin' failed (called in _PWD=>${_PWD}<)"
-  exit 1
-fi
+GIT_URL="$(agents_md_git_url)" || exit 1
 
 # 2. directory of the project relative to AGENTS_MD_WORKDIR
-# without "/" at the end
-WORKDIR="${AGENTS_MD_WORKDIR%/}"
-
-if [[ "${_PWD}" == "${WORKDIR}/"* ]]; then
-  PROJECT_DIR="${_PWD#"${WORKDIR}/"}"
-else
-  # outside of AGENTS_MD_WORKDIR (or the workdir itself): the form accepts an absolute path too
-  PROJECT_DIR="${_PWD}"
-fi
+PROJECT_DIR="$(agents_md_project_dir)"
 
 # 3. md files which exist here
-MD_FILES=""
+MD_FILES="$(agents_md_md_files)"
 
-for FILE in AGENTS.md CLAUDE.md; do
-  if [[ -f "${_PWD}/${FILE}" ]]; then
-    if [[ -n "${MD_FILES}" ]]; then
-      MD_FILES="${MD_FILES},"
-    fi
-
-    MD_FILES="${MD_FILES}${FILE}"
-  fi
-done
-
-# 4. url of the UI, origin assembled from .env: https://LOCAL_HOSTS:NODE_API_PORT_HTTPS
-# LOCAL_HOSTS can list more hosts: the first one
-HOST="${LOCAL_HOSTS%%[ ,]*}"
-
-ORIGIN="https://${HOST}:${NODE_API_PORT_HTTPS}"
-
-URL="${ORIGIN}/pages/ai/xx/agents_md/ui/index.html?t=projects&new_project_git=$(urlencode "${GIT_URL}")&project_dir=$(urlencode "${PROJECT_DIR}")"
+# 4. url of the UI
+QUERY="t=projects&new_project_git=$(agents_md_urlencode "${GIT_URL}")&project_dir=$(agents_md_urlencode "${PROJECT_DIR}")"
 
 if [[ -n "${MD_FILES}" ]]; then
-  URL="${URL}&md_files=$(urlencode "${MD_FILES}")"
+  QUERY="${QUERY}&md_files=$(agents_md_urlencode "${MD_FILES}")"
 fi
+
+URL="$(agents_md_ui_url "${QUERY}")"
 
 if [[ "${PRINT}" == "1" ]]; then
   echo "${URL}"
@@ -206,11 +121,4 @@ ${URL}
 
 EEE
 
-# macOS: open, linux: xdg-open. None of them: the url above is all we can do
-if command -v open 1> /dev/null 2> /dev/null; then
-  open "${URL}"
-elif command -v xdg-open 1> /dev/null 2> /dev/null; then
-  xdg-open "${URL}"
-else
-  echo "${0}: no 'open' nor 'xdg-open' command, open the url above by hand"
-fi
+agents_md_open "${URL}"

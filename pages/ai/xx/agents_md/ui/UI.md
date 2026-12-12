@@ -158,6 +158,10 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
   repository (menu: `../xx.ts`, registered in `/pages/ai/xx.ts`). It takes the url of remote `origin`, pwd with
   `AGENTS_MD_WORKDIR` chopped off, `AGENTS.md` / `CLAUDE.md` when they exist there, and opens the browser
   (`--print`: only prints the url).
+- the same way the tab "Project" of the repository of the current directory is opened:
+  `ai agents_md -- open_project` (`../cli/open_project.sh`) -> `?t=project&project=github.com:owner__repo.git`.
+  What both scripts share (origin of the dev server from `.env`, url of the UI, name of a project from a git url -
+  bash copy of `normaliseGitUrl()` of `../lib/projectName.ts`, keep both in sync): `../cli/lib.sh`.
 
 ## Tab "Project"
 
