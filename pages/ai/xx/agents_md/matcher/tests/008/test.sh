@@ -15,7 +15,8 @@
 # The matcher process is started by the first request (request.sh) on socket out.sock of this directory
 # and stops itself 3 sec after the last one. Its log: out.sock.log
 #
-# Ephemeral files (gitignored in ../../.gitignore): out.* (out.snippets is the whole snippets dir of this test)
+# Ephemeral files (gitignored in ../../.gitignore): out.* (out.snippets is the whole snippets dir of this test,
+# out.projects the directory with json files of projects - written here, rewritten by matcher on a move)
 #
 
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
@@ -41,7 +42,17 @@ rm -rf "${_DIR}"/out.*
 # the library starts empty, everything in it is created through matcher
 mkdir -p "${_DIR}/out.snippets"
 
+# projects for "update with new_file": matcher has to replace the old path of the moved snippet in their "snippets"
+mkdir -p "${_DIR}/out.projects"
+
+# lists the snippet which will be moved, in two md files (in the second one also the new path: no duplicate after)
+printf '%s' '{"project_dir":"/tmp/a","md_files":[{"md_file":"AGENTS.md","snippets":["first.md","dir/sub/one.md","last.md"]},{"md_file":"CLAUDE.md","snippets":["other/two.md","dir/sub/one.md"]},{"md_file":"EMPTY.md","snippets":[]}]}' > "${_DIR}/out.projects/github.com:a__lists.git.json"
+
+# doesn't list it: the file has to stay byte for byte as it is (not reformatted)
+printf '%s' '{"project_dir":"/tmp/b","md_files":[{"md_file":"AGENTS.md","snippets":["first.md"]}]}' > "${_DIR}/out.projects/github.com:b__other.git.json"
+
 export AGENTS_MD_SNIPPETS_DIR="${_DIR}/out.snippets"
+export AGENTS_MD_PROJECTS_DIR="${_DIR}/out.projects"
 export AGENTS_MD_MATCHER_SOCKET="${_DIR}/out.sock"
 export AGENTS_MD_MATCHER_LOCK="${_DIR}/out.sock.lock"
 export AGENTS_MD_MATCHER_LOG="${_DIR}/out.sock.log"
@@ -146,10 +157,51 @@ EXPECTED_CODE="0"
 test "update in place: new description and body, 'created' kept, tags not sent -> tags of the file kept"
 
 COMMAND="req '{\"cmd\":\"update\",\"file\":\"dir/sub/one.md\",\"new_file\":\"other/two.md\",\"meta\":{\"description\":\"plain\",\"tags\":[]},\"body\":\"new body\"}'"
-EXPECTED_STDOUT='{"ok":true,"data":{"meta":{"description":"plain","created":"2025-01-02 03:04:05","tags":[],"relative_path":"other/two.md"},"body":"new body","tags":[],"errors":[]}}'
+EXPECTED_STDOUT='{"ok":true,"data":{"meta":{"description":"plain","created":"2025-01-02 03:04:05","tags":[],"relative_path":"other/two.md"},"body":"new body","projects":[{"name":"github.com:a__lists.git","error":null}],"tags":[],"errors":[]}}'
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "update with new_file = move, tags [] removes them: 'tags' of the answer are empty at once"
+test "update with new_file = move, tags [] removes them: 'tags' of the answer are empty at once, 'projects' which listed it"
+
+COMMAND="cat '${_DIR}/out.projects/github.com:a__lists.git.json'"
+EXPECTED_STDOUT='{
+  "project_dir": "/tmp/a",
+  "md_files": [
+    {
+      "md_file": "AGENTS.md",
+      "snippets": [
+        "first.md",
+        "other/two.md",
+        "last.md"
+      ]
+    },
+    {
+      "md_file": "CLAUDE.md",
+      "snippets": [
+        "other/two.md"
+      ]
+    },
+    {
+      "md_file": "EMPTY.md",
+      "snippets": []
+    }
+  ]
+}'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "after the move: json file of the project which listed the snippet has the new path (in place, no duplicate)"
+
+COMMAND="cat '${_DIR}/out.projects/github.com:b__other.git.json'"
+EXPECTED_STDOUT='{"project_dir":"/tmp/b","md_files":[{"md_file":"AGENTS.md","snippets":["first.md"]}]}'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "after the move: json file of a project which didn't list the snippet is not touched"
+
+# all projects as matcher has them in memory, with their "snippets"
+COMMAND="req '{\"cmd\":\"projects_search\",\"query\":{}}' | grep -o 'dir/sub/one.md\|other/two.md' | sort -u"
+EXPECTED_STDOUT='other/two.md'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "after the move: memory of matcher has the new path in the project, the old one is gone (projects_search)"
 
 COMMAND="cd '${_DIR}/out.snippets' && find . | sort"
 EXPECTED_STDOUT='.

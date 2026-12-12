@@ -288,7 +288,10 @@ pub fn create(state: &mut State, data: &Json) -> Result<String, Failure> {
  *   - meta.tags: not sent = tags of the file are kept, array = replaces them ([] removes the line)
  *   - "descripton" typo key is replaced by "description", "tag" by "tags"
  *   - new_file (optional, different than file) = move: can't exist yet (409 - nothing is changed then),
- *     the snippet is written there, then the old file is removed together with directories left empty
+ *     the snippet is written there, then the old file is removed together with directories left empty.
+ *     Then the path is replaced in "snippets" of every project which lists the snippet: in memory and in the json
+ *     files of AGENTS_MD_PROJECTS_DIR (state.projects.rename_snippet(), projects.rs). The answer of a move has
+ *     one more key: "projects":[{"name":"github.com:a__b.git","error":null}] - projects which listed it
  */
 pub fn update(state: &mut State, data: &Json) -> Result<String, Failure> {
     let rel = validate_file(data.get("file"), "file")?;
@@ -372,7 +375,15 @@ pub fn update(state: &mut State, data: &Json) -> Result<String, Failure> {
 
     state.refresh_file(&rel);
 
-    snippet_json(state, &new_rel)
+    // the old path is gone: every project which lists it gets the new one (memory + json file)
+    let projects: Vec<String> = state
+        .projects
+        .rename_snippet(&rel, &new_rel)
+        .iter()
+        .map(|(name, error)| format!("{{\"name\":{},\"error\":{}}}", json::string(name), json::optional_string(error)))
+        .collect();
+
+    Ok(format!("{},\"projects\":[{}]", snippet_json(state, &new_rel)?, projects.join(",")))
 }
 
 // {"cmd":"delete","file":"a/b.md"} - parent directories left empty are removed too

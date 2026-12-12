@@ -20,7 +20,9 @@
  *   3. meta.tags: not sent = tags of the file are kept, array = replaces them ([] removes the line)
  *   4. no "new_file" (or the same as "file"): write the file in place
  *      "new_file": can't exist yet (409 - nothing is changed then), its missing directories are created,
- *      the snippet is written there, then the old file is removed together with directories left empty
+ *      the snippet is written there, then the old file is removed together with directories left empty,
+ *      then the old path is replaced by the new one in "snippets" of every project which lists it
+ *      (memory of matcher + json files of AGENTS_MD_PROJECTS_DIR), response gets "projects": [{ name, error }]
  *   5. respond with the snippet (the same form as GET)
  *
  * Documented in ../ENDPOINTS.md
