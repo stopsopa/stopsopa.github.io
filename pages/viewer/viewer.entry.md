@@ -41,8 +41,10 @@ First visible tab is default - no extra parameter. Every other tab adds `&t=<fir
 - click on a tab (vanilla-tabs `onChange`) -> `history.replaceState()` (no new history entry) + `setTab()`
 - `onChange` fires also for our own `activeByIndex()`. Then `index` is equal to the one we asked for and nothing
   is memorised. Different `index` = click of the user.
-- inputs `href`, `pathname + search`, `zz + href` get `&t=...` too (`tabSuffix`).
-  `zz + file` and `download` point to the file itself - not changed.
+- generated links (`href`, `pathname + search`, `zz + href`, `zz + file`, `download`) never contain `&t=...` -
+  tab is tracked only in the address bar.
+- `encodeFile()` - `encodeURIComponent()` with `/` left as is (no `%2F`), used for every `?file=...`
+  (generated links and address bar).
 - submitting new file in the form resets tab to default
 
 ## How it works

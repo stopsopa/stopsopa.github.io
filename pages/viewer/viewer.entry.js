@@ -37,6 +37,14 @@ Object.keys(mimesMap).forEach((k) => {
  */
 const tabsOrder = ["rendered", "source", "meta", "links"];
 
+/**
+ * Encodes path of the file for ?file=... param, but leaves "/" readable
+ * ("/" is legal in query string, no need for %2F): "a/b c.md" -> "a/b%20c.md"
+ */
+function encodeFile(path) {
+  return encodeURIComponent(path).replaceAll("%2F", "/");
+}
+
 function Viewer() {
   const zz = "urlw" + "izzard.schema://url" + "wizzard.hostnegotiated";
 
@@ -106,7 +114,7 @@ function Viewer() {
 
     (async function () {
       try {
-        const changed = `${location.pathname}?file=${encodeURIComponent(customFile)}`;
+        const changed = `${location.pathname}?file=${encodeFile(customFile)}`;
 
         let res = await fetch(customFile, {
           method: "HEAD",
@@ -213,9 +221,6 @@ function Viewer() {
   // "rendered" requested for not markdown file or unknown name -> default
   const activeTab = tabsOrder.includes(tab) && (isMarkdown || tab !== "rendered") ? tab : defaultTab;
 
-  // appended to all generated links with ?file=... below
-  const tabSuffix = activeTab === defaultTab ? "" : tabParam(activeTab);
-
   const tabsRef = useRef(null);
 
   /**
@@ -245,7 +250,7 @@ function Viewer() {
               window.history.replaceState(
                 {},
                 "",
-                `${location.pathname}?file=${encodeURIComponent(getFile())}${
+                `${location.pathname}?file=${encodeFile(getFile())}${
                   clicked === defaultTab ? "" : tabParam(clicked)
                 }`
               );
@@ -312,9 +317,7 @@ function Viewer() {
                 <input
                   type="search"
                   readOnly
-                  value={`${location.protocol}//${location.host}${location.pathname}?file=${encodeURIComponent(
-                    file
-                  )}${tabSuffix}`}
+                  value={`${location.protocol}//${location.host}${location.pathname}?file=${encodeFile(file)}`}
                   data-testid="viewer-link-href"
                 />
               </label>
@@ -324,7 +327,7 @@ function Viewer() {
                 <input
                   type="search"
                   readOnly
-                  value={`${location.pathname}?file=${encodeURIComponent(file)}${tabSuffix}`}
+                  value={`${location.pathname}?file=${encodeFile(file)}`}
                   data-testid="viewer-link-pathname-search"
                 />
               </label>
@@ -334,7 +337,7 @@ function Viewer() {
                 <input
                   type="search"
                   readOnly
-                  value={`${zz}${location.pathname}?file=${encodeURIComponent(file)}${tabSuffix}`}
+                  value={`${zz}${location.pathname}?file=${encodeFile(file)}`}
                   style={{ color: "green" }}
                   data-testid="viewer-link-zz-href"
                 />
