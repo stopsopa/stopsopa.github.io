@@ -137,6 +137,28 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
 - "Delete": asks in a popconfirm next to the button (`popover-react-popconfirm` skill, one for all rows,
   `agents-md-projects-delete-confirm` / `-delete-no` / `-delete-yes`), then removes only the json file of the project
 
+### Create form filled from the url
+
+```
+?t=projects&new_project_git=git@github.com:owner/repo.git&project_dir=dir/of/repo&md_files=AGENTS.md,CLAUDE.md
+```
+
+| param             | field of the form "New project"                                                      |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| `new_project_git` | git url (ssh or https). **Not empty = the form is opened** when the tab is opened    |
+| `project_dir`     | directory of the project (relative to `AGENTS_MD_WORKDIR` or absolute)               |
+| `md_files`        | md files separated with `,` - one row each. Missing: no md files (one empty row)     |
+
+- `useNewProjectParams()` of `urlState.ts`, read by an effect of `ProjectsTab.tsx`, given to `ProjectEditor.tsx`
+  as `initial` (create mode, `editing={null}`)
+- nothing is saved: it is the regular create form, with the regular checks (name / directory taken by an existing
+  project blocks "Create project")
+- the three params are removed from the url as soon as they are read: reload doesn't open the form again
+- the link is built by `../cli/new_project.sh`: `ai agents_md -- new_project` typed in the directory of a
+  repository (menu: `../xx.ts`, registered in `/pages/ai/xx.ts`). It takes the url of remote `origin`, pwd with
+  `AGENTS_MD_WORKDIR` chopped off, `AGENTS.md` / `CLAUDE.md` when they exist there, and opens the browser
+  (`--print`: only prints the url).
+
 ## Tab "Project"
 
 - first column of the table of md files (`agents-md-project-sync-${md_file}`): black and white "X" (`SyncX.tsx`) for an

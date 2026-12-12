@@ -7,6 +7,8 @@
  *   t  opened tab                (useTabParams)     back button returns to the previous tab
  *   project  name of the project shown in the tab "Project" (useTabParams): ?t=project&project=github.com:owner__repo.git
  *   md  md file of that project opened in the editor of the tab "Project" (useTabParams): &md=AGENTS.md
+ *   new_project_git, project_dir, md_files  form "New project" of the tab "Projects" filled from the url
+ *      (useNewProjectParams), removed from the url once read
  *   syntax  highlighting of that editor (useEditorParams): &syntax=python. Default (markdown): not in the url
  *   d  search: description       (useSearchParams)
  *   b  search: body
@@ -72,6 +74,31 @@ export const { useQueryParams: useTabParams } = createUseQueryParams({
     history: "push",
     encode: (value) => value,
     decode: (value) => value,
+  },
+});
+
+/**
+ * Form "New project" of the tab "Projects" filled from the url (ProjectsTab.tsx) - the link is built by
+ * ../cli/new_project.sh ("ai agents_md -- new_project" called in the directory of a repository):
+ *
+ *   ?t=projects&new_project_git=git@github.com:owner/repo.git&project_dir=dir/of/repo&md_files=AGENTS.md,CLAUDE.md
+ *
+ * Read once when the tab is opened, then removed from the url (reload doesn't open the form again).
+ *
+ *   const { params, setParams } = useNewProjectParams();
+ *   setParams({ git: null, project_dir: null, md_files: null }); // removed from the url
+ */
+export const { useQueryParams: useNewProjectParams } = createUseQueryParams({
+  // git url (ssh or https) of the new project. Not empty = open the form
+  git: { default: "", key: "new_project_git", encode: (value) => value, decode: (value) => value },
+  // directory of the project: relative to AGENTS_MD_WORKDIR or absolute
+  project_dir: { default: "", key: "project_dir", encode: (value) => value, decode: (value) => value },
+  // md files of the project, separated with ",". Empty: the form starts without md files
+  md_files: {
+    default: [] as string[],
+    key: "md_files",
+    encode: (value) => value.join(","),
+    decode: (value) => value.split(",").filter(Boolean),
   },
 });
 

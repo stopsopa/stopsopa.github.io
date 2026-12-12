@@ -10,6 +10,8 @@
  *   create - git url is typed (ssh or https form), the name it gives is shown live below the field
  *   clone  - create, with the form filled with the data of the cloned project (button "Clone" of a row)
  *   edit   - the name can't be changed, only the directory and md files
+ *   create from the url - ?t=projects&new_project_git=...&project_dir=...&md_files=AGENTS.md,CLAUDE.md opens the
+ *            create form filled with these values (link built by ../cli/new_project.sh), see the effect below
  * Create and clone: collision of the name / directory with an existing project blocks saving (ProjectEditor.tsx).
  * "snippets" of every md file are not edited here (yet): sent back as they were received.
  *
@@ -25,11 +27,11 @@ import React, { useEffect, useId, useRef, useState } from "react";
 
 import { api } from "./api.ts";
 
-import ProjectEditor from "./ProjectEditor.tsx";
+import ProjectEditor, { type InitialProject } from "./ProjectEditor.tsx";
 
 import SyncX from "./SyncX.tsx";
 
-import { useTabParams } from "./urlState.ts";
+import { useNewProjectParams, useTabParams } from "./urlState.ts";
 
 import "./ProjectsTab.css";
 
@@ -127,12 +129,37 @@ export default function ProjectsTab() {
   // true: the project in "editing" is not edited but copied - create mode, form filled with its data
   const [clone, setClone] = useState(false);
 
+  // values the form of a new project starts with (from the url, see the effect below). undefined: empty form
+  const [initial, setInitial] = useState<InitialProject | undefined>(undefined);
+
   // opens the modal: project = null - new, project - edit it, project + copy - new one filled with it
   function open(project: Project | null, copy = false) {
     setClone(copy);
 
+    setInitial(undefined);
+
     setEditing(project);
   }
+
+  /**
+   * Form "New project" filled from the url (link built by ../cli/new_project.sh, "ai agents_md -- new_project"):
+   *   ?t=projects&new_project_git=git@github.com:owner/repo.git&project_dir=dir/of/repo&md_files=AGENTS.md,CLAUDE.md
+   * Tab opened with "new_project_git": the form is opened with these values (nothing is saved until "Create
+   * project"), and the params are removed from the url - reload / back to this tab doesn't open the form again.
+   */
+  const { params: fromUrl, setParams: setFromUrl } = useNewProjectParams();
+
+  useEffect(() => {
+    if (fromUrl.git !== "") {
+      setClone(false);
+
+      setInitial({ url: fromUrl.git, project_dir: fromUrl.project_dir, md_files: [...fromUrl.md_files] });
+
+      setEditing(null);
+
+      setFromUrl({ git: null, project_dir: null, md_files: null });
+    }
+  }, [fromUrl.git]);
 
   async function load() {
     setLoading(true);
@@ -373,6 +400,7 @@ export default function ProjectsTab() {
       {/* create / clone / edit of a project */}
       <ProjectEditor
         editing={editing}
+        initial={initial}
         clone={clone}
         onClose={() => setEditing(undefined)}
         onSaved={() => {

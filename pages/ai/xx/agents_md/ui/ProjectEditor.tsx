@@ -12,6 +12,9 @@
  *     onSaved={(project) => { setEditing(undefined); ... }}   // response of POST / PUT /agents_md/project
  *   />
  *
+ *   // new project with the form filled in (not saved until "Create project" is pressed)
+ *   <ProjectEditor editing={null} initial={{ url: "git@github.com:owner/repo.git", project_dir: "repo", md_files: ["AGENTS.md"] }} ... />
+ *
  *   // clone: CREATE mode (POST), only the form starts filled with that project - its git url, directory,
  *   // md files and their snippets (the whole json of the project)
  *   <ProjectEditor editing={project} clone onClose={...} onSaved={...} />
@@ -19,7 +22,8 @@
  * One form for everything of a project, with the same fields in every mode: git url, directory, md files.
  * Clone is not a special case: it is create with the fields filled in.
  *
- *   new    (editing={null})           CREATE: empty form
+ *   new    (editing={null})           CREATE: empty form, or filled with "initial" (git url, directory, md files) -
+ *                                     ProjectsTab.tsx gives values of the url built by ../cli/new_project.sh
  *   clone  (editing={project} clone)  CREATE: form filled with that project. Its name and directory are taken
  *                                     (by the project it was copied from), so both fields start in the error state
  *                                     and have to be changed before saving. "snippets" of every md file are
@@ -91,9 +95,19 @@ const toFormMdFiles = (md_files: MdFile[]): FormMdFile[] =>
 // "css/a.md\n node/b.md, css/a.md" -> ["css/a.md", "node/b.md"]
 const toSnippets = (text: string) => [...new Set(text.split(/[\s,]+/).filter((path) => path !== ""))];
 
+// values a new form starts with (see "initial" of Props)
+export type InitialProject = {
+  url: string;
+  project_dir: string;
+  // paths of md files, [] = the form starts without md files (one empty row, as always)
+  md_files: string[];
+};
+
 type Props = {
   // undefined = closed, null = new project, project = edit it
   editing: Project | null | undefined;
+  // only for a new project (editing={null}): the form starts filled with these instead of empty
+  initial?: InitialProject;
   // true + project in "editing": not edit but create, the form only starts filled with that project
   clone?: boolean;
   onClose: () => void;
@@ -101,7 +115,7 @@ type Props = {
   onSaved: (project: Project) => void;
 };
 
-export default function ProjectEditor({ editing, clone = false, onClose, onSaved }: Props) {
+export default function ProjectEditor({ editing, initial, clone = false, onClose, onSaved }: Props) {
   const id = useId();
 
   // null = modal closed
@@ -123,7 +137,17 @@ export default function ProjectEditor({ editing, clone = false, onClose, onSaved
   useEffect(() => {
     setFormError(null);
 
-    setForm(editing === null ? { name: null, url: "", project_dir: "", md_files: [EMPTY_MD_FILE] } : null);
+    // new project: empty, or filled with "initial" (as it is at the moment of opening)
+    setForm(
+      editing === null
+        ? {
+            name: null,
+            url: initial?.url ?? "",
+            project_dir: initial?.project_dir ?? "",
+            md_files: toFormMdFiles((initial?.md_files ?? []).map((md_file) => ({ md_file, snippets: [] }))),
+          }
+        : null
+    );
 
     if (editing === undefined) {
       return;
