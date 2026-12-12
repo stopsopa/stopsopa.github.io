@@ -50,7 +50,15 @@ work with it as they are.
 - `SIGINT` / `SIGTERM`: socket file removed, exit `0`. Crash / `kill -9`: socket file stays (stale), the lock is
   released by the kernel, the next instance removes the stale file.
 
-The binary takes no arguments, only env vars:
+The binary takes one optional argument, `--flag <label>`. The value is ignored - it is only a label visible in the
+list of processes. Express and `request.sh` always start it as `matcher --flag matcher85884`, so the process can be
+found by something short, no matter where the binary is (the UI shows such a command, `../ui/UI.md`):
+
+```bash
+ps -axo pid,rss,etime,command | grep '[m]atcher85884'
+```
+
+Everything else is configured with env vars:
 
 | env var                            | meaning                                                                                 |
 | ---------------------------------- | --------------------------------------------------------------------------------------- |

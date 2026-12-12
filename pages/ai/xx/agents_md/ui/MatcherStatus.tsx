@@ -35,6 +35,8 @@ type Status = {
   running: boolean;
   socket: string;
   binary: string;
+  // label the process is started with ("matcher --flag matcher85884"): what the command of the modal greps for
+  flag: string;
   keep_alive_sec: number;
   left_sec: number | null;
   pid: number | null;
@@ -65,15 +67,16 @@ function human(sec: number): string {
 
 /**
  * Command which shows every second if the process is there.
- * First character of the path in [] - so grep doesn't find its own process.
+ * The process is found by its label ("matcher --flag matcher85884", "flag" of /matcher/status), not by the path
+ * of the binary. First character of the label in [] - so grep doesn't find its own process.
  * ps prints memory (rss) in KB, awk turns it into MB. etime = how long the process lives.
- *   /abs/matcher ->
- *     watch -n 1 "ps -axo pid,rss,etime,command | grep '[/]abs/matcher' | awk '{printf \"pid %s   mem %.1f MB   up %s   %s\n\", \$1, \$2/1024, \$3, \$4}'"
+ *   matcher85884 ->
+ *     watch -n 1 "ps -axo pid,rss,etime,command | grep '[m]atcher85884' | awk '{printf \"pid %s   mem %.1f MB   up %s   %s\n\", \$1, \$2/1024, \$3, \$4}'"
  *   prints:
  *     pid 48606   mem 3.2 MB   up 00:12   /abs/matcher
  */
-function watchCommand(binary: string): string {
-  const pattern = `[${binary[0]}]${binary.slice(1)}`;
+function watchCommand(flag: string): string {
+  const pattern = `[${flag[0]}]${flag.slice(1)}`;
 
   const awk = `{printf \\"pid %s   mem %.1f MB   up %s   %s\\n\\", \\$1, \\$2/1024, \\$3, \\$4}`;
 
@@ -184,7 +187,7 @@ export default function MatcherStatus() {
     }
   }
 
-  const command = status ? watchCommand(status.binary) : "";
+  const command = status ? watchCommand(status.flag) : "";
 
   // "stop" button: the countdown is dropped, so the badge turns to "stopped" at once
   async function stop() {

@@ -142,5 +142,7 @@ cd "${_ROOT}" || {
   exit 1
 }
 
-# stdin (json of the request) goes straight to the bridge
-/bin/bash "${_ROOT}/bash/socket/socket_on_demand/onDemandSocket.sh" "${MATCHER}"
+# stdin (json of the request) goes straight to the bridge.
+# "--flag matcher85884": ignored by matcher, only a label to find the process with ps (the same one express uses,
+# see MATCHER_FLAG of ../express/lib/matcherClient.ts):  ps -axo pid,command | grep '[m]atcher85884'
+/bin/bash "${_ROOT}/bash/socket/socket_on_demand/onDemandSocket.sh" "${MATCHER}" --flag matcher85884

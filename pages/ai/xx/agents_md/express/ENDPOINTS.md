@@ -256,6 +256,7 @@ curl "http://localhost:${NODE_API_PORT}/agents_md/matcher/status" | jq
   "running": true,
   "socket": "var/matcher/matcher.sock",
   "binary": "/abs/path/pages/ai/xx/agents_md/matcher/target/release/matcher",
+  "flag": "matcher85884",
   "keep_alive_sec": 300,
   "left_sec": 288.2,
   "pid": 4242
@@ -265,7 +266,9 @@ curl "http://localhost:${NODE_API_PORT}/agents_md/matcher/status" | jq
 - `running` - somebody listens on `AGENTS_MD_MATCHER_SOCKET`. `false`: no socket file, or a stale one
   (process crashed), or no answer within 1 sec
 - `socket` - value of `AGENTS_MD_MATCHER_SOCKET`
-- `binary` - path of the matcher binary express starts (to find the process: `ps aux | grep ...`)
+- `binary` - path of the matcher binary express starts
+- `flag` - label the process is started with (`matcher --flag matcher85884`, ignored by matcher), to find the
+  process: `ps aux | grep '[m]atcher85884'`
 - `keep_alive_sec` - running: value the process was started with. Not running: value of
   `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` (`60` when not set) - what a process started by express gets
 - `left_sec` - seconds to the idle stop of the process (every request to matcher sets it back to `keep_alive_sec`),

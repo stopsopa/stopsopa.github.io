@@ -37,6 +37,13 @@
  * Relative paths are resolved against the current working directory. Missing directories of the three files
  * are created.
  *
+ * The only argument: --flag <label>. The value is ignored by the process - it is a label visible in the list of
+ * processes, to find matcher with ps no matter where the binary is. Express and request.sh always start it with
+ * "--flag matcher85884" (the UI shows a command which watches the process by that label, ../ui/MatcherStatus.tsx):
+ *
+ *   target/release/matcher --flag matcher85884
+ *   ps -axo pid,command | grep '[m]atcher85884'
+ *
  * Modules and data flow (details in MATCHER.md "Implementation"):
  *
  *   main.rs      env vars, log()
@@ -197,9 +204,12 @@ fn main() {
 
     let args: Vec<String> = env::args().skip(1).collect();
 
-    if !args.is_empty() {
+    // "--flag <label>" is allowed and ignored: only a label to find the process with ps (see the top comment)
+    let only_flag = args.len() == 2 && args[0] == "--flag";
+
+    if !args.is_empty() && !only_flag {
         problems.push(format!(
-            "matcher takes no arguments (it is configured with env vars {}, {}, {}, {}, {}, AGENTS_MD_MATCHER_KEEP_ALIVE_SEC), got: {}",
+            "matcher takes no arguments except '--flag <label>' (it is configured with env vars {}, {}, {}, {}, {}, AGENTS_MD_MATCHER_KEEP_ALIVE_SEC), got: {}",
             SNIPPETS_DIR_ENV,
             SOCKET_ENV,
             LOCK_ENV,

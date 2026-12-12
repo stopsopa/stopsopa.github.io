@@ -88,6 +88,13 @@ const CONFIG_ENV = "AGENTS_MD_MATCHER_CONFIG";
 
 const matcherBinary = path.join(agentsMdDir, "matcher", "target", "release", "matcher");
 
+/**
+ * The process is started as "matcher --flag matcher85884". The value is ignored by matcher - it is a label in the
+ * list of processes, to find it with ps by something short and unique instead of the long path of the binary
+ * (command of the modal of ../../ui/MatcherStatus.tsx). ../../matcher/request.sh starts it with the same one.
+ */
+const MATCHER_FLAG = "matcher85884";
+
 // trimmed value of an env var, undefined when not set or empty
 function env(name: string): string | undefined {
   const value = (process.env[name] ?? "").trim();
@@ -136,6 +143,8 @@ function getClient(snippetsDir: string): Client {
       socket,
       spawn: {
         program: matcherBinary,
+        // only a label for ps, see MATCHER_FLAG
+        args: ["--flag", MATCHER_FLAG],
         options: {
           // always the root of the project, no matter where the server was started: relative paths in env vars
           // below (AGENTS_MD_MATCHER_CONFIG especially) are relative to it
@@ -173,10 +182,11 @@ function getClient(snippetsDir: string): Client {
  *   - it doesn't restart the AGENTS_MD_MATCHER_KEEP_ALIVE_SEC countdown ("status" is the only message
  *     which doesn't), so asking about the status doesn't keep the process alive
  *
- *   const { running, socket, binary, keep_alive_sec, left_sec, pid } = await matcherStatus();
+ *   const { running, socket, binary, flag, keep_alive_sec, left_sec, pid } = await matcherStatus();
  *
  * running        - somebody listens on the socket
- * binary         - path of the matcher binary express starts (to find the process with ps)
+ * binary         - path of the matcher binary express starts
+ * flag           - label the process is started with ("matcher --flag matcher85884"), to find the process with ps
  * keep_alive_sec - running: value the process was started with. Not running: what a process started by express
  *                  gets (env var, 60 = default of the process when not set)
  * left_sec       - seconds to the idle stop of the process, null when not running
@@ -188,6 +198,7 @@ export type MatcherStatus = {
   running: boolean;
   socket: string;
   binary: string;
+  flag: string;
   keep_alive_sec: number;
   left_sec: number | null;
   pid: number | null;
@@ -204,6 +215,7 @@ export function matcherStatus(): Promise<MatcherStatus> {
     running: false,
     socket,
     binary: matcherBinary,
+    flag: MATCHER_FLAG,
     keep_alive_sec: Number(env(KEEP_ALIVE_ENV) ?? 60),
     left_sec: null,
     pid: null,

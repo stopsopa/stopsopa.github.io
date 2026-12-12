@@ -30,11 +30,11 @@ is the matcher process (`../matcher/MATCHER.md` "Process") running in the backgr
   for the terminal to watch the process, `Copy` button:
 
   ```bash
-  watch -n 1 "ps -axo pid,rss,etime,command | grep '[/]abs/path/.../matcher/target/release/matcher' | awk '{printf \"pid %s   mem %.1f MB   up %s   %s\n\", \$1, \$2/1024, \$3, \$4}'"
+  watch -n 1 "ps -axo pid,rss,etime,command | grep '[m]atcher85884' | awk '{printf \"pid %s   mem %.1f MB   up %s   %s\n\", \$1, \$2/1024, \$3, \$4}'"
   # pid 48606   mem 3.2 MB   up 00:12   /abs/path/.../matcher/target/release/matcher
   ```
 
-  (memory = rss of the process in MB, `up` = how long it lives. `[/]`: grep doesn't find itself. `watch` on macOS: `brew install watch`)
+  (memory = rss of the process in MB, `up` = how long it lives. `matcher85884`: label the process is started with - `matcher --flag matcher85884`, `flag` of `/matcher/status`. `[m]`: grep doesn't find itself. `watch` on macOS: `brew install watch`)
 
 - button `stop` next to the badge (`data-testid="agents-md-matcher-stop"`, only while running):
   `POST /agents_md/matcher/stop` - the process ends now, with exit 1. The next request of any tab starts it again.
