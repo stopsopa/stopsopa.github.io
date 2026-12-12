@@ -602,6 +602,16 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }
 
       {/* position: fixed, right bottom corner of the screen (MdFileEditor.css) */}
       <div className="agents_md_md_file_save gcp-css">
+        {/* jumps to the very bottom of the page, no animation: the opposite of "Top" */}
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => window.scrollTo(0, document.documentElement.scrollHeight)}
+          data-testid="agents-md-md-file-down"
+        >
+          ↓ Down
+        </button>
+
         {/* jumps to the top of the page, no animation: the editor is as high as the md file, the tabs are far up */}
         <button
           type="button"
