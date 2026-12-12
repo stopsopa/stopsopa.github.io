@@ -95,6 +95,10 @@ type Ctx = {
  *   ai agents_md                    # this menu straight away
  *   ai agents_md -- new_project     # pages/ai/xx/agents_md/cli/new_project.sh
  *   ai agents_md -- new_project --print   # only prints the url, no browser
+ *   ai agents_md -- open_project    # pages/ai/xx/agents_md/cli/open_project.sh
+ *   ai agents_md -- open_project --print  # only prints the url, no browser
+ *
+ * Shared logic of the scripts (env vars, url of the UI, name of a project from a git url): ./cli/lib.sh
  *
  * "--" separates levels: "agents_md" in pages/ai/xx.ts forwards XX_REST (what is after "--") to this config.
  *
@@ -113,6 +117,13 @@ set -e
 ${run(`/bin/bash "${dir}/cli/new_project.sh" "\${@}"`)}
 `,
       description: `register the git repository of the current directory as a project of agents_md: opens the form "New project" of the UI (dev server has to run) filled with origin url, directory relative to AGENTS_MD_WORKDIR and AGENTS.md / CLAUDE.md found here. Nothing is saved until "Create project" is pressed. Arguments: --print (only print the url) | --help  [./cli/new_project.sh]`,
+    },
+    [`open_project`]: {
+      command: `
+set -e
+${run(`/bin/bash "${dir}/cli/open_project.sh" "\${@}"`)}
+`,
+      description: `open the project of the git repository of the current directory in the UI (tab "Project") for inspection: name of the project is derived from the origin url (git@github.com:owner/repo.git -> github.com:owner__repo.git). Dev server has to run. Arguments: --print (only print the url) | --help  [./cli/open_project.sh]`,
     },
     ...setup,
   };
