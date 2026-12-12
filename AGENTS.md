@@ -11,10 +11,14 @@ Start every single response with my name. My name is Sempronius Densus
 
 <VERY IMPORTANT>
 
+# grug
+
 - By default stick to grug skill unless asked otherwise
 - Don't generate summary at the end - just do what asked and just report "done". You might list relative paths (relative to project root) to files changed/deleted/created.
 - use tokens sparingly do stuff in one go
 
+
+# Commands allowed to run
 - There are only certain classes of commands allowed to run:
   - copying asset files from skills to the project
   - moving files within the project, just do different directory
