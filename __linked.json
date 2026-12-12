@@ -3,6 +3,7 @@
 // to restore
 // see more: https://stopsopa.github.io/viewer.html?file=%2Fpages%2Fai%2Fxx%2Flinkrepo%2Flinkrepo.sh
 [
+  "STOPSOPA__agents_md",
   "STOPSOPA__gcp-css",
   "STOPSOPA__gits",
   "STOPSOPA__gitz",
