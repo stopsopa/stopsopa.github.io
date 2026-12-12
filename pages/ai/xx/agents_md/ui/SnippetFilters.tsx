@@ -71,8 +71,10 @@ export function searchBody({ description, body, dir, tags, priority }: Query) {
  *     -> "score = (4 × tags + 2 × description + 1 × dir) / 7"
  *   formula(order, ["tags"]) -> "score = tags"
  *   formula(order, [])       -> null (nothing to search for: all snippets are listed, no score)
+ *
+ * Works for any names of criteria: also used by the filters of projects (ProjectFilters.tsx).
  */
-function formula(priority: readonly Field[], given: readonly Field[]): string | null {
+export function formula<T extends string>(priority: readonly T[], given: readonly T[]): string | null {
   const active = priority.filter((field) => given.includes(field));
 
   if (active.length === 0) {

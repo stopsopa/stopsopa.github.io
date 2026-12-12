@@ -4,6 +4,7 @@
  *
  *   GET    /agents_md/project/list   all projects  list.ts
  *   GET    /agents_md/project/sync   md files of one project in sync with their snippets (matcher)  sync.ts
+ *   POST   /agents_md/project/search fuzzy search of projects: name, project_dir, md_files, snippets (matcher)  search.ts
  *
  *   GET    /agents_md/project   read    get.ts
  *   POST   /agents_md/project   create  post.ts
@@ -13,13 +14,15 @@
  *   GET    /agents_md/project/md_file   content of one md file of a project        mdFileGet.ts
  *   PUT    /agents_md/project/md_file   save content of one md file of a project   mdFilePut.ts
  *
- * Shared logic: ../lib/projectFile.ts. Only node, except list.ts with ?sync=1 and sync.ts: they ask the matcher process.
+ * Shared logic: ../lib/projectFile.ts. Only node, except list.ts with ?sync=1, sync.ts and search.ts: they ask the
+ * matcher process.
  * Documented in ../ENDPOINTS.md "Projects"
  */
 import express from "express";
 
 import list from "./list.ts";
 import sync from "./sync.ts";
+import search from "./search.ts";
 import get from "./get.ts";
 import post from "./post.ts";
 import put from "./put.ts";
@@ -32,6 +35,8 @@ const router = express.Router({ caseSensitive: true, strict: true });
 router.get("/project/list", list);
 
 router.get("/project/sync", sync);
+
+router.post("/project/search", search);
 
 router.get("/project", get);
 

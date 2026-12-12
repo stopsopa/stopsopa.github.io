@@ -9,6 +9,8 @@
  *   md  md file of that project opened in the editor of the tab "Project" (useTabParams): &md=AGENTS.md
  *   new_project_git, project_dir, md_files  form "New project" of the tab "Projects" filled from the url
  *      (useNewProjectParams), removed from the url once read
+ *   pn, pd, pm, ps, pp  filters of the tab "Projects": name, directory, md files, snippets, priority
+ *      (useProjectsSearchParams, described there)
  *   syntax  highlighting of that editor (useEditorParams): &syntax=python. Default (markdown): not in the url
  *   d  search: description       (useSearchParams)
  *   b  search: body
@@ -37,7 +39,7 @@
  */
 import { createUseQueryParams } from "../../../../queryparams/react/useQueryParams.ts";
 
-import type { Field } from "./api.ts";
+import type { Field, ProjectField } from "./api.ts";
 
 // default order of the matcher binary (../matcher/MATCHER.md "Score")
 export const DEFAULT_PRIORITY: Field[] = ["description", "tags", "dir", "body"];
@@ -99,6 +101,59 @@ export const { useQueryParams: useNewProjectParams } = createUseQueryParams({
     key: "md_files",
     encode: (value) => value.join(","),
     decode: (value) => value.split(",").filter(Boolean),
+  },
+});
+
+// default order of cmd "projects_search" of the matcher binary (../matcher/MATCHER.md "Search of projects")
+export const DEFAULT_PROJECT_PRIORITY: ProjectField[] = ["name", "project_dir", "md_files", "snippets"];
+
+// letter of a criterion of the search of projects in the "pp" param
+const PROJECT_LETTERS: Record<ProjectField, string> = { name: "n", project_dir: "d", md_files: "m", snippets: "s" };
+
+/**
+ * Own hook of the filters of the tab "Projects" (ProjectFilters.tsx, ProjectsTab.tsx): fuzzy search of projects.
+ *
+ *   ?t=projects&pn=play+app&pd=special&pm=claude&ps=grug&pp=sndm
+ *
+ *   pn  name of the project
+ *   pd  directory of the project
+ *   pm  md files
+ *   ps  snippets listed by md files of the project
+ *   pp  priority - order of the criteria, one letter each: n name, d project_dir, m md_files, s snippets
+ *   pi  checkbox "Not in sync" (1): only projects with at least one md file not in sync with its snippets
+ *
+ *   const { params, setParam } = useProjectsSearchParams();
+ *   <input value={params.name} onChange={(e) => setParam("name", e.target.value)} />
+ */
+export const { useQueryParams: useProjectsSearchParams } = createUseQueryParams({
+  // text inputs: fastChanging - can change many times a second (Safari limits number of url changes)
+  name: { default: "", key: "pn", fastChanging: true, encode: (value) => value, decode: (value) => value },
+  project_dir: { default: "", key: "pd", fastChanging: true, encode: (value) => value, decode: (value) => value },
+  md_files: { default: "", key: "pm", fastChanging: true, encode: (value) => value, decode: (value) => value },
+  snippets: { default: "", key: "ps", fastChanging: true, encode: (value) => value, decode: (value) => value },
+  // checkbox "Not in sync": only projects with "in_sync": false are in the table (&pi=1)
+  not_in_sync: {
+    default: false,
+    key: "pi",
+    encode: (value) => (value ? "1" : "0"),
+    decode: (value) => value === "1",
+  },
+  priority: {
+    default: DEFAULT_PROJECT_PRIORITY,
+    key: "pp",
+    encode: (value) => value.map((field) => PROJECT_LETTERS[field]).join(""),
+    // url is user input: has to be all four criteria, each once. Anything else throws -> default is used
+    decode: (value) => {
+      const fields = (Object.keys(PROJECT_LETTERS) as ProjectField[]).filter((field) =>
+        value.includes(PROJECT_LETTERS[field])
+      );
+
+      if (value.length !== 4 || fields.length !== 4) {
+        throw new Error(`priority: >${value}< is not a permutation of ${Object.values(PROJECT_LETTERS).join("")}`);
+      }
+
+      return [...value].map((letter) => fields.find((field) => PROJECT_LETTERS[field] === letter) as ProjectField);
+    },
   },
 });
 

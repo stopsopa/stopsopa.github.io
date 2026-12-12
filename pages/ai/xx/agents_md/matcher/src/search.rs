@@ -242,7 +242,8 @@ fn word_similarity(q: &[char], w: &[char]) -> f64 {
 }
 
 // fuzzy score 0-100: for every word of the query its best match among words of the text, then the average
-fn text_score(query: &[Vec<char>], text: &[Vec<char>]) -> f64 {
+// (also used by projects_search.rs)
+pub fn text_score(query: &[Vec<char>], text: &[Vec<char>]) -> f64 {
     let mut sum = 0.0;
 
     for q in query {
@@ -269,7 +270,7 @@ fn count_score(wanted: &[String], has: &[String]) -> f64 {
     found as f64 / wanted.len() as f64 * 100.0
 }
 
-fn json_score(score: Option<f64>) -> String {
+pub fn json_score(score: Option<f64>) -> String {
     match score {
         Some(value) => (value.round() as usize).to_string(),
         None => "null".to_string(),
