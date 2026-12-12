@@ -49,7 +49,10 @@
  *        - "Add snippet": popup with the search of the library (SnippetPicker.tsx), "add" puts the snippet on the
  *          list. It is not in the md file yet: row "not in md file"
  *        - "insert" in a row "not in md file": the user puts the cursor in the editor where the snippet should go
- *          (getLine), the diff modal of point 3 opens with the body of the snippet put above that line (insert())
+ *          (getLine), the diff modal of point 3 opens with the body of the snippet put above that line (insert()).
+ *          Checkbox "insert now" (under the rows, off by default): no diff modal, the body goes to the editor at once
+ *        - checkbox "highlight" (under the rows, off by default): only when ticked hover over a row marks the lines
+ *          of its match in the editor (onShow)
  *        - rows "not in md file" also: snippets from the json which matcher doesn't find in the md file anymore
  *      New "stored" (file loaded / saved): added and removed are forgotten.
  *   7. overlapping snippets (two versions of the same text, or a bigger and a smaller one over the same lines):
@@ -230,6 +233,15 @@ export default function MdFileSnippets({
   const [removed, setRemoved] = useState<string[]>([]);
 
   const [pickerOpen, setPickerOpen] = useState(false);
+
+  // checkbox "highlight": hover over a row marks the lines of its match in the editor (onShow)
+  const [highlight, setHighlight] = useState(false);
+
+  // checkbox "insert now": "insert" of a row puts the snippet at the cursor of the editor without the diff modal
+  const [insertNow, setInsertNow] = useState(false);
+
+  // ids of the two checkboxes and of their tooltips
+  const optionsId = useId();
 
   // one popconfirm for "remove" of all rows: the snippet it asks about
   const [removing, setRemoving] = useState<string | null>(null);
@@ -629,6 +641,18 @@ export default function MdFileSnippets({
 
       const bottom = cut.below === "" || /^[ \t]*(\n|$)/.test(cut.below) ? "" : "\n";
 
+      // checkbox "insert now": no diff modal, the same text the right side of the diff would have goes to the editor
+      if (insertNow) {
+        onApply(cut.before + cut.above + top + trimEmptyLines(snippet.body) + "\n" + bottom + cut.below + cut.after);
+
+        // new content of the editor: new line numbers
+        await match();
+
+        setBusy(false);
+
+        return;
+      }
+
       setDifferences(0);
 
       setDiff({
@@ -838,7 +862,8 @@ export default function MdFileSnippets({
                        diff modal, remove asks in the popconfirm, undo puts a removed one back
             onAdd    - "+ add snippet": popup with the search of the library (SnippetPicker.tsx)
             onHover  - lines of the match of the hovered row marked in the editor (onShow), only while they still
-                       index its content
+                       index its content and only with the checkbox "highlight" ticked
+            addStart - checkboxes "highlight" / "insert now" in the line of "+ add snippet", on the left
             getBody  - body of a snippet for the tooltip of its row
         */}
         {matched && (
@@ -850,12 +875,82 @@ export default function MdFileSnippets({
             onAdd={() => setPickerOpen(true)}
             onHover={(row) =>
               onShow(
-                row && row.start !== null && row.end !== null && matched.content === getContent()
+                highlight && row && row.start !== null && row.end !== null && matched.content === getContent()
                   ? [row.start, row.end]
                   : null
               )
             }
             getBody={getBody}
+            /*
+              gcp-css checkboxes: flat .checkbox-wrapper, input first, label directly after it, one wrapper per
+              checkbox (they stand side by side). Explanations: dark tooltips of the wrappers
+              ("popover-react-tooltip" skill, popover.js: popovertarget + data-popover-hover), no "title".
+            */
+            addStart={
+              <>
+                <div
+                  className="gcp-css checkbox-wrapper agents_md_snippets_option"
+                  aria-describedby={`${optionsId}-highlight-tip`}
+                  {...{
+                    popovertarget: `${optionsId}-highlight-tip`,
+                    popovertargetaction: "show",
+                    "data-popover-hover": "",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    id={`${optionsId}-highlight`}
+                    checked={highlight}
+                    onChange={(e) => {
+                      setHighlight(e.target.checked);
+
+                      // unticked: nothing stays marked in the editor
+                      if (!e.target.checked) {
+                        onShow(null);
+                      }
+                    }}
+                    data-testid="agents-md-md-file-snippets-highlight"
+                  />
+                  <label htmlFor={`${optionsId}-highlight`}>highlight</label>
+                </div>
+                <span
+                  id={`${optionsId}-highlight-tip`}
+                  data-popover
+                  className="top agents_md_snippets_option_tip"
+                  {...{ popover: "hint" }}
+                >
+                  Ticked: pointer over a row marks the lines of that snippet in the editor of the md file. Not ticked:
+                  nothing is marked.
+                </span>
+                <div
+                  className="gcp-css checkbox-wrapper agents_md_snippets_option"
+                  aria-describedby={`${optionsId}-insert-now-tip`}
+                  {...{
+                    popovertarget: `${optionsId}-insert-now-tip`,
+                    popovertargetaction: "show",
+                    "data-popover-hover": "",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    id={`${optionsId}-insert-now`}
+                    checked={insertNow}
+                    onChange={(e) => setInsertNow(e.target.checked)}
+                    data-testid="agents-md-md-file-snippets-insert-now"
+                  />
+                  <label htmlFor={`${optionsId}-insert-now`}>insert now</label>
+                </div>
+                <span
+                  id={`${optionsId}-insert-now-tip`}
+                  data-popover
+                  className="top agents_md_snippets_option_tip"
+                  {...{ popover: "hint" }}
+                >
+                  Ticked: "insert" of a row puts the snippet at once above the line of the cursor of the editor (no
+                  cursor: at the end of the file), without the diff. Not ticked: "insert" opens the diff first.
+                </span>
+              </>
+            }
           />
         )}
       </Modal>

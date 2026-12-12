@@ -22,7 +22,8 @@
  *                differ, not saved (+ reasons of the prop "extra"). Hover over a chip lights the rows it is about.
  *                There is no prop to set the verdict: it can't contradict the rows. busy: shown faded.
  *   legend       compact, every colour / pattern / symbol with a sample (prop "legend")
- * Under the rows: button "+ add snippet" (only with the prop onAdd).
+ * Under the rows: button "+ add snippet" on the right (only with the prop onAdd), on the left of it in the same line
+ * whatever the parent gives in the prop addStart (options of the list).
  *
  * Used by the box "Matching snippets" (MdFileSnippets.tsx: it builds the rows from the match and does what is
  * reported here). Tried in isolation in the tab "Rows lab" (SnippetRowsLab.tsx) - every state can be produced there
@@ -47,6 +48,7 @@
  *     onAdd={() => { ... }}                         // button "+ add snippet" under the rows pressed (a snippet which
  *                                                   // is not among the rows: the parent opens its picker).
  *                                                   // Not given: the button is not rendered
+ *     addStart={<>...</>}                           // rendered in the line of "+ add snippet", on the left
  *     onHover={(row) => { ... }}                    // pointer over a row / bar (row.start - row.end: lines to mark
  *                                                   // in the editor), null: left
  *     getBody={async (snippet) => "text"}           // body of a snippet for the tooltip shown while the pointer is
@@ -125,6 +127,8 @@ type Props = {
   onAction: (action: RowAction, row: SnippetRow, button: HTMLElement) => void;
   // button "+ add snippet" under the rows pressed. Not given: no button
   onAdd?: () => void;
+  // rendered in the line of "+ add snippet", on the left (the button stays on the right)
+  addStart?: React.ReactNode;
   onHover?: (row: SnippetRow | null) => void;
   getBody?: (snippet: string) => Promise<string>;
 };
@@ -322,6 +326,7 @@ export default function SnippetRows({
   extra = [],
   onAction,
   onAdd,
+  addStart,
   onHover,
   getBody,
 }: Props) {
@@ -755,8 +760,10 @@ export default function SnippetRows({
         choosing which snippet (a picker, a search) belongs to the parent. Not the same as "add" of a row, which
         puts a snippet already found in the md file on the list.
       */}
-      {onAdd && (
-        <p className="snippets_add">
+      {(onAdd || addStart) && (
+        <div className="snippets_add">
+          {addStart}
+          {onAdd && (
           <button
             type="button"
             disabled={busy}
@@ -767,7 +774,8 @@ export default function SnippetRows({
           >
             + add snippet
           </button>
-        </p>
+          )}
+        </div>
       )}
 
       {/* shared tooltip with the body of the hovered snippet. Size: .agents_md_snippet_tip of SearchTab.css (max 50vw) */}
