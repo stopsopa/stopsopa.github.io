@@ -57,7 +57,7 @@ import { Tabs, Tab } from "../../../../tabs/Tabs.tsx";
 import "../../../../tabs/vanilla-tabs.css";
 
 // "textarea-resize" skill: height of <textarea data-textareaautoresize> follows its content
-import "../../../../../lib/textareaResize/textareaResize.ts";
+import "../../../../../skills_search_other_too/textarea-resize/textareaResize.ts";
 
 import "./SearchTab.css";
 

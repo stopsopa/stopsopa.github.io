@@ -74,7 +74,7 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
 - "filters": checkbox "Not in sync" on the left of "priority" (`agents-md-search-not-in-sync`, in the url: `ns=1`,
   `rowStart` of `SnippetFilters.tsx`): ticked - only snippets with `"in_sync": false` stay in the table (filtered in
   the browser from the answer of the search; unknown sync - `null` - is hidden too).
-- "list of paths": textarea (`agents-md-search-list`, `textarea-resize` skill, copy: `/lib/textareaResize/`) with
+- "list of paths": textarea (`agents-md-search-list`, `textarea-resize` skill, source: `/skills_search_other_too/textarea-resize/`) with
   paths relative to `AGENTS_MD_SNIPPETS_DIR`, separated with `,` or new lines. All snippets are fetched
   (`POST /agents_md/snippet/search` with `{}`) and filtered in the browser. Paths not in the library are listed
   under the textarea (`agents-md-search-list-missing`).

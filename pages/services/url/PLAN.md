@@ -9,7 +9,7 @@ Static page, no server code. Storage: custom state library (`pages/useCustomStat
 - `pages/services/url/url.entry.tsx` - React app
 - `pages/services/url/url.entry.css` - local styles
 - `pages/services/url/toast.ts` + `toast.css` - copy from popover skill (toasts: saved / copied / errors)
-- `pages/services/url/textareaResize.ts` + `addCss.ts` - copy from textarea-resize skill (url field grows)
+- `skills_search_other_too/textarea-resize/textareaResize.ts` - textarea-resize skill, imported directly (url field grows)
 - `/css/gcp-css.css` - already in the project, linked from `url.html`
 
 ## Data (section `url_shortener`)
