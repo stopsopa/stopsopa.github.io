@@ -18,6 +18,11 @@
 #        exists  -> executed interactively (terminal attached) before the picker,
 #                   this script waits until it exits and then continues (its exit code is ignored)
 #        missing (renamed, moved, deleted) -> silently skipped, flow continues like nothing happened
+#   2b. (picker only) OPTIONAL STEP: pages/ai/xx/linkrepo/linkrepo_vite_patch.sh
+#      The same switch (presence of the file), executed right after 2a, always - whatever IDE / terminal.
+#      Every vite config found in current directory and its subdirectories (find, skipping node_modules,
+#      .git, .venv, __linked) -> makes sure server.watch.ignored has
+#      '**/__linked/**', '**/build/**', '**/cdn/**' (asks before adding what is missing). No vite config = one gray line
 #   3. paths are shortened (bash/file/progressivePaths.ts) and shown in multi select picker
 #      (bash/file/fuzzyMultiple.ts), esc in the picker = exit 1 and nothing is linked.
 #      Ticked in the picker already (--preselected): union of elements of ./__linked.json
@@ -431,6 +436,15 @@ case "${MODE}" in
     if [[ -f "${IDE_PATH_SCRIPT}" ]]; then
 
       /bin/bash "${IDE_PATH_SCRIPT}"
+    fi
+
+    # second optional step, the same switch: patch of vite config (server.watch.ignored), not related to any IDE
+    # so it is not behind IDE detection - it runs always. Exit code is ignored too.
+    VITE_PATCH_SCRIPT="${_DIR}/linkrepo_vite_patch.sh"
+
+    if [[ -f "${VITE_PATCH_SCRIPT}" ]]; then
+
+      /bin/bash "${VITE_PATCH_SCRIPT}"
     fi
 
     # no snapshot yet (fresh start): ask once where to keep it, next runs find it there.

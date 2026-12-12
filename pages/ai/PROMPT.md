@@ -146,6 +146,34 @@ A branch which doesn't pass `"\${@}"` always shows its menu - don't create such 
 - One directory per node: `xx.ts` + scripts of its leaves. A branch points to `xx.ts` in a subdirectory.
 - `description` of a branch says it is a group and what is inside, `description` of a leaf mentions its arguments.
 
+## Patches: a leaf which fixes the project it is called in (how `linkrepo` does it)
+
+Some leaves leave something behind in cwd which other tools of that project choke on. Example: `ai linkrepo`
+(`xx/linkrepo/linkrepo.sh`) creates `./__linked` with symlinks to whole other repositories - IDE indexes them,
+watcher of vite crawls them. Such leaf also applies **patches**: small steps making sure config files of the project
+in cwd are prepared for what the leaf creates. Full design and reasons: `xx/linkrepo/linkrepo.md`.
+
+How `linkrepo.sh` applies them (picker mode only, before the picker, in this order):
+
+1. `linkrepo_ide_patch.sh` - detects IDE by env vars of its builtin terminal and runs
+   `linkrepo_ide_patch/[ide].patch.sh`. That one first runs shared `add_to_gitignore.sh` (`__linked` ignored by git),
+   then patches config of the IDE (vscode: `.vscode/settings.json` - search, watchers, git scan)
+2. `linkrepo_vite_patch.sh` - not behind IDE detection, runs always: every `vite.config.*` found in cwd and its
+   subdirectories (`find`, skipping `node_modules`, `.git`, `.venv`, `__linked`) ->
+   `server.watch.ignored` has to contain `'**/__linked/**', '**/build/**', '**/cdn/**'`
+
+Rules every patch follows (new patch has to keep them):
+
+- **presence of the file is the switch**: script exists next to `linkrepo.sh` = executed, renamed / removed = silently skipped
+- **check always, ask only when needed**: executed on every `ai linkrepo`. Nothing to patch (no such config in cwd)
+  or everything in place = one gray line, no question
+- **present before asking**: what was detected and how (which files were looked for), what was found / not found,
+  what exactly will be added and where. Then ONE yes / no question with **no as default**
+- **only add, in place**: missing pieces are inserted into the existing file, comments and formatting stay.
+  Nothing existing is modified or removed. Shape of the file not understood = error + what to add by hand, file untouched
+- **never stops the flow**: rejected or failed patch exits with 1, the caller ignores it and continues to the picker
+- one target = one script (+ its helper files next to it), top comment and `linkrepo.md` updated
+
 ## Growing the tree
 
 New leaf in an existing node:

@@ -21,6 +21,8 @@ Reason: to show AI agent working in one repository things from other projects (e
 | `linkrepo_ide_patch/vscode.patch.sh`           | patch for vscode: `.vscode/settings.json` of current directory                                      |
 | `linkrepo_ide_patch/vscode.patch.rules.json`   | what `vscode.patch.sh` adds to settings.json (rules for `jsonInPlace.ts`)                           |
 | `linkrepo_ide_patch/add_to_gitignore.sh`       | shared step of all IDE patches: `__linked` ignored by git                                           |
+| `linkrepo_vite_patch.sh`                       | optional step before the picker (after IDE patch): vite config, `server.watch.ignored`              |
+| `linkrepo_vite_patch.ts`                       | tool of `linkrepo_vite_patch.sh`: finds what is missing in vite config and adds it in place         |
 | `bash/node/json/jsonInPlace.ts` (project root) | universal tool: adds keys / elements to json in place, keeps comments                               |
 | `env/`                                         | dumps of env vars (vscode terminal, iTerm, diff) used to design detection                           |
 | `linkrepo.md`                                  | this file                                                                                           |
@@ -40,6 +42,13 @@ ai linkrepo
                IDE not recognised           -> blue message for 2 sec (no interaction)
                IDE recognised, script found -> /bin/bash linkrepo_ide_patch/[ide].patch.sh
                IDE recognised, no script    -> name of IDE + path of expected script, waits for any key
+    linkrepo_vite_patch.sh exists?               (picker mode only, always - not behind IDE detection)
+      no  -> continue
+      yes -> run it, wait until it exits, ignore its exit code
+               no vite.config.* (find, with subdirs)  -> gray line (no interaction)
+               nothing missing                       -> gray line (no interaction)
+               something missing                     -> what was found + what will be added, question, no = default
+               shape of config not supported         -> message + what to add by hand, waits for any key
     picker, links, __linked.json ...             (always, whatever happened above)
 ```
 
@@ -152,6 +161,43 @@ are inserted to the text at these positions. Nothing existing is rewritten or re
 Test it on a copy (exit codes in top comment of the tool):
 `NODE_OPTIONS= node bash/node/json/jsonInPlace.ts check|write path/to/settings.json pages/ai/xx/linkrepo/linkrepo_ide_patch/vscode.patch.rules.json`
 
+## vite patch (linkrepo_vite_patch.sh + linkrepo_vite_patch.ts)
+
+Not an IDE patch: it lives next to `linkrepo.sh` (not in `linkrepo_ide_patch/`) and is called by `linkrepo.sh` itself
+right after `linkrepo_ide_patch.sh`, so it runs also from plain terminal. The same switch: presence of the file.
+
+Problem: watcher of vite dev server follows symlinks, `./__linked` links whole repositories (which link further ones):
+node at 140% of cpu, gigabytes of memory, every request waiting hundreds of ms. Target in vite config:
+
+```ts
+server: {
+  watch: {
+    ignored: ['**/__linked/**', '**/build/**', '**/cdn/**'],
+  },
+},
+```
+
+`build/` and `cdn/` are products of the build - decision of the owner to have all three always.
+The list is in `REQUIRED` at the top of `linkrepo_vite_patch.ts` (also in messages of the `.sh` and in docs).
+
+- detection: only name of the file, `find` in current directory **and all subdirectories** (monorepo):
+  `vite.config.js`, `.mjs`, `.ts`, `.cjs`, `.mts`, `.cts`. Never entered: `node_modules`, `.git`, `.venv`, `__linked`
+  (configs of linked repositories are not ours to patch). Every config found is checked, each has own question.
+  Not covered: `vitest.config.*`, config with other name given with `vite --config`.
+- presented before the question: file found, how it was detected, names looked for, state of `server`,
+  `server.watch`, `server.watch.ignored` (found at line / not found, elements), what is missing, text to add and line
+- the first missing level is added with everything below it (as first property of its parent),
+  for existing array only missing elements are appended. Exactly the same string literal = present.
+- the config is code, so (like `jsonInPlace.ts`: no library) own scanner: comments / strings / regex are masked,
+  then positions are found and text is inserted. Nothing existing is rewritten.
+- supported shapes of config: `defineConfig({})`, `defineConfig(() => ({}))`, `defineConfig(() => { return {} })`,
+  `export default {}`, `module.exports = {}`. Anything not literal on the way (`server: variable`, `watch: null`,
+  `ignored` not an array, `mergeConfig(...)`) = error with rules to add by hand, nothing is guessed.
+- before writing the result is analysed again, still something missing = nothing written
+
+Test it on a copy (exit codes in top comment of the tool):
+`NODE_OPTIONS= node pages/ai/xx/linkrepo/linkrepo_vite_patch.ts check|write path/to/copy/vite.config.ts`
+
 ## Rule for every question: Enter = do nothing and continue
 
 Desired behaviour (decision of the owner) for all scripts in `linkrepo_ide_patch/` and all future scripts like these:
@@ -164,7 +210,8 @@ Desired behaviour (decision of the owner) for all scripts in `linkrepo_ide_patch
 - nothing to do (already in place) = no question at all, one gray line
 
 How it is achieved now: script of rejected step exits with 1, but callers ignore that exit code
-(`vscode.patch.sh` ignores `add_to_gitignore.sh`, `linkrepo.sh` ignores `linkrepo_ide_patch.sh`).
+(`vscode.patch.sh` ignores `add_to_gitignore.sh`, `linkrepo.sh` ignores `linkrepo_ide_patch.sh`
+and `linkrepo_vite_patch.sh`).
 New script has to keep both sides: default no in its own questions and not stopping when a step it calls was rejected.
 
 "Press any key to continue" (no script for detected IDE, error) is not a decision - it only makes sure the message was seen.
@@ -179,3 +226,5 @@ New script has to keep both sides: default no in its own questions and not stopp
 - [x] `__linked` added to `.gitignore` (`add_to_gitignore.sh`)
 - [x] json tool made universal: `bash/node/json/jsonInPlace.ts`
 - [ ] automated tests of `bash/node/json/jsonInPlace.ts` (so far tested by hand on copies)
+- [x] vite patch: `server.watch.ignored` (`linkrepo_vite_patch.sh`)
+- [ ] automated tests of `linkrepo_vite_patch.ts`
