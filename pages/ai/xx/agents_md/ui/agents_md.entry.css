@@ -9,6 +9,17 @@ body[wide].layout .body .inside {
 }
 
 /*
+  css/main.css gives all headings "letter-spacing: -1.3px" (h1 - h6, and again ".cards h2"): fine for big titles,
+  but in small headings of this tool (name of the project in the tab "Project": 16px, with ":" "_" "." inside)
+  letters were squeezed into each other. Here: normal spacing for every heading of this page, also in the modals
+  (rendered outside of .agents_md).
+  "body.layout" in the selector on purpose: has to win with ".cards h2" of main.css which is loaded later.
+*/
+body.layout :is(h1, h2, h3, h4, h5, h6) {
+  letter-spacing: normal;
+}
+
+/*
   Space under every gcp-css field (input, textarea): variable of /css/gcp-css.css, default 19px - too loose for
   the forms of this tool. Set on the page and on the forms of the modals (they are rendered outside of .agents_md).
   Selects of composite-select (TagsField.tsx) are not gcp-css fields: their margin uses the same variable.
