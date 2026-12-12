@@ -183,6 +183,11 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
   and again after every "Save" of the editor
   `ProjectTab.tsx` + `ProjectTab.css`: one project, the one from the url (`?t=project&project=github.com:owner__repo.git`),
   `GET /agents_md/project`. Table of its md files: columns "md file" and "snippets".
+  On the right of every md file an icon link (`agents-md-project-md-file-abs-${md_file}`, `target="_blank"`,
+  `file://` + absolute path): pointer over it shows the popup "Copy | Open link" of `<link-popup>` (`link-popup`
+  skill, the element of the page loaded by `js/github.js`) with the absolute path of the md file - "Copy" puts the
+  path in the clipboard (`showPathPopup()` of `ProjectTab.tsx`, shown by hand with `show()`: a path is not an http
+  url, so the filter of `js/github.js` doesn't see it).
 
 - button "Edit / add md file" (`agents-md-project-edit`): the same modal as "Edit" of the tab "Projects"
   (`ProjectEditor.tsx`, shared by both tabs) - directory + md files. The modal loads the project again before
