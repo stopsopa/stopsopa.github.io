@@ -24,8 +24,7 @@ The application provides a split-pane interface:
 
 ### 2.2 Textarea & Auto-Resize
 
-- Imports `lib/TextareaResize.ts` (`lib/TextareaResize.js` at runtime) and `lib/TextareaResize.css`.
-- Uses native ES6 module imports and import map to resolve `lib/addCss.js`.
+- Imports `skills_search_other_too/textarea-resize/textareaResize.ts`.
 - Textarea markup includes `class="textareaautoresize"` and `data-textareaautoresize="markdown-input"`.
 - Textarea expands vertically to fit content while left container handles scrolling.
 
@@ -70,7 +69,6 @@ The application provides a split-pane interface:
 ## 3. File Structure
 
 - `pages/services/markdown/index.html`: Main HTML entry — markup, styling, loads `/dist/markdown.entry.bundle.js`.
-- `pages/services/markdown/markdown.entry.ts`: Bundled entry point (`<mode:imports>`). Imports `lz-string` from npm and `lib/TextareaResize`. Transpiled by esbuild into `/dist/markdown.entry.bundle.js`.
+- `pages/services/markdown/markdown.entry.ts`: Bundled entry point (`<mode:imports>`). Imports `lz-string` from npm and `skills_search_other_too/textarea-resize/textareaResize.ts`. Transpiled by esbuild into `/dist/markdown.entry.bundle.js`.
 - `pages/services/markdown/markdown.ts`: Legacy stub — superseded by `markdown.entry.ts`.
 - `pages/services/markdown/PLAN.md`: System plan and technical specification.
-- `lib/TextareaResize.md`: Integration guide for `TextareaResize.ts` and `addCss.ts`.

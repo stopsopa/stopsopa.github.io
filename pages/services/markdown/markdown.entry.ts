@@ -9,7 +9,7 @@
  */
 
 import * as LZString from "lz-string";
-import "../../../lib/TextareaResize";
+import "../../../skills_search_other_too/textarea-resize/textareaResize.ts";
 
 /* -----------------------------------------------------------------------
  * DOM refs

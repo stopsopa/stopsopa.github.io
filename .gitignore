@@ -53,7 +53,6 @@ bash/auth/toBitwarden.js
 bash/hardlink/hardlink.js
 es.mjs
 js/mobileLinks/link-popup.js
-lib/addCss.js
 lib/cli.fixtures/emit.js
 lib/cli.js
 lib/cli.test.js
@@ -62,9 +61,6 @@ lib/popover/modal.js
 lib/popover/popover-react.d.js
 lib/popover/popover.d.js
 lib/popover/popover.js
-lib/TextareaResize.js
-lib/textareaResize/addCss.js
-lib/textareaResize/textareaResize.js
 libs/drag_v2.js
 libs/drag.js
 pages/bookmarklets/gmail/extract.js

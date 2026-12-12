@@ -34,7 +34,7 @@ import { show } from "./toast";
 import "./popover.css";
 // popover-react-modal-dialog skill (copied with modal.js + modal.d.ts next to it) - comment modal
 import { Modal } from "../../../lib/popover/PopoverModal.tsx";
-import "./textareaResize";
+import "../../../skills_search_other_too/textarea-resize/textareaResize.ts";
 import "./toast.css";
 import "./url.entry.css";
 

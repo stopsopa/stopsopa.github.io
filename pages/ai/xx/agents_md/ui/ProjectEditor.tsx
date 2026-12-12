@@ -59,7 +59,7 @@ import { api } from "./api.ts";
 import type { MdFile, Project } from "./ProjectsTab.tsx";
 
 // "textarea-resize" skill: height of <textarea data-textareaautoresize> follows its content
-import "../../../../../lib/textareaResize/textareaResize.ts";
+import "../../../../../skills_search_other_too/textarea-resize/textareaResize.ts";
 
 // styles of the form (.agents_md_projects_form)
 import "./ProjectsTab.css";

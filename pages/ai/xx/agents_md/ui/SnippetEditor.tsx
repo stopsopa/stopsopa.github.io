@@ -37,7 +37,7 @@ import FileField from "./FileField.tsx";
 import TagsField from "./TagsField.tsx";
 
 // "textarea-resize" skill: height of <textarea data-textareaautoresize> follows its content
-import "../../../../../lib/textareaResize/textareaResize.ts";
+import "../../../../../skills_search_other_too/textarea-resize/textareaResize.ts";
 
 import "./SnippetEditor.css";
 
