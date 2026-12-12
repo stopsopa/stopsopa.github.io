@@ -130,6 +130,28 @@ export default function ProjectTab() {
    * ("md" can be left from another project), otherwise the first md file of the project - so opening a project
    * shows the editor and the box "Matching snippets" at once. "": project without md files, no editor.
    */
+  /**
+   * Pointer over the icon next to an md file: popup "Copy | Open link" of <link-popup> ("link-popup" skill) with the
+   * absolute path of that md file - "Copy" puts the path in the clipboard.
+   *
+   * The same way as showConfigLink() of MdFileSnippets.tsx: the element is the one of the page (js/github.js ->
+   * js/mobileLinks/link-popup.js, its filter there decides where the popup shows by itself), taken from the DOM -
+   * importing the module here would put a second copy of it in the bundle. An absolute path is not an http url,
+   * so the popup doesn't find it on its own: it is shown by hand with show().
+   *
+   *   showPathPopup(e, "/Users/me/Workspace/project/AGENTS.md")
+   */
+  function showPathPopup(e: React.MouseEvent<HTMLElement>, path: string) {
+    const popup = document.querySelector("link-popup") as any;
+
+    if (typeof popup?.show !== "function") {
+      return;
+    }
+
+    // "hover": the popup hides itself when the pointer leaves the icon and the popup
+    popup.show(path, e.currentTarget.getBoundingClientRect(), e.clientX, "hover");
+  }
+
   const md_file = project?.md_files.some((row) => row.md_file === params.md_file)
     ? params.md_file
     : (project?.md_files[0]?.md_file ?? "");
@@ -227,7 +249,23 @@ export default function ProjectTab() {
                       data-testid={`agents-md-project-md-file-${row.md_file}`}
                     >
                       {row.md_file}
-                    </a>
+                    </a>{" "}
+                    {/*
+                      Icon on the right of the md file: pointer over it shows the popup "Copy | Open link" of
+                      <link-popup> with the absolute path of the md file ("Copy" = the path in the clipboard),
+                      see showPathPopup() above. The link itself opens the file with file://, in a new tab.
+                      Nothing between the tags on purpose: the icon is the "opens in new tab" one every
+                      <a target="_blank"> of the page gets from css.
+                    */}
+                    <a
+                      href={`file://${project.project_dir_abs}/${row.md_file}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="agents_md_project_abs_path"
+                      aria-label={`absolute path of ${row.md_file}`}
+                      onMouseEnter={(e) => showPathPopup(e, `${project.project_dir_abs}/${row.md_file}`)}
+                      data-testid={`agents-md-project-md-file-abs-${row.md_file}`}
+                    ></a>
                     {/* its editor (can be hidden: another md file is opened) has changes which are not saved */}
                     {unsaved[row.md_file] && (
                       <span className="agents_md_project_unsaved" data-testid={`agents-md-project-unsaved-${row.md_file}`}>
