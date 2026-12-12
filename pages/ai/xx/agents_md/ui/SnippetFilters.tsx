@@ -53,6 +53,8 @@ type Props = {
   allTags: string[];
   // prefix of data-testid of every control
   testid?: string;
+  // rendered at the beginning of the line with the priority, on the left of it (checkbox "Not in sync" of SearchTab.tsx)
+  rowStart?: React.ReactNode;
 };
 
 // "node_js typescript", "node_js/typescript", "node_js, typescript" - all the same
@@ -92,7 +94,7 @@ export function formula<T extends string>(priority: readonly T[], given: readonl
   return `score = (${active.map((field, index) => `${weights[index]} × ${field}`).join(" + ")}) / ${sum}`;
 }
 
-export default function SnippetFilters({ value, onChange, allTags, testid = "agents-md-search" }: Props) {
+export default function SnippetFilters({ value, onChange, allTags, testid = "agents-md-search", rowStart }: Props) {
   const { description, body, dir, tags, priority } = value;
 
   // prefix of ids of the inputs (label "for")
@@ -217,6 +219,7 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
       </div>
 
       <div className="row">
+        {rowStart}
         <span className="label">priority</span>
         <ol className="priority">
           {priority.map((field) => (

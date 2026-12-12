@@ -12,6 +12,19 @@
     }
   }
 
+  /* row above the filters: "Create" / "Refresh" on the left, number of projects pushed to the very right */
+  .agents_md_projects_bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    .agents_md_projects_count {
+      margin-left: auto;
+      font-size: 12px;
+      color: #5f6368;
+    }
+  }
+
   .actions {
     white-space: nowrap;
   }
