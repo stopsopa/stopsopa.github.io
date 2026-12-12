@@ -698,9 +698,31 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }
         reload={file}
         edited={edits}
         getContent={() => editor.current?.value}
-        onApply={(content) => {
+        onApply={(content, line) => {
           if (editor.current) {
             editor.current.value = content;
+          }
+
+          /**
+           * After "insert" of a snippet: cursor to the given line (1-based), so the next "insert" lands right
+           * under the previous one. Assigning .value leaves the cursor in a place of no use.
+           * Second time in a timeout: in case <ace-editor> moves the cursor after .value was assigned.
+           */
+          if (line !== undefined) {
+            const place = () => {
+              const ace = (editor.current as any)?.getEditor?.();
+
+              if (ace) {
+                // row is 0-based, clamped to the last line of the document
+                ace.moveCursorTo(Math.min(line, ace.session.getLength()) - 1, 0);
+
+                ace.clearSelection();
+              }
+            };
+
+            place();
+
+            setTimeout(place, 0);
           }
 
           // assigning .value doesn't fire "input"

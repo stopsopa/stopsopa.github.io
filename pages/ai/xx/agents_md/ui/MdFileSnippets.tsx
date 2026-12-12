@@ -135,8 +135,9 @@ type Props = {
   edited: number;
   // content of the editor, undefined when the editor is not ready
   getContent: () => string | undefined;
-  // new content of the whole md file after a diff was applied
-  onApply: (content: string) => void;
+  // new content of the whole md file after a diff was applied. line (1-based): where to put the cursor of the editor
+  // (given after "insert": the place for the next snippet), not given: the cursor is not touched
+  onApply: (content: string, line?: number) => void;
   // "snippets" of the md file as stored in the json of the project. New array = loaded / saved: start again from it
   stored: string[];
   // paths of snippets which would be saved now: stored + added - removed
@@ -186,6 +187,22 @@ function cutItem(content: string, item: MatchItem): Cut {
   }
 
   return cutMd(content, start, end);
+}
+
+/**
+ * Line (1-based) for the cursor of the editor after "insert" of a snippet: "head" is the new content of the md file
+ * up to the end of the inserted snippet, "tail" the rest. One empty line under the snippet is skipped, so the next
+ * "insert" (it puts a snippet above the line of the cursor) lands under this one, separated with that empty line.
+ *
+ *   snippet ends in line 20, line 21 empty -> 22
+ *   snippet ends in line 20, line 21 is the last (empty) line of the file -> 21
+ */
+function lineAfter(head: string, tail: string): number {
+  const line = splitLines(head).length + 1;
+
+  const [first, ...rest] = splitLines(tail);
+
+  return first !== undefined && first.trim() === "" && (rest.length > 0 || first.endsWith("\n")) ? line + 1 : line;
 }
 
 /**
@@ -625,7 +642,15 @@ export default function MdFileSnippets({
       return;
     }
 
-    const line = Math.min(getLine() ?? Infinity, splitLines(content).length + 1);
+    const count = splitLines(content).length;
+
+    /**
+     * Cursor in the last line of the file which has text (file not ending with a new line): "above that line" would
+     * put the snippet before the last line of the file. The user is at the very end: the snippet goes to the end.
+     */
+    const cursor = getLine() ?? Infinity;
+
+    const line = Math.min(cursor >= count && !content.endsWith("\n") ? Infinity : cursor, count + 1);
 
     setBusy(true);
     setError(null);
@@ -643,7 +668,11 @@ export default function MdFileSnippets({
 
       // checkbox "insert now": no diff modal, the same text the right side of the diff would have goes to the editor
       if (insertNow) {
-        onApply(cut.before + cut.above + top + trimEmptyLines(snippet.body) + "\n" + bottom + cut.below + cut.after);
+        const head = cut.before + cut.above + top + trimEmptyLines(snippet.body) + "\n";
+
+        const tail = bottom + cut.below + cut.after;
+
+        onApply(head + tail, lineAfter(head, tail));
 
         // new content of the editor: new line numbers
         await match();
@@ -705,7 +734,20 @@ export default function MdFileSnippets({
         });
       }
 
-      onApply(cut.before + text + cut.after);
+      if (diff.insert === undefined) {
+        onApply(cut.before + text + cut.after);
+      } else {
+        // "insert": cursor under the inserted snippet. "below" (context under it) is the end of the resolved text
+        const lines = splitLines(text);
+
+        const split = Math.max(lines.length - splitLines(cut.below).length, 0);
+
+        const head = cut.before + lines.slice(0, split).join("");
+
+        const tail = lines.slice(split).join("") + cut.after;
+
+        onApply(head + tail, lineAfter(head, tail));
+      }
 
       setDiff(null);
 

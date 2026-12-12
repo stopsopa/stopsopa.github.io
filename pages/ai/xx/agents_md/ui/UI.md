@@ -349,6 +349,9 @@ Every row has a state (`data-state`, row `agents-md-md-file-snippets-row-${snipp
     match in the editor (`onShow`)
   - "insert now" (`agents-md-md-file-snippets-insert-now`): "insert" puts the snippet above the line of the cursor
     at once (the same text the right side of the diff would have), without the diff modal. Editor only, as "Apply".
+- after every "insert" (with the diff or "insert now") the cursor of the editor is moved under the inserted snippet:
+  one empty line below it and then the next line (`lineAfter()` of `MdFileSnippets.tsx`, second param of `onApply`),
+  so the next "insert" puts its snippet right under the previous one
 - red "not in md file" also: snippets from the json which matcher doesn't find in the md file anymore
 - saving: "Save" of `MdFileEditor.tsx` sends the list as `snippets` of the same `PUT /agents_md/project/md_file` -
   the server writes it to the json only when the md file itself was saved (`../express/ENDPOINTS.md`).
