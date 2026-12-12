@@ -73,12 +73,18 @@
   /*
     Button "+ add snippet" under the rows, on the right. The same free space above it (to the table) as the parent
     usually leaves under the component (8px), so it sits in the middle of that margin.
+    On the left of it: content of the prop addStart.
   */
   > .snippets_add {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    gap: 14px;
     margin: 8px 0 0;
     padding: 0;
+
+    > button {
+      margin-left: auto;
+    }
   }
 
   /* map on the left, rows on the right */

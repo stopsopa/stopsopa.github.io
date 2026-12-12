@@ -420,3 +420,25 @@
   margin-right: auto;
   align-self: center;
 }
+
+/*
+  Checkboxes "highlight" / "insert now" in the line of "+ add snippet" (gcp-css .checkbox-wrapper, MdFileSnippets.tsx):
+  small as the rest of the box, no space below (they share the line with the button).
+*/
+.agents_md_snippets_option {
+  --gcp-css-field-gap: 0px;
+  --gcp-css-font-size: 13px;
+}
+
+/* dark tooltip of those checkboxes ("popover-react-tooltip" skill) */
+.agents_md_snippets_option_tip {
+  max-width: 300px;
+  border: 0;
+  border-radius: 4px;
+  padding: 4px 8px;
+  background: #3c4043;
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  --popover-offset: 6px;
+}

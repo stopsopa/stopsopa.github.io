@@ -343,6 +343,12 @@ Every row has a state (`data-state`, row `agents-md-md-file-snippets-row-${snipp
   diff modal as "diff": left = 5 lines above the cursor line + 5 from it down, right = the same with the body of
   the snippet between (empty lines added around). "Apply" as always: editor only, changed body saves the snippet.
   Cursor: `getEditor().getCursorPosition()` of `<ace-editor>` (prop `getLine` of `MdFileSnippets.tsx`).
+- two gcp-css checkboxes in the line of "+ add snippet", on the left (prop `addStart` of `<SnippetRows>`), both off
+  by default, not kept anywhere (`useState`), each explained by a dark tooltip:
+  - "highlight" (`agents-md-md-file-snippets-highlight`): only when ticked hover over a row marks the lines of its
+    match in the editor (`onShow`)
+  - "insert now" (`agents-md-md-file-snippets-insert-now`): "insert" puts the snippet above the line of the cursor
+    at once (the same text the right side of the diff would have), without the diff modal. Editor only, as "Apply".
 - red "not in md file" also: snippets from the json which matcher doesn't find in the md file anymore
 - saving: "Save" of `MdFileEditor.tsx` sends the list as `snippets` of the same `PUT /agents_md/project/md_file` -
   the server writes it to the json only when the md file itself was saved (`../express/ENDPOINTS.md`).
@@ -418,7 +424,8 @@ One row = one line, one channel = one meaning:
 
 Above the rows: status bar (`agents-md-rows-status`, `data-in-sync`) - green "in sync" or red with a chip per
 reason (to decide, in conflict, not in md file, differ, not saved), always derived from the rows, hover over a chip
-lights its rows - and a compact legend. Under the rows: "+ add snippet" (`onAdd`). All explanations: dark tooltips
+lights its rows - and a compact legend. Under the rows: "+ add snippet" (`onAdd`), on the left of it content of the
+prop `addStart`. All explanations: dark tooltips
 (`popover-react-tooltip` skill), no `title` attributes. Body of a snippet: tooltip on the left of the component
 while the pointer is over its row.
 
