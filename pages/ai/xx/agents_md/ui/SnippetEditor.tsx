@@ -65,10 +65,50 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
   // "file" is a path of another existing snippet (reported by FileField)
   const [conflict, setConflict] = useState(false);
 
+  // the form as it was opened / loaded (json of path, description, tags, body): to tell if something was edited
+  const [initial, setInitial] = useState("");
+
   // prefix of ids: inputs (label "for") and the form (buttons in the footer of the modal point to it)
   const id = useId();
 
   const editing = mode === "edit" && file !== null;
+
+  // not saved edits in the opened form: leaving (closing the modal, reload, closing the page) has to be confirmed
+  const dirty = open && !loading && !saving && JSON.stringify([path, description, tags, body]) !== initial;
+
+  /**
+   * Lock of the page while the form has not saved edits:
+   * reload, closing the browser tab, link to another page -> native "Leave site?" dialog of the browser.
+   * Closing of the modal itself is guarded by close() below.
+   */
+  useEffect(() => {
+    if (!dirty) {
+      return;
+    }
+
+    function beforeunload(e: BeforeUnloadEvent) {
+      e.preventDefault();
+
+      // older browsers show the dialog only with returnValue set
+      e.returnValue = "";
+    }
+
+    window.addEventListener("beforeunload", beforeunload);
+
+    return () => window.removeEventListener("beforeunload", beforeunload);
+  }, [dirty]);
+
+  /**
+   * The modal asks to close (Esc, x, "Cancel"). It is controlled, so not calling onCancel() is the refusal
+   * ("popover-react-modal-dialog" skill "Open and close"): with not saved edits the user has to confirm first.
+   */
+  function close() {
+    if (dirty && !window.confirm("Snippet has changes which are not saved. Close anyway?")) {
+      return;
+    }
+
+    onCancel();
+  }
 
   // every opening: fresh form, for edit / clone filled with the current state of that snippet
   useEffect(() => {
@@ -77,6 +117,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
     }
 
     setPath(file ?? "");
+    setInitial(JSON.stringify([file ?? "", "", [], ""]));
     setDescription("");
     setTags([]);
     setBody("");
@@ -97,6 +138,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
           setDescription(snippet.meta.description ?? "");
           setTags(snippet.meta.tags);
           setBody(snippet.body);
+          setInitial(JSON.stringify([file, snippet.meta.description ?? "", snippet.meta.tags, snippet.body]));
         }
       })
       .catch((e) => {
@@ -151,7 +193,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
   return (
     <Modal
       open={open}
-      onClose={onCancel}
+      onClose={close}
       header={
         <>
           <span className={`agents_md_mode ${editing ? "edit" : "create"}`} data-testid="agents-md-editor-mode">
@@ -166,7 +208,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
       data-testid="agents-md-editor"
       footer={
         <>
-          <button type="button" className="secondary" onClick={onCancel} data-testid="agents-md-editor-cancel">
+          <button type="button" className="secondary" onClick={close} data-testid="agents-md-editor-cancel">
             Cancel
           </button>
           {/* submits the form in the body of the modal */}

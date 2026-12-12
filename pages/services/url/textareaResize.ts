@@ -47,16 +47,19 @@ function resizeTextarea(target: HTMLTextAreaElement, mode: "update" | "delete") 
     // console.log("triggered", target, mode, log);
 
     if (mode === "update") {
-      addCss(`textarea[data-textareaautoresize="${id}"]{opacity: 0;height: auto;}`, {
+      /**
+       * Measure and apply in the same task (no requestAnimationFrame, no opacity: 0).
+       * Reading scrollHeight forces synchronous reflow, so browser never paints
+       * the intermediate "height: auto" state - no blinking while typing.
+       */
+      addCss(`textarea[data-textareaautoresize="${id}"]{overflow-y: hidden;resize: none;height: auto;}`, {
         id,
       });
 
-      requestAnimationFrame(() => {
-        const height = target.scrollHeight;
+      const height = target.scrollHeight;
 
-        addCss(`textarea[data-textareaautoresize="${id}"]{overflow-y: hidden;resize: none;height:${height}px;}`, {
-          id,
-        });
+      addCss(`textarea[data-textareaautoresize="${id}"]{overflow-y: hidden;resize: none;height:${height}px;}`, {
+        id,
       });
 
       return;
