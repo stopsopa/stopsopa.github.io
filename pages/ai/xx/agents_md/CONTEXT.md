@@ -76,3 +76,15 @@ diff resolved by the user in the browser. It switches the protection of point 3 
 - it is sent from exactly one place (`saveResolved()` of `ui/MdFileEditor.tsx`)
 - never use it as "force save": no button, script or new feature may send it without the diff resolved first
 - any save which didn't go through point 4 sends the md5 it keeps (point 2)
+
+# how to see examples of project and snippets files
+
+You can see them in directories
+
+__linked/STOPSOPA__agents_md/snippets
+and
+__linked/STOPSOPA__agents_md/projects
+
+in this repository
+these live there but I have linked them into this project for AI to see under this locations
+
