@@ -9,6 +9,7 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
 - `matcher.ts` - handler of `/matcher`
 - `matcherStatus.ts` - handler of `/matcher/status`
 - `matcherStop.ts` - handler of `/matcher/stop`
+- `matcherCompare.ts` - handler of `/matcher/compare`
 - `snippet/index.ts` - router of `/snippet` (CRUD), one module per http verb next to it:
   `snippet/get.ts`, `snippet/post.ts`, `snippet/put.ts`, `snippet/delete.ts`,
   and `snippet/search.ts` (`/snippet/search`), `snippet/tags.ts` (`/snippet/tags`), `snippet/dirs.ts` (`/snippet/dirs`),
@@ -302,6 +303,37 @@ curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/matcher/stop" | jq
 | status | when                                  |
 | ------ | ------------------------------------- |
 | `500`  | `AGENTS_MD_MATCHER_SOCKET` is not set |
+
+## POST /agents_md/matcher/compare
+
+How much a text changed: the old and the new version scored by the algorithm matcher uses to find snippets in md
+files (cmd `compare`, `../matcher/MATCHER.md` "compare"). Module `matcherCompare.ts`. Nothing is read from the disk.
+
+Used by the form of a snippet (`../ui/SnippetEditor.tsx`): the browser keeps the body as it was loaded and sends it
+with the edited one while the user types (debounced), the score is shown on the left of "Save changes".
+
+```bash
+curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/matcher/compare" \
+  -H "Content-Type: application/json" \
+  -d '{"old":"alpha\nbeta\ngamma\ndelta","new":"alpha\nbeta"}'
+```
+
+```json
+{ "similarity": 50, "new_in_old": 100, "old_in_new": 50, "tags": [], "errors": [], "left_sec": 60 }
+```
+
+| field        | meaning                                                                                              |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
+| `similarity` | `0`-`100`, the lower of the two below. `100` only when nothing changed                               |
+| `new_in_old` | `new` as a snippet looked for in `old`: what an md file with the old text will get after the save    |
+| `old_in_new` | the other direction                                                                                  |
+
+Empty lines at the beginning and at the end of both texts don't count (like in the body of a snippet).
+
+| status | when                                                                                |
+| ------ | ----------------------------------------------------------------------------------- |
+| `400`  | `old` or `new` missing / not a string                                               |
+| `500`  | matcher binary not compiled, no answer from the matcher process - reason in `error` |
 
 ## Snippet CRUD: /agents_md/snippet
 

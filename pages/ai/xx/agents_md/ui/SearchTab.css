@@ -232,3 +232,50 @@
     margin-right: 6px;
   }
 }
+
+/*
+  Compact table of the tab "Snippets" - the same as the table of the tab "Projects" (ProjectsTab.css): smaller
+  fonts and paddings in all cells to get more space, long values (path of a snippet, description) can break anywhere.
+  ".agents_md" in front: has to win with table.agents_md_table.agents_md_table_pretty of agents_md.entry.css,
+  which is loaded later.
+*/
+.agents_md .agents_md_search table.agents_md_table.agents_md_table_pretty {
+  font-size: 12px;
+
+  th,
+  td {
+    padding: 3px 6px;
+    overflow-wrap: anywhere;
+  }
+
+  th {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+
+  td.agents_md_items > div {
+    margin: 1px 3px 1px 0;
+    padding: 0 6px;
+    font-size: 11px;
+    line-height: 16px;
+  }
+
+  td.agents_md_path {
+    font-size: 11px;
+  }
+
+  /* buttons of a row: small, still in one line. No vertical padding of the cell: they must not make the row taller */
+  td.agents_md_actions {
+    padding-top: 0;
+    padding-bottom: 0;
+
+    button {
+      min-width: 0;
+      height: auto;
+      margin: 0 0 0 3px;
+      padding: 1px 6px;
+      font-size: 11px;
+      line-height: 16px;
+    }
+  }
+}

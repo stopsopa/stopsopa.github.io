@@ -74,6 +74,11 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
 - "filters": checkbox "Not in sync" on the left of "priority" (`agents-md-search-not-in-sync`, in the url: `ns=1`,
   `rowStart` of `SnippetFilters.tsx`): ticked - only snippets with `"in_sync": false` stay in the table (filtered in
   the browser from the answer of the search; unknown sync - `null` - is hidden too).
+- form of a snippet (`SnippetEditor.tsx`), only in the edit mode: on the left of "Save changes" there is
+  `similarity N%` (`agents-md-editor-similarity`) - how similar the edited body is to the body as it was loaded
+  (kept in the browser), scored by the algorithm matcher uses to find snippets in md files
+  (`POST /agents_md/matcher/compare`, sent 400ms after the last change of the body). `100%` (green) = not changed,
+  otherwise orange. Hidden when the request fails.
 - "list of paths": textarea (`agents-md-search-list`, `textarea-resize` skill, source: `/skills_search_other_too/textarea-resize/`) with
   paths relative to `AGENTS_MD_SNIPPETS_DIR`, separated with `,` or new lines. All snippets are fetched
   (`POST /agents_md/snippet/search` with `{}`) and filtered in the browser. Paths not in the library are listed

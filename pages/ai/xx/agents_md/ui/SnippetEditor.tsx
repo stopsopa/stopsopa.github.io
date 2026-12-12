@@ -24,13 +24,16 @@
  *
  * File: FileField.tsx - input with the list of existing directories / files matching what was typed.
  * Tags: TagsField.tsx - select ("composite-select-react" skill) with all known tags, typing a new one creates it.
+ * Similarity (only edit): the body as it was loaded is kept (initialBody) and while the body is edited (debounce)
+ * both are sent to POST /agents_md/matcher/compare - how much it changed by the algorithm which finds snippets
+ * in md files. The score (0-100%) is shown on the left of the "Save changes" button.
  * onSaved() is called after successful save, onCancel() when the modal asks to close (Esc, x, Cancel).
  */
 import React, { useEffect, useId, useState } from "react";
 
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
-import { api, type Snippet } from "./api.ts";
+import { api, type CompareResponse, type Snippet } from "./api.ts";
 
 import FileField from "./FileField.tsx";
 
@@ -42,6 +45,9 @@ import "../../../../../skills_search_other_too/textarea-resize/textareaResize.ts
 import "./SnippetEditor.css";
 
 export type EditorMode = "new" | "clone" | "edit";
+
+// how long the body has to stay untouched before it is sent to /matcher/compare
+const COMPARE_DEBOUNCE_MS = 400;
 
 type Props = {
   open: boolean;
@@ -67,6 +73,12 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
 
   // the form as it was opened / loaded (json of path, description, tags, body): to tell if something was edited
   const [initial, setInitial] = useState("");
+
+  // edit: body of the snippet as it was loaded - "old" of /matcher/compare. null: not loaded (yet)
+  const [initialBody, setInitialBody] = useState<string | null>(null);
+
+  // how similar the edited body is to initialBody (0-100, matcher's algorithm). null: unknown (not edit, error)
+  const [similarity, setSimilarity] = useState<number | null>(null);
 
   // prefix of ids: inputs (label "for") and the form (buttons in the footer of the modal point to it)
   const id = useId();
@@ -124,6 +136,8 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
     setError(null);
     setSaving(false);
     setLoading(file !== null);
+    setInitialBody(null);
+    setSimilarity(null);
 
     if (file === null) {
       return;
@@ -138,6 +152,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
           setDescription(snippet.meta.description ?? "");
           setTags(snippet.meta.tags);
           setBody(snippet.body);
+          setInitialBody(snippet.body);
           setInitial(JSON.stringify([file, snippet.meta.description ?? "", snippet.meta.tags, snippet.body]));
         }
       })
@@ -156,6 +171,46 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
       ignore = true;
     };
   }, [open, mode, file]);
+
+  /**
+   * Edit: every change of the body (after COMPARE_DEBOUNCE_MS without typing) is scored against the loaded body
+   * by matcher. Only the answer for the latest body is used. An error only hides the score - it is not needed
+   * to save.
+   */
+  useEffect(() => {
+    if (!open || !editing || initialBody === null) {
+      return;
+    }
+
+    // back to the loaded body: no need to ask
+    if (body === initialBody) {
+      setSimilarity(100);
+      return;
+    }
+
+    // body changed again (or the modal closed) before the response came
+    let ignore = false;
+
+    const handler = setTimeout(() => {
+      api<CompareResponse>("POST", "/matcher/compare", { old: initialBody, new: body })
+        .then((response) => {
+          if (!ignore) {
+            setSimilarity(response.similarity);
+          }
+        })
+        .catch(() => {
+          if (!ignore) {
+            setSimilarity(null);
+          }
+        });
+    }, COMPARE_DEBOUNCE_MS);
+
+    return () => {
+      ignore = true;
+
+      clearTimeout(handler);
+    };
+  }, [open, editing, initialBody, body]);
 
   async function save() {
     setSaving(true);
@@ -211,6 +266,15 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
           <button type="button" className="secondary" onClick={close} data-testid="agents-md-editor-cancel">
             Cancel
           </button>
+          {/* edit: how similar the body is to the loaded one (matcher's algorithm), 100% = not changed */}
+          {editing && similarity !== null && (
+            <span
+              className={`agents_md_editor_similarity ${similarity === 100 ? "same" : "changed"}`}
+              data-testid="agents-md-editor-similarity"
+            >
+              similarity {similarity}%
+            </span>
+          )}
           {/* submits the form in the body of the modal */}
           <button
             type="submit"

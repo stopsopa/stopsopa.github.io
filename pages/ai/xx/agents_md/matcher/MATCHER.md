@@ -209,6 +209,7 @@ with `new_file`: the second delivery answers `409` / `404` although the first on
 | `cmd`    | other fields                                                 | answer (+ `tags`, `errors`) |
 | -------- | ------------------------------------------------------------ | --------------------------- |
 | `match`  | `file`, `min_similarity`, `min_section_coverage`, `snippets` | `md_file`, `list`           |
+| `compare` | `old`, `new`                                                | `similarity`, `new_in_old`, `old_in_new` |
 | `projects` | -                                                          | `threshold`, `projects`     |
 | `project` | `name`                                                    | `threshold`, `project`      |
 | `projects_search` | `query`                                            | `list`                      |
@@ -302,6 +303,30 @@ All four positions are **line numbers of the md file, 1-based, inclusive** (like
 
 Problems of the request are collected and returned together (`400`, joined with `; `): wrong `min_*`, no `file`,
 md file which doesn't exist / is not a file / is empty / can't be read, wrong `snippets`.
+
+### compare
+
+```json
+{ "cmd": "compare", "old": "alpha\nbeta\ngamma\ndelta", "new": "alpha\nbeta" }
+```
+
+```json
+{ "similarity": 50, "new_in_old": 100, "old_in_new": 50, "tags": [], "errors": [] }
+```
+
+How much a text changed, scored by the very same algorithm which finds snippets in md files (see "Similarity":
+exact substring = `100`, otherwise Sellers on lines). Only the two given texts are involved: no snippets, no files.
+Used by the form of a snippet in the UI: body as it was loaded vs the edited body (`../ui/SnippetEditor.tsx`).
+
+- `old`, `new` - required strings (can be empty), `400` otherwise (all problems together, joined with `; `)
+- both are compared like bodies of snippets: empty lines at the beginning and at the end don't count
+- `new_in_old` - `new` as a snippet looked for in `old` (as the md file): the similarity an md file which still has
+  the old text will get once the new text is saved as the snippet. Removing whole lines from the beginning / end
+  leaves it `100` (still an exact substring)
+- `old_in_new` - the other direction. Only adding lines at the beginning / end leaves it `100`
+- `similarity` - the lower of the two, so `100` only when nothing changed. One of the texts empty: `0`
+
+Tests: `tests/011`.
 
 ### projects
 

@@ -3,6 +3,7 @@
  *
  *   {"cmd":"tags"}                                   -> {"tags":[...],"errors":[...]}
  *   {"cmd":"match","file":"/abs/AGENTS.md"}          -> {"md_file":"...","list":[...],"tags":[...],"errors":[...]}
+ *   {"cmd":"compare","old":"a\nb","new":"a\nc"}      -> {"similarity":50,"new_in_old":50,"old_in_new":50,"tags":[...],"errors":[...]}
  *   {"cmd":"projects"}                               -> {"threshold":77,"projects":[...],"tags":[...],"errors":[...]} (projects.rs)
  *   {"cmd":"project","name":"github.com:a__b.git"}   -> {"threshold":77,"project":{...},"tags":[...],"errors":[...]}
  *   {"cmd":"snippets"}                               -> {"snippets":[{"snippet","in_sync","md_files"}],"tags":[...],"errors":[...]}
@@ -33,7 +34,7 @@ use crate::search;
 use crate::snippet::Snippet;
 use crate::state::State;
 
-const COMMANDS: &str = "match, projects, project, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop";
+const COMMANDS: &str = "match, compare, projects, project, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop";
 
 // optional integer 0-100 of cmd "match", `default` when not given
 fn percent(data: &Json, key: &str, default: usize, problems: &mut Vec<String>) -> usize {
@@ -125,6 +126,45 @@ fn match_md(state: &State, data: &Json) -> Result<String, Failure> {
         "\"md_file\":{},\"list\":[{}]",
         json::string(file),
         matching::run(&selected, &md_content, min_similarity, min_section_coverage)
+    ))
+}
+
+/**
+ * {"cmd":"compare","old":"text before","new":"text after"} - how much a text changed, by the algorithm of cmd
+ * "match" (matching::compare()). Both are required strings (can be empty). Nothing is read from the disk and
+ * the library of snippets is not involved.
+ */
+fn compare_texts(data: &Json) -> Result<String, Failure> {
+    let mut problems: Vec<String> = Vec::new();
+
+    let mut text = |key: &str| -> String {
+        match data.get(key) {
+            Some(Json::String(value)) => value.clone(),
+            Some(other) => {
+                problems.push(format!("'{}' has to be a string, got {}", key, other.kind()));
+
+                String::new()
+            }
+            None => {
+                problems.push(format!("'{}' is required (string)", key));
+
+                String::new()
+            }
+        }
+    };
+
+    let old = text("old");
+    let new = text("new");
+
+    if !problems.is_empty() {
+        return Err(fail(400, &problems.join("; ")));
+    }
+
+    let (similarity, new_in_old, old_in_new) = matching::compare(&old, &new);
+
+    Ok(format!(
+        "\"similarity\":{},\"new_in_old\":{},\"old_in_new\":{}",
+        similarity, new_in_old, old_in_new
     ))
 }
 
@@ -260,6 +300,7 @@ fn dispatch(state: &mut State, data: &Json) -> Result<String, Failure> {
 
     match data.get("cmd").and_then(|v| v.as_str()) {
         Some("match") => match_md(state, data),
+        Some("compare") => compare_texts(data),
         Some("projects") => projects_status(state),
         Some("project") => project_status(state, data),
         Some("projects_search") => search_projects(state, data),

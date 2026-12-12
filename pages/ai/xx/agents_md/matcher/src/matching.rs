@@ -386,3 +386,57 @@ pub fn similarities(snippets: &[&Snippet], md_content: &str) -> Vec<(String, usi
         .map(|snippet| (snippet.path.clone(), find_match(&snippet.body, &md_joined, &md_chars).0))
         .collect()
 }
+
+// lines of a text the way the body of a snippet is kept: without empty lines at the beginning and at the end
+fn body_lines(text: &str) -> Vec<String> {
+    let lines: Vec<&str> = text.lines().collect();
+
+    let start = lines.iter().position(|l| !l.trim().is_empty()).unwrap_or(lines.len());
+    let end = lines.iter().rposition(|l| !l.trim().is_empty()).map(|i| i + 1).unwrap_or(start);
+
+    lines[start..end].iter().map(|l| l.to_string()).collect()
+}
+
+// similarity (0-100) of `snippet` looked for in `md` - one direction of compare() below
+fn similarity_in(snippet: &[String], md: &[String]) -> usize {
+    // nothing to look for / nowhere to look (find_match needs at least one line on both sides)
+    if snippet.is_empty() || md.is_empty() {
+        return 0;
+    }
+
+    let md_joined = md.join("\n");
+    let md_chars: Vec<Vec<char>> = md.iter().map(|l| l.trim_end().chars().collect()).collect();
+
+    find_match(snippet, &md_joined, &md_chars).0
+}
+
+/**
+ * cmd "compare": how much a text changed, measured with the very same algorithm which finds snippets in md files
+ * (find_match() above: exact substring = 100, otherwise Sellers on lines). No snippets, no files - only two texts
+ * (body of a snippet when its editor was opened and the body now, MATCHER.md "compare").
+ *
+ *   matching::compare("a\nb\nc\nd", "a\nb") -> (50, 100, 50)
+ *
+ * Returns (similarity, new_in_old, old_in_new):
+ *   new_in_old - the new text as a snippet looked for in the old text (as md file). It is the similarity an md
+ *                file which still has the old text will get once the new text is saved as the snippet.
+ *                Only removing whole lines from the beginning / end leaves it 100 (still an exact substring).
+ *   old_in_new - the other direction: the old text looked for in the new one. Only adding lines leaves it 100.
+ *   similarity - the lower of the two: 100 only when nothing changed
+ *
+ * Both texts are compared like bodies of snippets: empty lines at the beginning and at the end don't count.
+ */
+pub fn compare(old: &str, new: &str) -> (usize, usize, usize) {
+    let old_lines = body_lines(old);
+    let new_lines = body_lines(new);
+
+    // also two empty texts
+    if old_lines == new_lines {
+        return (100, 100, 100);
+    }
+
+    let new_in_old = similarity_in(&new_lines, &old_lines);
+    let old_in_new = similarity_in(&old_lines, &new_lines);
+
+    (new_in_old.min(old_in_new), new_in_old, old_in_new)
+}

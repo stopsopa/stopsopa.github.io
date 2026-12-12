@@ -12,6 +12,7 @@ import express from "express";
 import matcher from "./matcher.ts";
 import matcherStatus from "./matcherStatus.ts";
 import matcherStop from "./matcherStop.ts";
+import matcherCompare from "./matcherCompare.ts";
 import snippet from "./snippet/index.ts";
 import project from "./project/index.ts";
 
@@ -26,6 +27,9 @@ router.get("/matcher/status", matcherStatus);
 
 // stop the matcher process now (it ends with exit 1), see matcherStop.ts
 router.post("/matcher/stop", matcherStop);
+
+// how much a text changed (old vs new), scored by the algorithm of matcher, see matcherCompare.ts
+router.post("/matcher/compare", matcherCompare);
 
 // CRUD of snippets from AGENTS_MD_SNIPPETS_DIR (no way out of that directory): GET, POST, PUT, DELETE /snippet,
 // see snippet/index.ts

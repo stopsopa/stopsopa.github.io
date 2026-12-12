@@ -325,6 +325,58 @@ body.layout :is(h1, h2, h3, h4, h5, h6) {
         margin: 0 0 0 6px;
       }
     }
+
+    /*
+      Small screens: the table was wider than the viewport of the browser (long names of projects, paths,
+      3 buttons in one line). Everything is compacted (fonts, paddings) and everything is allowed to wrap:
+      long words break anywhere, pills and headers wrap, buttons of a row go one under another.
+    */
+    @media (max-width: 900px) {
+      font-size: 12px;
+
+      th,
+      td {
+        padding: 4px 5px;
+        overflow-wrap: anywhere;
+      }
+
+      th {
+        font-size: 9px;
+        letter-spacing: 0;
+        white-space: normal;
+      }
+
+      td.agents_md_items > div {
+        margin: 1px 3px 1px 0;
+        padding: 0 5px;
+        font-size: 10px;
+        line-height: 15px;
+        white-space: normal;
+      }
+
+      td.agents_md_path {
+        font-size: 10px;
+      }
+
+      td.agents_md_nowrap {
+        white-space: normal;
+      }
+
+      td.agents_md_actions {
+        white-space: normal;
+
+        button {
+          display: block;
+          width: 100%;
+          min-width: 0;
+          height: auto;
+          margin: 2px 0;
+          padding: 2px 6px;
+          font-size: 11px;
+          line-height: 16px;
+        }
+      }
+    }
   }
 
   /* MatcherTab.tsx: threshold of config.json used for the table below */

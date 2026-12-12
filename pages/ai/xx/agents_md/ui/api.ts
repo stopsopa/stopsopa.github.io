@@ -100,6 +100,16 @@ export type Snippet = {
   body: string;
 };
 
+// response of POST /agents_md/matcher/compare: how much a text changed, scored by the algorithm of matcher
+export type CompareResponse = {
+  // 0-100, the lower of the two below: 100 only when nothing changed
+  similarity: number;
+  // the new text as a snippet looked for in the old one
+  new_in_old: number;
+  // the old text looked for in the new one
+  old_in_new: number;
+};
+
 // error thrown by api() for a not 2xx response
 export type ApiError = Error & { status?: number; json?: any };
 

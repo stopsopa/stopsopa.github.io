@@ -110,3 +110,45 @@
     }
   }
 }
+
+/*
+  Compact table of the tab "Projects" (always, not only on small screens): the table was wider than the viewport,
+  so smaller fonts and paddings in all cells, and long values (name of the project, directory) can break anywhere.
+  ".agents_md" in front: has to win with table.agents_md_table.agents_md_table_pretty of agents_md.entry.css,
+  which is loaded later.
+*/
+.agents_md .agents_md_projects table.agents_md_table.agents_md_table_pretty {
+  font-size: 12px;
+
+  th,
+  td {
+    padding: 3px 6px;
+    overflow-wrap: anywhere;
+  }
+
+  th {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+
+  td.agents_md_items > div {
+    margin: 1px 3px 1px 0;
+    padding: 0 6px;
+    font-size: 11px;
+    line-height: 16px;
+  }
+
+  td.agents_md_path {
+    font-size: 11px;
+  }
+
+  /* buttons of a row: gcp-css makes them big, here small ones, still in one line */
+  td.agents_md_actions button {
+    min-width: 0;
+    height: auto;
+    margin: 0 0 0 3px;
+    padding: 1px 6px;
+    font-size: 11px;
+    line-height: 16px;
+  }
+}

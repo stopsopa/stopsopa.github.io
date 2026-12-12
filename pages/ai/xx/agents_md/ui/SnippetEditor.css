@@ -47,3 +47,28 @@
     background: #e37400;
   }
 }
+
+/*
+  footer of the modal, on the left of the "Save changes" button: how similar the edited body is to the loaded one
+  (POST /agents_md/matcher/compare). Not inside of .agents_md_editor - the footer is another slot of the modal.
+*/
+.agents_md_editor_similarity {
+  align-self: center;
+  margin-right: 10px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-family: monospace;
+  white-space: nowrap;
+  color: white;
+
+  /* body is the same as it was loaded */
+  &.same {
+    background: #188038;
+  }
+
+  /* body was edited */
+  &.changed {
+    background: #e37400;
+  }
+}
