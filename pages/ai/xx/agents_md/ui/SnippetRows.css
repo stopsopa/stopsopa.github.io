@@ -21,7 +21,7 @@
   --snippets-hover: #1a73e8;
   --snippets-hatch: repeating-linear-gradient(135deg, #f1f3f4 0 6px, #e1e3e6 6px 12px);
   /* columns of a row: attention | list | *.md | save | name | word | numbers | buttons | bracket of the group */
-  --snippets-columns: 22px 24px 24px 26px minmax(0, 1fr) auto auto auto 12px;
+  --snippets-columns: 40px 24px 24px 26px minmax(0, 1fr) auto auto auto 12px;
 
   font-size: 12px;
   line-height: 16px;
@@ -353,6 +353,12 @@
     display: flex;
     justify-content: center;
     align-items: center;
+    gap: 3px;
+  }
+
+  /* "X": snippet not the same in md files of projects which list it (SyncX.tsx) */
+  .snippets_elsewhere {
+    display: inline-flex;
   }
 
   /* path: directory small and grey, file name bold. Too long: cut at the beginning, the file name stays */
@@ -491,5 +497,7 @@
   font-size: 12px;
   line-height: 16px;
   word-break: break-word;
+  /* text with new lines: list of md files of the "X" (.snippets_elsewhere) */
+  white-space: pre-line;
   --popover-offset: 6px;
 }

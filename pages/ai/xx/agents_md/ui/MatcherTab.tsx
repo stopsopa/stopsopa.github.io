@@ -11,15 +11,20 @@
  * 4. click on a row highlights its match (similarity_start-end) and section (md_section_start-end)
  *    in the content of the md file and scrolls to it
  *
+ * 5. first column: "X" (SnippetSync.tsx) for a snippet which is not exactly the same in every md file of every
+ *    project which lists it (asked with ?sync=1) - about all projects, not about the md file entered here
+ *
  * Every response carries the list of all tags - passed up with onTags() to keep the list in the UI up to date.
  */
 import React, { useEffect, useId, useState } from "react";
 
-import { api } from "./api.ts";
+import { api, type SnippetSync } from "./api.ts";
+
+import SnippetSyncFlag from "./SnippetSync.tsx";
 
 import { loadConfig, CONFIG_URL, type Config } from "./config.ts";
 
-type MatchItem = {
+type MatchItem = SnippetSync & {
   snippet: string;
   similarity: number;
   similarity_start: number | null;
@@ -69,7 +74,7 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
     try {
       // config with every run: a change of the file works without reloading the page
       const [json, loaded] = await Promise.all([
-        api<MatcherResponse>("POST", "/matcher", { file: file.trim() }),
+        api<MatcherResponse>("POST", "/matcher?sync=1", { file: file.trim() }),
         loadConfig(),
       ]);
 
@@ -156,6 +161,8 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
           >
             <thead>
               <tr>
+                {/* snippet not the same in md files of projects which list it (SnippetSync.tsx) */}
+                <th></th>
                 <th>snippet</th>
                 <th>matching</th>
                 <th>similarity</th>
@@ -173,6 +180,9 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
                   onClick={() => setSelected(selected === i ? null : i)}
                   data-testid={`agents-md-row-${i}`}
                 >
+                  <td>
+                    <SnippetSyncFlag item={m} testid={`agents-md-row-${i}-sync`} />
+                  </td>
                   <td>{m.snippet}</td>
                   <td data-testid={`agents-md-row-${i}-matching`}>{matching(m) ? "yes" : "no"}</td>
                   <td>{m.similarity}%</td>

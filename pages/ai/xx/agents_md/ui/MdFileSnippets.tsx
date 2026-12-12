@@ -78,7 +78,9 @@ import { MonacoDiff } from "composite-monaco-diff/react";
 
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
-import { api, type Snippet } from "./api.ts";
+import { api, type Snippet, type SnippetSync } from "./api.ts";
+
+import { syncText } from "./SnippetSync.tsx";
 
 import { CONFIG_URL, loadConfig } from "./config.ts";
 
@@ -89,7 +91,7 @@ import { cutMd, splitLines, trimEmptyLines, type Cut } from "./cutMd.ts";
 import "./MdFileSnippets.css";
 
 // one element of "list" of POST /agents_md/matcher
-type MatchItem = {
+type MatchItem = SnippetSync & {
   snippet: string;
   similarity: number;
   similarity_start: number | null;
@@ -279,7 +281,7 @@ export default function MdFileSnippets({
         loadConfig(),
         content.trim() === ""
           ? { list: [] as MatchItem[] }
-          : api<{ list: MatchItem[] }>("POST", "/matcher", { content }),
+          : api<{ list: MatchItem[] }>("POST", "/matcher?sync=1", { content }),
       ]);
 
       const threshold = config.similarity_threshold_percentage;
@@ -429,6 +431,8 @@ export default function MdFileSnippets({
       end: item.similarity_end,
       similarity: item.similarity,
       sync: item.sync === true,
+      // not the same in md files of (other) projects which list it, ?sync=1 of /matcher
+      not_in_sync: syncText(item),
     })),
     ...extra
       .filter((snippet) => onList(snippet) || stored.includes(snippet))

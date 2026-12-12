@@ -21,6 +21,9 @@
  *    The search doesn't return bodies: fetched with GET /agents_md/snippet on the first hover, then kept
  *    until the next search. Size of the tooltip: SearchTab.css (.agents_md_snippet_tip).
  *
+ * 6. first column: "X" (SnippetSync.tsx) for a snippet which is not exactly the same in every md file of every
+ *    project which lists it (search asked with ?sync=1), links to that md file in the tab "Project"
+ *
  * Every response of the search carries the list of all tags - passed up with onTags(), so after CRUD the list
  * is up to date too.
  *
@@ -42,6 +45,8 @@ import { api, type SearchResponse, type Snippet } from "./api.ts";
 import SnippetFilters, { searchBody, segments } from "./SnippetFilters.tsx";
 
 import { Fuzzy, PathSegments, TagList } from "./Highlight.tsx";
+
+import SnippetSyncFlag from "./SnippetSync.tsx";
 
 import SnippetEditor, { type EditorMode } from "./SnippetEditor.tsx";
 
@@ -136,7 +141,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
         // list mode: empty query = all snippets, picked by path below (rows)
         const json = await api<SearchResponse>(
           "POST",
-          "/snippet/search",
+          "/snippet/search?sync=1",
           listMode ? {} : searchBody({ description, body, dir, tags, priority })
         );
 
@@ -329,6 +334,8 @@ export default function SearchTab({ allTags, onTags }: Props) {
         <table className="agents_md_table agents_md_table_pretty" data-testid="agents-md-search-table">
           <thead>
             <tr>
+              {/* snippet not the same in md files of projects which list it (SnippetSync.tsx) */}
+              <th></th>
               <th>snippet</th>
               <th>score</th>
               {priority.map((field) => (
@@ -352,6 +359,9 @@ export default function SearchTab({ allTags, onTags }: Props) {
                   editing?.file === item.snippet ? "selected" : "",
                 ].join(" ")}
               >
+                <td>
+                  <SnippetSyncFlag item={item} testid={`agents-md-search-sync-${item.snippet}`} />
+                </td>
                 <td
                   popoverTarget={tipId}
                   data-popover-hover
@@ -403,7 +413,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
             ))}
             {rows.length === 0 && (
               <tr className="not_found">
-                <td colSpan={priority.length + 6}>nothing found</td>
+                <td colSpan={priority.length + 7}>nothing found</td>
               </tr>
             )}
           </tbody>

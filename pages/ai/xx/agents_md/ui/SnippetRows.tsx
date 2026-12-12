@@ -82,6 +82,8 @@
  */
 import React, { useId, useRef, useState } from "react";
 
+import SyncX from "./SyncX.tsx";
+
 import "./SnippetRows.css";
 
 export type SnippetRow = {
@@ -98,6 +100,11 @@ export type SnippetRow = {
   sync: boolean | null;
   // "listed" differs from the json on the disk: "Save" needed
   unsaved?: boolean;
+  /**
+   * The snippet is not exactly the same in every md file of every project which lists it (syncText() of
+   * SnippetSync.tsx): text of the tooltip of the "X" in the first column. Not set: in sync / not known.
+   */
+  not_in_sync?: string;
 };
 
 export type RowState = "listed" | "not_listed" | "excluded" | "conflict" | "missing" | "removed";
@@ -654,6 +661,17 @@ export default function SnippetRows({
                   {(state === "listed" || state === "conflict") && row.sync === true && (
                     <em className="snippets_same" {...tipOf("text in the md file is exactly the body of the snippet")} tabIndex={undefined}>
                       ✓
+                    </em>
+                  )}
+                  {/* about all projects: not the same in some md file which lists this snippet */}
+                  {row.not_in_sync && (
+                    <em
+                      className="snippets_elsewhere"
+                      {...tipOf(row.not_in_sync)}
+                      tabIndex={undefined}
+                      data-testid={`agents-md-rows-not-in-sync-${row.snippet}`}
+                    >
+                      <SyncX />
                     </em>
                   )}
                 </span>

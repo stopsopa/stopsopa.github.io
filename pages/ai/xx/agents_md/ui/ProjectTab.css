@@ -16,6 +16,14 @@
   }
 }
 
+/* md file whose editor (maybe hidden) has changes which are not saved */
+.agents_md .agents_md_project .agents_md_project_unsaved {
+  margin-left: 8px;
+  color: #e8710a;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 /* first column: "X" of an md file not in sync with its snippets (SyncX.tsx) */
 .agents_md .agents_md_project .agents_md_table td.sync {
   /* no "width: 1%" here: a column in % makes a "width: auto" table as wide as it can be (text = 1% of the table) */

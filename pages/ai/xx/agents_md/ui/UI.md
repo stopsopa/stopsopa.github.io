@@ -77,6 +77,35 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   Used at the bottom of the box "Matching snippets" (`MdFileSnippets.tsx`, `agents-md-md-file-snippets-link`):
   plain click only changes the url params (no reload, not saved content of the editor survives, back button returns).
 
+## Snippets in sync: flag in every list of snippets
+
+`SnippetSync.tsx` + `SnippetSync.css`. Every list of snippets is asked with `?sync=1`
+(`../express/ENDPOINTS.md` "`?sync=1`", cmd `snippets` of matcher - `../matcher/MATCHER.md` "Snippets in sync"), so
+every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is the snippet **exactly** the same
+(similarity `100`) in every md file of every project which lists it in `snippets`.
+
+| `in_sync` | drawn                                                                                         |
+| --------- | --------------------------------------------------------------------------------------------- |
+| `true`    | nothing (also a snippet listed nowhere) - only problems are signalled, as with projects       |
+| `false`   | black and white "X" (`SyncX.tsx`), dark tooltip with the md files which differ (`syncText()`) |
+| `null`    | "?" - matcher didn't say (`sync_error` of the response)                                       |
+
+| list                                        | file                 | request                    | where                               |
+| ------------------------------------------- | -------------------- | -------------------------- | ----------------------------------- |
+| tab "Snippets"                              | `SearchTab.tsx`      | `/snippet/search?sync=1`   | first column, `<SnippetSyncFlag>`   |
+| popup "add snippet"                         | `SnippetPicker.tsx`  | `/snippet/search?sync=1`   | first column, `<SnippetSyncFlag>`   |
+| tab "Matcher"                               | `MatcherTab.tsx`     | `/matcher?sync=1`          | first column, `<SnippetSyncFlag>`   |
+| "Matching snippets" of an md file (project) | `MdFileSnippets.tsx` | `/matcher?sync=1`          | `not_in_sync` of a row of           |
+|                                             |                      |                            | `<SnippetRows>`: "X" next to ≠ / ✓ |
+
+- `<SnippetSyncFlag>`: the "X" is a link to the first md file which differs, opened in the tab "Project"
+  (`?t=project&project=...&md=...`). `data-testid` given by the list, `data-sync="bad" | "unknown"`.
+- the flag is about **all projects**, not about the md file a list is shown for: in "Matching snippets" the ≠ / ✓
+  of a row is this md file (content of the editor), the "X" says that some md file on the disk (this one saved, or
+  of another project) which lists the snippet doesn't have it exactly.
+- "Rows lab" doesn't talk to the server: no flag there (`not_in_sync` of a row is not set).
+- a new list of snippets: ask with `?sync=1`, draw `<SnippetSyncFlag item={item} testid="..." />`.
+
 ## Tab "Projects"
 
 `ProjectsTab.tsx` + `ProjectsTab.css`, endpoints `/agents_md/project...` (`../express/ENDPOINTS.md` "Projects").
@@ -150,6 +179,21 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   1. popconfirm (`popover-react-popconfirm` skill, `/lib/popover/popover.css`): "Yes, pull"
      (`agents-md-md-file-pull-yes`), "No" / click outside / Esc cancel
   2. only when dirty: modal (`agents-md-md-file-question`) asks once more, because not saved changes would be lost
+
+### More md files of one project: one editor each
+
+`ProjectTab.tsx` keeps one `<MdFileEditor>` mounted for every md file opened since the project was loaded
+(`agents-md-project-editor-${md_file}`), only the one from the url (`md`) is visible, the rest are `display: none`.
+
+- a click on another md file in the table is never locked: not saved changes of the previous one stay in its hidden
+  editor and are back when its link is pressed again
+- md file whose editor has not saved changes of the content: "● not saved" next to its link
+  (`agents-md-project-unsaved-${md_file}`, `onDirty` of `MdFileEditor.tsx`)
+- the lock of navigation (`MdFileEditor.tsx`, confirm "... has changes which are not saved. Leave anyway?") is only
+  for leaving the tab or the project (params `t` / `project`), and reload / closing the page. Every editor with not
+  saved changes asks about its own file, the first "Cancel" stops the navigation.
+- `data-testid` of things inside the editor (`agents-md-md-file-...`) repeat once per mounted editor: scope them
+  with `agents-md-project-editor-${md_file}`. `id` of `<ace-editor>` is unique per md file.
 
 ### Matching snippets of the md file
 

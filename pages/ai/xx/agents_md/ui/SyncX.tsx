@@ -2,6 +2,8 @@
  * Black and white "X": md file (or project) NOT in sync with its "snippets" list
  * (../matcher/MATCHER.md "Projects"). Nothing is rendered for the in sync state - only problems are signalled.
  * Used in the first column of the tables of ProjectsTab.tsx and ProjectTab.tsx.
+ * Also in every list of snippets (SnippetSync.tsx, SnippetRows.tsx): snippet NOT exactly the same in md files of
+ * projects which list it (../matcher/MATCHER.md "Snippets in sync").
  *
  *   {row.in_sync === false && <SyncX />}
  */

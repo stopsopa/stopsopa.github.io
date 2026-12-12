@@ -1,0 +1,30 @@
+/* flag of a snippet not in sync with md files of projects which list it (SnippetSync.tsx): "X" (SyncX.tsx) or "?" */
+.agents_md_snippet_sync {
+  display: inline-flex;
+  vertical-align: middle;
+  text-decoration: none;
+  color: #9aa0a6;
+  font-weight: bold;
+
+  svg {
+    display: block;
+  }
+}
+
+/* its dark tooltip (the look of .snippets_hint of SnippetRows.css). No "display" here: closed popover stays hidden */
+.agents_md_snippet_sync_hint {
+  max-width: 500px;
+  border: 0;
+  border-radius: 4px;
+  padding: 4px 8px;
+  background: #3c4043;
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: normal;
+  text-align: left;
+  word-break: break-word;
+  /* one md file per line */
+  white-space: pre-line;
+  --popover-offset: 6px;
+}
