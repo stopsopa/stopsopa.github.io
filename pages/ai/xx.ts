@@ -116,6 +116,8 @@ type Ctx = {
  *   ai linkrepo restore
  *   ai linkrepo --help
  *   ai context              # pages/ai/context.sh
+ *   ai agents_md            # menu of pages/ai/xx/agents_md/xx.ts
+ *   ai agents_md -- new_project   # pages/ai/xx/agents_md/cli/new_project.sh
  *
  * New tool: create script in pages/ai/xx/ and register it below as next command.
  * Scripts are found through ctx.configPath (path of this file), never through the current directory.
@@ -148,6 +150,14 @@ shopt -s expand_aliases && source ~/.bashrc
 ${run(`xx --config "${dir}/xx/git/xx.ts" "\${XX_REST[@]}"`)}
 `,
       description: `group of git commands (pages/ai/xx/git/xx.ts): squash, reword, config table... Direct call: ai git -- [name of command from the group] [its args]`,
+    },
+    [`agents_md`]: {
+      command: `
+set -e
+shopt -s expand_aliases && source ~/.bashrc
+${run(`xx --config "${dir}/xx/agents_md/xx.ts" "\${XX_REST[@]}"`)}
+`,
+      description: `group of commands of agents_md - library of snippets for AGENTS.md / CLAUDE.md (pages/ai/xx/agents_md/xx.ts): new_project (register the repository of the current directory in the UI)... Direct call: ai agents_md -- [name of command from the group] [its args]`,
     },
     [`context`]: {
       command: `
