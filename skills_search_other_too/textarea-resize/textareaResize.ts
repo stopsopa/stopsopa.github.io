@@ -19,6 +19,59 @@ let originalValueDescriptor: PropertyDescriptor | undefined;
 
 const th = (msg: string) => new Error(`TextareaResize.ts error: ${msg}`);
 
+/**
+ * Measuring needs "height: auto" for a moment: a long textarea collapses to its minimal height, everything which
+ * scrolls around it (modal, any overflow container, the window) gets shorter and the browser clamps its scroll
+ * position. The height comes back right after, the scroll position doesn't - the page jumps up while typing
+ * at the bottom of a long textarea.
+ *
+ * So: remember scroll of every scrolled parent before measuring, put it back after the final height is applied.
+ * All in the same task - nothing of it is painted.
+ *
+ *   const restore = rememberScroll(textarea);
+ *   ... collapse, measure, apply height ...
+ *   restore();
+ *
+ * Parents are walked also through shadow DOM (slot -> shadow tree -> host): the scrolling element of a web
+ * component (e.g. body of a modal) lives in its shadow root, not among parentElement-s of the textarea.
+ */
+function rememberScroll(target: Element) {
+  const list: { element: Element; top: number; left: number }[] = [];
+
+  let node: Node | null = target;
+
+  while (node) {
+    if (node instanceof Element && (node.scrollTop !== 0 || node.scrollLeft !== 0)) {
+      list.push({ element: node, top: node.scrollTop, left: node.scrollLeft });
+    }
+
+    if (node instanceof Element && node.assignedSlot) {
+      node = node.assignedSlot;
+    } else if (node instanceof ShadowRoot) {
+      node = node.host;
+    } else {
+      node = node.parentNode;
+    }
+  }
+
+  const x = window.scrollX;
+
+  const y = window.scrollY;
+
+  return () => {
+    // behavior "instant": with css "scroll-behavior: smooth" on a parent a plain assignment would animate the way back
+    list.forEach(({ element, top, left }) => {
+      if (element.scrollTop !== top || element.scrollLeft !== left) {
+        element.scrollTo({ top, left, behavior: "instant" });
+      }
+    });
+
+    if (window.scrollX !== x || window.scrollY !== y) {
+      window.scrollTo({ top: y, left: x, behavior: "instant" });
+    }
+  };
+}
+
 function resizeTextarea(target: HTMLTextAreaElement, mode: "update" | "delete") {
   if (target.matches("textarea[data-textareaautoresize]")) {
     const id = target.getAttribute("data-textareaautoresize");
@@ -48,6 +101,8 @@ function resizeTextarea(target: HTMLTextAreaElement, mode: "update" | "delete") 
        * Reading scrollHeight forces synchronous reflow, so browser never paints
        * the intermediate "height: auto" state - no blinking while typing.
        */
+      const restoreScroll = rememberScroll(target);
+
       addCss(`textarea[data-textareaautoresize="${id}"]{overflow-y: hidden;resize: none;height: auto;}`, {
         id,
       });
@@ -57,6 +112,8 @@ function resizeTextarea(target: HTMLTextAreaElement, mode: "update" | "delete") 
       addCss(`textarea[data-textareaautoresize="${id}"]{overflow-y: hidden;resize: none;height:${height}px;}`, {
         id,
       });
+
+      restoreScroll();
 
       return;
     }
