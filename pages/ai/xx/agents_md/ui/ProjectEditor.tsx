@@ -42,6 +42,13 @@
  *       - directory of the project: used by another project (every mode; compared with its "project_dir" and
  *         "project_dir_abs", trailing "/" ignored)
  *
+ * Command to open a file in an IDE ("open_command" of the project, ../express/lib/openCommand.ts): textarea, as
+ * the command would be typed in a terminal. It has to contain $ABSOLUTE_PATH_TO_FILE, $LINE and $COLUMN - checked
+ * live while typing: the missing ones are named under the field and the save button is disabled until all three
+ * are there. Starts with: new project - "open_in_ide_command" of ../config.json (config.ts), edit / clone - the
+ * command of that project (which is the same default for a project saved before this field existed).
+ * Executed by POST /agents_md/project/open (button "open in IDE", e.g. SnippetPropagate.tsx).
+ *
  * Md files: every one has its path and its "snippets" (textarea, one path per line) - visible and editable in
  * every mode. A new form starts with one empty md file, rows left completely empty are not sent.
  * (The same list of snippets is saved also by the editor of an md file, MdFileEditor.tsx.)
@@ -55,6 +62,8 @@ import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 import { normaliseGitUrl } from "../lib/projectName.ts";
 
 import { api } from "./api.ts";
+
+import { loadConfig } from "./config.ts";
 
 import type { MdFile, Project } from "./ProjectsTab.tsx";
 
@@ -75,8 +84,13 @@ type Form = {
   name: string | null;
   url: string;
   project_dir: string;
+  // command which opens a file in an IDE, as typed
+  open_command: string;
   md_files: FormMdFile[];
 };
+
+// placeholders every command to open a file in an IDE has to have (the same list as ../express/lib/openCommand.ts)
+const REQUIRED_PLACEHOLDERS = ["$ABSOLUTE_PATH_TO_FILE", "$LINE", "$COLUMN"];
 
 // one md file of the form. snippets: text of the textarea as typed, one path per line (toSnippets() makes the list)
 type FormMdFile = {
@@ -144,6 +158,8 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
             name: null,
             url: initial?.url ?? "",
             project_dir: initial?.project_dir ?? "",
+            // filled below with the default of config.json
+            open_command: "",
             md_files: toFormMdFiles((initial?.md_files ?? []).map((md_file) => ({ md_file, snippets: [] }))),
           }
         : null
@@ -161,6 +177,19 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
       .then((json) => current && setExisting(json.list))
       .catch(() => current && setExisting([]));
 
+    // new project: the field of the command starts with the default of ../config.json (unless already typed in)
+    if (editing === null) {
+      loadConfig()
+        .then(
+          (config) =>
+            current &&
+            setForm((form) =>
+              form && form.open_command === "" ? { ...form, open_command: config.open_in_ide_command ?? "" } : form
+            )
+        )
+        .catch(() => {});
+    }
+
     if (editing) {
       api<Project>("GET", `/project?name=${encodeURIComponent(editing.name)}`)
         .then(
@@ -171,6 +200,8 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
               // always filled: the form has the same fields in every mode
               url: fresh.ssh,
               project_dir: fresh.project_dir,
+              // its own command, or the default of config.json when the project has none yet
+              open_command: fresh.open_command,
               md_files: toFormMdFiles(fresh.md_files),
             })
         )
@@ -217,6 +248,7 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
 
     const data = {
       project_dir: form.project_dir,
+      open_command: form.open_command,
       md_files: form.md_files
         .map((row) => ({ md_file: row.md_file.trim(), snippets: toSnippets(row.snippets) }))
         // rows left completely empty (like the one every new form starts with) are not sent
@@ -273,6 +305,9 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
 
   const collision = nameTaken || dirTakenBy !== undefined;
 
+  // live validation of the command: required placeholders which are not in it. Not empty = can't be saved
+  const missingPlaceholders = REQUIRED_PLACEHOLDERS.filter((placeholder) => !(form?.open_command ?? "").includes(placeholder));
+
   return (
     <Modal
       open={editing !== undefined}
@@ -304,7 +339,7 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
           <button
             type="button"
             onClick={save}
-            disabled={saving || form === null || collision}
+            disabled={saving || form === null || collision || missingPlaceholders.length > 0}
             data-testid="agents-md-projects-save"
           >
             {saving ? "Saving..." : creating ? "Create project" : "Save changes"}
@@ -372,6 +407,38 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
                 </span>
               ) : (
                 "relative to AGENTS_MD_WORKDIR or absolute path"
+              )}
+            </div>
+          </div>
+
+          {/* command which opens a file of the project in an IDE, validated live: see the top comment */}
+          <div className="input-wrapper">
+            <textarea
+              id={`${id}-open-command`}
+              className="agents_md_projects_open_command"
+              value={form.open_command}
+              onChange={(e) => setForm({ ...form, open_command: e.target.value })}
+              placeholder=" "
+              // height follows the content ("textarea-resize" skill). Unique on the page: one of these modals is open at a time
+              data-textareaautoresize="agents-md-projects-open-command"
+              rows={3}
+              spellCheck={false}
+              disabled={saving}
+              aria-invalid={missingPlaceholders.length > 0}
+              data-testid="agents-md-projects-open-command"
+            />
+            <label htmlFor={`${id}-open-command`}>command to open a file in IDE</label>
+            <div className="helper-text" data-testid="agents-md-projects-open-command-help">
+              {missingPlaceholders.length > 0 ? (
+                <span className="invalid" data-testid="agents-md-projects-open-command-missing">
+                  missing in the command: {missingPlaceholders.join(", ")} - all of $ABSOLUTE_PATH_TO_FILE, $LINE and
+                  $COLUMN have to be there, the project can't be saved without them
+                </span>
+              ) : (
+                <>
+                  required: $ABSOLUTE_PATH_TO_FILE, $LINE, $COLUMN. Optional: $AGENTS_MD_WORKDIR/$project_dir
+                  (absolute directory of this project). Written as in a terminal: quotes, \ at the end of a line
+                </>
               )}
             </div>
           </div>

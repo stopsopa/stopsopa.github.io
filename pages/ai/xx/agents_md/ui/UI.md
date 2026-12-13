@@ -45,8 +45,9 @@ the running process (`../express/ENDPOINTS.md` "Matcher process").
 
 ## config.json
 
-`../config.json` (`../CONTEXT.md` "config.json") is loaded by the browser live - `config.ts`, plain `fetch` of
-`/pages/ai/xx/agents_md/config.json`, not bundled, no cache.
+The config of the tool (`../CONTEXT.md` "config.json": the file env var `AGENTS_MD_MATCHER_CONFIG` of the server
+points to, it can be outside of this repository) is loaded by the browser live - `config.ts`, `fetch` of
+`GET /agents_md/config` (`../express/config.ts`), not bundled, no cache.
 
 Tab "Matcher" loads it with every "Run matcher" (edit the file, run again - new value is used, no build, no reload):
 
@@ -90,7 +91,9 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
      Otherwise the form is replaced with the list of md files (`SnippetPropagate.tsx`, `agents-md-propagate`):
      one row per md file (`agents-md-propagate-row-[project]-[md file]`, `data-result`) - result (green: will be
      updated / already up to date, orange: will be updated but the match was not exact, red: not found / project not
-     in sync / error, with the reason), project (link to the tab "Project"), path of the md file, the list of checks made for
+     in sync / error, with the reason), project (link to the tab "Project"), path of the md file, path of the md file in a read only input with a copy button on its right
+     (`agents-md-propagate-path-...`, `agents-md-propagate-path-copy-...`: path to the clipboard + dark tooltip
+     "copied", `agents-md-propagate-copied`, `popover-react-tooltip` skill), the list of checks made for
      that md file in the order matcher makes them (`agents-md-propagate-checks-...`: passed ones with a green tick,
      the one which stopped the update red with the reason, the ones not made after it grey) - registered, exists,
      writable, project in sync, old body found with similarity / required threshold / lines - and the diff of the
@@ -162,6 +165,14 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
 - checkbox "Not in sync" on the left of "priority", in the same line (`rowStart` of `ProjectFilters.tsx`; gcp-css `.checkbox-wrapper`, `agents-md-projects-not-in-sync`, in the url: `pi=1`): ticked - only
   projects with `"in_sync": false` stay in the table (filtered in the browser from the loaded list; projects with
   unknown sync - `null` - are hidden too). Works together with the fuzzy search.
+- form of a project, field **"command to open a file in IDE"** (`agents-md-projects-open-command`, textarea):
+  `open_command` of the project, written as in a terminal. A new project starts with `open_in_ide_command` of
+  `config.json`, an existing one with its own command (or that default when it has none yet). Validated live:
+  `$ABSOLUTE_PATH_TO_FILE`, `$LINE` and `$COLUMN` have to be in it - the missing ones are named under the field
+  (`agents-md-projects-open-command-missing`) and the save button is disabled until all three are there.
+  Used by the buttons "open in IDE" (`POST /agents_md/project/open`): now in the list of md files of the save of
+  a snippet (`SnippetPropagate.tsx`, `agents-md-propagate-open-...` - opens the md file at the first replaced line,
+  the tooltip says "opened" or the error).
 - "Create" / "Clone" / "Edit": one modal with one form (`ProjectEditor.tsx`, `/lib/popover/PopoverModal.tsx`).
   The mode is shown as a badge in the header (`agents-md-projects-mode`: CREATE / EDIT) and in the label of the
   button ("Create project" / "Save changes")

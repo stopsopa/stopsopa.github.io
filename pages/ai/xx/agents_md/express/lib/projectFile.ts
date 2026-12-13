@@ -9,7 +9,10 @@
  *     "md_files": [
  *       { "md_file": "AGENTS.md", "snippets": [] }, // relative to AGENTS_MD_WORKDIR / project_dir
  *       { "md_file": "docs/MY_FILE.md", "snippets": [] }
- *     ]
+ *     ],
+ *     // optional: command which opens a file of the project in an IDE (./openCommand.ts).
+ *     // Not in the file: "open_in_ide_command" of ../../config.json is used (loadProject() returns it)
+ *     "open_command": "code --goto \"$ABSOLUTE_PATH_TO_FILE:$LINE:$COLUMN\""
  *   }
  *
  * Env vars, read on every call (missing / wrong value fails only requests with 500, not the server on start):
@@ -36,6 +39,8 @@ import { denormaliseGitUrl, isProjectName } from "../../lib/projectName.ts";
 
 import { HttpError } from "./snippetFile.ts";
 
+import { defaultOpenCommand, validateOpenCommand } from "./openCommand.ts";
+
 export const PROJECTS_DIR_ENV = "AGENTS_MD_PROJECTS_DIR";
 
 export const WORKDIR_ENV = "AGENTS_MD_WORKDIR";
@@ -51,6 +56,8 @@ export type MdFile = {
 export type ProjectData = {
   project_dir: string;
   md_files: MdFile[];
+  // command which opens a file of the project in an IDE (./openCommand.ts). undefined: not set, the default is used
+  open_command?: string;
 };
 
 export function getProjectsDir(): string {
@@ -118,6 +125,7 @@ export async function exists(file: string): Promise<boolean> {
  *   project_dir - not empty, one line. Relative (to AGENTS_MD_WORKDIR) or absolute
  *   md_files    - optional array. md_file: relative, ends with .md, no empty / "." / ".." segment, distinct.
  *                 snippets: optional array of strings ([] when not sent)
+ *   open_command - optional. When sent: not empty, with $ABSOLUTE_PATH_TO_FILE, $LINE and $COLUMN (./openCommand.ts)
  */
 export function validateProject(payload: any): ProjectData {
   const project_dir = payload?.project_dir;
@@ -170,7 +178,14 @@ export function validateProject(payload: any): ProjectData {
     md_files.push({ md_file, snippets });
   }
 
-  return { project_dir: project_dir.trim(), md_files };
+  const data: ProjectData = { project_dir: project_dir.trim(), md_files };
+
+  // key added only when it was sent: a json file without it stays without it (the default of config.json is used)
+  if (payload?.open_command !== undefined && payload?.open_command !== null) {
+    data.open_command = validateOpenCommand(payload.open_command, "'open_command'");
+  }
+
+  return data;
 }
 
 export async function writeProject(file: string, data: ProjectData) {
@@ -206,6 +221,10 @@ export async function loadProject(projectsDir: string, name: unknown) {
     // absolute project_dir is returned as it is
     project_dir_abs: path.resolve(getWorkdir(), data.project_dir),
     md_files: data.md_files,
+    // always filled: the one of the json file, or the default of config.json for a project which has none
+    open_command: data.open_command ?? defaultOpenCommand(),
+    // true: the json file has no command, the default above is used
+    open_command_default: data.open_command === undefined,
   };
 }
 
@@ -256,6 +275,8 @@ export async function writeMdFileSnippets(projectsDir: string, name: unknown, md
   await writeProject(projectFile(projectsDir, name), {
     project_dir: project.project_dir,
     md_files: project.md_files,
+    // a project without its own command stays without it
+    ...(project.open_command_default ? {} : { open_command: project.open_command }),
   });
 }
 

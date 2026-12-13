@@ -341,6 +341,30 @@ Empty lines at the beginning and at the end of both texts don't count (like in t
 | `400`  | `old` or `new` missing / not a string                                               |
 | `500`  | matcher binary not compiled, no answer from the matcher process - reason in `error` |
 
+## GET /agents_md/config
+
+`config.json` of agents_md for the browser: content of the file env var `AGENTS_MD_MATCHER_CONFIG` points to
+(relative to the root of the repository or absolute) - the same file the matcher process reads - + `config_file`,
+the absolute path of the file which was read. Modules `config.ts`, `lib/configFile.ts`. Read on every request,
+`Cache-Control: no-store`. The UI (`../ui/config.ts`) takes everything of the config from here.
+
+```bash
+curl "http://localhost:${NODE_API_PORT}/agents_md/config" | jq
+```
+
+```json
+{
+  "similarity_threshold_percentage": 88,
+  "min_section_coverage": 50,
+  "open_in_ide_command": "...",
+  "config_file": "/abs/path/config.json"
+}
+```
+
+| status | when                                                                              |
+| ------ | --------------------------------------------------------------------------------- |
+| `500`  | `AGENTS_MD_MATCHER_CONFIG` not set, file can't be read, not a json object         |
+
 ## Snippet CRUD: /agents_md/snippet
 
 | verb     | action | module              | success |
@@ -805,10 +829,16 @@ A segment of the path with `__` or starting / ending with `_` is refused - the w
   "md_files": [
     { "md_file": "AGENTS.md", "snippets": [] },
     { "md_file": "docs/MY_FILE.md", "snippets": [] }
-  ]
+  ],
+  "open_command": "code --folder-uri \"file://$AGENTS_MD_WORKDIR/$project_dir\" --goto \"$ABSOLUTE_PATH_TO_FILE:$LINE:$COLUMN\""
 }
 ```
 
+- `open_command` - optional: command which opens a file of the project in an IDE (see "Open in IDE" below).
+  When sent it has to contain `$ABSOLUTE_PATH_TO_FILE`, `$LINE` and `$COLUMN` (`400` names the missing ones).
+  Not in the json file (every project saved before this field existed): `open_in_ide_command` of `../config.json`
+  is used. Responses always have `open_command` (the effective one) and `open_command_default` (`true`: the json
+  file has none).
 - `project_dir` - where the repository is: relative to `AGENTS_MD_WORKDIR` or absolute. Not checked on the disk.
 - `md_files[].md_file` - relative to `AGENTS_MD_WORKDIR / project_dir`: has to end with `.md`, no empty / `.` / `..`
   segment, each only once
@@ -906,6 +936,57 @@ Response of `GET`, `POST`, `PUT /project` (and every element of `list` of `/proj
 | `409`  | `POST`: project already exists                                                      |
 | `422`  | `GET`: json file of the project is invalid                                          |
 | `500`  | `AGENTS_MD_PROJECTS_DIR` / `AGENTS_MD_WORKDIR` not set / wrong, any other exception |
+
+### Open in IDE: POST /agents_md/project/open
+
+Opens one md file of a project in an IDE at a line and a column: the server (your machine - it is a local dev
+server) runs the command of that project. Modules `project/open.ts`, `lib/openCommand.ts`. Button "open in IDE" of
+the UI.
+
+```bash
+curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/project/open" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "github.com:stopsopa__play-app.git", "md_file": "AGENTS.md", "line": 10, "column": 1}' | jq
+```
+
+```json
+{
+  "opened": true,
+  "command": ["/Users/me/.../bin/code", "--folder-uri", "file:///abs/play-app", "--goto", "/abs/play-app/AGENTS.md:10:1"]
+}
+```
+
+The command is a template (`open_command` of the project, default `open_in_ide_command` of `../config.json`),
+written as in a terminal - quotes, `\` + new line to continue:
+
+```
+"/Users/me/Visual Studio Code.app/Contents/Resources/app/bin/code" \
+      --folder-uri "file://$AGENTS_MD_WORKDIR/$project_dir" \
+      --goto "$ABSOLUTE_PATH_TO_FILE:$LINE:$COLUMN"
+```
+
+| placeholder              |          | replaced with                                                              |
+| ------------------------ | -------- | -------------------------------------------------------------------------- |
+| `$ABSOLUTE_PATH_TO_FILE` | required | absolute path of the md file                                               |
+| `$LINE`                  | required | `line` of the request                                                      |
+| `$COLUMN`                | required | `column` of the request                                                    |
+| `$AGENTS_MD_WORKDIR`     | optional | value of that env var                                                      |
+| `$project_dir`           | optional | `project_dir` of the json file. `$AGENTS_MD_WORKDIR/$project_dir` written together is replaced as a whole with the absolute directory of the project (right also for an absolute `project_dir`) |
+
+- the command is never taken from the request - only from the json file of the project / `config.json`
+- `md_file` has to be one of `md_files` of the project and the file has to exist: `$ABSOLUTE_PATH_TO_FILE` is
+  always an existing md file of that project
+- `line`, `column`: have to match `/^\d+$/` (number or string), not sent: `1`
+- **no shell**: the template is split into arguments (quotes, `\` + new line), placeholders are replaced inside of
+  every argument and the program is started directly - a value can't become another argument or command
+- the program is started **detached** (own process group, no stdio of the server, not waited for): stopping the
+  server doesn't stop the IDE
+
+| status | when                                                                                  |
+| ------ | ------------------------------------------------------------------------------------- |
+| `400`  | wrong `name`, `md_file` not in `md_files`, wrong `line` / `column`, command without a required placeholder or with a quote which is not closed |
+| `404`  | no such project, md file doesn't exist                                                |
+| `500`  | the program can't be started (not found, no permission), `config.json` without a valid `open_in_ide_command` |
 
 ### Md file of a project: /agents_md/project/md_file
 

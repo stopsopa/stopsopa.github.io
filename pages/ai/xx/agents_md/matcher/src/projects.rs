@@ -14,7 +14,8 @@
  *
  *   {
  *     "project_dir": "SPECIAL_web/SPECIAL_web",          // relative to AGENTS_MD_WORKDIR or absolute
- *     "md_files": [{ "md_file": "AGENTS.md", "snippets": ["css/nesting.md"] }]
+ *     "md_files": [{ "md_file": "AGENTS.md", "snippets": ["css/nesting.md"] }],
+ *     "open_command": "code --goto \"$ABSOLUTE_PATH_TO_FILE:$LINE:$COLUMN\""   // optional, only kept (see Project)
  *   }
  *
  * In sync (one md file):
@@ -51,6 +52,9 @@ pub struct MdFile {
 pub struct Project {
     pub project_dir: String,
     pub md_files: Vec<MdFile>,
+    // command which opens a file of the project in an IDE (../../express/lib/openCommand.ts). Not used by matcher,
+    // kept only to write it back when the json file is rewritten (rename_snippet()). None: not in the file
+    pub open_command: Option<String>,
 }
 
 pub struct Projects {
@@ -84,6 +88,7 @@ fn parse(content: &str) -> Result<Project, String> {
     let mut project = Project {
         project_dir,
         md_files: Vec::new(),
+        open_command: data.get("open_command").and_then(|v| v.as_str()).map(|s| s.to_string()),
     };
 
     let rows = match data.get("md_files") {
@@ -133,7 +138,14 @@ fn encode(project: &Project) -> String {
         .map(|row| json::json!({ "md_file": row.md_file, "snippets": row.snippets }))
         .collect();
 
-    format!("{}\n", json::pretty(&json::json!({ "project_dir": project.project_dir, "md_files": md_files })))
+    let mut data = json::json!({ "project_dir": project.project_dir, "md_files": md_files });
+
+    // the same place express gives it: after "md_files", only when the file had it
+    if let Some(open_command) = &project.open_command {
+        data["open_command"] = Json::from(open_command.as_str());
+    }
+
+    format!("{}\n", json::pretty(&data))
 }
 
 // what is wrong with one md file compared to its "snippets" list (top comment "In sync"), all empty = in sync
@@ -263,6 +275,7 @@ impl Projects {
             let renamed = Project {
                 project_dir: project.project_dir.clone(),
                 md_files,
+                open_command: project.open_command.clone(),
             };
 
             let content = encode(&renamed);

@@ -18,7 +18,11 @@ given **md file** (`AGENTS.md`, `CLAUDE.md`, ...):
 
 # config.json
 
-[config.json](config.json), next to this file. One place for decisions of the tool, shared by all its parts.
+One place for decisions of the tool, shared by all its parts. **Which file: the one env var
+`AGENTS_MD_MATCHER_CONFIG` points to** - relative to the root of this repository
+(`pages/ai/xx/agents_md/config.json`, [config.json](config.json) next to this file) or absolute (a file of another
+repository). Matcher, express and the browser all read that one file; the browser gets it from
+`GET /agents_md/config` (it can't know the path), never from a static url.
 
 ```json
 {
@@ -31,9 +35,11 @@ given **md file** (`AGENTS.md`, `CLAUDE.md`, ...):
 | `min_section_coverage`            | integer 0 - 100 | read by **matcher** (env var `AGENTS_MD_MATCHER_CONFIG`, `matcher/src/config.rs`): how much of a chunk the match has to cover to report `md_section_start` / `md_section_end` (`matcher/MATCHER.md` "Which chunks the match belongs to"). Required: matcher doesn't start without it |
 | `similarity_threshold_percentage` | integer 0 - 100 | acceptance threshold: a snippet is accepted as **matching** the md file when its `similarity` (`matcher/MATCHER.md` "Similarity") is equal or higher than this                                                                                                                       |
 
+| `open_in_ide_command`             | string          | default command which opens a file of a project in an IDE (`express/lib/openCommand.ts`, `express/ENDPOINTS.md` "Open in IDE"): used for every project whose json file has no `open_command`, and the form of a new project starts with it. Has to contain `$ABSOLUTE_PATH_TO_FILE`, `$LINE`, `$COLUMN`; optional `$AGENTS_MD_WORKDIR/$project_dir` = directory of the project. Read by express on every use and by the ui (form of a project) |
+
 Who reads it:
 
-- **ui**: loaded live by the browser (plain `fetch` of `/pages/ai/xx/agents_md/config.json`, not bundled, no
+- **ui**: loaded live by the browser (`fetch` of `GET /agents_md/config`, `express/config.ts`, not bundled, no
   cache) every time "Run matcher" is pressed in the tab "Matcher" - rows of snippets are marked as matching / not
   matching by it (`ui/config.ts`, `ui/UI.md` "config.json"). Change of the file works without a build.
 - **matcher** also reads `similarity_threshold_percentage` (optional for it, required by cmd `projects`: which md

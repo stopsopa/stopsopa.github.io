@@ -14,6 +14,8 @@
  *   GET    /agents_md/project/md_file   content of one md file of a project        mdFileGet.ts
  *   PUT    /agents_md/project/md_file   save content of one md file of a project   mdFilePut.ts
  *
+ *   POST   /agents_md/project/open      open one md file of a project in an IDE (runs "open_command")  open.ts
+ *
  * Shared logic: ../lib/projectFile.ts. Only node, except list.ts with ?sync=1, sync.ts and search.ts: they ask the
  * matcher process.
  * Documented in ../ENDPOINTS.md "Projects"
@@ -29,6 +31,7 @@ import put from "./put.ts";
 import del from "./delete.ts";
 import mdFileGet from "./mdFileGet.ts";
 import mdFilePut from "./mdFilePut.ts";
+import open from "./open.ts";
 
 const router = express.Router({ caseSensitive: true, strict: true });
 
@@ -49,5 +52,7 @@ router.delete("/project", del);
 router.get("/project/md_file", mdFileGet);
 
 router.put("/project/md_file", mdFilePut);
+
+router.post("/project/open", open);
 
 export default router;

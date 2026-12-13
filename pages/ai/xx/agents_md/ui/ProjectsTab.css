@@ -152,3 +152,11 @@
     line-height: 16px;
   }
 }
+
+/* field "command to open a file in IDE" of the form of a project (ProjectEditor.tsx): a command, so monospace */
+.agents_md_projects_form .agents_md_projects_open_command {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre;
+  overflow-x: auto;
+}

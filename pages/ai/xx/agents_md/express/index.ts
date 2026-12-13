@@ -31,6 +31,7 @@ import matcher from "./matcher.ts";
 import matcherStatus from "./matcherStatus.ts";
 import matcherStop from "./matcherStop.ts";
 import matcherCompare from "./matcherCompare.ts";
+import config from "./config.ts";
 import snippet from "./snippet/index.ts";
 import project from "./project/index.ts";
 
@@ -70,6 +71,9 @@ router.post("/matcher/stop", matcherStop);
 
 // how much a text changed (old vs new), scored by the algorithm of matcher, see matcherCompare.ts
 router.post("/matcher/compare", matcherCompare);
+
+// config.json of agents_md (the file of AGENTS_MD_MATCHER_CONFIG) for the browser, see config.ts
+router.get("/config", config);
 
 // CRUD of snippets from AGENTS_MD_SNIPPETS_DIR (no way out of that directory): GET, POST, PUT, DELETE /snippet,
 // see snippet/index.ts

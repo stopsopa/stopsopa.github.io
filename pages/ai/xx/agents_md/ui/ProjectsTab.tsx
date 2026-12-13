@@ -63,6 +63,10 @@ export type Project = {
   project_dir: string;
   project_dir_abs: string;
   md_files: MdFile[];
+  // command which opens a file of the project in an IDE (../express/lib/openCommand.ts): the one of the json
+  // file of the project, or the default of ../config.json when it has none (open_command_default: true)
+  open_command: string;
+  open_command_default: boolean;
 };
 
 // sync of one md file, from cmd "projects" of matcher (../matcher/MATCHER.md "Projects")
