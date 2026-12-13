@@ -1,6 +1,12 @@
 /*
-  popover.css - part of the popover skill (popover/skills/popover/SKILL.md)
+  popover.css - downloaded from the repository https://github.com/stopsopa/popover
+  the original: popover/skills/popover/popover.css of that repository (skill: SKILL.md next to it)
   demo: https://stopsopa.github.io/popover/demo/vanilla/positions.html?t=1
+
+  UNIVERSAL FILE: it is not bound to one skill. Many skills carry a copy of it, also skills of other
+  repositories, and it is always this same file. So:
+    - found in several skills or already in the project: keep and load ONE copy
+    - a change (a bug, a missing position) belongs to the repository above, not to a local copy
 
   NOTES:
   There was regression detected with update in chrome 151: https://chromestatus.com/feature/5351959625334784

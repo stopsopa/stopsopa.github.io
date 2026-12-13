@@ -632,7 +632,7 @@ In this project we cant use scss. We have to use only css.
 Always use just css. Use nesting in css since modern browsers support it, like
 
 ```
-.my_box { /* back with comment gg */
+.my_box { /* back with comment mm */
     background: red;
 
     .my_inner_box {

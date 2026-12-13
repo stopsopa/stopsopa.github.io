@@ -19,6 +19,8 @@
  *
  * 2. [data-popover-hover] - show on hover and on keyboard focus, hide on leave / blur
  *    <span popovertarget="id" data-popover-hover>      default delays: 300ms to show, 500ms to hide
+ *    A popover shared by many elements and already shown for one of them moves to the next one at once (no
+ *    delay between neighbours), the delay to show applies only when it is not visible.
  *    <span popovertarget="id" data-popover-hover="0:1000">        show:hide in milliseconds
  *    <span popovertarget="id" data-popover-hover tabindex="0">    reachable with Tab: shown on focus too
  *    The popover stays open while the mouse is over the element or over the popover itself, and while
