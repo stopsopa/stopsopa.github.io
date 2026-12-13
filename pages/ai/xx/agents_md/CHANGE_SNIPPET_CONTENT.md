@@ -609,6 +609,10 @@ Where the code differs from / adds to the points above:
   text "similar enough" to its `old.md` and put its own, older body back - every replayed report rewrote a file
   which was fine all the time (it ended right only because the last report ran last).
   Reports generated before this change still have `update` for those md files.
+- **no report when everything was updated**: every md file which lists the snippet got the new body at the save
+  (`replaced` / `already` - all projects were here and in sync): the directory of the report is removed at the end
+  of the run (`update.sh` is not written at all) and the answer has `"report": null`. A report exists only when
+  at least one md file is left for `update.sh`. The same for the delete of a snippet (point 12).
 - **`xx install`** in `matcher/` (`matcher/install.sh`): checks cargo / jq / nc, `cargo fetch`, compiles. Needed
   once after this change: `Cargo.toml` got the `md5` crate (key of the journal).
 - not tested automatically: `update.sh` (only `bash -n` in `matcher/tests/012`) and `cli/matcher.sh` - both talk

@@ -507,6 +507,8 @@ So snippets written by matcher always have valid yaml.
   `"dryrun": false, "threshold": 77, "report": "/abs/reports/2026-12-13_10-15-02_css__nesting/update.sh" | null, "md_files": [..], "errors": [..]`.
   `md_files`: one element per md file which lists the snippet, the form of the answer of `update_from_snippet`
   (below). Empty (and `report` `null`) when the body is not changed or nothing lists the snippet.
+  Every md file updated (`replaced` / `already`): nothing is left for `update.sh` - the directory of the report
+  is removed at the end and `report` is `null` (the same for `delete` with `propagate`).
   `errors`: general problems (journal / `update.sh` can't be written). The directory of the report which can't be
   created is `500` before anything is saved - no md file is replaced without the trace of it.
 

@@ -580,6 +580,28 @@ fn body_of(state: &State, rel: &str) -> Vec<String> {
     }
 }
 
+// some md file was not updated: update.sh of the report has work to do
+fn unfinished(outcomes: &[propagate::Outcome]) -> bool {
+    outcomes.iter().any(|outcome| !outcome.ok())
+}
+
+/**
+ * Is the report kept. Every md file was updated (all projects were here and fine): nothing is left for update.sh,
+ * so the whole directory of the report (old.md, new.md, diffs/) is removed and the answer has "report": null.
+ * The directory exists during the run on purpose: no md file is replaced without the trace of it being written.
+ */
+fn keep_report(dir: &Path, outcomes: &[propagate::Outcome]) -> bool {
+    if unfinished(outcomes) {
+        return true;
+    }
+
+    if let Err(e) = fs::remove_dir_all(dir) {
+        log(&format!("error: finished report can't be removed: {} ({})", dir.display(), e));
+    }
+
+    false
+}
+
 // "md_files":[..] of the answers with "propagate"
 fn outcomes_json(outcomes: &[propagate::Outcome]) -> String {
     outcomes.iter().map(|o| o.json()).collect::<Vec<String>>().join(",")
@@ -797,12 +819,16 @@ fn update_propagate(state: &mut State, rel: &str, data: &Json) -> Result<String,
             ));
         }
 
-        if let Err(message) = propagate::write_update_sh(dir, &saved.rel, &now, &outcomes, false) {
-            log(&format!("error: {}", message));
+        if unfinished(&outcomes) {
+            if let Err(message) = propagate::write_update_sh(dir, &saved.rel, &now, &outcomes, false) {
+                log(&format!("error: {}", message));
 
-            errors.push(message);
+                errors.push(message);
+            }
         }
     }
+
+    let report_dir = report_dir.filter(|dir| keep_report(dir, &outcomes));
 
     let answer = format!(
         "{},\"dryrun\":false,\"threshold\":{},\"report\":{},\"md_files\":[{}],\"errors\":{}",
@@ -1054,7 +1080,7 @@ fn delete_propagate(state: &mut State, rel: &str) -> Result<String, Failure> {
         outcomes = remove_from_md_files(state, rel, &old, &targets, threshold, false, Some(&dir.join("diffs")));
 
         // repeated run: update.sh of the first one is complete (written before projects were touched) - kept
-        if !(resume && dir.join("update.sh").is_file()) {
+        if unfinished(&outcomes) && !(resume && dir.join("update.sh").is_file()) {
             if let Err(message) = propagate::write_update_sh(dir, rel, &now, &outcomes, true) {
                 log(&format!("error: {}", message));
 
@@ -1062,6 +1088,8 @@ fn delete_propagate(state: &mut State, rel: &str) -> Result<String, Failure> {
             }
         }
     }
+
+    let report_dir = report_dir.filter(|dir| keep_report(dir, &outcomes));
 
     // the snippet is gone: no project lists it anymore (memory + json files)
     let projects = renamed_json(state.projects.remove_snippet(rel));
