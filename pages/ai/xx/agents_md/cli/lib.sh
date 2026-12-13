@@ -16,6 +16,9 @@
 #   agents_md_project_dir                               # STOPSOPA__play-app/STOPSOPA__play-app  (pwd without AGENTS_MD_WORKDIR)
 #   agents_md_md_files                                  # AGENTS.md,CLAUDE.md  (the ones which exist in pwd, can be empty)
 #   agents_md_open "https://..."                        # opens the url in the browser
+#   agents_md_require_server || exit 1                  # the dev server answers? No: says how to start it ("sopa"), return 1
+#   agents_md_project_exists "github.com:stopsopa__play-app.git"   # asks matcher (./matcher.sh): exit code 0 - it is
+#                                                       # a project of agents_md, 1 - it is not, 2 - matcher didn't say
 #
 # Functions print the value to stdout (no new line). The ones which can fail print the reason to stderr and
 # return 1 - "exit" inside $(...) would end only the subshell, so the caller decides:
@@ -273,6 +276,75 @@ function agents_md_md_files {
   done
 
   printf '%s' "${MD_FILES}"
+}
+
+# Is the dev server (the one which serves the UI) running? A script which is going to open a page of the UI in
+# the browser asks first: a browser tab with "can't connect" says nothing about what to do.
+# Asked with one quick request to GET /agents_md/matcher/status (it never starts the matcher process).
+# Any http answer = running (-k: the certificate of the local server is self signed). No answer in 3 seconds /
+# connection refused: the reason and the way to start the server go to stderr, return 1.
+#   agents_md_require_server || exit 1
+function agents_md_require_server {
+  local ORIGIN
+
+  ORIGIN="$(agents_md_origin)"
+
+  if curl -k -s -o /dev/null --max-time 3 "${ORIGIN}/agents_md/matcher/status"; then
+    return 0
+  fi
+
+  cat <<EEE 1>&2
+
+${0} error: the dev server is not running: nobody answers on ORIGIN=>${ORIGIN}<
+
+start it with the alias:
+
+    sopa
+
+and run this command again
+
+EEE
+
+  return 1
+}
+
+# Is there a project with this name in agents_md? Asked from the matcher process - the one which keeps all
+# projects in memory - through ./matcher.sh (right next to this file; it starts the process when it is not
+# running): cmd "project". Nothing is read from the disk here, so no knowledge of where the json files are.
+# Prints nothing. Return code:
+#   0 - the project exists
+#   1 - there is no such project (matcher answered 404)
+#   2 - not known: matcher could not be asked / answered something else. The reason goes to stderr
+#   if agents_md_project_exists "${NAME}"; then ... fi
+#   agents_md_project_exists "${NAME}"; CODE="${?}"     # when 2 has to be told from 1
+function agents_md_project_exists {
+  local NAME="${1}"
+
+  local RESPONSE
+
+  # the name as a json string ('"..."'): matcher.sh sends a value which is valid json as json
+  RESPONSE="$(/bin/bash "${_DIR}/matcher.sh" project name="\"${NAME}\"" 2>&1)"
+
+  if [[ "${?}" != "0" ]]; then
+    echo "${0} error: can't ask matcher about project NAME=>${NAME}< (${_DIR}/matcher.sh): ${RESPONSE}" 1>&2
+    return 2
+  fi
+
+  local STATE
+
+  # the answer has "project" (exists), or "error" with "status": 404 (doesn't exist), or something else
+  STATE="$(jq -r 'if .data.project.name then "yes" elif .data.status == 404 then "no" else (.data.error // "unexpected answer") end' <<< "${RESPONSE}" 2> /dev/null)"
+
+  if [[ "${STATE}" == "yes" ]]; then
+    return 0
+  fi
+
+  if [[ "${STATE}" == "no" ]]; then
+    return 1
+  fi
+
+  echo "${0} error: matcher didn't say if project NAME=>${NAME}< exists: STATE=>${STATE}< RESPONSE=>${RESPONSE}<" 1>&2
+  return 2
 }
 
 # Opens the url in the browser: macOS - open, linux - xdg-open. None of them: says so, the caller printed the url.

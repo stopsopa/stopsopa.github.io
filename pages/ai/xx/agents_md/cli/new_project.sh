@@ -3,8 +3,15 @@
 # opens the tab "Projects" of the UI with the form "New project" already filled in. Nothing is saved by this
 # script - the project is created when "Create project" is pressed in the form (the dev server has to run).
 #
+# The repository is ALREADY a project of agents_md (matcher is asked, through ./matcher.sh): there is
+# nothing to create, so instead of the form the page of that project is opened (tab "Project"):
+#   https://host:port/pages/ai/xx/agents_md/ui/index.html?t=project&project=github.com:stopsopa__play-app.git
+# (The UI does the same on its own when it gets a "new project" link of an existing project - e.g. an old link.)
+#
 # Steps (every piece is a function of ./lib.sh, shared with the other scripts of this directory):
 #   1. url of remote "origin" of the repository in pwd (git remote get-url origin). No repository / no origin: exit 1
+#   1b. name of the project from that url; matcher knows such a project (lib.sh agents_md_project_exists):
+#       url of the tab "Project" is printed / opened, end
 #   2. directory of the project: pwd with AGENTS_MD_WORKDIR chopped off from the beginning
 #        /Users/me/Workspace/STOPSOPA__play-app/STOPSOPA__play-app  ->  STOPSOPA__play-app/STOPSOPA__play-app
 #      (pwd outside of AGENTS_MD_WORKDIR: the absolute path - the form accepts it too)
@@ -23,10 +30,16 @@
 #   /bin/bash /abs/path/pages/ai/xx/agents_md/cli/new_project.sh --print
 #   /bin/bash /abs/path/pages/ai/xx/agents_md/cli/new_project.sh --help
 #
+# Needs what ./matcher.sh needs (all AGENTS_MD_* env vars of the same .env, the compiled matcher binary, jq).
+# Matcher can't be asked: the reason is printed and the form is opened as for a new project - the UI checks again.
+#
 # Env vars (AGENTS_MD_WORKDIR, LOCAL_HOSTS, NODE_API_PORT_HTTPS): loaded from .env of the repository this script
 # lives in and validated by ./lib.sh (described there) - works from any directory without any setup.
 #
-# The project is registered already? Open it: ./open_project.sh (ai agents_md -- open_project)
+# (./open_project.sh, "ai agents_md -- open_project", opens a registered project directly.)
+#
+# The dev server is not running (nobody answers on its url): the script says so, suggests to start it with the
+# alias "sopa" and exits with 1 - nothing is opened. Not checked with --print.
 #
 # Exit codes: 0 url printed (and opened), 1 any error (message says what and in which directory)
 
@@ -69,6 +82,7 @@ while [[ "${#}" -gt 0 ]]; do
 Opens the form "New project" of the agents_md UI filled with the git repository of the current directory:
 url of remote origin, directory relative to AGENTS_MD_WORKDIR, AGENTS.md / CLAUDE.md when they exist here.
 Nothing is saved until "Create project" is pressed in the form.
+The repository is already a project of agents_md: the page of that project is opened instead.
 
   /bin/bash "${_SCRIPT}"            # print the url and open it in the browser
   /bin/bash "${_SCRIPT}" --print    # only print the url
@@ -88,8 +102,44 @@ done
 # after the arguments (--help needs nothing): env vars loaded + validated, functions agents_md_*
 source "${_DIR}/lib.sh"
 
+# a page of the UI is going to be opened in the browser: the dev server has to run. It doesn't: how to start it
+# (alias "sopa") is printed and the script ends. --print only prints the url, it doesn't need the server
+if [[ "${PRINT}" != "1" ]]; then
+  agents_md_require_server || exit 1
+fi
+
 # 1. url of remote "origin"
 GIT_URL="$(agents_md_git_url)" || exit 1
+
+# 1b. already registered: the page of the project instead of the form "New project".
+#     Asked from matcher (lib.sh agents_md_project_exists -> ./matcher.sh). Matcher didn't say (exit code 2, the
+#     reason is printed): the form is opened as before - the UI checks the same thing again
+NAME="$(agents_md_project_name "${GIT_URL}")" || exit 1
+
+if agents_md_project_exists "${NAME}"; then
+
+  URL="$(agents_md_ui_url "t=project&project=$(agents_md_urlencode "${NAME}")")"
+
+  if [[ "${PRINT}" == "1" ]]; then
+    echo "${URL}"
+    exit 0
+  fi
+
+  cat <<EEE
+
+git url:  ${GIT_URL}
+project:  ${NAME}
+
+this repository is already a project of agents_md - opening it:
+
+${URL}
+
+EEE
+
+  agents_md_open "${URL}"
+
+  exit 0
+fi
 
 # 2. directory of the project relative to AGENTS_MD_WORKDIR
 PROJECT_DIR="$(agents_md_project_dir)"

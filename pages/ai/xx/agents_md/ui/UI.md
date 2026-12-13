@@ -219,6 +219,10 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
 
 ### Create form filled from the url
 
+The repository of such a link is **already a project**: no form - the tab "Project" with that project is opened
+(`ProjectsTab.tsx` asks `GET /agents_md/project?name=...` first). `../cli/new_project.sh` checks it too and
+prints / opens the url of the project right away.
+
 ```
 ?t=projects&new_project_git=git@github.com:owner/repo.git&project_dir=dir/of/repo&md_files=AGENTS.md,CLAUDE.md
 ```

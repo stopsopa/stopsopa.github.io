@@ -23,6 +23,9 @@
 # Env vars (AGENTS_MD_WORKDIR, LOCAL_HOSTS, NODE_API_PORT_HTTPS): loaded from .env of the repository this script
 # lives in and validated by ./lib.sh (described there) - works from any directory without any setup.
 #
+# The dev server is not running (nobody answers on its url): the script says so, suggests to start it with the
+# alias "sopa" and exits with 1 - nothing is opened. Not checked with --print.
+#
 # Exit codes: 0 url printed (and opened), 1 any error (message says what and in which directory)
 
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
@@ -81,6 +84,12 @@ done
 
 # after the arguments (--help needs nothing): env vars loaded + validated, functions agents_md_*
 source "${_DIR}/lib.sh"
+
+# a page of the UI is going to be opened in the browser: the dev server has to run. It doesn't: how to start it
+# (alias "sopa") is printed and the script ends. --print only prints the url, it doesn't need the server
+if [[ "${PRINT}" != "1" ]]; then
+  agents_md_require_server || exit 1
+fi
 
 # 1. url of remote "origin"
 GIT_URL="$(agents_md_git_url)" || exit 1

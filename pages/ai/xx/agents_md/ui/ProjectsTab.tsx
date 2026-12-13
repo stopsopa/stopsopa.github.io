@@ -38,6 +38,8 @@ import React, { useEffect, useId, useRef, useState } from "react";
 
 import { api, type ProjectSearchItem, type ProjectSearchResponse } from "./api.ts";
 
+import { normaliseGitUrl } from "../lib/projectName.ts";
+
 import ProjectEditor, { type InitialProject } from "./ProjectEditor.tsx";
 
 import ProjectFilters, { givenFields } from "./ProjectFilters.tsx";
@@ -205,19 +207,50 @@ export default function ProjectsTab() {
    *   ?t=projects&new_project_git=git@github.com:owner/repo.git&project_dir=dir/of/repo&md_files=AGENTS.md,CLAUDE.md
    * Tab opened with "new_project_git": the form is opened with these values (nothing is saved until "Create
    * project"), and the params are removed from the url - reload / back to this tab doesn't open the form again.
+   * That repository is already a project: no form, the tab "Project" with it is opened.
    */
   const { params: fromUrl, setParams: setFromUrl } = useNewProjectParams();
 
   useEffect(() => {
-    if (fromUrl.git !== "") {
+    if (fromUrl.git === "") {
+      return;
+    }
+
+    const initial = { url: fromUrl.git, project_dir: fromUrl.project_dir, md_files: [...fromUrl.md_files] };
+
+    // used once: reload / back to this tab doesn't do it again
+    setFromUrl({ git: null, project_dir: null, md_files: null });
+
+    // not a new project, the form "New project" filled with it
+    function openForm() {
       setClone(false);
 
-      setInitial({ url: fromUrl.git, project_dir: fromUrl.project_dir, md_files: [...fromUrl.md_files] });
+      setInitial(initial);
 
       setEditing(null);
-
-      setFromUrl({ git: null, project_dir: null, md_files: null });
     }
+
+    /**
+     * The repository of the link is already a project (the link is old, or it was made by something which didn't
+     * check): there is nothing to create - its page is opened instead of a form which could only say
+     * "project already exists". Asked from the server, the list of this tab may not be loaded yet.
+     */
+    let name: string;
+
+    try {
+      name = normaliseGitUrl(initial.url);
+    } catch (e) {
+      // not a git url: the form shows what is wrong with it
+      openForm();
+
+      return;
+    }
+
+    api("GET", `/project?name=${encodeURIComponent(name)}`).then(
+      () => setParams({ tab: "project", project: name }),
+      // 404 (or the server didn't answer): a new project
+      openForm
+    );
   }, [fromUrl.git]);
 
   // exclude_missing (checkbox, declared below with the other values of the url) is the one of the render this
