@@ -38,9 +38,12 @@ export type SnippetSyncRow = {
   md_file: string;
   md_file_abs: string;
   exists: boolean;
+  // false: the directory of the project doesn't exist (repository not cloned on this machine). Such a row says
+  // nothing about the snippet: in_sync is null and it doesn't make the snippet "not in sync"
+  cloned?: boolean;
   similarity: number;
-  // similarity 100: text in the md file is exactly the body of the snippet
-  in_sync: boolean;
+  // similarity 100: text in the md file is exactly the body of the snippet. null: not known (cloned: false)
+  in_sync: boolean | null;
   error: string | null;
 };
 

@@ -745,6 +745,12 @@ cmd `projects`, for every md file of every project (md files are not watched - r
 - `in_sync` = no `missing`, no `extra`, no `conflicts`, no `stale`, the file could be read. Not existing md file = empty file
   (nothing matches)
 - `in_sync` of a project = all its md files in sync (project without md files: `true`, invalid json: `false`)
+- **directory of the project doesn't exist** (repository not cloned on this machine, or moved): `"cloned": false`
+  and `"in_sync": null` - not known, and not "not in sync": nothing can be compared and nothing can be fixed from
+  here. Its md files are listed with `"exists": false`, `"in_sync": null` and empty `missing` / `extra` /
+  `conflicts` / `stale` - the snippets are not missing in a file, the whole project is. Every project also has
+  `project_dir_abs`. Cmd `snippets` follows: rows of such a project have `"cloned": false`, `"in_sync": null` and
+  don't make a snippet "not in sync".
 
 ```json
 {

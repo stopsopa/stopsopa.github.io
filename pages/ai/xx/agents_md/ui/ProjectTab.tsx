@@ -20,7 +20,7 @@
  *
  *   <ProjectTab />
  */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 
 import { api } from "./api.ts";
 
@@ -28,13 +28,16 @@ import MdFileEditor from "./MdFileEditor.tsx";
 
 import ProjectEditor from "./ProjectEditor.tsx";
 
-import type { MdFileSync, Project } from "./ProjectsTab.tsx";
+import { NotCloned, type MdFileSync, type Project } from "./ProjectsTab.tsx";
 
 import SyncX from "./SyncX.tsx";
 
 import { useTabParams } from "./urlState.ts";
 
 import "./ProjectTab.css";
+
+// dark tooltip of the flags of the first column (.agents_md_snippet_sync_hint)
+import "./SnippetSync.css";
 
 export default function ProjectTab() {
   // name of the project lives in the url (?project=...)
@@ -50,6 +53,9 @@ export default function ProjectTab() {
 
   // modal with the form of the project (ProjectEditor.tsx) is opened
   const [editing, setEditing] = useState(false);
+
+  // prefix of ids of the tooltips of the flags in the first column (one per md file)
+  const syncTipId = useId();
 
   // sync of md files with their snippets, by md_file. null: not loaded (yet). syncError: matcher didn't answer
   const [sync, setSync] = useState<Record<string, MdFileSync> | null>(null);
@@ -81,6 +87,11 @@ export default function ProjectTab() {
 
   // tooltip of the first column: what is not in sync
   function syncTitle(row: MdFileSync): string {
+    // null: the repository of the project is not cloned on this machine, nothing is known about the md file
+    if (row.in_sync === null) {
+      return `repository is not cloned on this machine - the md file is not there:\n${row.md_file_abs}`;
+    }
+
     const lines: string[] = [];
 
     if (row.error) {
@@ -239,12 +250,49 @@ export default function ProjectTab() {
                 // selected: the md file opened in the editor under the table (style: agents_md.entry.css)
                 <tr key={row.md_file} className={row.md_file === md_file ? "selected" : ""}>
                   <td className="sync" data-testid={`agents-md-project-sync-${row.md_file}`}>
-                    {sync?.[row.md_file]?.in_sync === false && (
-                      <span title={syncTitle(sync[row.md_file])}>
-                        <SyncX />
-                      </span>
+                    {/* "X": not in sync. Grey mark: repository not cloned here. "?": matcher didn't answer.
+                        Dark tooltip on hover ("popover-react-tooltip" skill, no "title") */}
+                    {sync?.[row.md_file] && sync[row.md_file].in_sync !== true && (
+                      <>
+                        <span
+                          className="agents_md_sync_flag"
+                          tabIndex={0}
+                          aria-describedby={`${syncTipId}-${row.md_file}`}
+                          {...{ popovertarget: `${syncTipId}-${row.md_file}`, popovertargetaction: "show", "data-popover-hover": "" }}
+                        >
+                          {sync[row.md_file].in_sync === false ? <SyncX /> : <NotCloned />}
+                        </span>
+                        <span
+                          id={`${syncTipId}-${row.md_file}`}
+                          data-popover
+                          className="right agents_md_snippet_sync_hint"
+                          data-testid={`agents-md-project-sync-tip-${row.md_file}`}
+                          {...{ popover: "hint" }}
+                        >
+                          {syncTitle(sync[row.md_file])}
+                        </span>
+                      </>
                     )}
-                    {syncError !== null && <span title={syncError}>?</span>}
+                    {syncError !== null && (
+                      <>
+                        <span
+                          className="agents_md_sync_flag"
+                          tabIndex={0}
+                          aria-describedby={`${syncTipId}-error-${row.md_file}`}
+                          {...{ popovertarget: `${syncTipId}-error-${row.md_file}`, popovertargetaction: "show", "data-popover-hover": "" }}
+                        >
+                          ?
+                        </span>
+                        <span
+                          id={`${syncTipId}-error-${row.md_file}`}
+                          data-popover
+                          className="right agents_md_snippet_sync_hint"
+                          {...{ popover: "hint" }}
+                        >
+                          {syncError}
+                        </span>
+                      </>
+                    )}
                   </td>
                   <td>
                     {/* opens the file in the editor under the table */}

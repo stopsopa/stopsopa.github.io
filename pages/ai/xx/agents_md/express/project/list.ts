@@ -77,7 +77,14 @@ export default async function list(req: Request, res: Response) {
       list: list.map((project) => {
         const found = byName.get(project.name);
 
-        return { ...project, in_sync: found?.in_sync ?? null, sync: found?.md_files ?? null };
+        // cloned: false - the directory of the project doesn't exist (repository not cloned on this machine):
+        // in_sync is null then (unknown), it is not "not in sync". null: matcher didn't answer / invalid project
+        return {
+          ...project,
+          in_sync: found?.in_sync ?? null,
+          cloned: found?.cloned ?? null,
+          sync: found?.md_files ?? null,
+        };
       }),
       errors,
       threshold,

@@ -432,7 +432,7 @@ impl Projects {
      * Json of cmd "projects" (without the brackets of the list): one element per project, sorted by name.
      * `only`: Some(name) - only that project (cmd "project"), None - all of them (cmd "projects").
      *
-     *   {"name":"github.com:a__b.git","in_sync":false,"error":null,"md_files":[
+     *   {"name":"github.com:a__b.git","in_sync":false,"cloned":true,"project_dir_abs":"/abs","error":null,"md_files":[
      *     {"md_file":"AGENTS.md","md_file_abs":"/abs/AGENTS.md","exists":true,"in_sync":false,
      *      "missing":["css/nesting.md"],"extra":["node_js/strip.md"],"conflicts":[],
      *      "stale":[{"snippet":"css/a.md","similarity":97}],"error":null}
@@ -450,7 +450,7 @@ impl Projects {
                 Ok(project) => project,
                 Err(message) => {
                     items.push(format!(
-                        "{{\"name\":{},\"in_sync\":false,\"error\":{},\"md_files\":[]}}",
+                        "{{\"name\":{},\"in_sync\":false,\"cloned\":null,\"project_dir_abs\":null,\"error\":{},\"md_files\":[]}}",
                         json::string(name),
                         json::string(message)
                     ));
@@ -461,6 +461,35 @@ impl Projects {
 
             // absolute project_dir replaces workdir (the same as path.resolve() of express)
             let project_dir = self.workdir.join(&project.project_dir);
+
+            /*
+             * The directory of the project is not there: the repository is not cloned on this machine (or it was
+             * moved). Nothing can be said about its md files, and nothing can be done about them from here - so
+             * it is NOT "not in sync": "in_sync" is null (unknown) and "cloned" false says why. No "missing" lists
+             * - the snippets are not missing in a file, the whole project is.
+             */
+            if !project_dir.is_dir() {
+                let rows: Vec<String> = project
+                    .md_files
+                    .iter()
+                    .map(|row| {
+                        format!(
+                            "{{\"md_file\":{},\"md_file_abs\":{},\"exists\":false,\"in_sync\":null,\"missing\":[],\"extra\":[],\"conflicts\":[],\"stale\":[],\"error\":null}}",
+                            json::string(&row.md_file),
+                            json::string(&project_dir.join(&row.md_file).to_string_lossy()),
+                        )
+                    })
+                    .collect();
+
+                items.push(format!(
+                    "{{\"name\":{},\"in_sync\":null,\"cloned\":false,\"project_dir_abs\":{},\"error\":null,\"md_files\":[{}]}}",
+                    json::string(name),
+                    json::string(&project_dir.to_string_lossy()),
+                    rows.join(",")
+                ));
+
+                continue;
+            }
 
             let mut all_in_sync = true;
 
@@ -531,9 +560,10 @@ impl Projects {
             }
 
             items.push(format!(
-                "{{\"name\":{},\"in_sync\":{},\"error\":null,\"md_files\":[{}]}}",
+                "{{\"name\":{},\"in_sync\":{},\"cloned\":true,\"project_dir_abs\":{},\"error\":null,\"md_files\":[{}]}}",
                 json::string(name),
                 all_in_sync,
+                json::string(&project_dir.to_string_lossy()),
                 rows.join(",")
             ));
         }
@@ -549,6 +579,8 @@ impl Projects {
      *   in_sync of a row = similarity 100 (exact substring of the md file). 99 and less, md file not on the disk
      *                      (similarity 0) or not readable = false
      *   in_sync of a snippet = all its rows in sync. Listed nowhere: true, "md_files":[]
+     *   project whose directory doesn't exist (repository not cloned here): its rows are there with "cloned":false
+     *                      and "in_sync":null - they don't make the snippet "not in sync" (nothing can be done about it)
      *
      * Projects with an invalid json file are skipped (reported by cmd "projects"), listed paths which are not valid
      * snippets of the library too ("missing" of cmd "projects").
@@ -572,6 +604,10 @@ impl Projects {
 
             let project_dir = self.workdir.join(&project.project_dir);
 
+            // repository not cloned on this machine: its rows are listed ("cloned": false, "in_sync": null) but
+            // they say nothing about the snippet - it is not "not in sync" because a project is not here
+            let cloned = project_dir.is_dir();
+
             for row in &project.md_files {
                 let listed: Vec<&Snippet> = snippets.iter().filter(|s| row.snippets.contains(&s.path)).copied().collect();
 
@@ -581,6 +617,19 @@ impl Projects {
                 }
 
                 let abs = project_dir.join(&row.md_file);
+
+                if !cloned {
+                    for snippet in &listed {
+                        rows.entry(snippet.path.clone()).or_default().push(format!(
+                            "{{\"project\":{},\"md_file\":{},\"md_file_abs\":{},\"exists\":false,\"cloned\":false,\"similarity\":0,\"in_sync\":null,\"error\":null}}",
+                            json::string(name),
+                            json::string(&row.md_file),
+                            json::string(&abs.to_string_lossy()),
+                        ));
+                    }
+
+                    continue;
+                }
 
                 let (exists, content, error) = match fs::read_to_string(&abs) {
                     Ok(content) => (true, content, None),
@@ -602,7 +651,7 @@ impl Projects {
                     }
 
                     rows.entry(path).or_default().push(format!(
-                        "{{\"project\":{},\"md_file\":{},\"md_file_abs\":{},\"exists\":{},\"similarity\":{},\"in_sync\":{},\"error\":{}}}",
+                        "{{\"project\":{},\"md_file\":{},\"md_file_abs\":{},\"exists\":{},\"cloned\":true,\"similarity\":{},\"in_sync\":{},\"error\":{}}}",
                         json::string(name),
                         json::string(&row.md_file),
                         json::string(&abs.to_string_lossy()),

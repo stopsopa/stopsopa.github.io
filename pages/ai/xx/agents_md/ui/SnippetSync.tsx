@@ -30,6 +30,10 @@ import "./SnippetSync.css";
  *   not the same in:
  *   github.com:a__b.git · AGENTS.md: similarity 93%
  *   github.com:c__d.git · CLAUDE.md: md file doesn't exist
+ *
+ * A project whose repository is not cloned on this machine ("cloned": false, "in_sync": null of its rows) is not
+ * a problem of the snippet: such rows are not listed here and they don't flag the snippet (matcher doesn't count
+ * them either). That project is marked in the tab "Projects".
  */
 export function syncText(item: SnippetSync): string | undefined {
   if (item.in_sync !== false) {
@@ -39,7 +43,8 @@ export function syncText(item: SnippetSync): string | undefined {
   return [
     "not the same in:",
     ...(item.md_files ?? [])
-      .filter((row) => !row.in_sync)
+      // only rows which really differ: null = project not cloned here, nothing is known and nothing can be done
+      .filter((row) => row.in_sync === false)
       .map((row) => {
         const why = row.error ?? (row.exists ? `similarity ${row.similarity}%` : "md file doesn't exist");
 
@@ -65,7 +70,7 @@ export default function SnippetSyncFlag({ item, testid }: Props) {
   const state = item.in_sync === null ? "unknown" : "bad";
 
   // first md file which differs
-  const bad = item.md_files?.find((row) => !row.in_sync);
+  const bad = item.md_files?.find((row) => row.in_sync === false);
 
   return (
     <>

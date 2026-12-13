@@ -152,6 +152,14 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
   snippet is matching the md file, no other snippet is matching it - "matching" as in "Matching snippets").
   in sync - nothing, not in sync - black and white "X" svg (tooltip: per md file what is listed but not in the file, what is in the
   file but not listed), "?" - matcher didn't answer (`agents-md-projects-sync-error` above the table).
+  **Repository not cloned on this machine** (the directory of the project doesn't exist, `cloned: false` of the
+  list): grey dashed mark (`NotCloned` of `ProjectsTab.tsx`, `data-sync="missing"`) instead of the "X" - it is not
+  a problem of sync, nothing is reported as missing in its md files. Its snippets are not flagged in the tab
+  "Snippets" because of it either. The tooltip of every flag is a dark popover
+  (`agents-md-projects-sync-tip-${name}`, `popover-react-tooltip` skill, no `title`): what is not in sync per md
+  file (also "in the file, but not the same as the snippet: ... (97%)"), or the directory which is missing with
+  the ssh / https urls of the repository. The same mark and tooltips in the first column of the tab "Project"
+  (`agents-md-project-sync-tip-${md_file}`).
   A link to the tab "Project" with the first md file which is not in sync opened
 - fuzzy search above the table (`ProjectFilters.tsx`, `agents-md-projects-search-*`): four inputs - "Project"
   (name), "Directory", "Md files", "Snippets" (paths of snippets listed by md files of the project) - and "priority"
