@@ -163,6 +163,44 @@
               // prettier svg ---- ^^^
           }
         </script>
+        <h2>Find path to app on mac - for opening any project and pointing it to particular file</h2>
+        <script type="editor" data-lang="sh">
+          
+for pid in $(pgrep -f 'Contents/MacOS/(Code|Electron)'); do
+    lsof -a -p "$pid" -d txt -Fn 2>/dev/null |
+    grep '^n.*/Contents/MacOS/[^/]*$' |
+    sed -E 's/^n//; s|/Contents/MacOS/[^/]*$||' |
+    grep -E '\.app$' |
+    grep -v '/Contents/Frameworks/'
+done | sort -u     
+
+
+# will present
+  /Applications/Antigravity IDE.app
+  /Users/xxxxx/Workspace/vscode/javascript/Visual Studio Code.app
+
+# then you can use this way
+  # to open one file
+          
+    "/Users/xxxxx/Workspace/vscode/javascript/Visual Studio Code.app/Contents/Resources/app/bin/code" \
+      --new-window \
+      --goto "/Users/szdz/Workspace/STOPSOPA__play-app/STOPSOPA__play-app/AGENTS.md:10:1"      
+
+  # open project and file in it
+    "/Users/xxxxx/Workspace/vscode/javascript/Visual Studio Code.app/Contents/Resources/app/bin/code" \
+      --folder-uri "file:///Users/xxxxx/Workspace/STOPSOPA__play-app/STOPSOPA__play-app" \
+      --goto "/Users/xxxxx/Workspace/STOPSOPA__play-app/STOPSOPA__play-app/AGENTS.md:10:1"
+
+          # line 10, column 1
+
+          
+"/Users/szdz/Workspace/vscode/javascript/Visual Studio Code.app/Contents/Resources/app/bin/code" \
+  --new-window \
+  "/Users/szdz/Workspace/STOPSOPA__play-app/STOPSOPA__play-app" \
+  --goto "AGENTS.md:10:1"          
+          
+
+        </script>
         <h2>Turn VSCode into just editor - no indexing, no watch</h2>
         <script type="editor" data-lang="sh">
 
