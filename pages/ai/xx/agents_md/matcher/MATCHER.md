@@ -1133,6 +1133,11 @@ Every key is optional. Four criteria, **all fuzzy** (strings), each gives every 
 | `md_files`    | paths of all `md_files[].md_file` of the project                          |
 | `snippets`    | paths of all snippets listed in `md_files[].snippets` (of all md files)   |
 
+- `snippets_list` (optional, array of strings): **exact** paths of snippets, not fuzzy. Not a criterion of its own
+  (not allowed in `priority`), it is the exact half of the criterion `snippets`: its score = percent of the given
+  paths which the project lists in `snippets` of any of its md files (2 of 3 -> `66.67`). Given together with the
+  text `snippets`: the score of `snippets` is the average of the two. `[]` / `null` = not given
+
 - fuzzy exactly as in "Fuzzy: `description`, `body`" of "Search" (the same code): word by word, parts of words and
   typos are found. Paths are split into words like any text: `context/grug.md` = `context`, `grug`, `md`;
   `github.com:stopsopa__play-app.git` = `github`, `com`, `stopsopa__play`, `app`, `git` (`_` doesn't separate words,

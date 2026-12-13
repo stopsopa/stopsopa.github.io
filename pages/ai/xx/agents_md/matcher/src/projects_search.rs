@@ -16,8 +16,15 @@
  *     "project_dir": "special web",         against "project_dir"
  *     "md_files": "claude",                 against paths of all "md_files[].md_file"
  *     "snippets": "grug",                   against paths of all "md_files[].snippets"
+ *     "snippets_list": ["css/nesting.md"],  exact paths of snippets (not fuzzy): part of the criterion "snippets"
  *     "priority": ["snippets", "name"]      which criterion is more important, first = the most
  *   }
+ *
+ * "snippets_list" is not a criterion of its own (it is not in "priority"), it is the exact half of "snippets":
+ *   only "snippets_list"       score of "snippets" = percent of the given paths which the project lists
+ *                              (in "snippets" of any of its md files): 2 of 3 listed -> 66.67
+ *   only "snippets"            the fuzzy score, as before
+ *   both                       average of the two
  *
  * Steps:
  *   1. every criterion given in the query gives a score 0-100 for every project
@@ -58,6 +65,8 @@ const ALLOWED: &str = "name, project_dir, md_files, snippets";
 pub struct Query {
     // words of every criterion of the query (lowercase, distinct), index = Field as usize. Empty = not given
     texts: [Vec<Vec<char>>; 4],
+    // "snippets_list": exact paths of snippets (trimmed, distinct). Empty = not given
+    snippets_list: Vec<String>,
     // all four criteria: the ones from "priority" first, then the rest in the default order
     order: Vec<Field>,
 }
@@ -80,6 +89,7 @@ pub fn parse_query(value: &Json, problems: &mut Vec<String>) -> Option<Query> {
 
     let mut query = Query {
         texts: [Vec::new(), Vec::new(), Vec::new(), Vec::new()],
+        snippets_list: Vec::new(),
         order: Vec::new(),
     };
 
@@ -98,9 +108,34 @@ pub fn parse_query(value: &Json, problems: &mut Vec<String>) -> Option<Query> {
             continue;
         }
 
+        if key == "snippets_list" {
+            match value {
+                Json::Array(items) => {
+                    for item in items {
+                        match item.as_str().map(|path| path.trim()) {
+                            Some("") => {}
+                            Some(path) if query.snippets_list.iter().any(|p| p == path) => {}
+                            Some(path) => query.snippets_list.push(path.to_string()),
+                            None => problems.push(format!(
+                                "projects search query: 'snippets_list' has to be an array of strings, it has {} inside",
+                                item.kind()
+                            )),
+                        }
+                    }
+                }
+                Json::Null => {}
+                other => problems.push(format!(
+                    "projects search query: 'snippets_list' has to be an array of strings, got {}",
+                    other.kind()
+                )),
+            }
+
+            continue;
+        }
+
         if key != "priority" {
             problems.push(format!(
-                "projects search query: unknown key '{}' (allowed: {}, priority)",
+                "projects search query: unknown key '{}' (allowed: {}, snippets_list, priority)",
                 key, ALLOWED
             ));
 
@@ -173,7 +208,9 @@ pub fn run(projects: &BTreeMap<String, Result<Project, String>>, query: &Query) 
         .order
         .iter()
         .copied()
-        .filter(|field| !query.texts[*field as usize].is_empty())
+        .filter(|field| {
+            !query.texts[*field as usize].is_empty() || (*field == Field::Snippets && !query.snippets_list.is_empty())
+        })
         .collect();
 
     // (score, name, json of the row)
@@ -208,7 +245,26 @@ pub fn run(projects: &BTreeMap<String, Result<Project, String>>, query: &Query) 
         for (position, field) in active.iter().enumerate() {
             let index = *field as usize;
 
-            let score = text_score(&query.texts[index], &words(&texts[index]));
+            // parts of the score of this criterion: fuzzy text, and for "snippets" also the exact list
+            let mut parts: Vec<f64> = Vec::new();
+
+            if !query.texts[index].is_empty() {
+                parts.push(text_score(&query.texts[index], &words(&texts[index])));
+            }
+
+            if *field == Field::Snippets && !query.snippets_list.is_empty() {
+                let listed = query
+                    .snippets_list
+                    .iter()
+                    .filter(|path| {
+                        project.is_some_and(|p| p.md_files.iter().any(|row| row.snippets.iter().any(|s| s == *path)))
+                    })
+                    .count();
+
+                parts.push(listed as f64 * 100.0 / query.snippets_list.len() as f64);
+            }
+
+            let score = parts.iter().sum::<f64>() / parts.len() as f64;
 
             // weight halves with every position: the first criterion weighs more than all the next ones together
             let weight = 2f64.powi((active.len() - 1 - position) as i32);

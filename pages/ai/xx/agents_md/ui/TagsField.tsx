@@ -110,7 +110,8 @@ export default function TagsField({
 
   const options = useMemo(() => {
     const found: Item[] = known
-      .filter((tag) => tag.includes(text))
+      // typed text is lowercase, a value doesn't have to be (paths of snippets in ProjectFilters.tsx)
+      .filter((tag) => tag.toLowerCase().includes(text))
       .map((tag) => ({ ...toItem(tag), selected: value.includes(tag) }));
 
     if (allowCreate && text && !known.includes(text)) {

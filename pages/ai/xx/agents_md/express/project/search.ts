@@ -7,6 +7,7 @@
  *     "project_dir": "special web",
  *     "md_files": "claude",
  *     "snippets": "grug",
+ *     "snippets_list": ["css/nesting.md"],
  *     "priority": ["snippets", "name"]
  *   }
  *

@@ -16,6 +16,12 @@
  * All four criteria are fuzzy (typos, parts of words), how the score is built:
  * ../matcher/MATCHER.md "Search of projects".
  *
+ * Under them the multi select "Snippets (select)" (TagsField.tsx - "composite-select-react" skill): snippets of the
+ * library to choose from (prop allSnippets), typing filters the list. Exact, not fuzzy: "snippets_list" of the
+ * request, part of the score of the criterion "snippets" (percent of the selected snippets the project lists).
+ *
+ *   <ProjectFilters value={params} onChange={setParam} allSnippets={["css/nesting.md", "context/grug.md"]} />
+ *
  * Layout: classes of SearchTab.css (.query, .row, .priority, .formula) - they are nested under .agents_md_search,
  * so this component renders its own wrapper with that class.
  */
@@ -25,6 +31,8 @@ import type { ProjectField } from "./api.ts";
 
 import { formula } from "./SnippetFilters.tsx";
 
+import TagsField from "./TagsField.tsx";
+
 import "./SearchTab.css";
 
 export type ProjectQuery = {
@@ -32,6 +40,8 @@ export type ProjectQuery = {
   project_dir: string;
   md_files: string;
   snippets: string;
+  // exact paths of snippets selected from the library
+  snippets_list: readonly string[];
   // readonly: values coming from the url (useProjectsSearchParams) are readonly arrays
   priority: readonly ProjectField[];
 };
@@ -39,6 +49,8 @@ export type ProjectQuery = {
 type Props = {
   value: ProjectQuery;
   onChange: <K extends keyof ProjectQuery>(key: K, value: ProjectQuery[K]) => void;
+  // paths of all snippets of the library: options of the multi select "Snippets (select)"
+  allSnippets: string[];
   // prefix of data-testid of every control
   testid?: string;
   // rendered at the beginning of the line with the priority, on the left of it (checkbox "Not in sync" of ProjectsTab.tsx)
@@ -54,11 +66,20 @@ const INPUTS: { field: ProjectField; label: string; placeholder: string }[] = [
 ];
 
 // criteria which have something to search for (at least one letter / digit / "_": a word for matcher)
+// "snippets" also when only snippets are selected in the multi select (snippets_list)
 export function givenFields(value: ProjectQuery): ProjectField[] {
-  return INPUTS.map((input) => input.field).filter((field) => /[\p{L}\p{N}_]/u.test(value[field]));
+  return INPUTS.map((input) => input.field).filter(
+    (field) => /[\p{L}\p{N}_]/u.test(value[field]) || (field === "snippets" && value.snippets_list.length > 0)
+  );
 }
 
-export default function ProjectFilters({ value, onChange, testid = "agents-md-projects-search", rowStart }: Props) {
+export default function ProjectFilters({
+  value,
+  onChange,
+  allSnippets,
+  testid = "agents-md-projects-search",
+  rowStart,
+}: Props) {
   const { priority } = value;
 
   // prefix of ids of the inputs (label "for")
@@ -118,6 +139,20 @@ export default function ProjectFilters({ value, onChange, testid = "agents-md-pr
             </button>
           </div>
         ))}
+      </div>
+
+      {/* own row (second .query), full width: multi select of snippets of the library, existing ones only */}
+      <div className="query">
+        <div className="field">
+          <TagsField
+            value={value.snippets_list}
+            onChange={(list) => onChange("snippets_list", list)}
+            allTags={allSnippets}
+            allowCreate={false}
+            label="Snippets (select) - projects which list them"
+            testid={`${testid}-snippets_list`}
+          />
+        </div>
       </div>
 
       <div className="row">

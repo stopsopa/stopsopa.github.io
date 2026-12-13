@@ -121,6 +121,7 @@ const PROJECT_LETTERS: Record<ProjectField, string> = { name: "n", project_dir: 
  *   pd  directory of the project
  *   pm  md files
  *   ps  snippets listed by md files of the project
+ *   pl  snippets selected from the library (exact paths), separated with ",": &pl=css/nesting.md,context/grug.md
  *   pp  priority - order of the criteria, one letter each: n name, d project_dir, m md_files, s snippets
  *   pi  checkbox "Not in sync" (1): only projects with at least one md file not in sync with its snippets
  *   px  checkbox "Exclude missing projects" (1): without projects whose repository is not cloned on this machine
@@ -135,6 +136,13 @@ export const { useQueryParams: useProjectsSearchParams } = createUseQueryParams(
   project_dir: { default: "", key: "pd", fastChanging: true, encode: (value) => value, decode: (value) => value },
   md_files: { default: "", key: "pm", fastChanging: true, encode: (value) => value, decode: (value) => value },
   snippets: { default: "", key: "ps", fastChanging: true, encode: (value) => value, decode: (value) => value },
+  // exact paths of snippets selected in the multi select "Snippets (select)": projects which list them go up
+  snippets_list: {
+    default: [] as string[],
+    key: "pl",
+    encode: (value) => value.join(","),
+    decode: (value) => value.split(",").filter(Boolean),
+  },
   // checkbox "Not in sync": only projects with "in_sync": false are in the table (&pi=1)
   not_in_sync: {
     default: false,

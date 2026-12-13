@@ -937,7 +937,8 @@ Response of `GET`, `POST`, `PUT /project` (and every element of `list` of `/proj
 
 - `POST /project/search`: fuzzy search of projects, used by the filters of the tab "Projects". Json body, every key
   optional: `name`, `project_dir`, `md_files`, `snippets` (strings, all fuzzy: typos and parts of words are found;
-  `snippets` = paths of snippets listed by md files of the project) and `priority` (string[], names of these keys,
+  `snippets` = paths of snippets listed by md files of the project), `snippets_list` (string[], exact paths of
+  snippets - part of the score of `snippets`: percent of them the project lists) and `priority` (string[], names of these keys,
   the first is the most important). **The search itself is done by the matcher process** (cmd `projects_search`,
   `../matcher/MATCHER.md` "Search of projects"): it already keeps all json files of projects in memory and in sync
   with the disk, so no file is read and express keeps no list of its own. The body is forwarded as `query`, the

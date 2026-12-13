@@ -210,7 +210,12 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
 - fuzzy search above the table (`ProjectFilters.tsx`, `agents-md-projects-search-*`): four inputs - "Project"
   (name), "Directory", "Md files", "Snippets" (paths of snippets listed by md files of the project) - and "priority"
   (drag and drop) with the formula of the score next to it, as in the tab "Snippets". State in the url
-  (`useProjectsSearchParams()` of `urlState.ts`: `pn`, `pd`, `pm`, `ps`, `pp`). Every change runs
+  (`useProjectsSearchParams()` of `urlState.ts`: `pn`, `pd`, `pm`, `ps`, `pl`, `pp`). Under the inputs the multi
+  select "Snippets (select)" (`agents-md-projects-search-snippets_list`, `TagsField.tsx` - `composite-select-react`
+  skill, existing snippets only, typing filters the list): all snippets of the library
+  (`POST /agents_md/snippet/search` with `{}`, loaded once). Selected paths are in the url (`pl=css/a.md,b.md`)
+  and go to the search as `snippets_list` - exact, part of the score of the criterion "snippets": percent of the
+  selected snippets the project lists, so projects using them are on the top. Every change runs
   `POST /agents_md/project/search` (debounced 250 ms; cmd `projects_search` of matcher, which searches projects it
   keeps in memory - `../matcher/MATCHER.md` "Search of projects"). The search never limits the table: it orders it
   (found ones - any score above `0` - on the top and green) and fills the columns "score" + one per criterion.

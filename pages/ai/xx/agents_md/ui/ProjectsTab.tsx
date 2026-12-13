@@ -22,7 +22,7 @@
  * The flag (X, ?) is a link to the tab "Project" with the first md file which is not in sync opened.
  *
  * Fuzzy search above the table (ProjectFilters.tsx, state in the url: useProjectsSearchParams): name, directory,
- * md files, snippets + priority and the formula of the score. Every change runs POST /agents_md/project/search
+ * md files, snippets, multi select of snippets of the library (exact, url: &pl=) + priority and the formula of the score. Every change runs POST /agents_md/project/search
  * (debounced; cmd "projects_search" of matcher - it searches its list of projects kept in memory, so it is fast).
  * The search only orders the table, it never limits it: always all projects, the ones with any score above 0 on
  * the top and green, with the score of every criterion in its column. What gave the score is marked (Highlight.tsx)
@@ -36,7 +36,7 @@
  */
 import React, { useEffect, useId, useRef, useState } from "react";
 
-import { api, type ProjectSearchItem, type ProjectSearchResponse } from "./api.ts";
+import { api, type ProjectSearchItem, type ProjectSearchResponse, type SearchResponse } from "./api.ts";
 
 import { normaliseGitUrl } from "../lib/projectName.ts";
 
@@ -325,7 +325,17 @@ export default function ProjectsTab() {
   // filters of the fuzzy search: values straight from the url, setParam writes them there
   const { params: query, setParam: setQuery } = useProjectsSearchParams();
 
-  const { name, project_dir, md_files, snippets, priority, not_in_sync, exclude_missing } = query;
+  const { name, project_dir, md_files, snippets, snippets_list, priority, not_in_sync, exclude_missing } = query;
+
+  // paths of all snippets of the library, options of the multi select of the filters (ProjectFilters.tsx).
+  // Search of snippets without criteria lists all of them (matcher keeps them in memory)
+  const [allSnippets, setAllSnippets] = useState<string[]>([]);
+
+  useEffect(() => {
+    api<SearchResponse>("POST", "/snippet/search", {})
+      .then((json) => setAllSnippets(json.list.map((item) => item.snippet).sort()))
+      .catch((e) => setSearchError(`list of snippets: ${(e as Error).message}`));
+  }, []);
 
   // what the modal shows, see the comment of `other`: new / clone from the state, otherwise the project of the url
   const editing: Project | null | undefined =
@@ -376,6 +386,7 @@ export default function ProjectsTab() {
           project_dir,
           md_files,
           snippets,
+          snippets_list,
           priority,
         });
 
@@ -391,7 +402,7 @@ export default function ProjectsTab() {
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [name, project_dir, md_files, snippets, priority, list]);
+  }, [name, project_dir, md_files, snippets, snippets_list.join(","), priority, list]);
 
   /**
    * Rows of the table: projects of the list in the order of the search, each with its scores.
@@ -476,6 +487,7 @@ export default function ProjectsTab() {
       <ProjectFilters
         value={query}
         onChange={(key, value) => setQuery(key, value)}
+        allSnippets={allSnippets}
         /*
           Checkbox "Not in sync", on the left of "priority" in the same line.
           ticked: only projects with "in_sync": false stay in the table (state in the url: &pi=1).
