@@ -16,10 +16,18 @@
  *   {"name": "github.com:stopsopa__play-app.git", "md_file": "AGENTS.md", "line": 10, "column": 1, "dryrun": true}
  *     -> {"opened": false, "command": [...], "command_text": "..."}
  *
+ * Instead of "name" + "md_file": "file" - absolute path of a file of a report (update.sh, old.md ... of
+ * ../../CHANGE_SNIPPET_CONTENT.md). It has to exist and to be inside of AGENTS_MD_REPORTS_DIR (real paths, so no
+ * ".." and no symlink leads out of it). No project is involved: the default command of config.json is used, with
+ * the directory of that file as the directory of the "project" ($AGENTS_MD_WORKDIR/$project_dir).
+ *
+ *   {"file": "/abs/reports/2026-12-13_10-15-02_css__nesting/update.sh"}
+ *
  * What can be executed is limited by what is validated:
  *   - the command is never taken from the request: only from the json file of the project / config.json
  *   - "md_file" has to be one of "md_files" of the project (../lib/projectFile.ts resolveMdFile()) and the file
  *     has to exist - so $ABSOLUTE_PATH_TO_FILE is always a path of an existing md file of that project
+ *     ("file": an existing file inside of AGENTS_MD_REPORTS_DIR). Nothing else on the disk can be opened
  *   - "line" and "column" have to match /^\d+$/ (number or string), not sent: 1
  *   - no shell: the command is split into arguments and the program is started directly
  *     (../lib/openCommand.ts openArgs())
@@ -31,13 +39,14 @@
  * Documented in ../ENDPOINTS.md
  */
 import fs from "node:fs";
+import path from "node:path";
 
 import { spawn } from "node:child_process";
 
 import type { Request, Response } from "express";
 
-import { getProjectsDir, getWorkdir, loadProject, resolveMdFile } from "../lib/projectFile.ts";
-import { openArgs, shellLine } from "../lib/openCommand.ts";
+import { getProjectsDir, getReportsDir, getWorkdir, loadProject, resolveMdFile } from "../lib/projectFile.ts";
+import { defaultOpenCommand, openArgs, shellLine, type OpenValues } from "../lib/openCommand.ts";
 import { HttpError, sendError } from "../lib/snippetFile.ts";
 
 // "line" / "column" of the request -> digits as a string. Not sent: "1"
@@ -55,32 +64,84 @@ function position(value: unknown, name: string): string {
   return text;
 }
 
-export default async function open(req: Request, res: Response) {
-  try {
-    const projectsDir = getProjectsDir();
+/**
+ * "file" of the request: a file of a report. Returns the command to use and the values of its placeholders.
+ * HttpError 400 when it is not an absolute path inside of AGENTS_MD_REPORTS_DIR, 404 when it doesn't exist.
+ */
+function reportFile(file: unknown, line: string, column: string): { command: string; values: OpenValues } {
+  if (typeof file !== "string" || !path.isAbsolute(file)) {
+    throw new HttpError(400, "'file' has to be an absolute path of a file inside of AGENTS_MD_REPORTS_DIR");
+  }
 
-    const { name, md_file } = req.body ?? {};
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    throw new HttpError(404, `file doesn't exist: ${file}`);
+  }
 
-    const line = position(req.body?.line, "line");
-    const column = position(req.body?.column, "column");
+  // real paths on both sides: ".." and symlinks can't lead out of the directory of reports
+  const real = fs.realpathSync(file);
 
-    // 400 when md_file is not listed in md_files of the project, 404 when there is no such project
-    const { md_file_abs } = await resolveMdFile(projectsDir, name, md_file);
+  const reports = fs.realpathSync(getReportsDir());
 
-    if (!fs.existsSync(md_file_abs) || !fs.statSync(md_file_abs).isFile()) {
-      throw new HttpError(404, `md file doesn't exist: ${md_file_abs}`);
-    }
+  if (!real.startsWith(reports + path.sep)) {
+    throw new HttpError(400, `'file' >${file}< is not inside of AGENTS_MD_REPORTS_DIR (${reports})`);
+  }
 
-    const project = await loadProject(projectsDir, name);
+  const workdir = getWorkdir();
 
-    const [program, ...args] = openArgs(project.open_command, {
+  // the directory of the file plays the role of the directory of the project
+  const dir = path.dirname(real);
+
+  return {
+    command: defaultOpenCommand(),
+    values: { file: real, line, column, workdir, project_dir: path.relative(workdir, dir), project_dir_abs: dir },
+  };
+}
+
+// "name" + "md_file" of the request: an md file of a project. HttpError 400 / 404, see the top comment
+async function projectMdFile(
+  name: unknown,
+  md_file: unknown,
+  line: string,
+  column: string
+): Promise<{ command: string; values: OpenValues }> {
+  const projectsDir = getProjectsDir();
+
+  // 400 when md_file is not listed in md_files of the project, 404 when there is no such project
+  const { md_file_abs } = await resolveMdFile(projectsDir, name, md_file);
+
+  if (!fs.existsSync(md_file_abs) || !fs.statSync(md_file_abs).isFile()) {
+    throw new HttpError(404, `md file doesn't exist: ${md_file_abs}`);
+  }
+
+  const project = await loadProject(projectsDir, name);
+
+  return {
+    command: project.open_command,
+    values: {
       file: md_file_abs,
       line,
       column,
       workdir: getWorkdir(),
       project_dir: project.project_dir,
       project_dir_abs: project.project_dir_abs,
-    });
+    },
+  };
+}
+
+export default async function open(req: Request, res: Response) {
+  try {
+    const { name, md_file, file } = req.body ?? {};
+
+    const line = position(req.body?.line, "line");
+    const column = position(req.body?.column, "column");
+
+    // "file": a file of a report, otherwise an md file of a project
+    const { command, values } =
+      file !== undefined && file !== null
+        ? reportFile(file, line, column)
+        : await projectMdFile(name, md_file, line, column);
+
+    const [program, ...args] = openArgs(command, values);
 
     const answer = { command: [program, ...args], command_text: shellLine([program, ...args]) };
 

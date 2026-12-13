@@ -17,23 +17,18 @@
  * Every row also lists the checks matcher made for that md file, in the order they are made (checks()):
  * passed ones, the one which stopped the update (with the reason) and the ones which were not made after it -
  * so "will be updated 100%" says what exactly was made sure of.
- * Path of the md file: read only input (click selects the whole path) + a button with the "copy" icon on its
- * right - the path goes to the clipboard and a dark tooltip "copied" is shown above the button for a moment
- * ("popover-react-tooltip" skill: one popover="hint" for all rows, placed next to the pressed button with
- * showPopover({ source }); popover.css is imported in agents_md.entry.tsx).
- * Under it the full command which opens that md file in the IDE (the command of the project with the placeholders
- * filled in, asked from the server with "dryrun": true of POST /agents_md/project/open - nothing is started),
- * also a read only input with its copy button.
- * Next to it the button "open in IDE": POST /agents_md/project/open - the server runs the command of that project
- * ("open_command", ProjectEditor.tsx) and the md file opens in the IDE at the first replaced line. The same
- * tooltip says "opened" or why it failed.
- * Under the list (only after the real run): path of update.sh with a "Copy" button.
+ * Files are presented with <FileLine> (FileLine.tsx): the path of the md file with its copy button, under it the
+ * command which opens that md file in the IDE at the first replaced line, its copy button and "open in IDE".
+ * Under the list (only after the real run), the report - also <FileLine>: the command which runs update.sh
+ * (to copy), and update.sh itself (path, copy, command which opens it, "open in IDE").
  */
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useState } from "react";
 
 import { MonacoDiff } from "composite-monaco-diff/react";
 
-import { api, type PropagateMdFile, type PropagateResponse } from "./api.ts";
+import type { PropagateMdFile, PropagateResponse } from "./api.ts";
+
+import FileLine from "./FileLine.tsx";
 
 import "./SnippetPropagate.css";
 
@@ -202,114 +197,6 @@ function checks(row: PropagateMdFile, threshold: number | null, dryrun: boolean)
 }
 
 export default function SnippetPropagate({ data }: Props) {
-  const [copied, setCopied] = useState(false);
-
-  // tooltip "copied" / "opened" / error: one for all buttons of the list
-  const tipId = useId();
-
-  // its text
-  const [tipText, setTipText] = useState("copied");
-
-  const tip = useRef<HTMLSpanElement | null>(null);
-
-  // timer which hides the tooltip
-  const tipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  /**
-   * Copy buttons of a row: the given text (path of the md file / command which opens it) goes to the clipboard, the tooltip "copied" is shown next to
-   * the pressed button (source = its anchor, placed by popover.css) and hidden after a moment.
-   */
-  async function copyPath(path: string, button: HTMLButtonElement) {
-    await navigator.clipboard.writeText(path);
-
-    showTip("copied", button);
-  }
-
-  /**
-   * Button "open in IDE" of a row: the server runs the command of the project (POST /agents_md/project/open)
-   * for that md file, at the first line of the replaced block.
-   */
-  async function openInIde(row: PropagateMdFile, button: HTMLButtonElement) {
-    try {
-      await api("POST", "/project/open", {
-        name: row.project,
-        md_file: row.md_file,
-        line: row.start ?? 1,
-        column: 1,
-      });
-
-      showTip("opened", button);
-    } catch (e) {
-      showTip((e as Error).message, button);
-    }
-  }
-
-  // the tooltip with the given text next to the pressed button, hidden after a moment
-  function showTip(text: string, button: HTMLButtonElement) {
-    setTipText(text);
-
-    const el = tip.current;
-
-    if (!el) {
-      return;
-    }
-
-    if (tipTimer.current) {
-      clearTimeout(tipTimer.current);
-    }
-
-    // shown next to another button: closed first, so it is placed again
-    if (el.matches(":popover-open")) {
-      el.hidePopover();
-    }
-
-    // "source" of showPopover() is newer than the types of the DOM
-    (el as any).showPopover({ source: button });
-
-    tipTimer.current = setTimeout(
-      () => {
-        if (el.matches(":popover-open")) {
-          el.hidePopover();
-        }
-      },
-      // an error needs time to be read
-      text === "copied" || text === "opened" ? 1200 : 6000
-    );
-  }
-
-  // key of a row ("project md_file") -> the command which opens its md file in the IDE, or why there is none
-  const [commands, setCommands] = useState<Record<string, { text: string; error: string | null }>>({});
-
-  /**
-   * The command of every md file which exists, as the server would run it ("dryrun": true - nothing is started).
-   * Asked again when the list changes (after the real save the lines can differ).
-   */
-  useEffect(() => {
-    let current = true;
-
-    setCommands({});
-
-    data.md_files
-      .filter((row) => row.exists)
-      .forEach((row) => {
-        const key = `${row.project} ${row.md_file}`;
-
-        api<{ command_text: string }>("POST", "/project/open", {
-          name: row.project,
-          md_file: row.md_file,
-          line: row.start ?? 1,
-          column: 1,
-          dryrun: true,
-        })
-          .then((json) => current && setCommands((all) => ({ ...all, [key]: { text: json.command_text, error: null } })))
-          .catch((e) => current && setCommands((all) => ({ ...all, [key]: { text: "", error: (e as Error).message } })));
-      });
-
-    return () => {
-      current = false;
-    };
-  }, [data]);
-
   // keys ("project md_file") of rows whose diff is opened: only those have a Monaco editor
   const [opened, setOpened] = useState<string[]>([]);
 
@@ -357,9 +244,6 @@ export default function SnippetPropagate({ data }: Props) {
 
           const diff = row.diff && opened.includes(key) ? sides(row.diff) : null;
 
-          // command which opens this md file in the IDE, undefined: not known (yet) / the md file doesn't exist
-          const command = commands[key];
-
           return (
           <li
             key={key}
@@ -390,88 +274,13 @@ export default function SnippetPropagate({ data }: Props) {
               {row.in_update_sh && <span className="agents_md_propagate_left">left for update.sh</span>}
             </div>
 
-            {/* absolute path of the md file + copy to the clipboard. no-gcp-css: a plain input, not a gcp-css field */}
-            <div className="agents_md_propagate_path no-gcp-css">
-              <input
-                type="text"
-                readOnly
-                value={row.md_file_abs || `${row.project_dir_abs} ${row.md_file}`}
-                onFocus={(e) => e.currentTarget.select()}
-                aria-label={`path of ${row.md_file} of ${row.project}`}
-                data-testid={`agents-md-propagate-path-${row.project}-${row.md_file}`}
-              />
-              <button
-                type="button"
-                onClick={(e) => copyPath(row.md_file_abs || `${row.project_dir_abs} ${row.md_file}`, e.currentTarget)}
-                aria-label={`copy path of ${row.md_file} of ${row.project}`}
-                data-testid={`agents-md-propagate-path-copy-${row.project}-${row.md_file}`}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  width="16"
-                  height="16"
-                  aria-hidden="true"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <rect x="9" y="9" width="12" height="12" rx="2"></rect>
-                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                </svg>
-              </button>
-            </div>
-
-            {/*
-              the full command which opens the md file in the IDE (to copy and run in a terminal), its copy button,
-              and "open in IDE": the server runs that very command
-            */}
-            {row.exists && (
-              <div className="agents_md_propagate_path no-gcp-css">
-                <input
-                  type="text"
-                  readOnly
-                  value={command ? command.error ?? command.text : "..."}
-                  className={command?.error ? "invalid" : undefined}
-                  onFocus={(e) => e.currentTarget.select()}
-                  aria-label={`command which opens ${row.md_file} of ${row.project} in IDE`}
-                  data-testid={`agents-md-propagate-command-${row.project}-${row.md_file}`}
-                />
-                <button
-                  type="button"
-                  onClick={(e) => command?.text && copyPath(command.text, e.currentTarget)}
-                  disabled={!command?.text}
-                  aria-label={`copy command which opens ${row.md_file} of ${row.project} in IDE`}
-                  data-testid={`agents-md-propagate-command-copy-${row.project}-${row.md_file}`}
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="16"
-                    height="16"
-                    aria-hidden="true"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <rect x="9" y="9" width="12" height="12" rx="2"></rect>
-                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  className="agents_md_propagate_open"
-                  onClick={(e) => openInIde(row, e.currentTarget)}
-                  disabled={!command?.text}
-                  aria-label={`open ${row.md_file} of ${row.project} in IDE`}
-                  data-testid={`agents-md-propagate-open-${row.project}-${row.md_file}`}
-                >
-                  open in IDE
-                </button>
-              </div>
-            )}
+            {/* path of the md file + copy, command which opens it at the first replaced line + copy + "open in IDE" */}
+            <FileLine
+              value={row.md_file_abs || `${row.project_dir_abs} ${row.md_file}`}
+              label={`${row.md_file} of ${row.project}`}
+              testid={`agents-md-propagate-path-${row.project}-${row.md_file}`}
+              open={row.exists ? { name: row.project, md_file: row.md_file, line: row.start ?? 1 } : undefined}
+            />
 
             {/* what was made sure of for this md file, in the order of the checks */}
             <ul
@@ -514,38 +323,19 @@ export default function SnippetPropagate({ data }: Props) {
         })}
       </ul>
 
-      {/* tooltip of the copy buttons, shown by copyPath() next to the pressed one */}
-      <span
-        id={tipId}
-        ref={tip}
-        data-popover
-        className="top agents_md_propagate_tip"
-        data-testid="agents-md-propagate-copied"
-        {...{ popover: "hint" }}
-      >
-        {tipText}
-      </span>
-
+      {/* the report: the command which runs it (to copy), and the script itself (path, copy, "open in IDE") */}
       {data.report && (
         <div className="agents_md_propagate_report">
           <div>
-            Report (safe to run any time - checks every md file again, <code>--force</code> updates what was left):
+            Report - safe to run any time: checks every md file again, <code>--force</code> updates what was left:
           </div>
-          <code data-testid="agents-md-propagate-report">{command}</code>{" "}
-          <button
-            type="button"
-            className="secondary"
-            onClick={async () => {
-              await navigator.clipboard.writeText(command);
-
-              setCopied(true);
-
-              setTimeout(() => setCopied(false), 1500);
-            }}
-            data-testid="agents-md-propagate-report-copy"
-          >
-            {copied ? "Copied" : "Copy"}
-          </button>
+          <FileLine value={command} label="command which runs the report" testid="agents-md-propagate-report" />
+          <FileLine
+            value={data.report}
+            label="update.sh of the report"
+            testid="agents-md-propagate-report-file"
+            open={{ file: data.report }}
+          />
         </div>
       )}
     </div>

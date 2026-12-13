@@ -91,18 +91,17 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
      Otherwise the form is replaced with the list of md files (`SnippetPropagate.tsx`, `agents-md-propagate`):
      one row per md file (`agents-md-propagate-row-[project]-[md file]`, `data-result`) - result (green: will be
      updated / already up to date, orange: will be updated but the match was not exact, red: not found / project not
-     in sync / error, with the reason), project (link to the tab "Project"), path of the md file, path of the md file in a read only input with a copy button on its right
-     (`agents-md-propagate-path-...`, `agents-md-propagate-path-copy-...`: path to the clipboard + dark tooltip
-     "copied", `agents-md-propagate-copied`, `popover-react-tooltip` skill), the list of checks made for
+     in sync / error, with the reason), project (link to the tab "Project"), the md file as `<FileLine>` (path + copy, command which opens it + copy +
+     "open in IDE", `agents-md-propagate-path-[project]-[md file]`, see `<FileLine>` above), the list of checks made for
      that md file in the order matcher makes them (`agents-md-propagate-checks-...`: passed ones with a green tick,
      the one which stopped the update red with the reason, the ones not made after it grey) - registered, exists,
      writable, project in sync, old body found with similarity / required threshold / lines - and the diff of the
      replaced lines (closed, `agents-md-propagate-diff-...`; opened: read only `<MonacoDiff>` of the `monaco-wc-react`
      skill - left: lines of the md file now, right: after the update. One editor per opened diff). A move of the snippet is announced above the list.
   2. "Proceed: save and update N md file(s)" (`agents-md-editor-proceed`) sends the real save (`"propagate": true`).
-     The list is replaced with what really happened + the command of the report
-     (`agents-md-propagate-report`, "Copy": `agents-md-propagate-report-copy`): `/bin/bash "/abs/.../update.sh"` -
-     dry run of every md file again, `--force` updates the ones which were left. "Close" (`agents-md-editor-done`)
+     The list is replaced with what really happened + the report, two `<FileLine>`: the command which runs it
+     (`agents-md-propagate-report`: `/bin/bash "/abs/.../update.sh"` - dry run of every md file again, `--force`
+     updates the ones which were left) and `update.sh` itself (`agents-md-propagate-report-file`, "open in IDE"). "Close" (`agents-md-editor-done`)
      ends the save. "Back to the form" (`agents-md-editor-back`) in step 1: nothing was saved, edits are still there.
 - "list of paths": textarea (`agents-md-search-list`, `textarea-resize` skill, source: `/skills_search_other_too/textarea-resize/`) with
   paths relative to `AGENTS_MD_SNIPPETS_DIR`, separated with `,` or new lines. All snippets are fetched
@@ -170,11 +169,15 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
   `config.json`, an existing one with its own command (or that default when it has none yet). Validated live:
   `$ABSOLUTE_PATH_TO_FILE`, `$LINE` and `$COLUMN` have to be in it - the missing ones are named under the field
   (`agents-md-projects-open-command-missing`) and the save button is disabled until all three are there.
-  Used by the buttons "open in IDE" (`POST /agents_md/project/open`): now in the list of md files of the save of
-  a snippet (`SnippetPropagate.tsx`), every md file has two lines there: path of the md file + copy button, then
-  the full command which opens it at the first replaced line (`agents-md-propagate-command-...`, built by the
-  server with `"dryrun": true` - nothing is started) + its copy button (`agents-md-propagate-command-copy-...`) +
-  "open in IDE" (`agents-md-propagate-open-...`, the server runs that command; the tooltip says "opened" or the error).
+  Used by the buttons "open in IDE" (`POST /agents_md/project/open`) of `<FileLine>`.
+- **`<FileLine>`** (`FileLine.tsx`, `../CONTEXT.md` "Presenting files"): the way every file is presented - line 1:
+  path in a read only input + copy button, line 2 (when the server can open the file): the full command which opens
+  it in the IDE + copy + "open in IDE"; dark tooltip "copied" / "opened" / the error above the pressed button.
+  `data-testid`: `[testid]`, `[testid]-copy`, `[testid]-command`, `[testid]-command-copy`, `[testid]-open`.
+  Now in the save of a snippet (`SnippetPropagate.tsx`): every md file
+  (`agents-md-propagate-path-[project]-[md file]`, opened at the first replaced line), and the report under the
+  list - the command which runs it (`agents-md-propagate-report`, copy only) and `update.sh` itself
+  (`agents-md-propagate-report-file`, with "open in IDE").
 - "Create" / "Clone" / "Edit": one modal with one form (`ProjectEditor.tsx`, `/lib/popover/PopoverModal.tsx`).
   The mode is shown as a badge in the header (`agents-md-projects-mode`: CREATE / EDIT) and in the label of the
   button ("Create project" / "Save changes")

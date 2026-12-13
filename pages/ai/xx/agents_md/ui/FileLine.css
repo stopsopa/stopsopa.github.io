@@ -1,0 +1,90 @@
+/*
+  FileLine.tsx: a file (or a command) as a read only input + "copy" button, and the command which opens it in the
+  IDE + "copy" + "open in IDE". Self contained (used in modals and in tabs), nothing of it depends on gcp-css.
+*/
+.agents_md_file_line {
+  /* one line: input stretched, buttons on its right */
+  .agents_md_file_line_row {
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
+    margin-top: 4px;
+
+    input {
+      flex: 1;
+      min-width: 0;
+      box-sizing: border-box;
+      height: 26px;
+      padding: 2px 6px;
+      border: 1px solid #dadce0;
+      border-radius: 4px;
+      background: #f8f9fa;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: #3c4043;
+
+      /* the command could not be built: the reason is shown instead */
+      &.invalid {
+        color: #b00020;
+      }
+    }
+
+    button {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+      width: 28px;
+      min-width: 0;
+      height: 26px;
+      margin: 0;
+      padding: 0;
+      border: 1px solid #dadce0;
+      border-radius: 4px;
+      background: white;
+      color: #5f6368;
+      cursor: pointer;
+
+      &:hover:not(:disabled) {
+        background: #f1f3f4;
+        color: #1a73e8;
+      }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+
+      svg {
+        display: block;
+      }
+
+      /* "open in IDE": text instead of an icon */
+      &.agents_md_file_line_open {
+        width: auto;
+        padding: 0 8px;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+    }
+  }
+}
+
+/*
+  dark tooltip of the buttons: "copied", "opened", an error. Top level: a popover, in the top layer.
+  No "display" here: a closed popover has to stay hidden.
+*/
+.agents_md_file_line_tip {
+  border: 0;
+  border-radius: 4px;
+  padding: 4px 8px;
+  background: #3c4043;
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  /* an error of "open in IDE" can be long */
+  max-width: 400px;
+  overflow-wrap: anywhere;
+  --popover-offset: 6px;
+}

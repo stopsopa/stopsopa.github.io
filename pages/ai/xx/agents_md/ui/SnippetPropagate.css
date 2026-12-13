@@ -81,73 +81,6 @@
     color: #5f6368;
   }
 
-  /* path of the md file: read only input, on its right the button which copies it */
-  .agents_md_propagate_path {
-    display: flex;
-    align-items: stretch;
-    gap: 4px;
-    margin-top: 4px;
-
-    input {
-      flex: 1;
-      min-width: 0;
-      box-sizing: border-box;
-      height: 26px;
-      padding: 2px 6px;
-      border: 1px solid #dadce0;
-      border-radius: 4px;
-      background: #f8f9fa;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12px;
-      color: #3c4043;
-
-      /* the command could not be built: the reason is shown instead */
-      &.invalid {
-        color: #b00020;
-      }
-    }
-
-    button {
-      flex: 0 0 auto;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      box-sizing: border-box;
-      width: 28px;
-      min-width: 0;
-      height: 26px;
-      margin: 0;
-      padding: 0;
-      border: 1px solid #dadce0;
-      border-radius: 4px;
-      background: white;
-      color: #5f6368;
-      cursor: pointer;
-
-      &:hover:not(:disabled) {
-        background: #f1f3f4;
-        color: #1a73e8;
-      }
-
-      &:disabled {
-        opacity: 0.5;
-        cursor: default;
-      }
-
-      svg {
-        display: block;
-      }
-
-      /* "open in IDE": text instead of an icon */
-      &.agents_md_propagate_open {
-        width: auto;
-        padding: 0 8px;
-        font-size: 12px;
-        white-space: nowrap;
-      }
-    }
-  }
-
   /* checks made for the md file: passed (green tick), the one which stopped the update (red), not made (grey) */
   .agents_md_propagate_checks {
     margin: 4px 0 0;
@@ -218,28 +151,5 @@
     code {
       overflow-wrap: anywhere;
     }
-
-    > code {
-      display: inline-block;
-      margin-top: 4px;
-    }
   }
-}
-
-/*
-  dark tooltip "copied" of the copy buttons (SnippetPropagate.tsx). Top level: a popover, in the top layer.
-  No "display" here: a closed popover has to stay hidden.
-*/
-.agents_md_propagate_tip {
-  border: 0;
-  border-radius: 4px;
-  padding: 4px 8px;
-  background: #3c4043;
-  color: #fff;
-  font-size: 12px;
-  line-height: 16px;
-  /* an error of "open in IDE" can be long */
-  max-width: 400px;
-  overflow-wrap: anywhere;
-  --popover-offset: 6px;
 }

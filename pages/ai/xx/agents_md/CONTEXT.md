@@ -71,6 +71,46 @@ vars of its own, it lives on the endpoints of the server.
 
 A new `AGENTS_MD_*` variable: add it to this table and to all four checks.
 
+# Presenting files
+
+**A file shown in the UI is shown with `<FileLine>`** (`ui/FileLine.tsx`) - every absolute path of a file (md file
+of a project, file of a report ...), and also a command meant to be copied to a terminal. One look and one
+behaviour everywhere, instead of a plain text / a link / an own "Copy" button invented per screen:
+
+```
+[ /Users/me/Workspace/play-app/AGENTS.md                                   ] [copy]
+[ "/.../bin/code" --folder-uri "file:///..." --goto "/.../AGENTS.md:12:1"  ] [copy] [open in IDE]
+```
+
+```tsx
+// a text to copy only (a path the server can't open, a command to run in a terminal)
+<FileLine value={`/bin/bash "${report}"`} label="command which runs the report" testid="agents-md-propagate-report" />
+
+// md file of a project: + the command which opens it in the IDE + "open in IDE"
+<FileLine
+  value={row.md_file_abs}
+  label={`${row.md_file} of ${row.project}`}
+  testid={`agents-md-propagate-path-${row.project}-${row.md_file}`}
+  open={{ name: row.project, md_file: row.md_file, line: 12 }}
+/>
+
+// file of a report (inside of AGENTS_MD_REPORTS_DIR)
+<FileLine value={report} label="update.sh of the report" testid="agents-md-propagate-report-file" open={{ file: report }} />
+```
+
+- line 1: the value in a read only input (a click selects all of it) + a button with the copy icon
+- line 2, only with `open`: the full command which opens the file in the IDE, ready to paste to a terminal (every
+  value in double quotes) + copy + "open in IDE" - the server runs that command
+  (`POST /agents_md/project/open`, `express/ENDPOINTS.md` "Open in IDE")
+- `open` says what the server may open: an md file of a project (`{ name, md_file }`) or a file of a report
+  (`{ file }`), + optional `line` / `column`. Anything else can only be copied (no `open`).
+- feedback: dark tooltip above the pressed button - "copied", "opened", or the error
+- the command comes from the project (`open_command` of its json file), default: `open_in_ide_command` of config.json
+- `data-testid`: `[testid]`, `[testid]-copy`, `[testid]-command`, `[testid]-command-copy`, `[testid]-open`
+
+Used by: the list of md files and the report of the save of a snippet (`ui/SnippetPropagate.tsx`).
+A new place which shows a path of a file: use `<FileLine>`, extend it when something is missing.
+
 # resolve
 
 How a file edited in the UI is saved to the disk. **Every save of a file from this tool, also every one added in
