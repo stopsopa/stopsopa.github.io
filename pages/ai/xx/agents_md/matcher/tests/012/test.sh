@@ -1,0 +1,311 @@
+#
+# Test 012: a changed body of a snippet goes to md files of projects which list it
+# (../../../CHANGE_SNIPPET_CONTENT.md): cmd "update_from_snippet" (one md file of one project) and cmd "update"
+# with "propagate" ("dryrun" / true) with its report and journal. Details: EXPLANATION.md
+#
+# usage (pwd doesn't matter):
+#
+#   /bin/bash pages/ai/xx/agents_md/matcher/tests/012/test.sh
+#
+#   # with explicit binary
+#   MATCHER="/path/to/matcher" /bin/bash pages/ai/xx/agents_md/matcher/tests/012/test.sh
+#
+# Env var MATCHER: path to the binary to test. Not defined -> request.sh takes it from path.sh
+# (compiles when binary is missing).
+#
+# The matcher process is started by the first request (request.sh) on socket out.sock of this directory
+# and stops itself 3 sec after the last one. Its log: out.sock.log
+#
+# Everything is generated here before the first request: the library (out.snippets), two projects (out.projects),
+# the directory of one of them with its md file (out.work/p1) - the other project (p2) is "not cloned", its
+# directory doesn't exist. config.json of this directory has similarity_threshold_percentage (77).
+#
+# Not tested here: update.sh of a report is only checked for syntax (bash -n). Running it calls
+# ../../../cli/matcher.sh, which loads .env of the repository and talks to the real matcher process.
+#
+# Ephemeral files (gitignored in ../../.gitignore): out.*
+#
+
+_SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
+_SHELL="$(basename ${_SHELL//-/})"
+case ${_SHELL} in
+  zsh)
+    _DIR="$( cd "$( dirname "${(%):-%x}" )" && pwd -P )"
+    ;;
+  sh)
+    _DIR="$( cd "$( dirname "${0}" )" && pwd -P )"
+    ;;
+  *)
+    _DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+    ;;
+esac
+
+# directory of matcher
+_ROOT="$(cd "${_DIR}/../.." && pwd)"
+
+# cleaning procedure: remove ephemeral files left by the previous run (also the socket: new process for this run)
+rm -rf "${_DIR}"/out.*
+
+mkdir -p "${_DIR}/out.snippets/css" "${_DIR}/out.projects" "${_DIR}/out.work/p1" "${_DIR}/out.bodies"
+
+# md file of project p1
+MD="${_DIR}/out.work/p1/AGENTS.md"
+
+# md file with the snippet in its original form (4 lines), lines 3-6
+function reset_md {
+  printf '# Title\n\nline one\nline two\nline three\nline four\n\n# Other\ntext\n' > "${MD}"
+}
+
+reset_md
+
+printf -- '---\ndescription: test snippet\ncreated: 2025-01-01 00:00:00\n---\n\nline one\nline two\nline three\nline four\n' > "${_DIR}/out.snippets/css/a.md"
+
+# p1: cloned, lists the snippet. p2: lists it too, its directory doesn't exist
+printf '%s' "{\"project_dir\":\"${_DIR}/out.work/p1\",\"md_files\":[{\"md_file\":\"AGENTS.md\",\"snippets\":[\"css/a.md\"]}]}" > "${_DIR}/out.projects/github.com:t__p1.git.json"
+printf '%s' "{\"project_dir\":\"${_DIR}/out.work/p2\",\"md_files\":[{\"md_file\":\"AGENTS.md\",\"snippets\":[\"css/a.md\"]}]}" > "${_DIR}/out.projects/github.com:t__p2.git.json"
+
+# bodies for update_from_snippet (old.md / new.md of a report)
+B="${_DIR}/out.bodies"
+
+printf 'line one\nline two\nline three\nline four\n' > "${B}/four.md"
+printf 'line one\nline two\nline three\nline four\nline five\n' > "${B}/five.md"
+printf 'line one\nline two\n' > "${B}/two.md"
+printf 'something\ncompletely different\nwhich is not there\n' > "${B}/other.md"
+
+export AGENTS_MD_SNIPPETS_DIR="${_DIR}/out.snippets"
+export AGENTS_MD_PROJECTS_DIR="${_DIR}/out.projects"
+export AGENTS_MD_REPORTS_DIR="${_DIR}/out.reports"
+export AGENTS_MD_WORKDIR="${_DIR}"
+export AGENTS_MD_MATCHER_SOCKET="${_DIR}/out.sock"
+export AGENTS_MD_MATCHER_LOCK="${_DIR}/out.sock.lock"
+export AGENTS_MD_MATCHER_LOG="${_DIR}/out.sock.log"
+export AGENTS_MD_MATCHER_CONFIG="${_DIR}/config.json"
+export AGENTS_MD_MATCHER_KEEP_ALIVE_SEC="3"
+
+source "${_ROOT}/bash/test.sh" "${0}"
+
+# ---- helpers (COMMAND is executed by eval in a subshell, so functions of this script are available in it)
+
+# req <json of the request>
+function req {
+  printf '%s' "${1}" | /bin/bash "${_ROOT}/request.sh"
+}
+
+# ufs <project> <md_file> <snippet> <old body file> <new body file> <dryrun: true|false>
+# -> the fields of the answer which matter, one line of json
+function ufs {
+  req "{\"cmd\":\"update_from_snippet\",\"project\":\"${1}\",\"md_file\":\"${2}\",\"snippet\":\"${3}\",\"old\":\"${B}/${4}\",\"new\":\"${B}/${5}\",\"dryrun\":${6}}" \
+    | jq -c '.data | {dryrun, result, similarity, start, end}'
+}
+
+# save <propagate: "dryrun"|true> <body as json string> -> the fields of the answer which matter
+function save {
+  req "{\"cmd\":\"update\",\"file\":\"css/a.md\",\"meta\":{\"description\":\"test snippet\"},\"body\":${2},\"propagate\":${1}}" \
+    | jq -c '.data | {dryrun, results: [.md_files[] | "\(.project) \(.result)"], report: (if .report == null then null else (.report | test("/out.reports/[0-9_-]+_css__a/update.sh$")) end)}'
+}
+
+P1="github.com:t__p1.git"
+
+FIVE='"line one\nline two\nline three\nline four\nline five"'
+
+# ---- update_from_snippet: lines added at the end
+
+COMMAND="ufs ${P1} AGENTS.md css/a.md four.md five.md true && cat '${MD}'"
+EXPECTED_STDOUT='{"dryrun":true,"result":"replaced","similarity":100,"start":3,"end":6}
+# Title
+
+line one
+line two
+line three
+line four
+
+# Other
+text'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "dry run: the old body is found (lines 3-6), it would be replaced - the md file is not changed"
+
+COMMAND="ufs ${P1} AGENTS.md css/a.md four.md five.md false && cat '${MD}'"
+EXPECTED_STDOUT='{"dryrun":false,"result":"replaced","similarity":100,"start":3,"end":6}
+# Title
+
+line one
+line two
+line three
+line four
+line five
+
+# Other
+text'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "real run: lines 3-6 replaced with the new body, the rest of the md file untouched"
+
+COMMAND="ufs ${P1} AGENTS.md css/a.md four.md five.md false && cat '${MD}'"
+EXPECTED_STDOUT='{"dryrun":false,"result":"already","similarity":100,"start":3,"end":7}
+# Title
+
+line one
+line two
+line three
+line four
+line five
+
+# Other
+text'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "the same call again: already (the old body is still a part of the new one - line five is not added twice)"
+
+COMMAND="ls '${B}/diffs'"
+EXPECTED_STDOUT="${P1}__AGENTS.md.diff"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "diff of the replace is kept in 'diffs' next to the file with the old body, one file (dry run and 'already' wrote nothing)"
+
+# ---- update_from_snippet: lines removed at the end
+
+COMMAND="ufs ${P1} AGENTS.md css/a.md five.md two.md true"
+EXPECTED_STDOUT='{"dryrun":true,"result":"replaced","similarity":100,"start":3,"end":7}'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "lines removed: the new body is a part of the old one, both are found - the longer (old) one is there, so replace"
+
+COMMAND="ufs ${P1} AGENTS.md css/a.md five.md two.md false && ufs ${P1} AGENTS.md css/a.md five.md two.md false && cat '${MD}'"
+EXPECTED_STDOUT='{"dryrun":false,"result":"replaced","similarity":100,"start":3,"end":7}
+{"dryrun":false,"result":"already","similarity":100,"start":3,"end":4}
+# Title
+
+line one
+line two
+
+# Other
+text'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "lines removed, real run twice: replaced, then already"
+
+# ---- update_from_snippet: can't be done
+
+COMMAND="ufs ${P1} AGENTS.md css/a.md other.md five.md false && cat '${MD}'"
+EXPECTED_STDOUT='{"dryrun":false,"result":"not_found","similarity":0,"start":null,"end":null}
+# Title
+
+line one
+line two
+
+# Other
+text'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "old body which is not in the md file: not_found, nothing is written"
+
+COMMAND="ufs github.com:t__p2.git AGENTS.md css/a.md four.md five.md false | jq -c '{result}'"
+EXPECTED_STDOUT='{"result":"error"}'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "project whose directory doesn't exist (not cloned): error"
+
+COMMAND="req '{\"cmd\":\"update_from_snippet\",\"project\":\"github.com:t__nope.git\",\"md_file\":\"AGENTS.md\",\"snippet\":\"css/a.md\",\"old\":\"${B}/four.md\",\"new\":\"${B}/five.md\"}' | jq -c '.data | {result, error}'"
+EXPECTED_STDOUT='{"result":"error","error":"project >github.com:t__nope.git< doesn'"'"'t exist: no github.com:t__nope.git.json in AGENTS_MD_PROJECTS_DIR"}'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "project which is not registered: error"
+
+COMMAND="req '{\"cmd\":\"update_from_snippet\",\"project\":\"${P1}\",\"md_file\":\"CLAUDE.md\",\"snippet\":\"css/a.md\",\"old\":\"${B}/four.md\",\"new\":\"${B}/five.md\"}' | jq -c '.data | {result, error}'"
+EXPECTED_STDOUT='{"result":"error","error":"project >github.com:t__p1.git< has no md file >CLAUDE.md< in its md_files"}'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "md file which is not in md_files of the project: error"
+
+COMMAND="req '{\"cmd\":\"update_from_snippet\",\"project\":\"${P1}\",\"md_file\":\"AGENTS.md\",\"snippet\":\"css/zzz.md\",\"old\":\"${B}/four.md\",\"new\":\"${B}/five.md\"}' | jq -c '.data | {result, error}'"
+EXPECTED_STDOUT='{"result":"error","error":"md file >AGENTS.md< of project >github.com:t__p1.git< doesn'"'"'t list snippet >css/zzz.md< in its snippets"}'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "snippet which the md file doesn't list: error"
+
+COMMAND="req '{\"cmd\":\"update_from_snippet\",\"md_file\":\"AGENTS.md\",\"old\":\"relative.md\",\"dryrun\":1}' | jq -c '.data | {status, error}'"
+EXPECTED_STDOUT='{"status":400,"error":"'"'"'snippet'"'"' is required (path of the snippet in the library); '"'"'project'"'"' is required (name of the project); '"'"'new'"'"' is required (file with the body to put instead); '"'"'dryrun'"'"' has to be a boolean, got number; '"'"'old'"'"' has to be an absolute path, got >relative.md<"}'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "wrong request: all problems listed"
+
+# ---- update with propagate
+
+# back to the state of the library: the md file has the snippet as it is saved (4 lines)
+reset_md
+
+COMMAND="save '\"dryrun\"' '${FIVE}' && cat '${MD}' && tail -n 4 '${_DIR}/out.snippets/css/a.md' && ls '${_DIR}/out.reports' | wc -l | tr -d ' '"
+EXPECTED_STDOUT='{"dryrun":true,"results":["github.com:t__p1.git replaced","github.com:t__p2.git error"],"report":null}
+# Title
+
+line one
+line two
+line three
+line four
+
+# Other
+text
+line one
+line two
+line three
+line four
+0'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "propagate dryrun: p1 would be replaced, p2 (not cloned) error. Nothing is written: md file, snippet, no report, no journal"
+
+COMMAND="save true '${FIVE}' && cat '${MD}' && tail -n 5 '${_DIR}/out.snippets/css/a.md'"
+EXPECTED_STDOUT='{"dryrun":false,"results":["github.com:t__p1.git replaced","github.com:t__p2.git error"],"report":true}
+# Title
+
+line one
+line two
+line three
+line four
+line five
+
+# Other
+text
+line one
+line two
+line three
+line four
+line five'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "propagate true: snippet saved, md file of p1 updated, report written"
+
+COMMAND="cd '${_DIR}'/out.reports/*_css__a && ls && ls diffs && cat old.md new.md && bash -n update.sh && grep -c '^update ' update.sh"
+EXPECTED_STDOUT="diffs
+new.md
+old.md
+update.sh
+${P1}__AGENTS.md.diff
+line one
+line two
+line three
+line four
+line one
+line two
+line three
+line four
+line five
+2"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "report: update.sh (valid bash, one call per md file - also for the not updated one), old.md, new.md, diff of p1"
+
+COMMAND="save true '${FIVE}' && ls '${_DIR}/out.reports' | wc -l | tr -d ' ' && jq -c '[.[] | {snippet, done}]' '${_DIR}/out.reports/journal.json'"
+EXPECTED_STDOUT='{"dryrun":false,"results":["github.com:t__p1.git replaced","github.com:t__p2.git error"],"report":true}
+2
+[{"snippet":"css/a.md","done":true}]'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "the same save delivered again: answered from the journal (the same answer), no second report (journal.json + 1 directory)"
+
+COMMAND="save '\"dryrun\"' '${FIVE}'"
+EXPECTED_STDOUT='{"dryrun":true,"results":[],"report":null}'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "dry run of a save which doesn't change the body: no md files involved"

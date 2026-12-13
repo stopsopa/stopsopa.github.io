@@ -88,7 +88,7 @@ fn line_cost(a: &[char], b: &[char]) -> f64 {
  *   md_joined     - lines of the md file joined with "\n" (for the exact check)
  *   md_chars      - lines of the md file with trailing whitespace trimmed (for Sellers)
  */
-fn find_match(snippet_lines: &[String], md_joined: &str, md_chars: &[Vec<char>]) -> (usize, Option<(usize, usize)>) {
+pub fn find_match(snippet_lines: &[String], md_joined: &str, md_chars: &[Vec<char>]) -> (usize, Option<(usize, usize)>) {
     // 1. exact check: the only way to get 100
     let needle = snippet_lines.join("\n");
 
@@ -388,7 +388,7 @@ pub fn similarities(snippets: &[&Snippet], md_content: &str) -> Vec<(String, usi
 }
 
 // lines of a text the way the body of a snippet is kept: without empty lines at the beginning and at the end
-fn body_lines(text: &str) -> Vec<String> {
+pub fn body_lines(text: &str) -> Vec<String> {
     let lines: Vec<&str> = text.lines().collect();
 
     let start = lines.iter().position(|l| !l.trim().is_empty()).unwrap_or(lines.len());

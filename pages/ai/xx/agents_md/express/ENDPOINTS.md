@@ -41,9 +41,12 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
 
 Directory with snippets used by **all** endpoints (usually `pages/ai/xx/agents_md/snippets`, but can be any directory).
 
-- absolute path, has to exist and be a directory
-- read on every request: when missing / wrong every endpoint returns `500` with the reason in `error`
-  (server still starts)
+- absolute path or relative to `AGENTS_MD_WORKDIR`, has to exist and be a directory
+- **all `AGENTS_MD_*` env vars are required and checked when `server.ts` starts**: `index.ts` does it when the
+  module is loaded (`lib/envCheck.ts`, `../CONTEXT.md` "Env vars") - importing the router is enough. With
+  a missing / wrong one it throws, the server doesn't start and lists all the problems.
+  Exception: CI (env var `CI`) - the problems are only printed, the endpoints answer `500` there.
+- still read on every request too
 - given to the matcher process (env var of the same name) when it is started. The process reads it only on its
   start, so after changing the value restart the server **and** stop the process (see "Matcher process")
 - every path of a snippet returned by endpoints (`/matcher` `list[].snippet`, `/snippet` `meta.relative_path`)
@@ -64,9 +67,9 @@ and return its answer. Matcher keeps all snippets parsed in memory, in sync with
 
   | env var                    |                                                                              |
   | -------------------------- | ---------------------------------------------------------------------------- |
-  | `AGENTS_MD_MATCHER_SOCKET` | required (`500` when not set). Unix socket                                   |
-  | `AGENTS_MD_MATCHER_LOCK`   | default `${AGENTS_MD_MATCHER_SOCKET}.lock`. Lock file of the process         |
-  | `AGENTS_MD_MATCHER_LOG`    | default `${AGENTS_MD_MATCHER_SOCKET}.log`. Log of the process: start / stop, |
+  | `AGENTS_MD_MATCHER_SOCKET` | required. Unix socket                                                        |
+  | `AGENTS_MD_MATCHER_LOCK`   | required. Lock file of the process                                           |
+  | `AGENTS_MD_MATCHER_LOG`    | required. Log of the process: start / stop,                                  |
   |                            | invalid snippets, changes seen by its watcher                                |
 
   and how long it lives:
@@ -473,11 +476,68 @@ Json body: `file` (has to exist), `meta.description`, `body` - all mandatory, th
     -d '{"file": "directory/another/file.md", "new_file": "other/place.md", "meta": {"description": "New description"}, "body": "new content"}' | jq
   ```
 
+- `propagate` (optional) - **a changed body is written also to md files of projects which list the snippet**
+  (`../CHANGE_SNIPPET_CONTENT.md`, matcher: `../matcher/MATCHER.md` "update", "update_from_snippet").
+  The form of a snippet in the UI saves in two steps:
+
+  ```bash
+  # 1. dry run: NOTHING is written (snippet, md files, report). What would happen with every md file
+  curl -X PUT "http://localhost:${NODE_API_PORT}/agents_md/snippet" \
+    -H "Content-Type: application/json" \
+    -d '{"file": "css/nesting.md", "meta": {"description": "d"}, "body": "new content", "propagate": "dryrun"}' | jq
+
+  # 2. the real save: snippet saved (and moved), md files updated, report written to AGENTS_MD_REPORTS_DIR
+  curl -X PUT "http://localhost:${NODE_API_PORT}/agents_md/snippet" \
+    -H "Content-Type: application/json" \
+    -d '{"file": "css/nesting.md", "meta": {"description": "d"}, "body": "new content", "propagate": true}' | jq
+  ```
+
+  ```json
+  {
+    "dryrun": false,
+    "threshold": 77,
+    "report": "/abs/reports/2026-12-13_10-15-02_css__nesting/update.sh",
+    "md_files": [
+      {
+        "project": "github.com:a__b.git",
+        "project_dir_abs": "/abs/a/b",
+        "md_file": "AGENTS.md",
+        "md_file_abs": "/abs/a/b/AGENTS.md",
+        "exists": true,
+        "writable": true,
+        "result": "replaced",
+        "similarity": 91,
+        "start": 12,
+        "end": 18,
+        "diff": "@@ -12,7 +12,9 @@\n-old line\n+new line",
+        "missing": [],
+        "extra": [],
+        "conflicts": [],
+        "in_update_sh": false,
+        "failed": null,
+        "error": null
+      }
+    ],
+    "errors": []
+  }
+  ```
+
+  - `"dryrun"`: the response has no `meta` / `body`, `report` is `null`, and two more keys: `body_changed`,
+    `rename` (`null`, or `{"from", "to", "projects": [...]}` when `new_file` moves the snippet)
+  - `true`: the response is the snippet as usual (+ `projects` after a move) + the keys above
+  - `result`: `replaced` (dry run: would be replaced) / `already` (has the new body) / `not_found` /
+    `not_in_sync` (the project is not in sync: `missing`, `extra`, `conflicts`) / `error`. Only the first two
+    mean that the md file has the new body, the rest is not touched (`in_update_sh: true`) and can be finished
+    later with `update.sh` of the report: `/bin/bash update.sh` (dry run), `/bin/bash update.sh --force`
+  - `md_files` empty: body not changed or no md file lists the snippet - nothing but the snippet is involved
+  - the real save delivered twice is executed once (journal of matcher), the second response is the first one
+  - not sent: only the snippet is saved, as before
+
 Response `200` - the same form as GET.
 
 | status | when                                                                |
 | ------ | ------------------------------------------------------------------- |
-| `400`  | wrong `file`, `new_file`, `meta.description`, `meta.tags` or `body` |
+| `400`  | wrong `file`, `new_file`, `meta.description`, `meta.tags`, `body` or `propagate` |
 | `404`  | file doesn't exist / not a file                                     |
 | `409`  | `new_file` already exists                                           |
 | `500`  | `AGENTS_MD_SNIPPETS_DIR` not set / wrong, any other exception       |

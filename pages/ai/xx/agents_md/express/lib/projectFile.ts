@@ -40,6 +40,9 @@ export const PROJECTS_DIR_ENV = "AGENTS_MD_PROJECTS_DIR";
 
 export const WORKDIR_ENV = "AGENTS_MD_WORKDIR";
 
+// directory of the reports of changed snippets (matcher writes them, ../../CHANGE_SNIPPET_CONTENT.md) and of journal.json
+export const REPORTS_DIR_ENV = "AGENTS_MD_REPORTS_DIR";
+
 export type MdFile = {
   md_file: string;
   snippets: string[];
@@ -58,6 +61,21 @@ export function getProjectsDir(): string {
   }
 
   // relative path is resolved from AGENTS_MD_WORKDIR (needed only then)
+  const dir = path.isAbsolute(value) ? value : path.resolve(getWorkdir(), value);
+
+  fsSync.mkdirSync(dir, { recursive: true });
+
+  return dir;
+}
+
+// absolute AGENTS_MD_REPORTS_DIR (relative one is resolved from AGENTS_MD_WORKDIR), created when missing
+export function getReportsDir(): string {
+  const value = process.env[REPORTS_DIR_ENV];
+
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new Error(`env var ${REPORTS_DIR_ENV} is not set (directory of the reports of changed snippets)`);
+  }
+
   const dir = path.isAbsolute(value) ? value : path.resolve(getWorkdir(), value);
 
   fsSync.mkdirSync(dir, { recursive: true });

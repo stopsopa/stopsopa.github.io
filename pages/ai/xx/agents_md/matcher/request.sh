@@ -25,20 +25,22 @@
 #   # stop the process now (e.g. after "xx compile", to not wait for AGENTS_MD_MATCHER_KEEP_ALIVE_SEC with the old binary)
 #   echo '{"cmd":"stop"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh
 #
-# Env vars:
-#   AGENTS_MD_MATCHER_SOCKET         - (required) unix socket of the process
-#   AGENTS_MD_SNIPPETS_DIR           - (required) directory with snippets, used only when the process has to be started
-#   AGENTS_MD_MATCHER_CONFIG         - (required) config.json of agents_md (e.g. pages/ai/xx/agents_md/config.json), read by the process.
+# Env vars - every AGENTS_MD_* one is required, there are no defaults (../CHANGE_SNIPPET_CONTENT.md "Env vars").
+# Checked here before anything is sent, all missing ones are listed together:
+#   AGENTS_MD_MATCHER_SOCKET         - unix socket of the process
+#   AGENTS_MD_SNIPPETS_DIR           - directory with snippets, used only when the process has to be started
+#   AGENTS_MD_MATCHER_CONFIG         - config.json of agents_md (e.g. pages/ai/xx/agents_md/config.json), read by the process.
 #                                      Relative paths of all these env vars are relative to the root of the project:
 #                                      this script does cd there before the process is started
-#   AGENTS_MD_MATCHER_LOCK           - (default ${AGENTS_MD_MATCHER_SOCKET}.lock) lock file of the process, read by the process
-#   AGENTS_MD_MATCHER_LOG            - (optional) log file of the process, read by the process.
-#                                      Not set: the log lands in ${AGENTS_MD_MATCHER_SOCKET}.log
-#   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - (default 60) how many seconds the process lives after the last request,
+#   AGENTS_MD_MATCHER_LOCK           - lock file of the process, read by the process
+#   AGENTS_MD_MATCHER_LOG            - log file of the process, read by the process
+#   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - how many seconds the process lives after the last request,
 #                                      read by the process, so used only when the process has to be started
-#   AGENTS_MD_PROJECTS_DIR           - (optional) directory with json files of projects, kept in memory for
+#   AGENTS_MD_WORKDIR                - absolute, base of relative AGENTS_MD_PROJECTS_DIR / AGENTS_MD_REPORTS_DIR and project_dir
+#   AGENTS_MD_PROJECTS_DIR           - directory with json files of projects, kept in memory for
 #                                      {"cmd":"projects"} (relative to AGENTS_MD_WORKDIR), read by the process
-#   AGENTS_MD_WORKDIR                - (optional, absolute) base of relative AGENTS_MD_PROJECTS_DIR and project_dir
+#   AGENTS_MD_REPORTS_DIR            - directory of the reports of changed snippets and of journal.json
+#                                      (relative to AGENTS_MD_WORKDIR), read by the process
 #   TIMEOUT_SEC                      - (default 10) total time for the request
 #   MATCHER                          - (optional) path to the binary. Not defined -> taken from path.sh
 #                                      (compiles when the binary is missing)
@@ -68,23 +70,20 @@ esac
 # root of the project
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
-if [[ -z "${AGENTS_MD_MATCHER_SOCKET}" ]]; then
+# every AGENTS_MD_* env var is required: all missing ones are reported together
+MISSING=""
 
-  echo "${0} error: env var AGENTS_MD_MATCHER_SOCKET is not defined (path to the unix socket of matcher)" >&2
+for NAME in AGENTS_MD_MATCHER_SOCKET AGENTS_MD_SNIPPETS_DIR AGENTS_MD_MATCHER_CONFIG AGENTS_MD_MATCHER_LOCK AGENTS_MD_MATCHER_LOG AGENTS_MD_MATCHER_KEEP_ALIVE_SEC AGENTS_MD_WORKDIR AGENTS_MD_PROJECTS_DIR AGENTS_MD_REPORTS_DIR; do
 
-  exit 1
-fi
+  # indirect expansion: value of the variable whose name is in NAME
+  if [[ -z "${!NAME}" ]]; then
+    MISSING="${MISSING} ${NAME}"
+  fi
+done
 
-if [[ -z "${AGENTS_MD_SNIPPETS_DIR}" ]]; then
+if [[ -n "${MISSING}" ]]; then
 
-  echo "${0} error: env var AGENTS_MD_SNIPPETS_DIR is not defined (directory with snippets), AGENTS_MD_MATCHER_SOCKET=>${AGENTS_MD_MATCHER_SOCKET}<" >&2
-
-  exit 1
-fi
-
-if [[ -z "${AGENTS_MD_MATCHER_CONFIG}" ]]; then
-
-  echo "${0} error: env var AGENTS_MD_MATCHER_CONFIG is not defined (config.json of agents_md, relative to the root of the project=>${_ROOT}<), AGENTS_MD_MATCHER_SOCKET=>${AGENTS_MD_MATCHER_SOCKET}<" >&2
+  echo "${0} error: env vars not defined:${MISSING} (all AGENTS_MD_* are required, relative paths: from the root of the project=>${_ROOT}<)" >&2
 
   exit 1
 fi
@@ -108,27 +107,12 @@ fi
 export AGENTS_MD_MATCHER_SOCKET
 export AGENTS_MD_SNIPPETS_DIR
 export AGENTS_MD_MATCHER_CONFIG
-
-if [[ -n "${AGENTS_MD_MATCHER_LOCK}" ]]; then
-  export AGENTS_MD_MATCHER_LOCK
-fi
-
-if [[ -n "${AGENTS_MD_MATCHER_LOG}" ]]; then
-  export AGENTS_MD_MATCHER_LOG
-fi
-
-if [[ -n "${AGENTS_MD_MATCHER_KEEP_ALIVE_SEC}" ]]; then
-  export AGENTS_MD_MATCHER_KEEP_ALIVE_SEC
-fi
-
-# projects (cmd "projects"), optional: without them the process doesn't track projects
-if [[ -n "${AGENTS_MD_PROJECTS_DIR}" ]]; then
-  export AGENTS_MD_PROJECTS_DIR
-fi
-
-if [[ -n "${AGENTS_MD_WORKDIR}" ]]; then
-  export AGENTS_MD_WORKDIR
-fi
+export AGENTS_MD_MATCHER_LOCK
+export AGENTS_MD_MATCHER_LOG
+export AGENTS_MD_MATCHER_KEEP_ALIVE_SEC
+export AGENTS_MD_WORKDIR
+export AGENTS_MD_PROJECTS_DIR
+export AGENTS_MD_REPORTS_DIR
 
 # the generic bridge knows the socket under this name
 export SOCKET="${AGENTS_MD_MATCHER_SOCKET}"

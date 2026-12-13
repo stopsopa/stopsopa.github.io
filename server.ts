@@ -9,6 +9,8 @@
  */
 
 // endpoints of pages/ai/xx/agents_md (matcher of snippets), see pages/ai/xx/agents_md/express/endpoints.md
+// WARNING: only loading this module checks all AGENTS_MD_* env vars and throws when one is missing / wrong -
+// the server doesn't start then (see the top of that file)
 import agentsMdRouter from "./pages/ai/xx/agents_md/express/index.ts";
 
 import path from "path";

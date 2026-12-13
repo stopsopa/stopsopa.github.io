@@ -32,15 +32,19 @@
  * Where the files of the process are - env vars (.env of the project), the matcher binary and
  * ../../matcher/request.sh read the very same ones, so everybody agrees:
  *
- *   AGENTS_MD_MATCHER_SOCKET - (required) unix socket
- *   AGENTS_MD_MATCHER_LOCK   - (default `${AGENTS_MD_MATCHER_SOCKET}.lock`) lock file of the process
- *   AGENTS_MD_MATCHER_LOG    - (default `${AGENTS_MD_MATCHER_SOCKET}.log`) log of the process: start / stop,
- *                              invalid snippets, watcher
- *   AGENTS_MD_MATCHER_CONFIG - (required) config.json of agents_md read by the process, relative to the root of
+ * ALL of them are required, there are no defaults (./envCheck.ts - checked when server.ts starts, the process
+ * checks them again on its start):
+ *
+ *   AGENTS_MD_MATCHER_SOCKET - unix socket
+ *   AGENTS_MD_MATCHER_LOCK   - lock file of the process
+ *   AGENTS_MD_MATCHER_LOG    - log of the process: start / stop, invalid snippets, watcher
+ *   AGENTS_MD_MATCHER_CONFIG - config.json of agents_md read by the process, relative to the root of
  *                              the project (the process is always started with pwd = root of the project)
  *   AGENTS_MD_PROJECTS_DIR, AGENTS_MD_WORKDIR - (./projectFile.ts) passed to the process resolved (absolute), it keeps
- *                              json files of projects in memory for cmd "projects". Not set: not passed
- *   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - (default of the process: 60) how many seconds the process lives after the
+ *                              json files of projects in memory for cmd "projects"
+ *   AGENTS_MD_REPORTS_DIR    - (./projectFile.ts getReportsDir()) passed resolved: reports of changed snippets
+ *                              (cmd "update" with "propagate") and journal.json
+ *   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - how many seconds the process lives after the
  *                              last request. Passed to the process only when it is started, so a new value
  *                              needs: restart of server.ts + stop of the running process
  *
@@ -64,7 +68,14 @@ import { HttpError } from "./snippetFile.ts";
 
 import { getSnippetsDir, SNIPPETS_DIR_ENV } from "./snippetsDir.ts";
 
-import { getProjectsDir, getWorkdir, PROJECTS_DIR_ENV, WORKDIR_ENV } from "./projectFile.ts";
+import {
+  getProjectsDir,
+  getReportsDir,
+  getWorkdir,
+  PROJECTS_DIR_ENV,
+  REPORTS_DIR_ENV,
+  WORKDIR_ENV,
+} from "./projectFile.ts";
 
 const SOCKET_ENV = "AGENTS_MD_MATCHER_SOCKET";
 const LOCK_ENV = "AGENTS_MD_MATCHER_LOCK";
@@ -123,21 +134,34 @@ function getClient(snippetsDir: string): Client {
   let client = clients.get(socket);
 
   if (client === undefined) {
-    const log = env(LOG_ENV) ?? `${socket}.log`;
+    const log = env(LOG_ENV);
+
+    if (log === undefined) {
+      throw th(`env var ${LOG_ENV} is not set (path to the log file of the matcher process)`);
+    }
+
+    const lock = env(LOCK_ENV);
+
+    if (lock === undefined) {
+      throw th(`env var ${LOCK_ENV} is not set (path to the lock file of the matcher process)`);
+    }
+
+    const keepAlive = env(KEEP_ALIVE_ENV);
+
+    if (keepAlive === undefined) {
+      throw th(`env var ${KEEP_ALIVE_ENV} is not set (seconds the matcher process lives after the last request)`);
+    }
 
     fs.mkdirSync(path.dirname(log), { recursive: true });
 
     // the process writes its log to `log` itself, here only what it prints outside of it (problems on start, panics)
     const append = (chunk: any) => fs.appendFileSync(log, chunk);
 
-    // projects tracked by the process (cmd "projects") - optional: not configured = the process doesn't track them
-    let projectsDir: string | undefined;
-    let workdir: string | undefined;
-
-    try {
-      projectsDir = getProjectsDir();
-      workdir = getWorkdir();
-    } catch (e) {}
+    // projects tracked by the process (cmd "projects") and reports of changed snippets: required, these throw
+    // (-> 500) when an env var is missing
+    const projectsDir = getProjectsDir();
+    const reportsDir = getReportsDir();
+    const workdir = getWorkdir();
 
     client = createClient({
       socket,
@@ -149,15 +173,16 @@ function getClient(snippetsDir: string): Client {
           // always the root of the project, no matter where the server was started: relative paths in env vars
           // below (AGENTS_MD_MATCHER_CONFIG especially) are relative to it
           pwd: projectRoot,
-          // undefined = removed from env of the process: it uses its default then
+          // all nine AGENTS_MD_* env vars: the process doesn't start without any of them
           env: {
             [SOCKET_ENV]: socket,
-            [LOCK_ENV]: env(LOCK_ENV),
+            [LOCK_ENV]: lock,
             [LOG_ENV]: log,
             [SNIPPETS_DIR_ENV]: snippetsDir,
-            [KEEP_ALIVE_ENV]: env(KEEP_ALIVE_ENV),
+            [KEEP_ALIVE_ENV]: keepAlive,
             [CONFIG_ENV]: config,
             [PROJECTS_DIR_ENV]: projectsDir,
+            [REPORTS_DIR_ENV]: reportsDir,
             [WORKDIR_ENV]: workdir,
           },
           onStdout: append,
@@ -216,7 +241,7 @@ export function matcherStatus(): Promise<MatcherStatus> {
     socket,
     binary: matcherBinary,
     flag: MATCHER_FLAG,
-    keep_alive_sec: Number(env(KEEP_ALIVE_ENV) ?? 60),
+    keep_alive_sec: Number(env(KEEP_ALIVE_ENV)),
     left_sec: null,
     pid: null,
   };
@@ -348,7 +373,7 @@ export async function matcherRequest(data: Record<string, unknown>): Promise<any
   const answer = await getClient(snippetsDir).request(data);
 
   // the process got a message right now = its countdown starts from the beginning
-  const left_sec = Number(env(KEEP_ALIVE_ENV) ?? 60);
+  const left_sec = Number(env(KEEP_ALIVE_ENV));
 
   if (typeof answer?.error === "string") {
     throw new HttpError(Number(answer.status) || 500, answer.error, {

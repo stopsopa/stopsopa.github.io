@@ -25,6 +25,19 @@
  *      (memory of matcher + json files of AGENTS_MD_PROJECTS_DIR), response gets "projects": [{ name, error }]
  *   5. respond with the snippet (the same form as GET)
  *
+ * "propagate" (optional): a changed body goes also to every md file of every project which lists the snippet
+ * (../../CHANGE_SNIPPET_CONTENT.md, matcher: ../../matcher/src/propagate.rs). The form of a snippet in the UI
+ * (../../ui/SnippetEditor.tsx) saves in two steps:
+ *
+ *   {"file": "css/a.md", "meta": {...}, "body": "...", "propagate": "dryrun"}
+ *     nothing is written. -> {"dryrun": true, "report": null, "body_changed": true, "rename": null,
+ *                             "md_files": [{project, md_file_abs, result, similarity, diff, ...}], "errors": []}
+ *   {"file": "css/a.md", "meta": {...}, "body": "...", "propagate": true}
+ *     snippet saved (and moved), md files updated, report written to AGENTS_MD_REPORTS_DIR.
+ *     -> the snippet + {"dryrun": false, "report": "/abs/.../update.sh", "md_files": [...], "errors": []}
+ *
+ * Not sent: only the snippet is saved, as before.
+ *
  * Documented in ../ENDPOINTS.md
  */
 import type { Request, Response } from "express";
@@ -35,9 +48,9 @@ import { sendError } from "../lib/snippetFile.ts";
 export default async function put(req: Request, res: Response) {
   try {
     // only these keys are forwarded ("created" of matcher's request is not for the api)
-    const { file, new_file, meta, body } = req.body ?? {};
+    const { file, new_file, meta, body, propagate } = req.body ?? {};
 
-    res.json(await matcherRequest({ cmd: "update", file, new_file, meta, body }));
+    res.json(await matcherRequest({ cmd: "update", file, new_file, meta, body, propagate }));
   } catch (e) {
     sendError(res, e);
   }

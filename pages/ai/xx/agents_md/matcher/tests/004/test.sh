@@ -37,7 +37,7 @@ esac
 _ROOT="$(cd "${_DIR}/../.." && pwd)"
 
 # cleaning procedure: remove ephemeral files left by the previous run (also the socket: new process for this run)
-rm -f "${_DIR}"/out.* "${_DIR}"/snippets/out.*
+rm -rf "${_DIR}"/out.* "${_DIR}"/snippets/out.*
 
 export AGENTS_MD_SNIPPETS_DIR="${_DIR}/snippets"
 export AGENTS_MD_MATCHER_SOCKET="${_DIR}/out.sock"
@@ -45,6 +45,12 @@ export AGENTS_MD_MATCHER_LOCK="${_DIR}/out.sock.lock"
 export AGENTS_MD_MATCHER_LOG="${_DIR}/out.sock.log"
 export AGENTS_MD_MATCHER_CONFIG="${_DIR}/../config.json"
 export AGENTS_MD_MATCHER_KEEP_ALIVE_SEC="3"
+
+# every AGENTS_MD_* env var is required by matcher and request.sh (../../../CHANGE_SNIPPET_CONTENT.md "Env vars").
+# AGENTS_MD_WORKDIR: root of the repository - the working directory of the process (request.sh starts it there)
+export AGENTS_MD_WORKDIR="$(cd "${_ROOT}/../../../../.." && pwd)"
+export AGENTS_MD_PROJECTS_DIR="${_DIR}/out.projects"
+export AGENTS_MD_REPORTS_DIR="${_DIR}/out.reports"
 
 MD="${_DIR}/AGENTS.md"
 
@@ -184,13 +190,13 @@ test "min_section_coverage is not an integer"
 # ---- request itself
 
 COMMAND="req '{\"cmd\":\"foo\"}'"
-EXPECTED_STDOUT="$(failure "unknown cmd 'foo' (allowed: match, compare, projects, project, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop)")"
+EXPECTED_STDOUT="$(failure "unknown cmd 'foo' (allowed: match, compare, update_from_snippet, projects, project, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "unknown cmd"
 
 COMMAND="req '{}'"
-EXPECTED_STDOUT="$(failure "'cmd' is required (allowed: match, compare, projects, project, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop)")"
+EXPECTED_STDOUT="$(failure "'cmd' is required (allowed: match, compare, update_from_snippet, projects, project, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "no cmd"

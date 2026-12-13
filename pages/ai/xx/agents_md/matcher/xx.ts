@@ -4,6 +4,7 @@
  * Commands of matcher (see MATCHER.md). Every command is just a call of the script with the same name
  * lying next to this file, so it works the same from any directory:
  *
+ *   xx install
  *   xx compile
  *   xx path
  *   xx test
@@ -42,6 +43,12 @@ type Ctx = {
 
 export default (setup: Commands, ctx: Ctx): Commands => {
   return {
+    [`install`]: {
+      command: `
+/bin/bash "${ctx.configDir}/install.sh" "\${@}"
+`,
+      description: `prepare the environment: check cargo / jq / nc, download dependencies (cargo fetch), compile the binary  [./install.sh]`,
+    },
     [`compile`]: {
       command: `
 /bin/bash "${ctx.configDir}/compile.sh" "\${@}"

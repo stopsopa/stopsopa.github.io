@@ -110,6 +110,52 @@ export type CompareResponse = {
   old_in_new: number;
 };
 
+// one md file of a project which lists the saved snippet: what the save does / did with it ("propagate")
+export type PropagateMdFile = {
+  project: string;
+  project_dir_abs: string;
+  md_file: string;
+  md_file_abs: string;
+  exists: boolean;
+  writable: boolean;
+  // replaced (dry run: would be replaced), already: has the new body. The rest: not touched
+  result: "replaced" | "already" | "not_found" | "not_in_sync" | "error";
+  similarity: number | null;
+  // lines of the md file, 1-based, inclusive
+  start: number | null;
+  end: number | null;
+  // unified diff of the replaced block
+  diff: string | null;
+  // why the project is not in sync (result "not_in_sync")
+  missing: string[];
+  extra: string[];
+  conflicts: string[];
+  // not updated: update.sh of the report still has work to do for it
+  in_update_sh: boolean;
+  // the check which stopped the update (the ones before it passed, the ones after it were not made), null: none
+  failed: "registered" | "exists" | "writable" | "in_sync" | "found" | "write" | null;
+  error: string | null;
+};
+
+/**
+ * Response of PUT /agents_md/snippet with "propagate" (../express/ENDPOINTS.md):
+ *   "dryrun" - nothing was written, md_files say what would happen (no "meta" / "body" in the response)
+ *   true     - the snippet was saved (response has it, as usual) and md files were updated
+ */
+export type PropagateResponse = Partial<Snippet> & {
+  dryrun: boolean;
+  // absolute path of update.sh of the report, null: dry run / nothing to update
+  report: string | null;
+  // dry run only: is the body different than the saved one
+  body_changed?: boolean;
+  // dry run only: the snippet is going to be moved, projects whose "snippets" get the new path
+  rename?: { from: string; to: string; projects: string[] } | null;
+  md_files: PropagateMdFile[];
+  // general problems (report / journal can't be written)
+  errors: string[];
+  threshold?: number | null;
+};
+
 // error thrown by api() for a not 2xx response
 export type ApiError = Error & { status?: number; json?: any };
 

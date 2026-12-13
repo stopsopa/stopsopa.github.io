@@ -15,7 +15,8 @@
  *   - new / clone always send POST - the api only creates, existing path is refused (409). Only edit sends PUT.
  *   - before that: FileField.tsx marks a taken path as an error and "Create" is disabled
  * The mode is visible all the time: badge CREATE (green) / EDIT (orange) in the header and the label of the button
- * ("Create snippet" / "Save changes" / "Move and save").
+ * ("Create snippet" / "Check changes (dry run)" / "Check move and changes (dry run)" - the button of the edit
+ * mode says that pressing it saves nothing yet, see the two steps of the save below).
  *
  * Modal: <Modal> of the "popover-react-modal-dialog" skill, the copy of the project: lib/popover/PopoverModal.tsx.
  * It has to stay mounted also when closed (do not render it conditionally), so the form is cleared / loaded
@@ -26,21 +27,32 @@
  * Tags: TagsField.tsx - select ("composite-select-react" skill) with all known tags, typing a new one creates it.
  * Similarity (only edit): the body as it was loaded is kept (initialBody) and while the body is edited (debounce)
  * both are sent to POST /agents_md/matcher/compare - how much it changed by the algorithm which finds snippets
- * in md files. The score (0-100%) is shown on the left of the "Save changes" button, next to it the acceptance
+ * in md files. The score (0-100%) is shown on the left of the "Check changes (dry run)" button, next to it the acceptance
  * threshold of ../config.json ("similarity_threshold_percentage", config.ts - loaded on every opening):
  * "similarity 85% / min 77%". Below the threshold the badge is red: after the save the snippet would not be
  * "matching" md files which still have the old text.
+ * Save of an edited snippet has two steps (../CHANGE_SNIPPET_CONTENT.md) - a changed body is also written to md
+ * files of projects which list the snippet, and that has to be seen before it happens:
+ *   1. "Check changes (dry run)" sends the DRY RUN (PUT with "propagate": "dryrun"): nothing is written.
+ *      No md file is involved (body not changed, nobody lists the snippet): saved at once, as before.
+ *      Otherwise the form is replaced with the list of md files and what would happen with each (SnippetPropagate.tsx)
+ *   2. "Proceed" sends the real save (PUT with "propagate": true): snippet saved (and moved), md files updated.
+ *      The same list comes back with what really happened + the path of the report. "Back to the form": nothing
+ *      was saved, edits are still there.
+ * new / clone: one step, nothing lists a snippet which doesn't exist yet.
  * onSaved() is called after successful save, onCancel() when the modal asks to close (Esc, x, Cancel).
  */
 import React, { useEffect, useId, useState } from "react";
 
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
-import { api, type CompareResponse, type Snippet } from "./api.ts";
+import { api, type CompareResponse, type PropagateResponse, type Snippet } from "./api.ts";
 
 import { loadConfig } from "./config.ts";
 
 import FileField from "./FileField.tsx";
+
+import SnippetPropagate from "./SnippetPropagate.tsx";
 
 import TagsField from "./TagsField.tsx";
 
@@ -89,13 +101,20 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
   // null: not loaded (yet) / broken config - only the similarity is shown then
   const [threshold, setThreshold] = useState<number | null>(null);
 
+  // edit, step 1: answer of the dry run - what the save would do with md files. Shown instead of the form
+  const [plan, setPlan] = useState<PropagateResponse | null>(null);
+
+  // edit, step 2: answer of the real save - what was done. Shown instead of the form until the modal is closed
+  const [result, setResult] = useState<PropagateResponse | null>(null);
+
   // prefix of ids: inputs (label "for") and the form (buttons in the footer of the modal point to it)
   const id = useId();
 
   const editing = mode === "edit" && file !== null;
 
   // not saved edits in the opened form: leaving (closing the modal, reload, closing the page) has to be confirmed
-  const dirty = open && !loading && !saving && JSON.stringify([path, description, tags, body]) !== initial;
+  const dirty =
+    open && !loading && !saving && result === null && JSON.stringify([path, description, tags, body]) !== initial;
 
   /**
    * Lock of the page while the form has not saved edits:
@@ -124,6 +143,13 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
    * ("popover-react-modal-dialog" skill "Open and close"): with not saved edits the user has to confirm first.
    */
   function close() {
+    // already saved, the modal only shows what was done with md files: closing = the end of the save
+    if (result !== null) {
+      onSaved();
+
+      return;
+    }
+
     if (dirty && !window.confirm("Snippet has changes which are not saved. Close anyway?")) {
       return;
     }
@@ -147,6 +173,8 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
     setLoading(file !== null);
     setInitialBody(null);
     setSimilarity(null);
+    setPlan(null);
+    setResult(null);
 
     if (file === null) {
       return;
@@ -263,7 +291,20 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
 
       if (editing) {
         // "file" field changed = move: api refuses (409) when the new path is taken, nothing is changed then
-        await api<Snippet>("PUT", "/snippet", { file, new_file: path.trim(), ...payload });
+        const request = { file, new_file: path.trim(), ...payload };
+
+        // step 1: dry run, nothing is written. md files involved: show them and wait for "Proceed"
+        const dry = await api<PropagateResponse>("PUT", "/snippet", { ...request, propagate: "dryrun" });
+
+        if (dry.md_files.length > 0) {
+          setPlan(dry);
+          setSaving(false);
+
+          return;
+        }
+
+        // only the snippet (and its path in projects) changes: nothing to confirm
+        await api<PropagateResponse>("PUT", "/snippet", { ...request, propagate: true });
       } else {
         // new and clone: POST only creates, it never overwrites an existing snippet (409)
         await api<Snippet>("POST", "/snippet", { file: path.trim(), ...payload });
@@ -276,6 +317,40 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
     }
   }
 
+  /**
+   * Step 2, button "Proceed" under the list of the dry run: the real save. The snippet is saved (and moved),
+   * md files are updated, the report is written. The answer (what really happened) replaces the list of the dry run.
+   */
+  async function proceed() {
+    setSaving(true);
+    setError(null);
+
+    try {
+      const done = await api<PropagateResponse>("PUT", "/snippet", {
+        file,
+        new_file: path.trim(),
+        meta: { description, tags },
+        body,
+        propagate: true,
+      });
+
+      setPlan(null);
+      setSaving(false);
+
+      if (done.md_files.length > 0 || done.errors.length > 0) {
+        setResult(done);
+      } else {
+        onSaved();
+      }
+    } catch (e) {
+      setError((e as Error).message);
+      setSaving(false);
+    }
+  }
+
+  // which screen of the modal: the form, the list of the dry run, the list of what was done
+  const step = result !== null ? "result" : plan !== null ? "plan" : "form";
+
   // what the modal is doing right now, shown in the header
   const title = {
     new: "New snippet",
@@ -285,7 +360,15 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
 
   const moving = editing && path.trim() !== file;
 
-  const saveLabel = editing ? (moving ? "Move and save" : "Save changes") : "Create snippet";
+  // edit: the first press only checks (dry run), nothing is saved by it - the label has to say so
+  const saveLabel = editing
+    ? moving
+      ? "Check move and changes (dry run)"
+      : "Check changes (dry run)"
+    : "Create snippet";
+
+  // while the request of that button is on its way
+  const savingLabel = editing ? "Checking..." : "Saving...";
 
   return (
     <Modal
@@ -304,6 +387,32 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
       className="gcp-css"
       data-testid="agents-md-editor"
       footer={
+        step === "result" ? (
+          <button type="button" onClick={close} data-testid="agents-md-editor-done">
+            Close
+          </button>
+        ) : step === "plan" ? (
+          <>
+            {/* nothing was saved: back to the form, edits are still there */}
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setPlan(null);
+                setError(null);
+              }}
+              disabled={saving}
+              data-testid="agents-md-editor-back"
+            >
+              Back to the form
+            </button>
+            <button type="button" onClick={proceed} disabled={saving} data-testid="agents-md-editor-proceed">
+              {saving
+                ? "Saving..."
+                : `Proceed: save and update ${plan?.md_files.filter((row) => row.result === "replaced").length ?? 0} md file(s)`}
+            </button>
+          </>
+        ) : (
         <>
           <button type="button" className="secondary" onClick={close} data-testid="agents-md-editor-cancel">
             Cancel
@@ -331,14 +440,28 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
             disabled={loading || saving || conflict}
             data-testid="agents-md-editor-save"
           >
-            {saving ? "Saving..." : saveLabel}
+            {saving ? savingLabel : saveLabel}
           </button>
         </>
+        )
       }
     >
+      {/* steps 1 and 2 of the save of an edited snippet: md files of projects, shown instead of the form */}
+      {step !== "form" && (
+        <>
+          <SnippetPropagate data={(result ?? plan) as PropagateResponse} />
+          {error && (
+            <pre className="agents_md_error" data-testid="agents-md-editor-error">
+              {error}
+            </pre>
+          )}
+        </>
+      )}
+      {/* hidden (not removed) while the list of md files is shown: values of the fields stay as they are */}
       <form
         id={`${id}-form`}
         className="agents_md_editor"
+        hidden={step !== "form"}
         onSubmit={(e) => {
           e.preventDefault();
 
@@ -391,7 +514,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
           <label htmlFor={`${id}-body`}>Body *</label>
         </div>
 
-        {error && (
+        {error && step === "form" && (
           <pre className="agents_md_error" data-testid="agents-md-editor-error">
             {error}
           </pre>

@@ -88,8 +88,10 @@ pub struct Config {
     pub dir: PathBuf,
     // canonical path of AGENTS_MD_PROJECTS_DIR, None = projects are not tracked
     pub projects_dir: Option<PathBuf>,
-    // AGENTS_MD_WORKDIR (cwd when not set): base of relative "project_dir" of projects
+    // AGENTS_MD_WORKDIR: base of relative "project_dir" of projects
     pub workdir: PathBuf,
+    // canonical path of AGENTS_MD_REPORTS_DIR
+    pub reports_dir: PathBuf,
 }
 
 // everything threads share
@@ -351,7 +353,11 @@ pub fn run(config: Config) -> i32 {
 
     // ---- 3. state
     let shared = Arc::new(Shared {
-        state: Mutex::new(State::new(config.dir.clone(), Projects::new(config.projects_dir.clone(), config.workdir.clone()))),
+        state: Mutex::new(State::new(
+            config.dir.clone(),
+            Projects::new(config.projects_dir.clone(), config.workdir.clone()),
+            config.reports_dir.clone(),
+        )),
         subscribers: Mutex::new(Vec::new()),
         next_id: AtomicU64::new(1),
         last_touch: Mutex::new(Instant::now()),

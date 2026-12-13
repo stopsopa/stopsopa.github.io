@@ -43,6 +43,28 @@ Who reads it:
   `min_similarity` is still only in the request (default 50): below it matcher doesn't report a position at all.
   `similarity_threshold_percentage` is the decision made on top of what matcher reports.
 
+# Env vars
+
+**Every env var with the prefix `AGENTS_MD_` is required and has to make sense, otherwise nothing starts**: not the
+server (`express/lib/envCheck.ts`, executed when `express/index.ts` is loaded - importing the router is enough
+to stop `server.ts`. Except in CI, where the problems are only printed), not the matcher process (`matcher/src/main.rs`), not the shell scripts (`matcher/request.sh`,
+`cli/matcher.sh`). No defaults, no optional ones. Everybody lists all the problems together. The UI has no env
+vars of its own, it lives on the endpoints of the server.
+
+| env var                            | has to be                                                                     |
+| ---------------------------------- | ----------------------------------------------------------------------------- |
+| `AGENTS_MD_WORKDIR`                | absolute path of an existing directory                                        |
+| `AGENTS_MD_SNIPPETS_DIR`           | existing directory (relative: from `AGENTS_MD_WORKDIR`)                       |
+| `AGENTS_MD_PROJECTS_DIR`           | directory, created when missing (relative: from `AGENTS_MD_WORKDIR`)          |
+| `AGENTS_MD_REPORTS_DIR`            | directory, created when missing (relative: from `AGENTS_MD_WORKDIR`): reports of changed snippets + `journal.json` ([CHANGE_SNIPPET_CONTENT.md](CHANGE_SNIPPET_CONTENT.md)) |
+| `AGENTS_MD_MATCHER_SOCKET`         | path of the unix socket of the matcher process (relative: from the root of this repository) |
+| `AGENTS_MD_MATCHER_LOCK`           | path of its lock file, the same                                               |
+| `AGENTS_MD_MATCHER_LOG`            | path of its log file, the same                                                |
+| `AGENTS_MD_MATCHER_CONFIG`         | existing valid `config.json` (relative: from the root of this repository)     |
+| `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` | number > 0: seconds the matcher process lives after the last request          |
+
+A new `AGENTS_MD_*` variable: add it to this table and to all four checks.
+
 # resolve
 
 How a file edited in the UI is saved to the disk. **Every save of a file from this tool, also every one added in
@@ -76,6 +98,22 @@ diff resolved by the user in the browser. It switches the protection of point 3 
 - it is sent from exactly one place (`saveResolved()` of `ui/MdFileEditor.tsx`)
 - never use it as "force save": no button, script or new feature may send it without the diff resolved first
 - any save which didn't go through point 4 sends the md5 it keeps (point 2)
+
+## The second allowed way of saving: md files updated by matcher
+
+One more place writes md files of projects, without the md5 sequence: the matcher process, when the body of
+a snippet changed and it replaces it in md files which list the snippet (cmd `update` with `propagate`, cmd
+`update_from_snippet` - [CHANGE_SNIPPET_CONTENT.md](CHANGE_SNIPPET_CONTENT.md)). Nobody has loaded those files,
+so there is no md5 to send. It is allowed only because:
+
+- the md file is read and written in one step (no "loaded 10 minutes ago"), as a whole: temporary file + rename
+- only the lines of the snippet are replaced, the rest of the file stays byte for byte
+- what was replaced is kept (`diffs/` of the report) and every write is in the answer and in the report
+- only md files of projects which are in sync are touched
+- an editor of that md file opened in the UI keeps the old md5, so its next save gets `409` and goes through
+  the resolve above
+
+Nothing else may write an md file of a project without the md5 sequence.
 
 # how to see examples of project and snippets files
 

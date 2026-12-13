@@ -43,14 +43,17 @@ pub struct State {
     entries: BTreeMap<String, Result<Snippet, String>>,
     // json files of AGENTS_MD_PROJECTS_DIR (projects.rs), behind the same mutex - changes don't touch `version`
     pub projects: Projects,
+    // canonical path of AGENTS_MD_REPORTS_DIR: reports of changed snippets (propagate.rs) and journal.json (journal.rs)
+    pub reports_dir: PathBuf,
 }
 
 impl State {
     // empty state, call sync_all() (snippets) and projects.sync_all() to load the directories
-    pub fn new(dir: PathBuf, projects: Projects) -> State {
+    pub fn new(dir: PathBuf, projects: Projects, reports_dir: PathBuf) -> State {
         State {
             dir,
             projects,
+            reports_dir,
             version: 0,
             stop_requested: false,
             entries: BTreeMap::new(),

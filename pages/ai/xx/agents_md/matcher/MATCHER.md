@@ -58,17 +58,21 @@ found by something short, no matter where the binary is (the UI shows such a com
 ps -axo pid,rss,etime,command | grep '[m]atcher85884'
 ```
 
-Everything else is configured with env vars:
+Everything else is configured with env vars. **All of them are required, there are no defaults**: with a missing
+or wrong one the process doesn't start and prints all the problems (`../CONTEXT.md` "Env vars"). `request.sh` and
+`../cli/matcher.sh` check the same list before they send anything.
 
 | env var                            | meaning                                                                                 |
 | ---------------------------------- | --------------------------------------------------------------------------------------- |
-| `AGENTS_MD_SNIPPETS_DIR`           | required. Directory with snippets                                                       |
-| `AGENTS_MD_MATCHER_SOCKET`         | required. Path of the unix socket                                                       |
-| `AGENTS_MD_MATCHER_LOCK`           | default `${AGENTS_MD_MATCHER_SOCKET}.lock`. Lock file, taken before the socket is bound |
-| `AGENTS_MD_MATCHER_LOG`            | optional. Log file, lines are appended. Not set: the log goes to stderr                 |
-| `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` | default `60`. The process stops that many seconds after the last incoming message       |
-| `AGENTS_MD_PROJECTS_DIR`           | optional. Directory with json files of projects (see "Projects"), relative to `AGENTS_MD_WORKDIR` |
-| `AGENTS_MD_WORKDIR`                | optional, absolute, default: cwd. Base of relative `AGENTS_MD_PROJECTS_DIR` and `project_dir`  |
+| `AGENTS_MD_SNIPPETS_DIR`           | Existing directory with snippets                                                        |
+| `AGENTS_MD_MATCHER_SOCKET`         | Path of the unix socket                                                                 |
+| `AGENTS_MD_MATCHER_LOCK`           | Lock file, taken before the socket is bound                                             |
+| `AGENTS_MD_MATCHER_LOG`            | Log file, lines are appended                                                            |
+| `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` | Number > 0. The process stops that many seconds after the last incoming message         |
+| `AGENTS_MD_MATCHER_CONFIG`         | `config.json` of agents_md, relative to the working directory of the process            |
+| `AGENTS_MD_WORKDIR`                | Absolute, existing directory. Base of relative `AGENTS_MD_PROJECTS_DIR`, `AGENTS_MD_REPORTS_DIR` and `project_dir` |
+| `AGENTS_MD_PROJECTS_DIR`           | Directory with json files of projects (see "Projects"), relative to `AGENTS_MD_WORKDIR`, created when missing |
+| `AGENTS_MD_REPORTS_DIR`            | Directory of reports of changed snippets and of `journal.json` (see "update_from_snippet", "update"), relative to `AGENTS_MD_WORKDIR`, created when missing |
 
 **The same `AGENTS_MD_*` variables are read by everybody**: the matcher binary, `request.sh` and the express
 endpoints (`../express/lib/matcherClient.ts`). Defined once (`.env` of the project) they make all three talk
@@ -218,6 +222,7 @@ with `new_file`: the second delivery answers `409` / `404` although the first on
 | -------- | ------------------------------------------------------------ | --------------------------- |
 | `match`  | `file`, `min_similarity`, `min_section_coverage`, `snippets` | `md_file`, `list`           |
 | `compare` | `old`, `new`                                                | `similarity`, `new_in_old`, `old_in_new` |
+| `update_from_snippet` | `snippet`, `project`, `md_file`, `old`, `new`, `dryrun` | `result`, `similarity`, `start`, `end`, `diff`, ... |
 | `projects` | -                                                          | `threshold`, `projects`     |
 | `project` | `name`                                                    | `threshold`, `project`      |
 | `projects_search` | `query`                                            | `list`                      |
@@ -227,7 +232,7 @@ with `new_file`: the second delivery answers `409` / `404` although the first on
 | `tags`   | -                                                            | -                           |
 | `get`    | `file`                                                       | `meta`, `body`              |
 | `create` | `file`, `meta`, `body`                                       | `meta`, `body`              |
-| `update` | `file`, `new_file`, `meta`, `body`                           | `meta`, `body`              |
+| `update` | `file`, `new_file`, `meta`, `body`, `propagate`              | `meta`, `body` (+ `report`, `md_files` with `propagate`) |
 | `delete` | `file`                                                       | `deleted`                   |
 | `sync`   | -  (+ projects)                                              | -                           |
 | `stop`   | -                                                            | -                           |
@@ -498,6 +503,119 @@ So snippets written by matcher always have valid yaml.
   `"projects": [{ "name": "github.com:a__b.git", "error": null }]`. `error`: the json file couldn't be written
   (the snippet is moved anyway, that project still lists the old path - reported as `missing` by cmd `projects`).
   `AGENTS_MD_PROJECTS_DIR` not set: `[]`. Md files of the projects are not touched (the text of the snippet is the same).
+
+- `propagate` (optional) - **a changed body goes also to md files** of projects which list the snippet. The whole
+  design: `../CHANGE_SNIPPET_CONTENT.md`, code: `src/propagate.rs`, `src/journal.rs`, tests: `tests/012`.
+
+  | `propagate`              | what happens                                                                          |
+  | ------------------------ | ------------------------------------------------------------------------------------- |
+  | not sent, `null`, `false` | as above: only the snippet is saved                                                  |
+  | `"dryrun"`               | **nothing is written** (snippet, md files, report, journal). The answer says what would happen |
+  | `true`                   | snippet saved (and moved), md files updated, report written                           |
+
+  Answer of `"dryrun"` (no `meta` / `body`):
+  `"dryrun": true, "threshold": 77, "report": null, "body_changed": true, "rename": null | {"from", "to", "projects": [..]}, "md_files": [..], "errors": []`.
+  Answer of `true`: the snippet as usual (+ `projects` after a move) and
+  `"dryrun": false, "threshold": 77, "report": "/abs/reports/2026-12-13_10-15-02_css__nesting/update.sh" | null, "md_files": [..], "errors": [..]`.
+  `md_files`: one element per md file which lists the snippet, the form of the answer of `update_from_snippet`
+  (below). Empty (and `report` `null`) when the body is not changed or nothing lists the snippet.
+  `errors`: general problems (journal / `update.sh` can't be written). The directory of the report which can't be
+  created is `500` before anything is saved - no md file is replaced without the trace of it.
+
+  Order of the real run: journal entry -> `[AGENTS_MD_REPORTS_DIR]/[yyyy-mm-dd_hh-mm-ss]_[snippet]/old.md`, `new.md`
+  -> snippet saved (+ move, + rename in projects) -> every md file (`diffs/[project]__[md_file].diff` for each
+  replaced one) -> `update.sh` -> journal entry done.
+
+  **Journal** (`[AGENTS_MD_REPORTS_DIR]/journal.json`, `src/journal.rs`): the same real run delivered twice (see
+  WARNING in "Protocol") is executed once. Key: md5 of `file`, `new_file`, `meta.description`, `meta.tags`, `body`
+  of the request. The newest entry of the snippet has that key and is done: the stored answer is returned, nothing
+  is executed. Not done (the process died in the middle): executed again into the same directory of the report.
+  Entries older than an hour are removed at the beginning of every real run.
+
+### update_from_snippet
+
+```json
+{
+  "cmd": "update_from_snippet",
+  "snippet": "css/nesting.md",
+  "project": "github.com:stopsopa__play-app.git",
+  "md_file": "AGENTS.md",
+  "old": "/abs/reports/2026-12-13_10-15-02_css__nesting/old.md",
+  "new": "/abs/reports/2026-12-13_10-15-02_css__nesting/new.md",
+  "dryrun": true
+}
+```
+
+**One md file of one project**: the body of a snippet from the file `old` is replaced there with the body from the
+file `new`. It is what `update.sh` of a report calls (through `../cli/matcher.sh`, which prints the answer for
+a human and turns it into an exit code), and what cmd `update` with `propagate` does for every md file.
+Design: `../CHANGE_SNIPPET_CONTENT.md`, code: `src/propagate.rs`.
+
+- `snippet`, `project`, `md_file` - required, named the way the json file of the project names them (never a path
+  of an md file: only md files of registered projects can be touched). `old`, `new` - required, absolute paths of
+  files with the bodies (no metadata section). `dryrun` - optional boolean.
+- wrong / missing parameters, files which can't be read: `400`, all problems together
+- the json file of the project is read again first
+
+```json
+{
+  "dryrun": true,
+  "threshold": 77,
+  "project": "github.com:stopsopa__play-app.git",
+  "project_dir_abs": "/abs/play-app",
+  "md_file": "AGENTS.md",
+  "md_file_abs": "/abs/play-app/AGENTS.md",
+  "exists": true,
+  "writable": true,
+  "result": "replaced",
+  "similarity": 91,
+  "start": 12,
+  "end": 18,
+  "diff": "@@ -12,7 +12,9 @@\n-old line\n+new line",
+  "missing": [],
+  "extra": [],
+  "conflicts": [],
+  "in_update_sh": false,
+  "failed": null,
+  "error": null
+}
+```
+
+Checks, in this order - the first which fails decides about `result`:
+
+| `result`      | when                                                                                                     |
+| ------------- | -------------------------------------------------------------------------------------------------------- |
+| `error`       | project not registered / invalid, md file not in its `md_files`, md file doesn't list the snippet, directory of the project or the md file doesn't exist, md file can't be read / written (`error` has the reason) |
+| `not_in_sync` | the project is not in sync - the rule of cmd `projects`, all md files of the project. `missing`, `extra`, `conflicts`: what is wrong |
+| `already`     | the new body is in the md file (`start` - `end`). Nothing is written, the file is not touched at all     |
+| `replaced`    | the old body was found with similarity >= `similarity_threshold_percentage` of `config.json` (`500` when it is not there): lines `start` - `end` are replaced with the new body. `dryrun`: would be replaced |
+| `not_found`   | it was not. `similarity`: the best one found                                                             |
+
+- **in sync is measured with the library as it was before the change**: for `snippet` the old body is used in md
+  files which still have it, the new body in the ones already updated. The snippet missing in the md file of the
+  request itself is not "not in sync" - it is `not_found`.
+- `failed`: the check which stopped the update - `registered`, `exists`, `writable`, `in_sync`, `found`, `write`
+  (the real write failed) - the checks before it passed, the ones after it were not made. `null`: nothing stopped
+  it (`replaced` / `already`). The UI lists the checks of every md file from it.
+- `diff`: unified diff of the replaced block (`-` lines are the lines of the md file). A real replace keeps it in
+  `diffs/[project]__[md_file].diff` next to the file `old`.
+- **`dryrun` writes nothing. The real run is idempotent**: the second call answers `already`. Also when one body is
+  a part of the other (lines added / removed at the end): both are looked for, found at the same place the longer
+  one is what the md file has.
+- the md file is written as a whole (temporary file + rename), everything outside of the replaced lines stays
+  byte for byte
+
+Report of a save, written by cmd `update` with `"propagate": true`:
+
+```
+[AGENTS_MD_REPORTS_DIR]/
+  journal.json
+  2026-12-13_10-15-02_css__nesting/
+    update.sh     /bin/bash update.sh: dry run of every md file, /bin/bash update.sh --force: updates them
+    old.md        body before the save
+    new.md        body after the save
+    diffs/        what was replaced in md files
+```
 
 ### delete
 

@@ -4,6 +4,8 @@
  *   {"cmd":"tags"}                                   -> {"tags":[...],"errors":[...]}
  *   {"cmd":"match","file":"/abs/AGENTS.md"}          -> {"md_file":"...","list":[...],"tags":[...],"errors":[...]}
  *   {"cmd":"compare","old":"a\nb","new":"a\nc"}      -> {"similarity":50,"new_in_old":50,"old_in_new":50,"tags":[...],"errors":[...]}
+ *   {"cmd":"update_from_snippet","snippet":"css/a.md","project":"github.com:a__b.git","md_file":"AGENTS.md",
+ *    "old":"/abs/old.md","new":"/abs/new.md","dryrun":true}   -> {"dryrun":true,"threshold":77,"result":"replaced",...} (propagate.rs)
  *   {"cmd":"projects"}                               -> {"threshold":77,"projects":[...],"tags":[...],"errors":[...]} (projects.rs)
  *   {"cmd":"project","name":"github.com:a__b.git"}   -> {"threshold":77,"project":{...},"tags":[...],"errors":[...]}
  *   {"cmd":"snippets"}                               -> {"snippets":[{"snippet","in_sync","md_files"}],"tags":[...],"errors":[...]}
@@ -30,11 +32,12 @@ use crate::dirs;
 use crate::json::{self, Json, Kind};
 use crate::matching;
 use crate::projects_search;
+use crate::propagate;
 use crate::search;
 use crate::snippet::Snippet;
 use crate::state::State;
 
-const COMMANDS: &str = "match, compare, projects, project, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop";
+const COMMANDS: &str = "match, compare, update_from_snippet, projects, project, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop";
 
 // optional integer 0-100 of cmd "match", `default` when not given
 fn percent(data: &Json, key: &str, default: usize, problems: &mut Vec<String>) -> usize {
@@ -165,6 +168,126 @@ fn compare_texts(data: &Json) -> Result<String, Failure> {
     Ok(format!(
         "\"similarity\":{},\"new_in_old\":{},\"old_in_new\":{}",
         similarity, new_in_old, old_in_new
+    ))
+}
+
+/**
+ * {"cmd":"update_from_snippet","snippet":"css/nesting.md","project":"github.com:a__b.git","md_file":"AGENTS.md",
+ *  "old":"/abs/reports/2026-12-13_10-15-02_css__nesting/old.md","new":"/abs/.../new.md","dryrun":true}
+ *
+ * One md file of one project: the body of a snippet from the file "old" is replaced there with the body from the
+ * file "new" (propagate::update_md_file(), ../../CHANGE_SNIPPET_CONTENT.md). Called by update.sh of a report
+ * through cli/matcher.sh, which makes "old" / "new" absolute.
+ *
+ *   snippet, project, md_file - as the json file of the project names them, all required
+ *   old, new                  - absolute paths of files with the bodies (no metadata section), required
+ *   dryrun                    - optional boolean: true = only checks, nothing is written
+ *
+ * Wrong parameters, files which can't be read: 400, all problems together. Everything else is an answer:
+ *   "dryrun":false,"threshold":77,"project":..,"md_file_abs":..,"result":"replaced" | "already" | "not_found" |
+ *   "not_in_sync" | "error","similarity":..,"start":..,"end":..,"diff":..,"missing":[..],...,"error":..
+ * The json file of the project is read again first (not waiting for the watcher).
+ * Diff of a real replace is kept in "diffs" next to the file "old" (directory of the report).
+ */
+fn update_from_snippet(state: &mut State, data: &Json) -> Result<String, Failure> {
+    let mut problems: Vec<String> = Vec::new();
+
+    let mut text = |key: &str, what: &str| -> String {
+        match data.get(key) {
+            Some(Json::String(value)) if !value.trim().is_empty() => value.trim().to_string(),
+            Some(Json::String(_)) | None | Some(Json::Null) => {
+                problems.push(format!("'{}' is required ({})", key, what));
+
+                String::new()
+            }
+            Some(other) => {
+                problems.push(format!("'{}' has to be a string, got {}", key, other.kind()));
+
+                String::new()
+            }
+        }
+    };
+
+    let snippet = text("snippet", "path of the snippet in the library");
+    let project = text("project", "name of the project");
+    let md_file = text("md_file", "md file of the project, as in its md_files");
+    let old_file = text("old", "file with the body to look for");
+    let new_file = text("new", "file with the body to put instead");
+
+    let dryrun = match data.get("dryrun") {
+        None | Some(Json::Null) => false,
+        Some(Json::Bool(value)) => *value,
+        Some(other) => {
+            problems.push(format!("'dryrun' has to be a boolean, got {}", other.kind()));
+
+            false
+        }
+    };
+
+    // file with a body -> its lines, without empty ones around
+    let mut body = |key: &str, file: &str| -> Vec<String> {
+        if file.is_empty() {
+            return Vec::new();
+        }
+
+        if !std::path::Path::new(file).is_absolute() {
+            problems.push(format!("'{}' has to be an absolute path, got >{}<", key, file));
+
+            return Vec::new();
+        }
+
+        match fs::read_to_string(file) {
+            Ok(content) => {
+                let lines = matching::body_lines(&content);
+
+                if lines.is_empty() {
+                    problems.push(format!("'{}' - file is empty: {}", key, file));
+                }
+
+                lines
+            }
+            Err(e) => {
+                problems.push(format!("'{}' - file can't be read: {} ({})", key, file, e));
+
+                Vec::new()
+            }
+        }
+    };
+
+    let old = body("old", &old_file);
+    let new = body("new", &new_file);
+
+    if !problems.is_empty() {
+        return Err(fail(400, &problems.join("; ")));
+    }
+
+    let threshold = propagate::threshold()?;
+
+    state.projects.refresh(&project);
+
+    // "diffs" of the report: next to old.md
+    let diffs_dir = std::path::Path::new(&old_file).parent().map(|dir| dir.join("diffs"));
+
+    let outcome = propagate::update_md_file(
+        &state.projects,
+        &state.snippets(),
+        &propagate::Request {
+            project: &project,
+            md_file: &md_file,
+            snippet: &snippet,
+            old: &old,
+            new: &new,
+            threshold,
+            dryrun,
+            diffs_dir: diffs_dir.as_deref(),
+        },
+    );
+
+    Ok(format!(
+        "\"dryrun\":{},\"threshold\":{},{}",
+        dryrun,
+        threshold,
+        outcome.fields()
     ))
 }
 
@@ -301,6 +424,7 @@ fn dispatch(state: &mut State, data: &Json) -> Result<String, Failure> {
     match data.get("cmd").and_then(|v| v.as_str()) {
         Some("match") => match_md(state, data),
         Some("compare") => compare_texts(data),
+        Some("update_from_snippet") => update_from_snippet(state, data),
         Some("projects") => projects_status(state),
         Some("project") => project_status(state, data),
         Some("projects_search") => search_projects(state, data),

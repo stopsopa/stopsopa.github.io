@@ -1,6 +1,8 @@
 /*
  * cmd "get", "create", "update", "delete": the only place which writes to AGENTS_MD_SNIPPETS_DIR.
  * Full spec: MATCHER.md "Requests".
+ * cmd "update" can also update md files of projects which list the snippet ("propagate", see update() below
+ * and propagate.rs).
  *
  * Every function: validate -> change the file(s) on the disk -> bring the state in sync with
  * state.refresh_file() (the same method the watcher uses) -> return json of the answer.
@@ -21,7 +23,11 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::clock;
+use crate::journal;
 use crate::json::{self, Json};
+use crate::log;
+use crate::matching;
+use crate::propagate;
 use crate::snippet;
 use crate::state::State;
 
@@ -292,18 +298,104 @@ pub fn create(state: &mut State, data: &Json) -> Result<String, Failure> {
  *     Then the path is replaced in "snippets" of every project which lists the snippet: in memory and in the json
  *     files of AGENTS_MD_PROJECTS_DIR (state.projects.rename_snippet(), projects.rs). The answer of a move has
  *     one more key: "projects":[{"name":"github.com:a__b.git","error":null}] - projects which listed it
+ *
+ * "propagate" (optional) - a changed body goes also to every md file of every project which lists the snippet
+ * (propagate.rs, ../../CHANGE_SNIPPET_CONTENT.md):
+ *
+ *   not sent / null / false - as above: only the snippet is saved
+ *   "dryrun"                - NOTHING is written (not the snippet, not md files, no report, no journal). Answer:
+ *                             what would happen with every md file - "dryrun":true,"threshold":77,"report":null,"body_changed":..,
+ *                             "rename":null | {"from","to","projects":[..]},"md_files":[..],"errors":[]
+ *   true                    - snippet saved (and moved), md files updated, report written to
+ *                             [AGENTS_MD_REPORTS_DIR]/[time]_[snippet]/ (update.sh, old.md, new.md, diffs/).
+ *                             Answer: the snippet as above + "dryrun":false,"threshold":77,"report":"/abs/.../update.sh" | null,
+ *                             "md_files":[..],"errors":[..] (general problems: report / journal can't be written).
+ *                             Delivered twice it is executed once (journal.rs).
+ *
+ * Body not changed, or no md file lists the snippet: "md_files":[], "report":null - nothing but the snippet is touched.
  */
 pub fn update(state: &mut State, data: &Json) -> Result<String, Failure> {
     let rel = validate_file(data.get("file"), "file")?;
 
-    let path = resolve_existing(&state.dir, &rel, "file")?;
+    match data.get("propagate") {
+        None | Some(Json::Null) | Some(Json::Bool(false)) => {
+            resolve_existing(&state.dir, &rel, "file")?;
 
-    let payload = validate_payload(data)?;
+            let payload = validate_payload(data)?;
 
-    state.refresh_file(&rel);
+            let saved = save(state, &rel, data, payload, false)?;
+
+            saved_json(state, &saved)
+        }
+        Some(Json::String(mode)) if mode == "dryrun" => update_dryrun(state, &rel, data),
+        Some(Json::Bool(true)) => update_propagate(state, &rel, data),
+        Some(_) => Err(fail(400, "'propagate' has to be true or \"dryrun\"")),
+    }
+}
+
+// result of save(): where the snippet is now + what happened with projects when it was moved
+struct Saved {
+    rel: String,
+    // true: the snippet was moved (the answer gets "projects")
+    moved: bool,
+    // json objects {"name":..,"error":..} of projects which listed the old path
+    projects: Vec<String>,
+}
+
+// "new_file" of cmd "update": None = no move (not sent / empty / the same path)
+fn new_file(data: &Json, rel: &str) -> Result<Option<String>, Failure> {
+    match data.get("new_file") {
+        None | Some(Json::Null) => Ok(None),
+        Some(Json::String(value)) if value.is_empty() || *value == rel => Ok(None),
+        other => Ok(Some(validate_file(other, "new_file")?)),
+    }
+}
+
+// the answer of cmd "update": the snippet, + "projects" after a move
+fn saved_json(state: &State, saved: &Saved) -> Result<String, Failure> {
+    let snippet = snippet_json(state, &saved.rel)?;
+
+    if saved.moved {
+        Ok(format!("{},\"projects\":[{}]", snippet, saved.projects.join(",")))
+    } else {
+        Ok(snippet)
+    }
+}
+
+/**
+ * Writes the snippet (cmd "update"): in place, or to "new_file" + removes the old file + renames it in projects.
+ * The caller has already validated "file" and the payload.
+ *
+ * `resume`: the same save is executed again after a crash of the process (journal.rs). The only difference:
+ * when the old file is gone and "new_file" is there, the move was already done - nothing is written.
+ */
+fn save(state: &mut State, rel: &str, data: &Json, payload: Payload, resume: bool) -> Result<Saved, Failure> {
+    let new_rel = new_file(data, rel)?;
+
+    let path = state.dir.join(rel);
+
+    if resume {
+        if let Some(new_rel) = &new_rel {
+            if !path.exists() && state.dir.join(new_rel).is_file() {
+                state.refresh_file(rel);
+                state.refresh_file(new_rel);
+
+                // projects which still list the old path (the crash was before or in the middle of the rename)
+                let projects = renamed_json(state.projects.rename_snippet(rel, new_rel));
+
+                return Ok(Saved {
+                    rel: new_rel.clone(),
+                    moved: true,
+                    projects,
+                });
+            }
+        }
+    }
+
+    state.refresh_file(rel);
 
     // file which is not a valid snippet has nothing to keep - it is just overwritten with a valid one
-    let (mut entries, old_tags) = match state.get(&rel) {
+    let (mut entries, old_tags) = match state.get(rel) {
         Some(Ok(existing)) => (existing.meta.entries.clone(), existing.meta.tags.clone()),
         _ => (Vec::new(), Vec::new()),
     };
@@ -328,21 +420,18 @@ pub fn update(state: &mut State, data: &Json) -> Result<String, Failure> {
 
     let content = snippet::encode(&entries, &payload.body);
 
-    // not sent / empty / the same path = no move
-    let new_rel = match data.get("new_file") {
-        None | Some(Json::Null) => None,
-        Some(Json::String(value)) if value.is_empty() || *value == rel => None,
-        other => Some(validate_file(other, "new_file")?),
-    };
-
     let new_rel = match new_rel {
         Some(new_rel) => new_rel,
         None => {
-            fs::write(&path, content).map_err(|e| io_failure("can't write snippet", &rel, e))?;
+            fs::write(&path, content).map_err(|e| io_failure("can't write snippet", rel, e))?;
 
-            state.refresh_file(&rel);
+            state.refresh_file(rel);
 
-            return snippet_json(state, &rel);
+            return Ok(Saved {
+                rel: rel.to_string(),
+                moved: false,
+                projects: Vec::new(),
+            });
         }
     };
 
@@ -367,23 +456,278 @@ pub fn update(state: &mut State, data: &Json) -> Result<String, Failure> {
 
     state.refresh_file(&new_rel);
 
-    fs::remove_file(&path).map_err(|e| io_failure("can't remove old snippet", &rel, e))?;
+    fs::remove_file(&path).map_err(|e| io_failure("can't remove old snippet", rel, e))?;
 
     if let Some(parent) = path.parent() {
         remove_empty_dirs(&state.dir, parent);
     }
 
-    state.refresh_file(&rel);
+    state.refresh_file(rel);
 
     // the old path is gone: every project which lists it gets the new one (memory + json file)
-    let projects: Vec<String> = state
-        .projects
-        .rename_snippet(&rel, &new_rel)
-        .iter()
-        .map(|(name, error)| format!("{{\"name\":{},\"error\":{}}}", json::string(name), json::optional_string(error)))
-        .collect();
+    let projects = renamed_json(state.projects.rename_snippet(rel, &new_rel));
 
-    Ok(format!("{},\"projects\":[{}]", snippet_json(state, &new_rel)?, projects.join(",")))
+    Ok(Saved {
+        rel: new_rel,
+        moved: true,
+        projects,
+    })
+}
+
+// result of projects.rename_snippet() -> json objects of "projects" of the answer
+fn renamed_json(done: Vec<(String, Option<String>)>) -> Vec<String> {
+    done.iter()
+        .map(|(name, error)| format!("{{\"name\":{},\"error\":{}}}", json::string(name), json::optional_string(error)))
+        .collect()
+}
+
+// lines of the body of a valid snippet in memory, empty when there is no such (valid) snippet
+fn body_of(state: &State, rel: &str) -> Vec<String> {
+    match state.get(rel) {
+        Some(Ok(snippet)) => snippet.body.clone(),
+        _ => Vec::new(),
+    }
+}
+
+// "md_files":[..] of the answers with "propagate"
+fn outcomes_json(outcomes: &[propagate::Outcome]) -> String {
+    outcomes.iter().map(|o| o.json()).collect::<Vec<String>>().join(",")
+}
+
+/**
+ * cmd "update" with "propagate": "dryrun" - everything the real run would check, nothing is written:
+ * not the snippet, not md files, no report, no journal. Safe to call any number of times.
+ */
+fn update_dryrun(state: &mut State, rel: &str, data: &Json) -> Result<String, Failure> {
+    resolve_existing(&state.dir, rel, "file")?;
+
+    let payload = validate_payload(data)?;
+
+    let new_rel = new_file(data, rel)?;
+
+    // the same refusal (409) the real run would give
+    if let Some(new_rel) = &new_rel {
+        resolve_new(&state.dir, new_rel, "new_file")?;
+    }
+
+    let threshold = propagate::threshold()?;
+
+    state.refresh_file(rel);
+
+    let old = body_of(state, rel);
+
+    let new = matching::body_lines(&payload.body);
+
+    let body_changed = !old.is_empty() && old != new;
+
+    let mut outcomes: Vec<propagate::Outcome> = Vec::new();
+
+    if body_changed {
+        let library = state.snippets();
+
+        for (project, md_file) in propagate::targets(&state.projects, &[rel]) {
+            outcomes.push(propagate::update_md_file(
+                &state.projects,
+                &library,
+                &propagate::Request {
+                    project: &project,
+                    md_file: &md_file,
+                    snippet: rel,
+                    old: &old,
+                    new: &new,
+                    threshold,
+                    dryrun: true,
+                    diffs_dir: None,
+                },
+            ));
+        }
+    }
+
+    // a move: projects whose "snippets" would get the new path
+    let rename = match &new_rel {
+        Some(new_rel) => {
+            let mut projects: Vec<String> = Vec::new();
+
+            for (project, _) in propagate::targets(&state.projects, &[rel]) {
+                if !projects.contains(&project) {
+                    projects.push(project);
+                }
+            }
+
+            format!(
+                "{{\"from\":{},\"to\":{},\"projects\":{}}}",
+                json::string(rel),
+                json::string(new_rel),
+                json::string_list(&projects)
+            )
+        }
+        None => "null".to_string(),
+    };
+
+    Ok(format!(
+        "\"dryrun\":true,\"threshold\":{},\"report\":null,\"body_changed\":{},\"rename\":{},\"md_files\":[{}],\"errors\":[]",
+        threshold,
+        body_changed,
+        rename,
+        outcomes_json(&outcomes)
+    ))
+}
+
+/**
+ * cmd "update" with "propagate": true - the real run (../../CHANGE_SNIPPET_CONTENT.md):
+ *
+ *   1. journal (journal.rs): the newest entry of the snippet has the key of this request?
+ *        done     -> nothing is executed, the stored answer is returned
+ *        not done -> the process died in the middle: executed again, into the same directory of the report
+ *   2. entry of the journal ("done": false) - before anything else is written
+ *   3. body changed and some md file lists the snippet: directory of the report with old.md and new.md
+ *   4. the snippet is saved (and moved, with the rename in projects) - save()
+ *   5. every md file which lists it: propagate::update_md_file(), diffs of the replaced lines to the report
+ *   6. update.sh of the report
+ *   7. entry of the journal: "done": true + the answer
+ */
+fn update_propagate(state: &mut State, rel: &str, data: &Json) -> Result<String, Failure> {
+    let payload = validate_payload(data)?;
+
+    let new_rel = new_file(data, rel)?;
+
+    // key of the journal: everything of the request which decides what is saved
+    let key = journal::key(&[
+        rel,
+        new_rel.as_deref().unwrap_or(""),
+        &payload.description,
+        &payload.tags.as_ref().map(|tags| tags.join(", ")).unwrap_or_else(|| "\u{1}".to_string()),
+        &payload.body,
+    ]);
+
+    // the same request seen before (only the newest entry of the snippet counts)
+    let before = journal::newest(&state.reports_dir, rel).filter(|entry| entry.md5 == key);
+
+    if let Some(journal::Entry {
+        done: true,
+        answer: Some(answer),
+        ..
+    }) = &before
+    {
+        log(&format!("snippet {}: the same save delivered again, answered from the journal", rel));
+
+        return Ok(answer.clone());
+    }
+
+    let resume = before.is_some();
+
+    let threshold = propagate::threshold()?;
+
+    if !resume {
+        resolve_existing(&state.dir, rel, "file")?;
+
+        // collision of names (409) before anything is written, also to the journal
+        if let Some(new_rel) = &new_rel {
+            resolve_new(&state.dir, new_rel, "new_file")?;
+        }
+    }
+
+    let now = clock::now();
+
+    let final_rel = new_rel.clone().unwrap_or_else(|| rel.to_string());
+
+    let new = matching::body_lines(&payload.body);
+
+    state.refresh_file(rel);
+
+    // repeated run: the snippet may be saved already, the body from before the change is in the report
+    let resumed_dir = before.as_ref().and_then(|entry| entry.report_dir.clone());
+
+    let old = match resumed_dir
+        .as_ref()
+        .and_then(|name| fs::read_to_string(state.reports_dir.join(name).join("old.md")).ok())
+    {
+        Some(content) => matching::body_lines(&content),
+        None => body_of(state, rel),
+    };
+
+    let mut paths: Vec<&str> = vec![rel];
+
+    if let Some(new_rel) = &new_rel {
+        paths.push(new_rel);
+    }
+
+    let targets = propagate::targets(&state.projects, &paths);
+
+    let needed = !old.is_empty() && old != new && !targets.is_empty();
+
+    // decided once: a repeated run writes into the directory of the first one
+    let report_dir_name = match (needed, resumed_dir) {
+        (false, _) => None,
+        (true, Some(name)) => Some(name),
+        (true, None) => Some(propagate::report_dir_name(&now, &final_rel)),
+    };
+
+    let mut errors: Vec<String> = Vec::new();
+
+    if let Err(message) = journal::start(&state.reports_dir, &key, rel, report_dir_name.as_deref(), &now) {
+        log(&format!("error: {}", message));
+
+        errors.push(message);
+    }
+
+    let report_dir = report_dir_name.as_ref().map(|name| state.reports_dir.join(name));
+
+    // no report = no trace of what was replaced: nothing is touched then
+    if let Some(dir) = &report_dir {
+        propagate::write_bodies(dir, &old, &new).map_err(|message| fail(500, &message))?;
+    }
+
+    let saved = save(state, rel, data, payload, resume)?;
+
+    let mut outcomes: Vec<propagate::Outcome> = Vec::new();
+
+    if let Some(dir) = &report_dir {
+        let diffs_dir = dir.join("diffs");
+
+        let library = state.snippets();
+
+        for (project, md_file) in &targets {
+            outcomes.push(propagate::update_md_file(
+                &state.projects,
+                &library,
+                &propagate::Request {
+                    project,
+                    md_file,
+                    snippet: &saved.rel,
+                    old: &old,
+                    new: &new,
+                    threshold,
+                    dryrun: false,
+                    diffs_dir: Some(&diffs_dir),
+                },
+            ));
+        }
+
+        if let Err(message) = propagate::write_update_sh(dir, &saved.rel, &now, &outcomes) {
+            log(&format!("error: {}", message));
+
+            errors.push(message);
+        }
+    }
+
+    let answer = format!(
+        "{},\"dryrun\":false,\"threshold\":{},\"report\":{},\"md_files\":[{}],\"errors\":{}",
+        saved_json(state, &saved)?,
+        threshold,
+        match &report_dir {
+            Some(dir) => json::string(&dir.join("update.sh").to_string_lossy()),
+            None => "null".to_string(),
+        },
+        outcomes_json(&outcomes),
+        json::string_list(&errors)
+    );
+
+    if let Err(message) = journal::finish(&state.reports_dir, &key, rel, &answer) {
+        log(&format!("error: {}", message));
+    }
+
+    Ok(answer)
 }
 
 // {"cmd":"delete","file":"a/b.md"} - parent directories left empty are removed too

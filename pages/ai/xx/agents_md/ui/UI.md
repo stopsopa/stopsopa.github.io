@@ -74,7 +74,7 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
 - "filters": checkbox "Not in sync" on the left of "priority" (`agents-md-search-not-in-sync`, in the url: `ns=1`,
   `rowStart` of `SnippetFilters.tsx`): ticked - only snippets with `"in_sync": false` stay in the table (filtered in
   the browser from the answer of the search; unknown sync - `null` - is hidden too).
-- form of a snippet (`SnippetEditor.tsx`), only in the edit mode: on the left of "Save changes" there is
+- form of a snippet (`SnippetEditor.tsx`), only in the edit mode: on the left of the "Check changes (dry run)" button there is
   `similarity N%` (`agents-md-editor-similarity`) - how similar the edited body is to the body as it was loaded
   (kept in the browser), scored by the algorithm matcher uses to find snippets in md files
   (`POST /agents_md/matcher/compare`, sent 400ms after the last change of the body). `100%` (green) = not changed,
@@ -82,6 +82,25 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   (`agents-md-editor-similarity-threshold`) - `similarity_threshold_percentage` of `config.json` (`config.ts`,
   loaded with every opening of the form; not shown when the config is broken). Similarity below it: red badge -
   the edited snippet would not match md files which still have the old text.
+- form of a snippet, **save of an edited snippet in two steps** (`../CHANGE_SNIPPET_CONTENT.md`): a changed body is
+  also written to md files of projects which list the snippet, and that is shown before it happens.
+  1. "Check changes (dry run)" ("Check move and changes (dry run)" when the path was changed; the label says
+     that pressing it saves nothing yet) sends the dry run (`PUT /agents_md/snippet` with `"propagate": "dryrun"`): nothing is written.
+     No md file involved (body not changed, nobody lists the snippet): the snippet is saved at once.
+     Otherwise the form is replaced with the list of md files (`SnippetPropagate.tsx`, `agents-md-propagate`):
+     one row per md file (`agents-md-propagate-row-[project]-[md file]`, `data-result`) - result (green: will be
+     updated / already up to date, orange: will be updated but the match was not exact, red: not found / project not
+     in sync / error, with the reason), project (link to the tab "Project"), path of the md file, the list of checks made for
+     that md file in the order matcher makes them (`agents-md-propagate-checks-...`: passed ones with a green tick,
+     the one which stopped the update red with the reason, the ones not made after it grey) - registered, exists,
+     writable, project in sync, old body found with similarity / required threshold / lines - and the diff of the
+     replaced lines (closed, `agents-md-propagate-diff-...`; opened: read only `<MonacoDiff>` of the `monaco-wc-react`
+     skill - left: lines of the md file now, right: after the update. One editor per opened diff). A move of the snippet is announced above the list.
+  2. "Proceed: save and update N md file(s)" (`agents-md-editor-proceed`) sends the real save (`"propagate": true`).
+     The list is replaced with what really happened + the command of the report
+     (`agents-md-propagate-report`, "Copy": `agents-md-propagate-report-copy`): `/bin/bash "/abs/.../update.sh"` -
+     dry run of every md file again, `--force` updates the ones which were left. "Close" (`agents-md-editor-done`)
+     ends the save. "Back to the form" (`agents-md-editor-back`) in step 1: nothing was saved, edits are still there.
 - "list of paths": textarea (`agents-md-search-list`, `textarea-resize` skill, source: `/skills_search_other_too/textarea-resize/`) with
   paths relative to `AGENTS_MD_SNIPPETS_DIR`, separated with `,` or new lines. All snippets are fetched
   (`POST /agents_md/snippet/search` with `{}`) and filtered in the browser. Paths not in the library are listed

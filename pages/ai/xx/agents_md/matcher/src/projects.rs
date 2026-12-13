@@ -136,7 +136,74 @@ fn encode(project: &Project) -> String {
     format!("{}\n", json::pretty(&json::json!({ "project_dir": project.project_dir, "md_files": md_files })))
 }
 
+// what is wrong with one md file compared to its "snippets" list (top comment "In sync"), all empty = in sync
+pub struct MdSync {
+    pub missing: Vec<String>,
+    pub extra: Vec<String>,
+    pub conflicts: Vec<String>,
+}
+
+/**
+ * One md file against its "snippets" list - the rule of "in sync" from the top comment, in one place:
+ * used by status() (cmd "projects") and by propagate.rs (only projects in sync are touched).
+ *
+ *   md_sync(&state.snippets(), &content_of_md_file, &row.snippets, 77)
+ *     -> MdSync { missing: ["css/a.md"], extra: [], conflicts: [] }
+ *
+ * Empty content (also an md file which is not on the disk): nothing matches, everything listed is missing.
+ */
+pub fn md_sync(snippets: &[&Snippet], content: &str, listed: &[String], threshold: usize) -> MdSync {
+    // matching snippets with the lines of their match, sorted by path (as "snippets" are)
+    let found: Vec<(String, (usize, usize))> = if content.trim().is_empty() {
+        Vec::new()
+    } else {
+        matching::matching_ranges(snippets, content, threshold)
+    };
+
+    let matching: BTreeSet<String> = found.iter().map(|(path, _)| path.clone()).collect();
+
+    let listed: BTreeSet<String> = listed.iter().filter(|s| !s.is_empty()).cloned().collect();
+
+    let missing: Vec<String> = listed.difference(&matching).cloned().collect();
+
+    // listed and found in the md file: the ones which "own" their lines
+    let chosen: Vec<&(String, (usize, usize))> = found.iter().filter(|(path, _)| listed.contains(path)).collect();
+
+    // two ranges of lines (inclusive) share at least one line
+    let overlap = |a: (usize, usize), b: (usize, usize)| a.0 <= b.1 && b.0 <= a.1;
+
+    // not listed, and no listed snippet covers (any of) its lines
+    let extra: Vec<String> = found
+        .iter()
+        .filter(|(path, range)| !listed.contains(path) && !chosen.iter().any(|c| overlap(c.1, *range)))
+        .map(|(path, _)| path.clone())
+        .collect();
+
+    // listed ones which overlap each other
+    let conflicts: Vec<String> = chosen
+        .iter()
+        .filter(|a| chosen.iter().any(|b| a.0 != b.0 && overlap(a.1, b.1)))
+        .map(|(path, _)| path.clone())
+        .collect();
+
+    MdSync {
+        missing,
+        extra,
+        conflicts,
+    }
+}
+
 impl Projects {
+    // one project by its name (file name without .json). Err = invalid json file (message)
+    pub fn get(&self, name: &str) -> Option<&Result<Project, String>> {
+        self.entries.get(name)
+    }
+
+    // absolute directory of a project: absolute "project_dir" replaces workdir (the same as path.resolve() of express)
+    pub fn project_dir_abs(&self, project: &Project) -> PathBuf {
+        self.workdir.join(&project.project_dir)
+    }
+
     /**
      * A snippet was moved / renamed in the library (cmd "update" with "new_file"): its path is replaced in
      * "snippets" of every md file of every project which lists it - in memory AND in the json file of the project.
@@ -391,38 +458,11 @@ impl Projects {
                     Err(e) => (true, String::new(), Some(format!("md file can't be read: {} ({})", abs.display(), e))),
                 };
 
-                // matching snippets with the lines of their match, sorted by path (as "snippets" are)
-                let found: Vec<(String, (usize, usize))> = if content.trim().is_empty() {
-                    Vec::new()
-                } else {
-                    matching::matching_ranges(snippets, &content, threshold)
-                };
-
-                let matching: BTreeSet<String> = found.iter().map(|(path, _)| path.clone()).collect();
-
-                let listed: BTreeSet<String> = row.snippets.iter().filter(|s| !s.is_empty()).cloned().collect();
-
-                let missing: Vec<String> = listed.difference(&matching).cloned().collect();
-
-                // listed and found in the md file: the ones which "own" their lines
-                let chosen: Vec<&(String, (usize, usize))> = found.iter().filter(|(path, _)| listed.contains(path)).collect();
-
-                // two ranges of lines (inclusive) share at least one line
-                let overlap = |a: (usize, usize), b: (usize, usize)| a.0 <= b.1 && b.0 <= a.1;
-
-                // not listed, and no listed snippet covers (any of) its lines
-                let extra: Vec<String> = found
-                    .iter()
-                    .filter(|(path, range)| !listed.contains(path) && !chosen.iter().any(|c| overlap(c.1, *range)))
-                    .map(|(path, _)| path.clone())
-                    .collect();
-
-                // listed ones which overlap each other
-                let conflicts: Vec<String> = chosen
-                    .iter()
-                    .filter(|a| chosen.iter().any(|b| a.0 != b.0 && overlap(a.1, b.1)))
-                    .map(|(path, _)| path.clone())
-                    .collect();
+                let MdSync {
+                    missing,
+                    extra,
+                    conflicts,
+                } = md_sync(snippets, &content, &row.snippets, threshold);
 
                 let in_sync = error.is_none() && missing.is_empty() && extra.is_empty() && conflicts.is_empty();
 

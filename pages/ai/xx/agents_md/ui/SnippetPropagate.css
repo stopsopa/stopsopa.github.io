@@ -1,0 +1,168 @@
+/*
+  SnippetPropagate.tsx: list of md files a save of a snippet updates / updated, shown in the modal of
+  SnippetEditor.tsx instead of the form. Buttons are styled by gcp-css, here the layout and colours of results.
+*/
+.agents_md_propagate {
+  font-size: 13px;
+
+  .agents_md_propagate_summary,
+  .agents_md_propagate_rename {
+    margin: 0 0 10px;
+  }
+
+  .agents_md_propagate_list {
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* one md file. Left edge = result: ok green, fuzzy orange (replaced, not exact), bad red */
+  .agents_md_propagate_row {
+    margin: 0 0 8px;
+    padding: 6px 10px;
+    border: 1px solid #dadce0;
+    border-left-width: 4px;
+    border-radius: 4px;
+    background: white;
+
+    &.ok {
+      border-left-color: #188038;
+
+      .agents_md_propagate_badge {
+        background: #188038;
+      }
+    }
+
+    &.fuzzy {
+      border-left-color: #e37400;
+
+      .agents_md_propagate_badge {
+        background: #e37400;
+      }
+    }
+
+    &.bad {
+      border-left-color: #d93025;
+
+      .agents_md_propagate_badge {
+        background: #d93025;
+      }
+    }
+  }
+
+  .agents_md_propagate_head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+
+    a {
+      color: #1a73e8;
+      font-weight: 600;
+      text-decoration: none;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .agents_md_propagate_badge {
+    padding: 1px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    color: white;
+    white-space: nowrap;
+  }
+
+  .agents_md_propagate_lines,
+  .agents_md_propagate_left {
+    font-size: 12px;
+    color: #5f6368;
+  }
+
+  .agents_md_propagate_path {
+    margin-top: 2px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    color: #5f6368;
+    overflow-wrap: anywhere;
+  }
+
+  /* checks made for the md file: passed (green tick), the one which stopped the update (red), not made (grey) */
+  .agents_md_propagate_checks {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+
+    li {
+      padding-left: 18px;
+      text-indent: -18px;
+
+      &::before {
+        display: inline-block;
+        width: 18px;
+        text-indent: 0;
+        font-weight: bold;
+      }
+
+      &.ok {
+        color: #3c4043;
+
+        &::before {
+          content: "\2713";
+          color: #188038;
+        }
+      }
+
+      &.bad {
+        color: #b00020;
+
+        &::before {
+          content: "\2717";
+        }
+      }
+
+      &.skipped {
+        color: #9aa0a6;
+
+        &::before {
+          content: "-";
+        }
+      }
+    }
+  }
+
+  details {
+    margin-top: 4px;
+
+    summary {
+      cursor: pointer;
+      color: #1a73e8;
+      user-select: none;
+    }
+  }
+
+  /* box of <MonacoDiff> (it fills its parent). The height is set inline: it follows the number of lines */
+  .agents_md_propagate_diff {
+    margin: 4px 0 0;
+    border: 1px solid #dadce0;
+  }
+
+  .agents_md_propagate_report {
+    padding: 8px 10px;
+    border-radius: 4px;
+    background: #f1f3f4;
+
+    code {
+      overflow-wrap: anywhere;
+    }
+
+    > code {
+      display: inline-block;
+      margin-top: 4px;
+    }
+  }
+}
