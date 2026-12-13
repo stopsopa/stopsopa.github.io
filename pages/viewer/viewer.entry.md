@@ -43,7 +43,9 @@ First visible tab is default - no extra parameter. Every other tab adds `&t=<fir
   is memorised. Different `index` = click of the user.
 - generated links (`href`, `pathname + search`, `zz + href`, `zz + file`, `download`) never contain `&t=...` -
   tab is tracked only in the address bar.
-- `encodeFile()` - `encodeURIComponent()` with `/` left as is (no `%2F`), used for every `?file=...`
+- `encodeQueryValue()` - `encodeURIComponent()` with `/ : ,` left as is (no `%2F` ...), trailing `,` `:` stays
+  encoded. Name and idea from vue-router `encodeQueryValue()` / AngularJS `encodeUriQuery()`, set of characters
+  from STOPSOPA queryParams. Details in the comment above the function, used for every `?file=...`
   (generated links and address bar).
 - submitting new file in the form resets tab to default
 
