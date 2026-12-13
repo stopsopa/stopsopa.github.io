@@ -450,7 +450,7 @@ export default function ProjectsTab() {
       {/* buttons on the left, number of projects on the very right of the same row (ProjectsTab.css) */}
       <p className="agents_md_projects_bar">
         <button type="button" onClick={() => open(null)} data-testid="agents-md-projects-create">
-          Create
+          New Project
         </button>{" "}
         <button
           type="button"

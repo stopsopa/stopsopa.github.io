@@ -1,6 +1,6 @@
 /**
  * Modal with the form of a project: create and edit (see ../express/ENDPOINTS.md "Projects").
- * Shared by the tab "Projects" (ProjectsTab.tsx: "Create", "Edit" of a row) and the tab "Project"
+ * Shared by the tab "Projects" (ProjectsTab.tsx: "New Project", "Edit" of a row) and the tab "Project"
  * (ProjectTab.tsx: "Edit" - the way to add / remove md files of the opened project).
  *
  *   // undefined = closed, null = new project, project = edit it
@@ -53,9 +53,14 @@
  * every mode. A new form starts with one empty md file, rows left completely empty are not sent.
  * (The same list of snippets is saved also by the editor of an md file, MdFileEditor.tsx.)
  *
+ * Create (new and clone) has one more field, the first one: "copy md files and snippets from project" - single
+ * select with search (SnippetNameSelect.tsx, "composite-select-react" skill) of existing projects. A pick copies
+ * md files with their lists of snippets and the command to open a file from that project into the form. The git
+ * url and the directory are not touched: they belong to the new project. Nothing is saved until "Create project".
+ *
  * Modal: /lib/popover/PopoverModal.tsx ("popover-react-modal-dialog" skill).
  */
-import React, { useEffect, useId, useState } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
 
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
@@ -64,6 +69,8 @@ import { normaliseGitUrl } from "../lib/projectName.ts";
 import { api } from "./api.ts";
 
 import { loadConfig } from "./config.ts";
+
+import SnippetNameSelect from "./SnippetNameSelect.tsx";
 
 import type { MdFile, Project } from "./ProjectsTab.tsx";
 
@@ -138,6 +145,25 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
   // all projects, loaded on every opening: to detect collisions when creating
   const [existing, setExisting] = useState<Project[]>([]);
 
+  // create only: project picked in "copy md files and snippets from project", "" = none
+  const [copyFrom, setCopyFrom] = useState("");
+
+  // options of that select (the same array between renders)
+  const existingNames = useMemo(() => existing.map((project) => project.name), [existing]);
+
+  // a pick: md files + their snippets + command of that project go to the form, url and directory stay
+  function copy(name: string) {
+    const project = existing.find((project) => project.name === name);
+
+    if (!project || form === null) {
+      return;
+    }
+
+    setCopyFrom(name);
+
+    setForm({ ...form, md_files: toFormMdFiles(project.md_files), open_command: project.open_command });
+  }
+
   const [saving, setSaving] = useState(false);
 
   const [formError, setFormError] = useState<string | null>(null);
@@ -150,6 +176,9 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
    */
   useEffect(() => {
     setFormError(null);
+
+    // every opening starts with nothing picked in "copy md files and snippets from project"
+    setCopyFrom("");
 
     // new project: empty, or filled with "initial" (as it is at the moment of opening)
     setForm(
@@ -356,6 +385,19 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
 
       {form !== null && (
         <div className="agents_md_projects_form">
+          {/* create only: fills md files (with their snippets) and the command from an existing project */}
+          {creating && (
+            <div className="agents_md_projects_copy_from">
+              <SnippetNameSelect
+                value={copyFrom}
+                names={existingNames}
+                onChange={copy}
+                allowCreate={false}
+                label="copy md files and snippets from project (optional)"
+                testid="agents-md-projects-copy-from"
+              />
+            </div>
+          )}
           {/* the same fields in every mode. Edit: the git url (= name of the project) is shown but can't be changed */}
           {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
           <div className="input-wrapper">
@@ -491,6 +533,8 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
             </React.Fragment>
           ))}
 
+          {/* one line: "Add md file" on the left, shortcuts at the right border (ProjectsTab.css) */}
+          <div className="agents_md_projects_md_file_buttons">
           <button
             type="button"
             className="secondary"
@@ -502,7 +546,7 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
           </button>
 
           {/*
-            Shortcuts: the two usual md files, one click each. Hidden when that md file is already on the list.
+            Shortcuts (primary buttons of gcp-css): the two usual md files, one click each. Hidden when that md file is already on the list.
             Goes into the first completely empty row (a new form starts with one), otherwise a new row
           */}
           {["AGENTS.md", "CLAUDE.md"]
@@ -511,8 +555,6 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
               <button
                 key={name}
                 type="button"
-                className="secondary"
-                style={{ marginLeft: 10 }}
                 onClick={() => {
                   const empty = form.md_files.findIndex((row) => row.md_file.trim() === "" && row.snippets.trim() === "");
 
@@ -527,9 +569,10 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
                 disabled={saving}
                 data-testid={`agents-md-projects-md-file-add-${name}`}
               >
-                + {name}
+                {name}
               </button>
             ))}
+          </div>
 
           {formError && (
             <pre className="agents_md_error" data-testid="agents-md-projects-form-error">

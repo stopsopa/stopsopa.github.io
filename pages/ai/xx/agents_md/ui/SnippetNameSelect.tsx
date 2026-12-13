@@ -19,6 +19,10 @@
  *     testid="agents-md-lab-snippet-0"
  *   />
  *
+ *   // any single select of known values only (no "+ use ...", any characters), with its own label:
+ *   // "copy from project" of the form of a project (ProjectEditor.tsx). value "" = nothing selected yet
+ *   <SnippetNameSelect value={name} names={projects} onChange={...} allowCreate={false} label="project" testid="x" />
+ *
  * Css of composite-select is imported here, popover.css (placement of the dropdown) in agents_md.entry.tsx.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -41,9 +45,20 @@ type Props = {
   names: string[];
   onChange: (snippet: string) => void;
   testid: string;
+  // false: only names from the list can be picked (no "+ use ..."), typed text is not limited to characters of a path
+  allowCreate?: boolean;
+  // floating label of the field
+  label?: string;
 };
 
-export default function SnippetNameSelect({ value, names, onChange, testid }: Props) {
+export default function SnippetNameSelect({
+  value,
+  names,
+  onChange,
+  testid,
+  allowCreate = true,
+  label = "snippet",
+}: Props) {
   const element = useRef<CompositeSelectElement>(null);
 
   // CompositeManager: .selected .options .container. Empty during the first render - handlers and effects only
@@ -60,12 +75,12 @@ export default function SnippetNameSelect({ value, names, onChange, testid }: Pr
       .map((label, i) => ({ id: i + 1, label, selected: label === value }))
       .filter((item) => item.label.toLowerCase().includes(text.toLowerCase()));
 
-    if (text && !names.includes(text)) {
+    if (allowCreate && text && !names.includes(text)) {
       found.push({ id: CREATE, label: text });
     }
 
     return found;
-  }, [names, value, text]);
+  }, [names, value, text, allowCreate]);
 
   // while typing the first option is highlighted: Enter picks it
   useEffect(() => {
@@ -90,7 +105,7 @@ export default function SnippetNameSelect({ value, names, onChange, testid }: Pr
       <CompositeSelect
         ref={element}
         style={{ display: "block" }}
-        selected-label="snippet"
+        selected-label={label}
         selected-selected={selected}
         // exactly one name, always: nothing to delete
         selected-show-delete={false}
@@ -105,7 +120,7 @@ export default function SnippetNameSelect({ value, names, onChange, testid }: Pr
           }
 
           // only what a path of a snippet can have. Also keeps html out of labels (default renderers show them as html)
-          setText(typed.replace(/[^A-Za-z0-9_\-./]/g, ""));
+          setText(typed.replace(allowCreate ? /[^A-Za-z0-9_\-./]/g : /[<>&"]/g, ""));
         }}
         options-options={options}
         options-show-filter={false}

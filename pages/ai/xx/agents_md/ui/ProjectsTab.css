@@ -207,3 +207,27 @@
     text-decoration-thickness: 2px;
   }
 }
+
+/*
+  line of buttons under the md files of the form of a project (ProjectEditor.tsx): "Add md file" on the left,
+  shortcuts "AGENTS.md" / "CLAUDE.md" at the right border
+*/
+.agents_md_projects_md_file_buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  /* the first shortcut takes all the free space on its left: it and the ones after it go to the right */
+  button:not(.secondary) {
+    margin-left: auto;
+
+    & ~ button:not(.secondary) {
+      margin-left: 0;
+    }
+  }
+}
+
+/* select "copy md files and snippets from project" of the form of a project: not a gcp-css field, space below set here */
+.agents_md_projects_copy_from {
+  margin-bottom: 16px;
+}

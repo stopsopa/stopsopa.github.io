@@ -189,7 +189,7 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
   snippet is matching the md file, no other snippet is matching it - "matching" as in "Matching snippets").
   in sync - nothing, not in sync - black and white "X" svg (tooltip: per md file what is listed but not in the file, what is in the
   file but not listed), "?" - matcher didn't answer (`agents-md-projects-sync-error` above the table).
-  **Checkbox "Exclude missing projects"** (`agents-md-projects-exclude-missing`, next to "Create" / "Refresh", in
+  **Checkbox "Exclude missing projects"** (`agents-md-projects-exclude-missing`, next to "New Project" / "Refresh", in
   the url: `px=1`): projects whose repository is not cloned on this machine are not listed. Filtered on the
   server by matcher (`GET /agents_md/project/list?sync=1&exclude_missing=1` -> cmd `projects` with
   `exclude_missing`), the list is loaded again on every change. Their link in the column "project" is grey
@@ -241,9 +241,9 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
 - "Edit" of a row is a **link**, drawn as a link of gcp-css (`agents-md-projects-edit-${name}`): the project
   opened in the form is in the url (`pe=github.com:owner__repo.git`, `urlState.ts`). Plain click: the same page,
   only the param changes and the modal opens. CMD / CTRL + click, middle click, "open in new tab": a new browser
-  tab with that form opened. Reload keeps the form, closing / saving removes the param. "Create" and "Clone" are
+  tab with that form opened. Reload keeps the form, closing / saving removes the param. "New Project" and "Clone" are
   not in the url.
-- "Create" / "Clone" / "Edit": one modal with one form (`ProjectEditor.tsx`, `/lib/popover/PopoverModal.tsx`).
+- "New Project" / "Clone" / "Edit": one modal with one form (`ProjectEditor.tsx`, `/lib/popover/PopoverModal.tsx`).
   The mode is shown as a badge in the header (`agents-md-projects-mode`: CREATE / EDIT) and in the label of the
   button ("Create project" / "Save changes")
   - create: field "git url" (ssh or https form), below it live the name of the project it gives
@@ -255,9 +255,13 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
     field and the button is disabled: git url giving the name of an existing project (create and clone,
     `agents-md-projects-name-taken`), directory used by another project (every mode,
     `agents-md-projects-dir-taken`). A clone starts with both, so both fields have to be changed
+  - create (new and clone) only, the first field: "copy md files and snippets from project"
+    (`agents-md-projects-copy-from`, single select with search - `SnippetNameSelect.tsx`, `composite-select-react`
+    skill): a pick copies md files with their snippets and the command to open a file from that project into the
+    form. Git url and directory are not touched
   - "directory of the project": relative to `AGENTS_MD_WORKDIR` or absolute
   - "md files": rows with a path relative to the directory of the project (`AGENTS.md`, `docs/MY_FILE.md`),
-    "Add md file" / "Remove". Next to "Add md file": "+ AGENTS.md", "+ CLAUDE.md"
+    "Add md file" / "Remove". In the line of "Add md file", at the right border: primary buttons "AGENTS.md", "CLAUDE.md"
     (`agents-md-projects-md-file-add-AGENTS.md` / `-CLAUDE.md`) - add that md file with one click (into the first
     empty row, otherwise a new one), each hidden when that md file is already on the list. Under every row its `snippets`: textarea, one path per line. A new form starts with
     one empty row, rows left completely empty are not sent.
