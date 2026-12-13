@@ -667,7 +667,6 @@ Specified in files `.nvmrc` and `.tool-versions` - report when these two are not
 - I prefer to test the application myself and provide feedback.
 - Focus on implementation and code-level checks. Only investigate or perform browser-based testing when I explicitly request it.
 - You might aks if test but don't test without asking
-- 
 
 
 
