@@ -17,6 +17,8 @@
  *    "edit" is a link: the edited snippet is in the url (&e=path), so it can be opened in a new browser tab,
  *    shared and reloaded with the form opened. Closing the form removes the param.
  *    DELETE /agents_md/snippet). "clone" = new snippet filled with the data of that row.
+ *    "delete" opens the modal SnippetDelete.tsx: projects which use the snippet, "Refresh", "Delete" (the snippet
+ *    is also removed from md files and lists of those projects).
  *    After every change the search is executed again.
  * 5. hover over a cell of the column "snippet": full body of that snippet in a tooltip on the right of the cell
  *    ("popover-react-tooltip" skill, files in /lib/popover, loaded in agents_md.entry.tsx).
@@ -52,6 +54,8 @@ import { Fuzzy, PathSegments, TagList } from "./Highlight.tsx";
 import SnippetSyncFlag from "./SnippetSync.tsx";
 
 import SnippetEditor, { type EditorMode } from "./SnippetEditor.tsx";
+
+import SnippetDelete from "./SnippetDelete.tsx";
 
 import { useSearchParams, listPaths } from "./urlState.ts";
 
@@ -238,33 +242,16 @@ export default function SearchTab({ allTags, onTags }: Props) {
   // paths from the textarea which are not in the library
   const missing = listMode && data ? paths.filter((path) => !data.list.some((item) => item.snippet === path)) : [];
 
-  // one popconfirm for "delete" of all rows ("popover-react-popconfirm" skill): the snippet it asks about
+  // "delete" of a row: the snippet the modal SnippetDelete.tsx asks about (it is also the confirmation), null: closed
   const [removing, setRemoving] = useState<string | null>(null);
 
-  const confirmId = `${id}-confirm`;
-
-  const confirm = useRef<HTMLDivElement | null>(null);
-
-  // "delete" of a row: the popconfirm is opened next to that button, nothing is deleted yet
-  function askRemove(file: string, button: HTMLElement) {
-    setRemoving(file);
-
-    (confirm.current as any)?.showPopover({ source: button });
-  }
-
-  // "Yes" of the popconfirm
-  async function remove(file: string) {
-    try {
-      await api("DELETE", `/snippet?file=${encodeURIComponent(file)}`);
-
-      if (editing?.file === file) {
-        setEditing(undefined);
-      }
-
-      setReload(reload + 1);
-    } catch (e) {
-      setError((e as Error).message);
+  // the snippet was deleted by that modal
+  function removed(file: string) {
+    if (editing?.file === file) {
+      setEditing(undefined);
     }
+
+    setReload(reload + 1);
   }
 
   return (
@@ -372,45 +359,10 @@ export default function SearchTab({ allTags, onTags }: Props) {
       </div>
 
       {/*
-        One popconfirm for "delete" of all rows ("popover-react-popconfirm" skill, popover.css is imported in
-        agents_md.entry.tsx): opened next to the pressed button (showPopover({ source })), the snippet is in
-        "removing". Click outside / Esc / "No" = no.
-        Attributes lowercase in an object: react 18 types don't know them.
+        "delete" of a row: modal with the projects which use the snippet, "Refresh" and "Delete" - the delete also
+        removes the snippet from md files and lists of those projects (SnippetDelete.tsx)
       */}
-      <div
-        ref={confirm}
-        id={confirmId}
-        data-popover
-        className="left agents_md_search_popconfirm"
-        data-testid="agents-md-search-delete-confirm"
-        {...{ popover: "auto" }}
-      >
-        <p>
-          Delete snippet <b>{removing}</b>?
-        </p>
-        <button
-          type="button"
-          className="secondary"
-          autoFocus
-          data-testid="agents-md-search-delete-no"
-          {...{ popovertarget: confirmId, popovertargetaction: "hide" }}
-        >
-          No
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            confirm.current?.hidePopover();
-
-            if (removing !== null) {
-              remove(removing);
-            }
-          }}
-          data-testid="agents-md-search-delete-yes"
-        >
-          Yes, delete
-        </button>
-      </div>
+      <SnippetDelete file={removing} onClose={() => setRemoving(null)} onDeleted={removed} />
 
       {error && (
         <pre className="agents_md_error" data-testid="agents-md-search-error">
@@ -505,7 +457,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
                   <button
                     type="button"
                     className="secondary"
-                    onClick={(e) => askRemove(item.snippet, e.currentTarget)}
+                    onClick={() => setRemoving(item.snippet)}
                     data-testid={`agents-md-search-delete-${item.snippet}`}
                   >
                     delete

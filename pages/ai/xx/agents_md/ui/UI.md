@@ -72,6 +72,22 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   (`e=style/react.md`, `urlState.ts`). Plain click: the same page, only the param changes and the modal opens.
   CMD / CTRL + click, middle click, "open in new tab": a new browser tab with that form opened. Reload keeps the
   form, closing it removes the param. "New snippet" and "clone" are not in the url.
+- "delete" of a row (`agents-md-search-delete-${snippet}`) opens the modal `SnippetDelete.tsx`
+  (`agents-md-snippet-delete`, `popover-react-modal-dialog` skill) - it is also the confirmation
+  (`../CHANGE_SNIPPET_CONTENT.md` "Delete of a snippet"):
+  1. opened: dry run (`DELETE /agents_md/snippet?propagate=dryrun`), nothing is written. Shown: list of projects
+     which use the snippet (`agents-md-snippet-delete-projects`, every project a link to the tab "Project" opened
+     in another browser tab: `agents-md-snippet-delete-project-${name}`) and under it what would happen with each
+     of their md files (`<SnippetPropagate>` in remove wording: "will be removed" / "not in the md file" / red
+     reason + "left for update.sh"). No project: "No project uses this snippet"
+     (`agents-md-snippet-delete-unused`)
+  2. "Refresh" (`agents-md-snippet-delete-refresh`): the dry run again, the new answer in the same modal.
+     "Cancel" (`agents-md-snippet-delete-cancel`) / x / Esc: nothing is deleted
+  3. "Delete snippet [and remove it from N md file(s)]" (`agents-md-snippet-delete-yes`): the real run
+     (`propagate=true`). Md files were involved: what really happened + the report (`update.sh`, removes the
+     snippet later from projects which were not here) stay in the modal (`agents-md-snippet-delete-done`) until
+     "Close" (`agents-md-snippet-delete-close`). Nothing listed the snippet: the modal closes at once.
+     The table is reloaded as soon as the snippet is gone
 - "filters": next to "New snippet" the button "Refresh" (`agents-md-search-refresh`): the same search again, so the
   table and its "not in sync" flags show the current state after something changed outside of the tab (md file of
   a project edited, repository cloned). "Loading..." while the request is on its way.
@@ -397,8 +413,14 @@ Purpose: go through the snippets found in the md file and bring the md file and 
   - the user makes both sides the same, then "Apply" (`agents-md-md-file-snippets-diff-apply`).
     "Cancel" / x / Esc: nothing is changed
 - "Apply":
-  1. resolved text without the context differs from the body of the snippet: the snippet is **saved at once**
-     (`PUT /agents_md/snippet`, description and tags kept)
+  1. resolved text without the context differs from the body of the snippet: the snippet is saved as the form of
+     a snippet saves it (`../CHANGE_SNIPPET_CONTENT.md` "Save in two steps", description and tags kept):
+     dry run (`PUT /agents_md/snippet`, `"propagate": "dryrun"`). No md file of any project lists the snippet:
+     saved at once. Otherwise the diff is replaced with the list of those md files (`<SnippetPropagate>`,
+     `agents-md-md-file-snippets-diff-plan`): "Back to the diff" (`agents-md-md-file-snippets-diff-back`) or
+     "Proceed: save snippet and update N md file(s)" (`agents-md-md-file-snippets-diff-proceed`) - the real run
+     (`"propagate": true`). Its list of what really happened stays in the modal
+     (`agents-md-md-file-snippets-diff-done`) until "Close" (`agents-md-md-file-snippets-diff-close`)
   2. the part of the md file is replaced with the resolved text **in the editor only** (dirty) - the md file is saved
      with "Save", through the save sequence below
 - every row says if the snippet is **in sync** with the content of the editor as it is now (`data-sync`):

@@ -236,6 +236,17 @@ impl Projects {
      * Returns one element per project which listed the snippet: (name, error of the write).
      */
     pub fn rename_snippet(&mut self, old: &str, new: &str) -> Vec<(String, Option<String>)> {
+        self.replace_snippet(old, Some(new))
+    }
+
+    // A snippet was deleted: taken off "snippets" of every md file of every project. The same steps and result
+    // as rename_snippet(), only nothing is put in its place.
+    pub fn remove_snippet(&mut self, old: &str) -> Vec<(String, Option<String>)> {
+        self.replace_snippet(old, None)
+    }
+
+    // rename_snippet() (`new` given) / remove_snippet() (None)
+    fn replace_snippet(&mut self, old: &str, new: Option<&str>) -> Vec<(String, Option<String>)> {
         let mut done: Vec<(String, Option<String>)> = Vec::new();
 
         let dir = match &self.dir {
@@ -257,15 +268,17 @@ impl Projects {
                 .md_files
                 .iter()
                 .map(|row| {
-                    let has_new = row.snippets.iter().any(|s| s == new);
+                    let has_new = new.is_some_and(|new| row.snippets.iter().any(|s| s == new));
 
                     let mut snippets: Vec<String> = Vec::new();
 
                     for snippet in &row.snippets {
                         if snippet != old {
                             snippets.push(snippet.clone());
-                        } else if !has_new && !snippets.iter().any(|s| s == new) {
-                            snippets.push(new.to_string());
+                        } else if let Some(new) = new {
+                            if !has_new && !snippets.iter().any(|s| s == new) {
+                                snippets.push(new.to_string());
+                            }
                         }
                     }
 
@@ -286,7 +299,10 @@ impl Projects {
 
             match fs::write(dir.join(format!("{}.json", name)), &content) {
                 Ok(_) => {
-                    log(&format!("project >{}<: snippet {} renamed to {}", name, old, new));
+                    match new {
+                        Some(new) => log(&format!("project >{}<: snippet {} renamed to {}", name, old, new)),
+                        None => log(&format!("project >{}<: snippet {} removed from its lists (deleted)", name, old)),
+                    }
 
                     self.raw.insert(name.clone(), content);
                     self.entries.insert(name.clone(), Ok(renamed));

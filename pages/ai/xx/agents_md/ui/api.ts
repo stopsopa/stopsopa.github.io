@@ -159,6 +159,19 @@ export type PropagateResponse = Partial<Snippet> & {
   // general problems (report / journal can't be written)
   errors: string[];
   threshold?: number | null;
+  // true: answer of the delete of a snippet (DeleteResponse) - "replaced" means "removed from the md file",
+  // "already": the body is not in the md file
+  remove?: boolean;
+};
+
+/**
+ * Response of DELETE /agents_md/snippet with "propagate" (../express/ENDPOINTS.md):
+ *   "dryrun" - nothing was written. projects: the ones which list the snippet (with project_dir_abs, md_files)
+ *   true     - the snippet was deleted. projects: the ones whose json file was rewritten (error: write failed)
+ */
+export type DeleteResponse = PropagateResponse & {
+  deleted?: string;
+  projects: { name: string; project_dir_abs?: string; md_files?: string[]; error?: string | null }[];
 };
 
 // error thrown by api() for a not 2xx response

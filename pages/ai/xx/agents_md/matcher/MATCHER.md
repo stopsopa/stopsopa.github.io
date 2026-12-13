@@ -232,7 +232,7 @@ with `new_file`: the second delivery answers `409` / `404` although the first on
 | `get`    | `file`                                                       | `meta`, `body`              |
 | `create` | `file`, `meta`, `body`                                       | `meta`, `body`              |
 | `update` | `file`, `new_file`, `meta`, `body`, `propagate`              | `meta`, `body` (+ `report`, `md_files` with `propagate`) |
-| `delete` | `file`                                                       | `deleted`                   |
+| `delete` | `file`, `propagate`                                          | `deleted`, with `propagate`: `projects`, `md_files`, `report` |
 | `sync`   | -  (+ projects)                                              | -                           |
 | `stop`   | -                                                            | -                           |
 
@@ -544,6 +544,12 @@ Design: `../CHANGE_SNIPPET_CONTENT.md`, code: `src/propagate.rs`.
   files with the bodies (no metadata section). `dryrun` - optional boolean.
 - wrong / missing parameters, files which can't be read: `400`, all problems together
 - the json file of the project is read again first
+- `remove` (optional boolean) - **remove mode**, for the report of a deleted snippet (cmd `delete` with
+  `propagate`): the body from `old` is cut out of the md file, `new` is not given. Differences:
+  - the md file doesn't have to list the snippet (the delete took it off `snippets` of the project)
+  - `replaced` = the lines were removed (with one of the empty lines around the snippet when it had them on both
+    sides), `already` = the body is not in the md file (similarity below the threshold). No `not_found`
+  - the answer has `"remove": true`
 
 ```json
 {
@@ -632,6 +638,34 @@ with `.` with everything inside.
 
 Removes the file. Parent directories left empty are removed too (never `AGENTS_MD_SNIPPETS_DIR` itself).
 Answer: `{"deleted":"directory/another/file.md","tags":[...],"errors":[...]}`. No such file: `404`.
+
+- `propagate` (optional) - **the deleted snippet is also removed from projects which list it**. Design:
+  `../CHANGE_SNIPPET_CONTENT.md` "Delete of a snippet", code: `src/crud.rs` (`delete_dryrun()`,
+  `delete_propagate()`), `src/propagate.rs` "Remove mode", tests: `tests/012`.
+
+  | `propagate`               | what happens                                                                                   |
+  | ------------------------- | ---------------------------------------------------------------------------------------------- |
+  | not sent, `null`, `false` | as above: only the file of the snippet is removed, projects are not touched                    |
+  | `"dryrun"`                | **nothing is written**. The answer: projects which list the snippet and what would happen      |
+  | `true`                    | body removed from md files, report written, snippet taken off `snippets` of projects, file removed |
+
+  Answer of `"dryrun"` (json files of projects are read again first, so it can be asked many times):
+  `"dryrun": true, "remove": true, "threshold": 77 | null, "report": null, "projects": [{"name", "project_dir_abs", "md_files": [..]}], "md_files": [..], "errors": []`.
+  Answer of `true`:
+  `"deleted": "css/nesting.md", "dryrun": false, "remove": true, "threshold": 77 | null, "report": "/abs/reports/2026-12-13_10-15-02_css__nesting__deleted/update.sh" | null, "projects": [{"name", "error"}], "md_files": [..], "errors": [..]`.
+  `projects` of the dry run: projects which list the snippet, each with its md files which do. Of the real run:
+  projects whose json file was rewritten (`error`: the write failed).
+  `md_files`: one element per md file which lists the snippet, the form of the answer of `update_from_snippet`
+  with `remove` (below): `replaced` = lines of the snippet removed (dry run: would be), `already` = the body is
+  not in the md file, the rest (`not_in_sync`, `error`) = not touched, left for `update.sh` of the report.
+  Nothing lists the snippet (or the snippet is invalid - no body to look for): no md file is touched, no report.
+
+  Order of the real run: journal entry -> `[AGENTS_MD_REPORTS_DIR]/[yyyy-mm-dd_hh-mm-ss]_[snippet]__deleted/old.md`
+  -> every md file (`diffs/...diff` for each cleaned one) -> `update.sh` (calls `update_from_snippet` with
+  `--remove`) -> snippet taken off `snippets` of every project -> file removed -> journal entry done.
+  Journal: key = md5 of `"delete"` + `file`. The newest entry of the snippet has that key, is done and the snippet
+  doesn't exist: the same delete delivered again, the stored answer is returned. Not done: executed again into
+  the same report.
 
 ### sync
 

@@ -30,8 +30,14 @@
  *        right - the same 5 lines above + body of the snippet (GET /agents_md/snippet) + the same 5 lines below
  *      The user makes both sides the same.
  *   4. "Apply" (active when both sides are the same):
- *        - resolved text without the context differs from the body of the snippet: the snippet is saved at once
- *          (PUT /agents_md/snippet, description and tags kept)
+ *        - resolved text without the context differs from the body of the snippet: the snippet is saved the same
+ *          way the form of a snippet saves it (SnippetEditor.tsx, ../CHANGE_SNIPPET_CONTENT.md "Save in two steps"),
+ *          description and tags kept:
+ *            a. dry run (PUT /agents_md/snippet, "propagate": "dryrun"). No md file of any project lists the
+ *               snippet: saved at once
+ *            b. otherwise the diff is replaced with the list of those md files (<SnippetPropagate>), "Proceed"
+ *               sends the real run ("propagate": true): snippet saved, md files of other projects updated, report
+ *               written. The list of what really happened stays in the modal until "Close"
  *        - the part of the md file is replaced with the resolved text IN MEMORY (onApply) - the md file itself is
  *          saved later, the regular way ("Save" of MdFileEditor.tsx, with its save sequence)
  *   5. every row found in the md file says if the snippet is IN SYNC with the content of the editor as it is now. Not by similarity:
@@ -84,7 +90,9 @@ import { MonacoDiff } from "composite-monaco-diff/react";
 
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
-import { api, type Snippet, type SnippetSync } from "./api.ts";
+import { api, type PropagateResponse, type Snippet, type SnippetSync } from "./api.ts";
+
+import SnippetPropagate from "./SnippetPropagate.tsx";
 
 import { syncText } from "./SnippetSync.tsx";
 
@@ -291,6 +299,13 @@ export default function MdFileSnippets({
 
   const [differences, setDifferences] = useState(0);
 
+  // "Apply" with a changed body of the snippet, step 1: answer of the dry run - md files of projects which list the
+  // snippet and what the save would do with them. Shown instead of the diff, waits for "Proceed"
+  const [plan, setPlan] = useState<PropagateResponse | null>(null);
+
+  // step 2: what the real save did with those md files. Shown (the diff is already applied and closed) until "Close"
+  const [done, setDone] = useState<{ snippet: string; data: PropagateResponse } | null>(null);
+
   // position of the box: distance from the top and from the right edge of the screen (css variables)
   const [position, setPosition] = useState({ top: 80, right: 20 });
 
@@ -376,7 +391,7 @@ export default function MdFileSnippets({
 
   useEffect(() => {
     setMatched(null);
-    setDiff(null);
+    closeDiff();
 
     if (reload) {
       match();
@@ -732,7 +747,17 @@ export default function MdFileSnippets({
 
   const resolved = diff !== null && diff.left === diff.right;
 
-  // "Apply" of the diff modal, see point 4 of the top comment
+  // what the diff modal shows: the diff, the list of the dry run, the list of the real save
+  const step = done !== null ? "done" : plan !== null ? "plan" : "diff";
+
+  // closes the diff modal in any of its steps (diff / list of the dry run / list of the real save)
+  function closeDiff() {
+    setDiff(null);
+    setPlan(null);
+    setDone(null);
+  }
+
+  // "Apply" of the diff modal (and "Proceed" under the list of the dry run), see point 4 of the top comment
   async function apply() {
     if (diff === null || diff.left !== diff.right) {
       return;
@@ -750,11 +775,32 @@ export default function MdFileSnippets({
     try {
       if (changed) {
         // tags are not sent: kept. Snippet without description: PUT requires one, its path is used
-        await api<Snippet>("PUT", "/snippet", {
+        const request = {
           file: item.snippet,
           meta: { description: snippet.meta.description || item.snippet },
           body,
-        });
+        };
+
+        if (plan === null) {
+          // step 1: dry run, nothing is written. md files of projects involved: show them and wait for "Proceed"
+          const dry = await api<PropagateResponse>("PUT", "/snippet", { ...request, propagate: "dryrun" });
+
+          if (dry.md_files.length > 0) {
+            setPlan(dry);
+            setBusy(false);
+
+            return;
+          }
+        }
+
+        // step 2 (or nothing lists the snippet): snippet saved, md files updated, report written
+        const saved = await api<PropagateResponse>("PUT", "/snippet", { ...request, propagate: true });
+
+        setPlan(null);
+
+        if (saved.md_files.length > 0 || saved.errors.length > 0) {
+          setDone({ snippet: item.snippet, data: saved });
+        }
       }
 
       if (diff.insert === undefined) {
@@ -1025,45 +1071,94 @@ export default function MdFileSnippets({
 
       {/* opened after the box, so it is above it (top layer). Closing = nothing is changed */}
       <Modal
-        open={diff !== null}
-        onClose={() => setDiff(null)}
-        header={`Snippet: ${diff?.item.snippet ?? ""}`}
+        open={diff !== null || done !== null}
+        onClose={closeDiff}
+        header={`Snippet: ${diff?.item.snippet ?? done?.snippet ?? ""}`}
         width="96vw"
         lightDismiss={false}
         animation="fade"
         {...{ class: "gcp-css" }}
         data-testid="agents-md-md-file-snippets-diff"
         footer={
-          <>
-            <span className="agents_md_snippets_diff_status" data-testid="agents-md-md-file-snippets-diff-status">
-              {resolved ? "Resolved - both sides are the same" : `${differences} differences left`}
-            </span>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setDiff(null)}
-              data-testid="agents-md-md-file-snippets-diff-cancel"
-            >
-              Cancel
+          step === "done" ? (
+            <button type="button" onClick={closeDiff} data-testid="agents-md-md-file-snippets-diff-close">
+              Close
             </button>
-            <button
-              type="button"
-              onClick={apply}
-              disabled={!resolved || busy}
-              data-testid="agents-md-md-file-snippets-diff-apply"
-            >
-              {busy ? "Applying..." : "Apply"}
-            </button>
-          </>
+          ) : step === "plan" ? (
+            <>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setPlan(null)}
+                disabled={busy}
+                data-testid="agents-md-md-file-snippets-diff-back"
+              >
+                Back to the diff
+              </button>
+              <button
+                type="button"
+                onClick={apply}
+                disabled={busy}
+                data-testid="agents-md-md-file-snippets-diff-proceed"
+              >
+                {busy
+                  ? "Saving..."
+                  : `Proceed: save snippet and update ${plan?.md_files.filter((row) => row.result === "replaced").length ?? 0} md file(s)`}
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="agents_md_snippets_diff_status" data-testid="agents-md-md-file-snippets-diff-status">
+                {resolved ? "Resolved - both sides are the same" : `${differences} differences left`}
+              </span>
+              <button
+                type="button"
+                className="secondary"
+                onClick={closeDiff}
+                data-testid="agents-md-md-file-snippets-diff-cancel"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={apply}
+                disabled={!resolved || busy}
+                data-testid="agents-md-md-file-snippets-diff-apply"
+              >
+                {busy ? "Applying..." : "Apply"}
+              </button>
+            </>
+          )
         }
       >
-        <p>
-          Make both sides the same (arrows in the margins, typing), then "Apply". The first and the last 5 lines on both
-          sides are the same lines of the md file - only context, to see where the snippet sits.
-        </p>
+        {/*
+          steps of the save of a changed snippet (CHANGE_SNIPPET_CONTENT.md): md files of projects which list it,
+          shown instead of the diff. plan - what would happen (nothing written yet), done - what happened
+        */}
+        {step === "plan" && (
+          <p data-testid="agents-md-md-file-snippets-diff-plan">
+            The body of the snippet was changed in the diff, and these md files of projects list that snippet. Nothing
+            is saved yet. "Proceed" saves the snippet and updates them, then the diff is applied to the editor.
+          </p>
+        )}
+
+        {step === "done" && (
+          <p data-testid="agents-md-md-file-snippets-diff-done">
+            Snippet saved, the diff is applied to the editor. What happened with md files of projects which list it:
+          </p>
+        )}
+
+        {step !== "diff" && <SnippetPropagate data={(done?.data ?? plan) as PropagateResponse} />}
+
+        {step === "diff" && (
+          <p>
+            Make both sides the same (arrows in the margins, typing), then "Apply". The first and the last 5 lines on
+            both sides are the same lines of the md file - only context, to see where the snippet sits.
+          </p>
+        )}
 
         {/* what is on each side: two halves above the two halves of the diff */}
-        {diff && (
+        {diff && step === "diff" && (
           <div className="agents_md_snippets_diff_sides">
             <div className="side_md" data-testid="agents-md-md-file-snippets-diff-left">
               <b>LEFT: md file - {md_file}</b>
@@ -1078,21 +1173,21 @@ export default function MdFileSnippets({
               <b>RIGHT: snippet - {diff.item.snippet}</b>
               <span>
                 body of the snippet from the library, put in the place of those lines. Changed here: "Apply" saves the
-                snippet file at once.
+                snippet file and updates md files of other projects which list it (their list is shown first).
               </span>
             </div>
           </div>
         )}
 
-        {error && diff !== null && (
+        {error && (diff !== null || done !== null) && (
           <pre className="agents_md_error" data-testid="agents-md-md-file-snippets-diff-error">
             {error}
           </pre>
         )}
 
         {/* MonacoDiff fills its parent: the parent has the height. Rendered only while a diff is opened */}
-        <div className="agents_md_snippets_diff no-gcp-css">
-          {diff !== null && (
+        <div className="agents_md_snippets_diff no-gcp-css" hidden={step !== "diff"}>
+          {diff !== null && step === "diff" && (
             <MonacoDiff
               resolve
               language="markdown"

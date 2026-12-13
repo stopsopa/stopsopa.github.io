@@ -627,6 +627,7 @@ fn update_dryrun(state: &mut State, rel: &str, data: &Json) -> Result<String, Fa
                     old: &old,
                     new: &new,
                     threshold,
+                    remove: false,
                     dryrun: true,
                     diffs_dir: None,
                 },
@@ -766,7 +767,7 @@ fn update_propagate(state: &mut State, rel: &str, data: &Json) -> Result<String,
 
     // no report = no trace of what was replaced: nothing is touched then
     if let Some(dir) = &report_dir {
-        propagate::write_bodies(dir, &old, &new).map_err(|message| fail(500, &message))?;
+        propagate::write_bodies(dir, &old, Some(&new)).map_err(|message| fail(500, &message))?;
     }
 
     let saved = save(state, rel, data, payload, resume)?;
@@ -789,13 +790,14 @@ fn update_propagate(state: &mut State, rel: &str, data: &Json) -> Result<String,
                     old: &old,
                     new: &new,
                     threshold,
+                    remove: false,
                     dryrun: false,
                     diffs_dir: Some(&diffs_dir),
                 },
             ));
         }
 
-        if let Err(message) = propagate::write_update_sh(dir, &saved.rel, &now, &outcomes) {
+        if let Err(message) = propagate::write_update_sh(dir, &saved.rel, &now, &outcomes, false) {
             log(&format!("error: {}", message));
 
             errors.push(message);
@@ -821,19 +823,267 @@ fn update_propagate(state: &mut State, rel: &str, data: &Json) -> Result<String,
     Ok(answer)
 }
 
-// {"cmd":"delete","file":"a/b.md"} - parent directories left empty are removed too
+/**
+ * {"cmd":"delete","file":"a/b.md"} - parent directories left empty are removed too.
+ *
+ * "propagate" (optional) - the deleted snippet is also removed from md files of projects which list it
+ * (propagate.rs "Remove mode", ../../CHANGE_SNIPPET_CONTENT.md "Delete of a snippet"):
+ *
+ *   not given / null / false - only the snippet file is removed, as before. Projects are not touched
+ *   "dryrun"                 - NOTHING is written. Answer: "dryrun":true,"remove":true,"threshold":77,"report":null,
+ *                              "projects":[{"name":..,"project_dir_abs":..,"md_files":[..]}] (projects which list
+ *                              the snippet),"md_files":[..] (what would happen with each md file),"errors":[]
+ *   true                     - the real run, delete_propagate(). Answer: "deleted":..,"dryrun":false,"remove":true,
+ *                              "report":"/abs/.../update.sh" | null,"projects":[{"name":..,"error":..}] (json files
+ *                              of projects which were rewritten),"md_files":[..],"errors":[..]
+ */
 pub fn delete(state: &mut State, data: &Json) -> Result<String, Failure> {
     let rel = validate_file(data.get("file"), "file")?;
 
-    let path = resolve_existing(&state.dir, &rel, "file")?;
+    match data.get("propagate") {
+        None | Some(Json::Null) | Some(Json::Bool(false)) => {
+            resolve_existing(&state.dir, &rel, "file")?;
 
-    fs::remove_file(&path).map_err(|e| io_failure("can't remove snippet", &rel, e))?;
+            remove_snippet_file(state, &rel)?;
 
-    if let Some(parent) = path.parent() {
-        remove_empty_dirs(&state.dir, parent);
+            Ok(format!("\"deleted\":{}", json::string(&rel)))
+        }
+        Some(Json::String(mode)) if mode == "dryrun" => delete_dryrun(state, &rel),
+        Some(Json::Bool(true)) => delete_propagate(state, &rel),
+        Some(_) => Err(fail(400, "'propagate' has to be true or \"dryrun\"")),
+    }
+}
+
+// the file of the snippet and the directories it has left empty, then the state. No file: nothing to do
+fn remove_snippet_file(state: &mut State, rel: &str) -> Result<(), Failure> {
+    if let Ok(path) = resolve_existing(&state.dir, rel, "file") {
+        fs::remove_file(&path).map_err(|e| io_failure("can't remove snippet", rel, e))?;
+
+        if let Some(parent) = path.parent() {
+            remove_empty_dirs(&state.dir, parent);
+        }
     }
 
-    state.refresh_file(&rel);
+    state.refresh_file(rel);
 
-    Ok(format!("\"deleted\":{}", json::string(&rel)))
+    Ok(())
+}
+
+// every md file which lists the deleted snippet: propagate::update_md_file() in remove mode
+fn remove_from_md_files(
+    state: &State,
+    rel: &str,
+    old: &[String],
+    targets: &[(String, String)],
+    threshold: usize,
+    dryrun: bool,
+    diffs_dir: Option<&Path>,
+) -> Vec<propagate::Outcome> {
+    let library = state.snippets();
+
+    targets
+        .iter()
+        .map(|(project, md_file)| {
+            propagate::update_md_file(
+                &state.projects,
+                &library,
+                &propagate::Request {
+                    project,
+                    md_file,
+                    snippet: rel,
+                    old,
+                    new: &[],
+                    threshold,
+                    remove: true,
+                    dryrun,
+                    diffs_dir,
+                },
+            )
+        })
+        .collect()
+}
+
+/**
+ * cmd "delete" with "propagate": "dryrun" - who uses the snippet and what the real run would do. Nothing is
+ * written. Safe to call any number of times ("Refresh" of the UI): json files of projects are read again first.
+ */
+fn delete_dryrun(state: &mut State, rel: &str) -> Result<String, Failure> {
+    resolve_existing(&state.dir, rel, "file")?;
+
+    state.refresh_file(rel);
+
+    state.projects.sync_all();
+
+    let old = body_of(state, rel);
+
+    let targets = propagate::targets(&state.projects, &[rel]);
+
+    // an invalid snippet has no body to look for: md files are not touched, only the lists of projects
+    let needed = !old.is_empty() && !targets.is_empty();
+
+    let threshold = if needed { Some(propagate::threshold()?) } else { None };
+
+    let outcomes = match threshold {
+        Some(threshold) => remove_from_md_files(state, rel, &old, &targets, threshold, true, None),
+        None => Vec::new(),
+    };
+
+    // projects which list the snippet, each with its md files which do
+    let mut projects: Vec<String> = Vec::new();
+
+    for (name, entry) in state.projects.all() {
+        if let Ok(project) = entry {
+            let md_files: Vec<String> = targets
+                .iter()
+                .filter(|(project, _)| project == name)
+                .map(|(_, md_file)| md_file.clone())
+                .collect();
+
+            if !md_files.is_empty() {
+                projects.push(format!(
+                    "{{\"name\":{},\"project_dir_abs\":{},\"md_files\":{}}}",
+                    json::string(name),
+                    json::string(&state.projects.project_dir_abs(project).to_string_lossy()),
+                    json::string_list(&md_files)
+                ));
+            }
+        }
+    }
+
+    Ok(format!(
+        "\"dryrun\":true,\"remove\":true,\"threshold\":{},\"report\":null,\"projects\":[{}],\"md_files\":[{}],\"errors\":[]",
+        json::number(threshold),
+        projects.join(","),
+        outcomes_json(&outcomes)
+    ))
+}
+
+/**
+ * cmd "delete" with "propagate": true - the real run (../../CHANGE_SNIPPET_CONTENT.md "Delete of a snippet"):
+ *
+ *   1. journal (journal.rs, key: "delete" + path): the newest entry of the snippet is this delete?
+ *        done and the snippet is gone -> the same delete delivered again: the stored answer is returned
+ *        not done                     -> the process died in the middle: executed again, into the same report
+ *      (done, but the snippet exists: it was created again after that delete - a new delete, executed)
+ *   2. entry of the journal ("done": false) - before anything else is written
+ *   3. some md file lists the snippet: directory of the report with old.md (the body which is removed)
+ *   4. every md file which lists it: propagate::update_md_file() in remove mode, diffs to the report
+ *   5. update.sh of the report: removes the snippet later from md files which could not be cleaned now
+ *      (repository not cloned here, project not in sync ...)
+ *   6. the snippet is taken off "snippets" of every project (json files + memory)
+ *   7. the file of the snippet is removed
+ *   8. entry of the journal: "done": true + the answer
+ */
+fn delete_propagate(state: &mut State, rel: &str) -> Result<String, Failure> {
+    let key = journal::key(&["delete", rel]);
+
+    let exists = resolve_existing(&state.dir, rel, "file");
+
+    let before = journal::newest(&state.reports_dir, rel).filter(|entry| entry.md5 == key);
+
+    if let (
+        Err(_),
+        Some(journal::Entry {
+            done: true,
+            answer: Some(answer),
+            ..
+        }),
+    ) = (&exists, &before)
+    {
+        log(&format!("snippet {}: the same delete delivered again, answered from the journal", rel));
+
+        return Ok(answer.clone());
+    }
+
+    let resume = before.as_ref().is_some_and(|entry| !entry.done);
+
+    // no such snippet (404) - unless it is the rest of a delete which was not finished
+    if !resume {
+        exists?;
+    }
+
+    let now = clock::now();
+
+    state.refresh_file(rel);
+
+    state.projects.sync_all();
+
+    let resumed_dir = match (resume, &before) {
+        (true, Some(entry)) => entry.report_dir.clone(),
+        _ => None,
+    };
+
+    // repeated run: the snippet may be removed already, its body is in the report
+    let old = match resumed_dir
+        .as_ref()
+        .and_then(|name| fs::read_to_string(state.reports_dir.join(name).join("old.md")).ok())
+    {
+        Some(content) => matching::body_lines(&content),
+        None => body_of(state, rel),
+    };
+
+    let targets = propagate::targets(&state.projects, &[rel]);
+
+    let needed = !old.is_empty() && !targets.is_empty();
+
+    let threshold = if needed { Some(propagate::threshold()?) } else { None };
+
+    // decided once: a repeated run writes into the directory of the first one
+    let report_dir_name = match (needed, resumed_dir) {
+        (false, _) => None,
+        (true, Some(name)) => Some(name),
+        (true, None) => Some(format!("{}__deleted", propagate::report_dir_name(&now, rel))),
+    };
+
+    let mut errors: Vec<String> = Vec::new();
+
+    if let Err(message) = journal::start(&state.reports_dir, &key, rel, report_dir_name.as_deref(), &now) {
+        log(&format!("error: {}", message));
+
+        errors.push(message);
+    }
+
+    let report_dir = report_dir_name.as_ref().map(|name| state.reports_dir.join(name));
+
+    let mut outcomes: Vec<propagate::Outcome> = Vec::new();
+
+    if let (Some(dir), Some(threshold)) = (&report_dir, threshold) {
+        // no report = no trace of what was removed: nothing is touched then
+        propagate::write_bodies(dir, &old, None).map_err(|message| fail(500, &message))?;
+
+        outcomes = remove_from_md_files(state, rel, &old, &targets, threshold, false, Some(&dir.join("diffs")));
+
+        // repeated run: update.sh of the first one is complete (written before projects were touched) - kept
+        if !(resume && dir.join("update.sh").is_file()) {
+            if let Err(message) = propagate::write_update_sh(dir, rel, &now, &outcomes, true) {
+                log(&format!("error: {}", message));
+
+                errors.push(message);
+            }
+        }
+    }
+
+    // the snippet is gone: no project lists it anymore (memory + json files)
+    let projects = renamed_json(state.projects.remove_snippet(rel));
+
+    remove_snippet_file(state, rel)?;
+
+    let answer = format!(
+        "\"deleted\":{},\"dryrun\":false,\"remove\":true,\"threshold\":{},\"report\":{},\"projects\":[{}],\"md_files\":[{}],\"errors\":{}",
+        json::string(rel),
+        json::number(threshold),
+        match &report_dir {
+            Some(dir) => json::string(&dir.join("update.sh").to_string_lossy()),
+            None => "null".to_string(),
+        },
+        projects.join(","),
+        outcomes_json(&outcomes),
+        json::string_list(&errors)
+    );
+
+    if let Err(message) = journal::finish(&state.reports_dir, &key, rel, &answer) {
+        log(&format!("error: {}", message));
+    }
+
+    Ok(answer)
 }

@@ -6,6 +6,10 @@
  *   <SnippetPropagate data={plan} />     "propagate": "dryrun" - what WOULD happen, nothing was written yet
  *   <SnippetPropagate data={result} />   "propagate": true     - what happened + path of the report (update.sh)
  *
+ * Also the list of the delete of a snippet (SnippetDelete.tsx, answer of DELETE /agents_md/snippet with
+ * "propagate", marked with "remove": true): the same rows, "replaced" = body of the snippet removed from the md
+ * file, "already" = it is not there. Only the words differ (see `remove` below).
+ *
  * One row per md file: project, directory of the project, md file, result, and the diff of the replaced lines
  * (closed, opened with a click): <MonacoDiff> ("monaco-wc-react" skill, npm package composite-monaco-diff),
  * read only - left: lines of the md file which are replaced, right: the new body. Created only while its row is
@@ -37,12 +41,16 @@ type Props = {
 };
 
 // what is written in the badge of a row
-function label(row: PropagateMdFile, dryrun: boolean): string {
+function label(row: PropagateMdFile, dryrun: boolean, remove: boolean): string {
   switch (row.result) {
     case "replaced":
+      if (remove) {
+        return dryrun ? "will be removed" : "removed";
+      }
+
       return dryrun ? "will be updated" : "updated";
     case "already":
-      return "already up to date";
+      return remove ? "not in the md file" : "already up to date";
     case "not_found":
       return "not found";
     case "not_in_sync":
@@ -129,7 +137,7 @@ type Check = { state: "ok" | "bad" | "skipped"; text: string };
  * What was checked for one md file, in the order matcher checks it (../matcher/src/propagate.rs update_md_file(),
  * "failed" of the row names the check which stopped the update).
  */
-function checks(row: PropagateMdFile, threshold: number | null, dryrun: boolean): Check[] {
+function checks(row: PropagateMdFile, threshold: number | null, dryrun: boolean, remove: boolean): Check[] {
   const order = ["registered", "directory", "git", "exists", "writable", "in_sync", "found"];
 
   // index of the check which failed, order.length = none ("write" is after all of them)
@@ -173,7 +181,11 @@ function checks(row: PropagateMdFile, threshold: number | null, dryrun: boolean)
     },
     found: {
       skipped: "is the old body of the snippet in the md file",
-      ok: already
+      ok: remove
+        ? already
+          ? `the body of the snippet is not in the md file (best match ${row.similarity ?? 0}%${required}): nothing to remove`
+          : `the body of the snippet was found: similarity ${row.similarity}%${required}, lines ${row.start}-${row.end}`
+        : already
         ? `the new body is already in the md file (lines ${row.start}-${row.end}): nothing to replace`
         : `the new body is not there yet, the old body was found: similarity ${row.similarity}%${required}, lines ${row.start}-${row.end}`,
       bad: `old body not found: best match ${row.similarity ?? 0}%${required}`,
@@ -197,7 +209,11 @@ function checks(row: PropagateMdFile, threshold: number | null, dryrun: boolean)
   } else if (row.result === "replaced") {
     list.push({
       state: "ok",
-      text: dryrun
+      text: remove
+        ? dryrun
+          ? "nothing was written - these lines will be removed from the md file after \"Delete\""
+          : "these lines were removed, the rest of the md file is untouched"
+        : dryrun
         ? "nothing was written - these lines will be replaced with the new body after \"Proceed\""
         : "these lines were replaced with the new body, the rest of the md file is untouched",
     });
@@ -212,6 +228,9 @@ export default function SnippetPropagate({ data }: Props) {
 
   const dryrun = data.dryrun;
 
+  // list of the delete of a snippet: its body is removed from md files, not replaced
+  const remove = data.remove === true;
+
   const ok = data.md_files.filter((row) => row.result === "replaced" || row.result === "already").length;
 
   const failed = data.md_files.length - ok;
@@ -222,7 +241,18 @@ export default function SnippetPropagate({ data }: Props) {
   return (
     <div className="agents_md_propagate" data-testid="agents-md-propagate">
       <p className="agents_md_propagate_summary" data-testid="agents-md-propagate-summary">
-        {dryrun ? (
+        {remove ? (
+          dryrun ? (
+            <>
+              <b>Dry run - nothing was deleted yet.</b> {data.md_files.length} md file(s) list this snippet: {ok} can
+              be cleaned now{failed > 0 ? `, ${failed} can't (left for update.sh of the report)` : ""}.
+            </>
+          ) : (
+            <>
+              <b>Deleted.</b> {ok} md file(s) cleaned{failed > 0 ? `, ${failed} not (left for update.sh)` : ""}.
+            </>
+          )
+        ) : dryrun ? (
           <>
             <b>Dry run - nothing was saved yet.</b> {data.md_files.length} md file(s) list this snippet: {ok} can be
             updated{failed > 0 ? `, ${failed} can't (left for update.sh of the report)` : ""}.
@@ -263,7 +293,7 @@ export default function SnippetPropagate({ data }: Props) {
           >
             <div className="agents_md_propagate_head">
               <span className="agents_md_propagate_badge">
-                {label(row, dryrun)}
+                {label(row, dryrun, remove)}
                 {row.result === "replaced" && row.similarity !== null && ` ${row.similarity}%`}
               </span>
               {/* opens the project in the tab "Project" (another browser tab: the form stays as it is) */}
@@ -299,7 +329,7 @@ export default function SnippetPropagate({ data }: Props) {
               className="agents_md_propagate_checks"
               data-testid={`agents-md-propagate-checks-${row.project}-${row.md_file}`}
             >
-              {checks(row, data.threshold ?? null, dryrun).map((check, i) => (
+              {checks(row, data.threshold ?? null, dryrun, remove).map((check, i) => (
                 <li key={i} className={check.state}>
                   {check.text}
                 </li>
@@ -315,7 +345,9 @@ export default function SnippetPropagate({ data }: Props) {
                 }}
               >
                 <summary data-testid={`agents-md-propagate-diff-${row.project}-${row.md_file}`}>
-                  diff (left: md file now, right: after the update)
+                  {remove
+                    ? "diff (left: lines of the md file which are removed, right: nothing)"
+                    : "diff (left: md file now, right: after the update)"}
                 </summary>
                 {/* MonacoDiff fills its parent: the parent has the height. no-gcp-css: gcp-css must not style Monaco */}
                 {diff && (
@@ -339,7 +371,8 @@ export default function SnippetPropagate({ data }: Props) {
       {data.report && (
         <div className="agents_md_propagate_report">
           <div>
-            Report - safe to run any time: checks every md file again, <code>--force</code> updates what was left:
+            Report - safe to run any time: checks every md file again, <code>--force</code>{" "}
+            {remove ? "removes the snippet from the ones which were left" : "updates what was left"}:
           </div>
           <FileLine value={command} label="command which runs the report" testid="agents-md-propagate-report" />
           <FileLine

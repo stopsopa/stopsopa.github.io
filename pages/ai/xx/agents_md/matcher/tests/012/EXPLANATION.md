@@ -31,6 +31,11 @@ Generated before the first request (all `out.*`):
 | directory of the report                                | `update.sh` (valid bash, 2 calls), `old.md`, `new.md`, `diffs/` of p1 |
 | the same save again                                    | answered from the journal: the same answer, still one report          |
 | dry run of a save with the same body                   | `md_files` empty                                                      |
+| `delete` + `"propagate":"dryrun"`                      | `projects` has p1, p1 `replaced` (lines 3-7 + the empty line under), p2 `directory`; nothing written |
+| `delete` + `"propagate":true`                          | body removed from the md file of p1, `snippets` of p1 / p2 empty, snippet file gone, report `..._css__a__deleted` |
+| directory of that report                               | `update.sh` (valid bash, `--remove`: `live` p1, `update` p2), `old.md`, no `new.md`, `diffs/` of p1 |
+| the same delete again                                  | answered from the journal, still one report                           |
+| `update_from_snippet` + `"remove":true`                | body not in the md file: `already`. Md file reset (body inside, not listed): `replaced`, then `already` |
 
 Not tested: running `update.sh` - it calls `cli/matcher.sh`, which talks to the real matcher process of the repository.
 

@@ -63,6 +63,14 @@
 #   #         is expected in, the md file waiting for the update, "git clone ..." to paste. Exit code 1: run the
 #   #         same command again when the repository is there
 #   #         The path of the diff is relative to pwd when --old was given relative (as in update.sh of a report).
+#   #       - --remove instead of --new (report of a DELETED snippet, ../CHANGE_SNIPPET_CONTENT.md "Delete of
+#   #         a snippet"): the body of --old is removed from the md file. Lines: "would be removed" (dry run),
+#   #         "removed", "already removed" (the body is not in the md file). The rest as above
+#   cd /abs/reports/2026-12-13_10-15-02_css__nesting__deleted
+#   /bin/bash /abs/pages/ai/xx/agents_md/cli/matcher.sh update_from_snippet \
+#     --snippet css/nesting.md --project github.com:stopsopa__play-app.git --md_file AGENTS.md --old old.md --remove --dryrun
+#       # would be removed (100%, lines 12-18): /abs/play-app/AGENTS.md    Nothing is written
+#
 #   cd /abs/reports/2026-12-13_10-15-02_css__nesting
 #   /bin/bash /abs/pages/ai/xx/agents_md/cli/matcher.sh update_from_snippet \
 #     --snippet css/nesting.md --project github.com:stopsopa__play-app.git --md_file AGENTS.md --old old.md --new new.md --dryrun
@@ -339,6 +347,12 @@ TEXT="$(jq -r '
   | (if $d.similarity != null and $d.similarity < 100 then ", was not exact" else "" end) as $exact
   | if ($d.result // null) == null then
       "red error: \($d.error // "no answer from matcher")"
+    elif $d.result == "replaced" and $d.remove and $d.dryrun then
+      "yellow would be removed (\($d.similarity)%, lines \($d.start)-\($d.end)\($exact)): \($path)"
+    elif $d.result == "replaced" and $d.remove then
+      "green removed (\($d.similarity)%, lines \($d.start)-\($d.end)\($exact)): \($path)"
+    elif $d.result == "already" and $d.remove then
+      "green already removed (snippet is not in the md file, best match \($d.similarity)%, required \($d.threshold)%): \($path)"
     elif $d.result == "replaced" and $d.dryrun then
       "yellow would be updated (\($d.similarity)%, lines \($d.start)-\($d.end)\($exact)): \($path)"
     elif $d.result == "replaced" then

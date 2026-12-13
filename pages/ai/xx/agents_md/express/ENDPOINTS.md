@@ -580,6 +580,37 @@ Response `200`:
 { "deleted": "directory/another/file.md", "tags": ["css", "node"], "errors": [] }
 ```
 
+`propagate` (optional, json body or query: `dryrun` / `true`) - **the snippet is also removed from projects which
+list it** (`../CHANGE_SNIPPET_CONTENT.md` "Delete of a snippet", matcher: `../matcher/MATCHER.md` "delete").
+The UI (`../ui/SnippetDelete.tsx`) always deletes in these two steps:
+
+```bash
+# 1. dry run, nothing is written: who uses the snippet, what would happen
+curl -X DELETE "http://localhost:${NODE_API_PORT}/agents_md/snippet?file=css/nesting.md&propagate=dryrun" | jq
+
+# 2. the real run
+curl -X DELETE "http://localhost:${NODE_API_PORT}/agents_md/snippet?file=css/nesting.md&propagate=true" | jq
+```
+
+```json
+{
+  "dryrun": true,
+  "remove": true,
+  "threshold": 80,
+  "report": null,
+  "projects": [{ "name": "github.com:a__b.git", "project_dir_abs": "/abs/a/b", "md_files": ["AGENTS.md"] }],
+  "md_files": [{ "project": "github.com:a__b.git", "md_file": "AGENTS.md", "result": "replaced", "start": 12, "end": 18, "diff": "@@ ...", "...": "the same fields as md_files of PUT with propagate" }],
+  "errors": []
+}
+```
+
+- `projects` of the dry run: projects which list the snippet. Of the real run: `[{ "name", "error" }]` - projects
+  whose json file was rewritten (the snippet taken off their `snippets`)
+- `md_files`: `result` `replaced` = body of the snippet removed from the md file (dry run: would be), `already` =
+  it is not there, anything else = not touched, left for `update.sh` of the report
+- real run: also `"deleted": "css/nesting.md"` and `"report": "/abs/reports/..._css__nesting__deleted/update.sh"`
+  (`null` when no md file was involved)
+
 | status | when                                                          |
 | ------ | ------------------------------------------------------------- |
 | `400`  | wrong `file`                                                  |

@@ -1,0 +1,31 @@
+/*
+  SnippetDelete.tsx: content of the modal which deletes a snippet - list of projects which use it.
+  The list of md files under it is SnippetPropagate.tsx (SnippetPropagate.css), buttons are styled by gcp-css.
+*/
+.agents_md_snippet_delete {
+  font-size: 13px;
+
+  > p {
+    margin: 0 0 10px;
+  }
+
+  /* one project per line: link, its md files which list the snippet, its directory */
+  .agents_md_snippet_delete_projects {
+    margin: 0 0 14px;
+    padding-left: 20px;
+
+    li {
+      margin: 0 0 4px;
+      word-break: break-word;
+
+      span {
+        margin-left: 10px;
+        color: #5f6368;
+
+        &.error {
+          color: #c5221f;
+        }
+      }
+    }
+  }
+}

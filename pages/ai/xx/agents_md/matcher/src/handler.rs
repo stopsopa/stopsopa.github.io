@@ -177,6 +177,9 @@ fn compare_texts(data: &Json) -> Result<String, Failure> {
  *   snippet, project, md_file - as the json file of the project names them, all required
  *   old, new                  - absolute paths of files with the bodies (no metadata section), required
  *   dryrun                    - optional boolean: true = only checks, nothing is written
+ *   remove                    - optional boolean: true = the snippet was deleted (report of cmd "delete" with
+ *                               "propagate"): the body from "old" is removed from the md file, "new" is not
+ *                               given. Results: "replaced" = removed, "already" = it is not there
  *
  * Wrong parameters, files which can't be read: 400, all problems together. Everything else is an answer:
  *   "dryrun":false,"threshold":77,"project":..,"md_file_abs":..,"result":"replaced" | "already" | "not_found" |
@@ -207,17 +210,39 @@ fn update_from_snippet(state: &mut State, data: &Json) -> Result<String, Failure
     let project = text("project", "name of the project");
     let md_file = text("md_file", "md file of the project, as in its md_files");
     let old_file = text("old", "file with the body to look for");
-    let new_file = text("new", "file with the body to put instead");
 
-    let dryrun = match data.get("dryrun") {
-        None | Some(Json::Null) => false,
-        Some(Json::Bool(value)) => *value,
-        Some(other) => {
-            problems.push(format!("'dryrun' has to be a boolean, got {}", other.kind()));
+    // optional boolean of the request
+    let flag = |key: &str| -> Result<bool, String> {
+        match data.get(key) {
+            None | Some(Json::Null) => Ok(false),
+            Some(Json::Bool(value)) => Ok(*value),
+            Some(other) => Err(format!("'{}' has to be a boolean, got {}", key, other.kind())),
+        }
+    };
+
+    let remove = flag("remove");
+
+    // remove mode: there is no new body
+    let new_file = match remove {
+        Ok(true) => String::new(),
+        _ => text("new", "file with the body to put instead"),
+    };
+
+    let dryrun = flag("dryrun");
+
+    let mut flags = [remove, dryrun].into_iter().map(|value| match value {
+        Ok(value) => value,
+        Err(message) => {
+            problems.push(message);
 
             false
         }
-    };
+    });
+
+    let remove = flags.next().unwrap_or(false);
+    let dryrun = flags.next().unwrap_or(false);
+
+    drop(flags);
 
     // file with a body -> its lines, without empty ones around
     let mut body = |key: &str, file: &str| -> Vec<String> {
@@ -250,7 +275,7 @@ fn update_from_snippet(state: &mut State, data: &Json) -> Result<String, Failure
     };
 
     let old = body("old", &old_file);
-    let new = body("new", &new_file);
+    let new = if remove { Vec::new() } else { body("new", &new_file) };
 
     if !problems.is_empty() {
         return Err(fail(400, &problems.join("; ")));
@@ -273,14 +298,16 @@ fn update_from_snippet(state: &mut State, data: &Json) -> Result<String, Failure
             old: &old,
             new: &new,
             threshold,
+            remove,
             dryrun,
             diffs_dir: diffs_dir.as_deref(),
         },
     );
 
     Ok(format!(
-        "\"dryrun\":{},\"threshold\":{},{}",
+        "\"dryrun\":{},\"remove\":{},\"threshold\":{},{}",
         dryrun,
+        remove,
         threshold,
         outcome.fields()
     ))

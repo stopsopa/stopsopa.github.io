@@ -1,7 +1,8 @@
 #
 # Test 012: a changed body of a snippet goes to md files of projects which list it
 # (../../../CHANGE_SNIPPET_CONTENT.md): cmd "update_from_snippet" (one md file of one project) and cmd "update"
-# with "propagate" ("dryrun" / true) with its report and journal. Details: EXPLANATION.md
+# with "propagate" ("dryrun" / true) with its report and journal. Then the same for a deleted snippet: cmd "delete"
+# with "propagate" and cmd "update_from_snippet" with "remove". Details: EXPLANATION.md
 #
 # usage (pwd doesn't matter):
 #
@@ -371,3 +372,98 @@ EXPECTED_STDOUT='{"dryrun":true,"results":[],"report":null}'
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "dry run of a save which doesn't change the body: no md files involved"
+
+# ---- delete with propagate (../../../CHANGE_SNIPPET_CONTENT.md "Delete of a snippet")
+# state: the snippet has 5 lines, the md file of p1 has them in lines 3-7, p2 is not cloned
+
+# del <propagate: "dryrun"|true> -> the fields of the answer which matter
+function del {
+  req "{\"cmd\":\"delete\",\"file\":\"css/a.md\",\"propagate\":${1}}" \
+    | jq -c '.data | {dryrun, remove, p1: (.md_files[] | select(.project == "github.com:t__p1.git") | {result, start, end}), p2: (.md_files[] | select(.project == "github.com:t__p2.git") | .failed), report: (if .report == null then null else (.report | test("/out.reports/[0-9_-]+_css__a__deleted/update.sh$")) end)}'
+}
+
+COMMAND="del '\"dryrun\"' && req '{\"cmd\":\"delete\",\"file\":\"css/a.md\",\"propagate\":\"dryrun\"}' | jq -c '.data | {projects: ([.projects[].name] | index(\"${P1}\") != null), diff: (.md_files[] | select(.project == \"${P1}\") | .diff)}' && cat '${MD}' && ls '${_DIR}/out.snippets/css'"
+EXPECTED_STDOUT='{"dryrun":true,"remove":true,"p1":{"result":"replaced","start":3,"end":7},"p2":"directory","report":null}
+{"projects":true,"diff":"@@ -3,6 +2,0 @@\n-line one\n-line two\n-line three\n-line four\n-line five\n-"}
+# Title
+
+line one
+line two
+line three
+line four
+line five
+
+# Other
+text
+a.md'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "delete dryrun: projects which list the snippet, p1 - lines 3-7 (+ the empty line under) would be removed, p2 not cloned. Nothing is written"
+
+COMMAND="del true && cat '${MD}' && (test -e '${_DIR}/out.snippets/css/a.md' || echo 'snippet gone') && jq -c '.md_files[0].snippets' '${_DIR}/out.projects/${P1}.json' '${_DIR}/out.projects/github.com:t__p2.git.json'"
+EXPECTED_STDOUT='{"dryrun":false,"remove":true,"p1":{"result":"replaced","start":3,"end":7},"p2":"directory","report":true}
+# Title
+
+# Other
+text
+snippet gone
+[]
+[]'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "delete true: snippet removed from the md file of p1 (no double empty line left), from 'snippets' of projects and from the library, report written"
+
+COMMAND="cd '${_DIR}'/out.reports/*_css__a__deleted && ls && ls diffs && cat old.md && bash -n update.sh && grep -c -- '--old old.md --remove' update.sh && grep -c '^live .github.com:t__p1.git. ' update.sh && grep -c '^update .github.com:t__p2.git. ' update.sh"
+EXPECTED_STDOUT="diffs
+old.md
+update.sh
+${P1}__AGENTS.md.diff
+line one
+line two
+line three
+line four
+line five
+1
+1
+1"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "report of the delete: update.sh (valid bash, calls matcher with --remove: 'live' for p1, 'update' for not cloned p2), old.md (no new.md), diff of p1"
+
+COMMAND="del true && ls -d '${_DIR}'/out.reports/*__deleted | wc -l | tr -d ' '"
+EXPECTED_STDOUT='{"dryrun":false,"remove":true,"p1":{"result":"replaced","start":3,"end":7},"p2":"directory","report":true}
+1'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "the same delete delivered again (the snippet is gone): answered from the journal, no second report"
+
+# ufr <old body file> <dryrun: true|false> -> update_from_snippet in remove mode for the md file of p1
+function ufr {
+  req "{\"cmd\":\"update_from_snippet\",\"project\":\"${P1}\",\"md_file\":\"AGENTS.md\",\"snippet\":\"css/a.md\",\"old\":\"${B}/${1}\",\"remove\":true,\"dryrun\":${2}}" \
+    | jq -c '.data | {dryrun, remove, result, failed}'
+}
+
+COMMAND="ufr five.md false && cat '${MD}'"
+EXPECTED_STDOUT='{"dryrun":false,"remove":true,"result":"already","failed":null}
+# Title
+
+# Other
+text'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "update_from_snippet remove (what update.sh of the report calls): the body is not in the md file - already, nothing written"
+
+# the md file as a project which was not here at the delete would have it: the body still inside, not listed anymore
+reset_md
+
+COMMAND="ufr four.md true && ufr four.md false && cat '${MD}' && ufr four.md false"
+EXPECTED_STDOUT='{"dryrun":true,"remove":true,"result":"replaced","failed":null}
+{"dryrun":false,"remove":true,"result":"replaced","failed":null}
+# Title
+
+# Other
+text
+{"dryrun":false,"remove":true,"result":"already","failed":null}'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "update_from_snippet remove, later (snippet deleted, project doesn't list it anymore): dry run, removed, then already"

@@ -8,7 +8,7 @@
  *
  *   let outcome = propagate::update_md_file(&state.projects, &state.snippets(), &propagate::Request {
  *       project: "github.com:a__b.git", md_file: "AGENTS.md", snippet: "css/nesting.md",
- *       old: &old_lines, new: &new_lines, threshold: 77, dryrun: true, diffs_dir: None,
+ *       old: &old_lines, new: &new_lines, threshold: 77, remove: false, dryrun: true, diffs_dir: None,
  *   });
  *   outcome.result   // "replaced" | "already" | "not_found" | "not_in_sync" | "error"
  *   outcome.json()   // {"project":"...","md_file_abs":"/abs/AGENTS.md","result":"replaced","similarity":91,"diff":"@@ ...",...}
@@ -37,8 +37,20 @@
  *
  *   propagate::report_dir_name("2026-12-13 10:15:02", "css/nesting.md") -> "2026-12-13_10-15-02_css__nesting"
  *   propagate::write_bodies(&dir, &old_lines, &new_lines)               -> old.md, new.md
- *   propagate::write_update_sh(&dir, "css/nesting.md", "2026-12-13 10:15:02", &outcomes) -> update.sh
+ *   propagate::write_update_sh(&dir, "css/nesting.md", "2026-12-13 10:15:02", &outcomes, false) -> update.sh
  *   diffs/[project]__[md_file].diff is written by update_md_file() (diffs_dir) when it really replaced something
+ *
+ * Remove mode (Request.remove, ../../CHANGE_SNIPPET_CONTENT.md "Delete of a snippet"): the snippet was deleted from
+ * the library - its body (old) is cut out of md files instead of being replaced. Consumers: cmd "delete" with
+ * "propagate" (crud.rs) and cmd "update_from_snippet" with "remove": true (update.sh of the report of a delete).
+ * The same function, the same checks and results, with these differences:
+ *   - "new" is not used (empty)
+ *   - the md file doesn't have to list the snippet: the delete takes it off "snippets" of every project, and
+ *     update.sh runs after that
+ *   - "replaced" = lines of the snippet were removed (dryrun: would be), together with one of the empty lines
+ *     around it when it had them on both sides
+ *   - "already"  = the body is not in the md file (similarity below the threshold): nothing to remove.
+ *     There is no "not_found"
  */
 
 use std::env;
@@ -84,6 +96,8 @@ pub struct Request<'a> {
     pub old: &'a [String],
     pub new: &'a [String],
     pub threshold: usize,
+    // true: the snippet was deleted - `old` is removed from the md file, `new` is not used (see the top comment)
+    pub remove: bool,
     // true: only checks, nothing is written
     pub dryrun: bool,
     // where the diff of a real replace is kept ("diffs" of the report), None: not kept
@@ -254,13 +268,31 @@ fn locate(content: &str, old: &[String], new: &[String], threshold: usize) -> Fo
         return Found::Replace(100, old_at.0, old_at.1);
     }
 
-    // not exact: the algorithm of cmd "match"
+    locate_fuzzy(&md_lines, old, threshold)
+}
+
+// the old body by the algorithm of cmd "match" (not exact): Replace when similar enough, otherwise NotFound
+fn locate_fuzzy(md_lines: &[&str], old: &[String], threshold: usize) -> Found {
     let md_joined = md_lines.join("\n");
     let md_chars: Vec<Vec<char>> = md_lines.iter().map(|l| l.trim_end().chars().collect()).collect();
 
     match matching::find_match(old, &md_joined, &md_chars) {
         (similarity, Some((start, end))) if similarity >= threshold => Found::Replace(similarity, start, end),
         (similarity, _) => Found::NotFound(similarity),
+    }
+}
+
+// remove mode: where the body of the deleted snippet is. Replace = lines to remove, NotFound = it is not there
+fn locate_remove(content: &str, old: &[String], threshold: usize) -> Found {
+    let md_lines: Vec<&str> = content.lines().collect();
+
+    if content.trim().is_empty() || old.is_empty() {
+        return Found::NotFound(0);
+    }
+
+    match find_lines(&md_lines, old) {
+        Some((start, end)) => Found::Replace(100, start, end),
+        None => locate_fuzzy(&md_lines, old, threshold),
     }
 }
 
@@ -311,18 +343,39 @@ fn project_sync(projects: &Projects, project: &Project, library: &[&Snippet], re
             }
         };
 
-        let body = match locate(&content, request.old, request.new, request.threshold) {
-            Found::Already(_, _) => request.new,
-            _ => request.old,
-        };
-
-        let changed = variant(request.snippet, body);
-
         let mut snippets: Vec<&Snippet> = library.iter().filter(|s| s.path != request.snippet).copied().collect();
 
-        snippets.push(&changed);
+        let mut listed: Vec<String> = row.snippets.clone();
 
-        let found = projects::md_sync(&snippets, &content, &row.snippets, request.threshold);
+        let changed;
+
+        if request.remove {
+            /*
+             * The deleted snippet is judged by what the md file has, not by "snippets" of the project (the delete
+             * takes it off those lists): body still there - it is a listed snippet of that md file, body gone
+             * (removed already) - the snippet doesn't exist for that md file at all.
+             */
+            listed.retain(|path| path != request.snippet);
+
+            if let Found::Replace(_, _, _) = locate_remove(&content, request.old, request.threshold) {
+                changed = variant(request.snippet, request.old);
+
+                snippets.push(&changed);
+
+                listed.push(request.snippet.to_string());
+            }
+        } else {
+            let body = match locate(&content, request.old, request.new, request.threshold) {
+                Found::Already(_, _) => request.new,
+                _ => request.old,
+            };
+
+            changed = variant(request.snippet, body);
+
+            snippets.push(&changed);
+        }
+
+        let found = projects::md_sync(&snippets, &content, &listed, request.threshold);
 
         for path in found.missing {
             if row.md_file == request.md_file && path == request.snippet {
@@ -344,9 +397,12 @@ fn project_sync(projects: &Projects, project: &Project, library: &[&Snippet], re
     sync
 }
 
-// unified diff of one replaced block: lines start - end of the md file replaced with the new body
+// unified diff of one replaced block: lines start - end of the md file replaced with the new body.
+// Empty `new` (remove mode): a pure deletion, by the rules of the format it is "after line start - 1" of the new file
 fn diff(md_lines: &[&str], start: usize, end: usize, new: &[String]) -> String {
-    let mut lines: Vec<String> = vec![format!("@@ -{},{} +{},{} @@", start, end - start + 1, start, new.len())];
+    let new_start = if new.is_empty() { start - 1 } else { start };
+
+    let mut lines: Vec<String> = vec![format!("@@ -{},{} +{},{} @@", start, end - start + 1, new_start, new.len())];
 
     for line in &md_lines[start - 1..end] {
         lines.push(format!("-{}", line));
@@ -387,6 +443,38 @@ fn replace_lines(content: &str, start: usize, end: usize, new: &[String]) -> Str
     }
 
     format!("{}{}{}", &content[..from], new.join(eol), &content[to..])
+}
+
+/**
+ * Remove mode: lines of the md file which go away with the snippet standing in lines start - end (1-based,
+ * inclusive) - the snippet and one of the empty lines around it, so no double empty line (and no empty line at the
+ * end of the file) is left behind:
+ *
+ *   empty line (or the beginning of the file) above and an empty line below -> the one below goes too
+ *   snippet at the very end of the file, empty line above                   -> the one above goes too
+ */
+fn removal_range(md_lines: &[&str], start: usize, end: usize) -> (usize, usize) {
+    let blank = |line: usize| md_lines.get(line - 1).is_some_and(|text| text.trim().is_empty());
+
+    let above = start == 1 || blank(start - 1);
+
+    if above && end < md_lines.len() && blank(end + 1) {
+        (start, end + 1)
+    } else if end >= md_lines.len() && start > 1 && blank(start - 1) {
+        (start - 1, end)
+    } else {
+        (start, end)
+    }
+}
+
+// content of the md file without lines start - end (1-based, inclusive), the rest stays byte for byte
+fn remove_lines(content: &str, start: usize, end: usize) -> String {
+    content
+        .split_inclusive('\n')
+        .enumerate()
+        .filter(|(index, _)| index + 1 < start || index + 1 > end)
+        .map(|(_, raw)| raw)
+        .collect()
 }
 
 // the whole file at once: temporary file next to it + rename, permissions of the original kept
@@ -475,7 +563,8 @@ pub fn update_md_file(projects: &Projects, library: &[&Snippet], request: &Reque
         }
     };
 
-    if !row.snippets.iter().any(|s| s == request.snippet) {
+    // remove mode: the delete takes the snippet off "snippets" of projects, update.sh of its report runs after that
+    if !request.remove && !row.snippets.iter().any(|s| s == request.snippet) {
         outcome.error = Some(format!(
             "md file >{}< of project >{}< doesn't list snippet >{}< in its snippets",
             request.md_file, request.project, request.snippet
@@ -484,7 +573,7 @@ pub fn update_md_file(projects: &Projects, library: &[&Snippet], request: &Reque
         return outcome;
     }
 
-    if request.old.is_empty() || request.new.is_empty() {
+    if request.old.is_empty() || (!request.remove && request.new.is_empty()) {
         outcome.error = Some("old and new body of the snippet can't be empty".to_string());
 
         return outcome;
@@ -572,7 +661,21 @@ pub fn update_md_file(projects: &Projects, library: &[&Snippet], request: &Reque
 
     // ---- 3. already there / 4. replace
 
-    let (similarity, start, end) = match locate(&content, request.old, request.new, request.threshold) {
+    let located = if request.remove {
+        locate_remove(&content, request.old, request.threshold)
+    } else {
+        locate(&content, request.old, request.new, request.threshold)
+    };
+
+    let (similarity, start, end) = match located {
+        // remove mode: the body is not in the md file - nothing to remove
+        Found::NotFound(similarity) if request.remove => {
+            outcome.result = "already";
+            outcome.failed = None;
+            outcome.similarity = Some(similarity);
+
+            return outcome;
+        }
         Found::Already(start, end) => {
             outcome.result = "already";
             outcome.failed = None;
@@ -594,7 +697,14 @@ pub fn update_md_file(projects: &Projects, library: &[&Snippet], request: &Reque
 
     let md_lines: Vec<&str> = content.lines().collect();
 
-    let diff = diff(&md_lines, start, end, request.new);
+    // remove mode: what really goes away - the snippet with an empty line next to it (removal_range())
+    let (cut_start, cut_end) = if request.remove {
+        removal_range(&md_lines, start, end)
+    } else {
+        (start, end)
+    };
+
+    let diff = diff(&md_lines, cut_start, cut_end, if request.remove { &[] } else { request.new });
 
     outcome.similarity = Some(similarity);
     outcome.start = Some(start);
@@ -608,7 +718,13 @@ pub fn update_md_file(projects: &Projects, library: &[&Snippet], request: &Reque
         return outcome;
     }
 
-    if let Err(message) = write_whole(&abs, &replace_lines(&content, start, end, request.new)) {
+    let updated = if request.remove {
+        remove_lines(&content, cut_start, cut_end)
+    } else {
+        replace_lines(&content, start, end, request.new)
+    };
+
+    if let Err(message) = write_whole(&abs, &updated) {
         log(&format!("error: {}", message));
 
         outcome.failed = Some("write");
@@ -621,9 +737,10 @@ pub fn update_md_file(projects: &Projects, library: &[&Snippet], request: &Reque
     outcome.failed = None;
 
     log(&format!(
-        "md file {} updated: snippet {} replaced at lines {}-{} ({}%)",
+        "md file {} updated: snippet {} {} at lines {}-{} ({}%)",
         abs.display(),
         request.snippet,
+        if request.remove { "removed" } else { "replaced" },
         start,
         end,
         similarity
@@ -734,11 +851,15 @@ pub fn report_dir_name(now: &str, snippet: &str) -> String {
     )
 }
 
-// old.md and new.md of a report: bodies only (no metadata section), the directory is created
-pub fn write_bodies(dir: &Path, old: &[String], new: &[String]) -> Result<(), String> {
+// old.md and new.md of a report: bodies only (no metadata section), the directory is created.
+// `new` None: report of a deleted snippet - there is no new body, only old.md
+pub fn write_bodies(dir: &Path, old: &[String], new: Option<&[String]>) -> Result<(), String> {
     fs::create_dir_all(dir)
         .and_then(|_| fs::write(dir.join("old.md"), format!("{}\n", old.join("\n"))))
-        .and_then(|_| fs::write(dir.join("new.md"), format!("{}\n", new.join("\n"))))
+        .and_then(|_| match new {
+            Some(new) => fs::write(dir.join("new.md"), format!("{}\n", new.join("\n"))),
+            None => Ok(()),
+        })
         .map_err(|e| format!("report can't be written: {} ({})", dir.display(), e))
 }
 
@@ -767,8 +888,8 @@ fn sh(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
 
-// update.sh without the calls, see write_update_sh(). @@...@@ are replaced there
-const UPDATE_SH: &str = r#"#
+// beginning of update.sh of a changed snippet
+const HEADER_CHANGED: &str = r#"#
 # Snippet @@SNIPPET_TEXT@@ was changed @@WHEN@@. This script checks / updates the md files which list it and
 # were NOT updated by that save - one call of matcher (cmd "update_from_snippet") per such md file ("update").
 # Md files which the save has updated itself are only listed ("live"): they are done, the script never touches them.
@@ -776,7 +897,21 @@ const UPDATE_SH: &str = r#"#
 # pages/ai/xx/agents_md/CHANGE_SNIPPET_CONTENT.md
 #
 # Next to it: old.md (body of the snippet before the change), new.md (body after),
-# diffs/ (what was replaced in md files).
+# diffs/ (what was replaced in md files)."#;
+
+// beginning of update.sh of a deleted snippet
+const HEADER_DELETED: &str = r#"#
+# Snippet @@SNIPPET_TEXT@@ was DELETED @@WHEN@@. This script checks / removes its body from the md files which
+# listed it and from which it was NOT removed by that delete - one call of matcher (cmd "update_from_snippet"
+# with --remove) per such md file ("update"). "updated" below = the body of the snippet was removed from the md file.
+# Md files which the delete has cleaned itself are only listed ("live"): they are done, the script never touches them.
+# Generated by matcher (pages/ai/xx/agents_md/matcher/src/propagate.rs), described in
+# pages/ai/xx/agents_md/CHANGE_SNIPPET_CONTENT.md "Delete of a snippet"
+#
+# Next to it: old.md (body of the deleted snippet), diffs/ (what was removed from md files)."#;
+
+// update.sh without the calls, see write_update_sh(). @@...@@ are replaced there
+const UPDATE_SH: &str = r#"@@HEADER@@
 #
 #   /bin/bash update.sh           # dry run: checks everything, changes nothing
 #   /bin/bash update.sh --force   # updates md files which can be updated
@@ -830,7 +965,7 @@ if [[ ! -f "${MATCHER}" ]]; then
   exit 1
 fi
 
-# old.md and new.md are given to matcher with paths relative to this directory
+# old.md (and new.md) are given to matcher with paths relative to this directory
 cd "${_DIR}" || {
   echo "${0} error: can't cd to _DIR=>${_DIR}<" >&2
 
@@ -852,7 +987,7 @@ function update {
   local OUTPUT
   local CODE
 
-  OUTPUT="$(/bin/bash "${MATCHER}" update_from_snippet --snippet "${SNIPPET}" --project "${1}" --md_file "${2}" --old old.md --new new.md ${DRYRUN})"
+  OUTPUT="$(/bin/bash "${MATCHER}" update_from_snippet --snippet "${SNIPPET}" --project "${1}" --md_file "${2}" --old old.md @@MODE@@ ${DRYRUN})"
 
   CODE="${?}"
 
@@ -870,8 +1005,8 @@ function update {
 
   # the first line of the output says what happened
   case "${OUTPUT%%$'\n'*}" in
-    *"already updated"*) ALREADY="$((ALREADY + 1))" ;;
-    *"would be updated"*) TO_UPDATE="$((TO_UPDATE + 1))" ;;
+    *"already updated"*|*"already removed"*) ALREADY="$((ALREADY + 1))" ;;
+    *"would be updated"*|*"would be removed"*) TO_UPDATE="$((TO_UPDATE + 1))" ;;
     *) UPDATED="$((UPDATED + 1))" ;;
   esac
 }
@@ -918,20 +1053,27 @@ fi
  *   live <project> <md file> <path>     updated by the save itself (or it already had the new body): only printed,
  *                                       never checked or touched again - see the comment in the loop below `outcomes`: what the save did with each md file (written as a comment above its call).
  */
-pub fn write_update_sh(dir: &Path, snippet: &str, when: &str, outcomes: &[Outcome]) -> Result<(), String> {
+pub fn write_update_sh(dir: &Path, snippet: &str, when: &str, outcomes: &[Outcome], remove: bool) -> Result<(), String> {
     let mut calls = String::new();
 
+    // `remove`: report of a deleted snippet - the same script, calls of matcher with --remove instead of --new
+    let event = if remove { "delete" } else { "save" };
+
     for outcome in outcomes {
-        let what = match outcome.result {
-            "replaced" => format!("updated by the save ({}%)", outcome.similarity.unwrap_or(0)),
-            "already" => "already had the new body at the save".to_string(),
-            "not_found" => format!(
-                "not updated by the save, snippet not found (best match {}%)",
+        let what = match (outcome.result, remove) {
+            ("replaced", false) => format!("updated by the save ({}%)", outcome.similarity.unwrap_or(0)),
+            ("replaced", true) => format!("snippet removed by the delete ({}%)", outcome.similarity.unwrap_or(0)),
+            ("already", false) => "already had the new body at the save".to_string(),
+            ("already", true) => "snippet was not in the md file at the delete".to_string(),
+            ("not_found", _) => format!(
+                "not updated by the {}, snippet not found (best match {}%)",
+                event,
                 outcome.similarity.unwrap_or(0)
             ),
-            "not_in_sync" => "not updated by the save, project not in sync".to_string(),
+            ("not_in_sync", _) => format!("not updated by the {}, project not in sync", event),
             _ => format!(
-                "not updated by the save, {}",
+                "not updated by the {}, {}",
+                event,
                 outcome.error.clone().unwrap_or_default().replace('\n', " ")
             ),
         };
@@ -973,6 +1115,8 @@ pub fn write_update_sh(dir: &Path, snippet: &str, when: &str, outcomes: &[Outcom
     }
 
     let content = UPDATE_SH
+        .replace("@@HEADER@@", if remove { HEADER_DELETED } else { HEADER_CHANGED })
+        .replace("@@MODE@@", if remove { "--remove" } else { "--new new.md" })
         .replace("@@SNIPPET_TEXT@@", snippet)
         .replace("@@WHEN@@", when)
         .replace("@@MATCHER@@", &sh(&matcher_sh().to_string_lossy()))

@@ -462,6 +462,52 @@ saved, have nothing to update and answer without the report.
   another key - a new save, executed, its entry added.
 - only cmd `update` with `"propagate": true` uses the journal. `update_from_snippet` is idempotent by itself.
 
+# 12. Delete of a snippet
+
+The delete of a snippet works the same way as the change of its body - with "nothing" as the new body.
+Code: `matcher/src/crud.rs` (`delete_dryrun()`, `delete_propagate()`), `matcher/src/propagate.rs` "Remove mode",
+`express/snippet/delete.ts`, `ui/SnippetDelete.tsx`, tests: `matcher/tests/012`.
+
+`DELETE /agents_md/snippet` (cmd `delete` of matcher) gets `propagate`, the same two steps as the save (point 7):
+
+| `propagate` | what happens                                                                                          |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
+| not given   | only the file of the snippet is removed, projects are not touched (as before)                         |
+| `"dryrun"`  | nothing is written. Answer: `projects` which list the snippet + `md_files`: what would happen with each |
+| `true`      | the real run below                                                                                    |
+
+Real run, in this order:
+
+1. journal entry (point 11, key: `"delete"` + path). The same delete delivered again (the snippet is gone, the
+   entry is done): the stored answer, nothing is executed
+2. directory of the report `[AGENTS_MD_REPORTS_DIR]/[yyyy-mm-dd_hh-mm-ss]_[snippet]__deleted/` with `old.md` -
+   the body which is removed (there is no `new.md`)
+3. every md file which lists the snippet: the checks of point 3, then the lines of the snippet are removed
+   (`diffs/` of the report keeps them). With the snippet goes one of the empty lines around it when it had them
+   on both sides - no double empty line is left
+4. `update.sh` of the report (point 6): the same script, its calls have `--remove` instead of `--new new.md`:
+   `matcher.sh update_from_snippet --snippet ... --project ... --md_file ... --old old.md --remove [--dryrun]`.
+   It removes the snippet later from md files which could not be cleaned now - repository not cloned on this
+   machine, project not in sync ... Run it again when the project is there
+5. the snippet is taken off `snippets` of every project (json files of `AGENTS_MD_PROJECTS_DIR`)
+6. the file of the snippet is removed, journal entry done
+
+Results of an md file are the ones of point 3 with another meaning: `replaced` = the lines were removed,
+`already` = the body is not in the md file (best match below `similarity_threshold_percentage`) - nothing to
+remove, so there is no `not_found`. `not_in_sync` / `error`: not touched, left for `update.sh`.
+
+Because of step 5 `update_from_snippet` with `remove` doesn't require the md file to list the snippet, and its
+check "project in sync" judges the deleted snippet by what the md file has: body there - a listed snippet of that
+md file, body gone - no such snippet.
+
+Nothing lists the snippet, or the snippet is invalid (no body to look for): no md file is touched, no report -
+steps 5 and 6 only.
+
+UI (`ui/SnippetDelete.tsx`): "delete" of a row of the tab "Snippets" opens a modal - it sends the dry run and shows
+the projects which use the snippet (links to the tab "Project", each opened in another browser tab) and the list of
+their md files (the one of point 8). "Refresh" sends the dry run again into the same modal, "Delete" sends the real
+run and shows what happened + the report.
+
 # Order of work
 
 1. all `AGENTS_MD_*` env vars required and validated on start (point 10) - separate step, it touches every test

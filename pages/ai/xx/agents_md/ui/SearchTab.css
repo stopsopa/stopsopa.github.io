@@ -236,25 +236,6 @@
   }
 }
 
-/* popconfirm of "delete" of a row (SearchTab.tsx). Top level: a popover, styled wherever it is rendered */
-.agents_md_search_popconfirm {
-  max-width: 360px;
-  padding: 12px 16px;
-  border: 1px solid #dadce0;
-  border-radius: 8px;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.15);
-  font-size: 13px;
-  word-break: break-word;
-
-  p {
-    margin: 0 0 8px;
-  }
-
-  button {
-    margin-right: 6px;
-  }
-}
-
 /*
   Compact table of the tab "Snippets" - the same as the table of the tab "Projects" (ProjectsTab.css): smaller
   fonts and paddings in all cells to get more space, long values (path of a snippet, description) can break anywhere.
