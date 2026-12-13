@@ -7,7 +7,13 @@
  *   POST /agents_md/project/open
  *   {"name": "github.com:stopsopa__play-app.git", "md_file": "AGENTS.md", "line": 10, "column": 1}
  *     -> {"opened": true, "command": ["/Users/me/.../bin/code", "--folder-uri", "file:///abs/play-app",
- *                                     "--goto", "/abs/play-app/AGENTS.md:10:1"]}
+ *                                     "--goto", "/abs/play-app/AGENTS.md:10:1"],
+ *         "command_text": "\"/Users/me/.../bin/code\" --folder-uri file:///abs/play-app --goto /abs/play-app/AGENTS.md:10:1"}
+ *
+ *   # the same + "dryrun": true - nothing is started, only the command which would be: for the UI to show it
+ *   # and to copy it to the clipboard ("command_text": one line to paste to a terminal)
+ *   {"name": "github.com:stopsopa__play-app.git", "md_file": "AGENTS.md", "line": 10, "column": 1, "dryrun": true}
+ *     -> {"opened": false, "command": [...], "command_text": "..."}
  *
  * What can be executed is limited by what is validated:
  *   - the command is never taken from the request: only from the json file of the project / config.json
@@ -30,7 +36,7 @@ import { spawn } from "node:child_process";
 import type { Request, Response } from "express";
 
 import { getProjectsDir, getWorkdir, loadProject, resolveMdFile } from "../lib/projectFile.ts";
-import { openArgs } from "../lib/openCommand.ts";
+import { openArgs, shellLine } from "../lib/openCommand.ts";
 import { HttpError, sendError } from "../lib/snippetFile.ts";
 
 // "line" / "column" of the request -> digits as a string. Not sent: "1"
@@ -75,6 +81,15 @@ export default async function open(req: Request, res: Response) {
       project_dir_abs: project.project_dir_abs,
     });
 
+    const answer = { command: [program, ...args], command_text: shellLine([program, ...args]) };
+
+    // everything was validated the same way, nothing is started
+    if (req.body?.dryrun === true) {
+      res.json({ opened: false, ...answer });
+
+      return;
+    }
+
     // detached + ignored stdio + unref: the server is not the one the program depends on, see the top comment
     const child = spawn(program, args, { detached: true, stdio: "ignore" });
 
@@ -85,7 +100,7 @@ export default async function open(req: Request, res: Response) {
     child.once("spawn", () => {
       child.unref();
 
-      res.json({ opened: true, command: [program, ...args] });
+      res.json({ opened: true, ...answer });
     });
   } catch (e) {
     sendError(res, e);

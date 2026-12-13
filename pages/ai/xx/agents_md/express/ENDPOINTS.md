@@ -973,6 +973,9 @@ written as in a terminal - quotes, `\` + new line to continue:
 | `$AGENTS_MD_WORKDIR`     | optional | value of that env var                                                      |
 | `$project_dir`           | optional | `project_dir` of the json file. `$AGENTS_MD_WORKDIR/$project_dir` written together is replaced as a whole with the absolute directory of the project (right also for an absolute `project_dir`) |
 
+- `"dryrun": true` in the request: everything is validated the same way, nothing is started, `opened` is `false`.
+  For the UI: it shows and copies `command_text` - the command as one line to paste to a terminal
+  (every response has it, next to `command`)
 - the command is never taken from the request - only from the json file of the project / `config.json`
 - `md_file` has to be one of `md_files` of the project and the file has to exist: `$ABSOLUTE_PATH_TO_FILE` is
   always an existing md file of that project

@@ -157,6 +157,18 @@ export function splitCommand(command: string): string[] {
   return args;
 }
 
+/**
+ * Program + arguments -> one line which does the same when pasted to a terminal: an argument with anything
+ * a shell would touch goes in double quotes, with \ " $ and ` escaped.
+ *
+ *   shellLine(["/a b/code", "--goto", "/x/AGENTS.md:10:1"])   // "/a b/code" --goto /x/AGENTS.md:10:1
+ */
+export function shellLine(args: string[]): string {
+  return args
+    .map((arg) => (/^[A-Za-z0-9_\-./:=@%+,]+$/.test(arg) ? arg : `"${arg.replace(/[\\"$`]/g, "\\$&")}"`))
+    .join(" ");
+}
+
 // values of the placeholders, already validated by the caller
 export type OpenValues = {
   file: string;

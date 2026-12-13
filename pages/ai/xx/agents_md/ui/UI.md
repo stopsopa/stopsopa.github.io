@@ -171,8 +171,10 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
   `$ABSOLUTE_PATH_TO_FILE`, `$LINE` and `$COLUMN` have to be in it - the missing ones are named under the field
   (`agents-md-projects-open-command-missing`) and the save button is disabled until all three are there.
   Used by the buttons "open in IDE" (`POST /agents_md/project/open`): now in the list of md files of the save of
-  a snippet (`SnippetPropagate.tsx`, `agents-md-propagate-open-...` - opens the md file at the first replaced line,
-  the tooltip says "opened" or the error).
+  a snippet (`SnippetPropagate.tsx`), every md file has two lines there: path of the md file + copy button, then
+  the full command which opens it at the first replaced line (`agents-md-propagate-command-...`, built by the
+  server with `"dryrun": true` - nothing is started) + its copy button (`agents-md-propagate-command-copy-...`) +
+  "open in IDE" (`agents-md-propagate-open-...`, the server runs that command; the tooltip says "opened" or the error).
 - "Create" / "Clone" / "Edit": one modal with one form (`ProjectEditor.tsx`, `/lib/popover/PopoverModal.tsx`).
   The mode is shown as a badge in the header (`agents-md-projects-mode`: CREATE / EDIT) and in the label of the
   button ("Create project" / "Save changes")
