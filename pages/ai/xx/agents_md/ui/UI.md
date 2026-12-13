@@ -87,7 +87,9 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   loaded with every opening of the form; not shown when the config is broken). Similarity below it: red badge -
   the edited snippet would not match md files which still have the old text.
 - form of a snippet, field "Body": `<ace-editor>` (`ace-editor-web-component` skill, markdown syntax, as high as
-  its content, `agents-md-editor-body`) instead of a textarea. Read only while the snippet is being loaded.
+  its content, `agents-md-editor-body`) instead of a textarea. Read only while the snippet is being loaded. A long body scrolls inside of the editor,
+  not the modal: the editor is limited (`maxLines` of Ace) to the room the modal has left in the window, counted
+  again on every change of size (`fitBody()` of `SnippetEditor.tsx`).
 - form of a snippet, **save of an edited snippet in two steps** (`../CHANGE_SNIPPET_CONTENT.md`): a changed body is
   also written to md files of projects which list the snippet, and that is shown before it happens.
   1. "Check changes (dry run)" ("Check move and changes (dry run)" when the path was changed; the label says

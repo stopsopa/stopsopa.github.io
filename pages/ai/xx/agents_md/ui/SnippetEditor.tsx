@@ -28,6 +28,11 @@
  * assigned to the element (element.value = body, a no-op when it is the same text, so the cursor stays while
  * typing), and every edit of the user ("input" of the element) goes back to the state.
  *
+ * Long body: the scrollbar is in the editor, not in the modal. <ace-editor> normally grows with its content, so
+ * a long snippet made the whole modal scroll (fields above and the buttons moved away). Here the editor is given
+ * a limit (option "maxLines" of Ace) = the room the modal has left for it in the window, so the modal always fits
+ * and the editor scrolls inside - see fitBody(). Counted again when the window, the form or the editor change size.
+ *
  * File: FileField.tsx - input with the list of existing directories / files matching what was typed.
  * Tags: TagsField.tsx - select ("composite-select-react" skill) with all known tags, typing a new one creates it.
  * Similarity (only edit): the body as it was loaded is kept (initialBody) and while the body is edited (debounce)
@@ -311,6 +316,79 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
 
     return () => element?.removeEventListener("input", onInput);
   }, []);
+
+  /**
+   * The limit of the height of the editor of the body, so the modal never has to scroll (see the top comment).
+   *
+   *   room for the editor = what the modal can be at most (window - its margins)
+   *                         - everything of the modal which is not the editor (header, footer, the other fields)
+   *
+   * "everything which is not the editor" = header + footer + (whole content of the scrolled part - the editor),
+   * taken from the parts of <popover-modal> (lib/popover/modal.ts: .header, .body, .footer in its shadow root).
+   * It doesn't depend on how high the editor is right now, so setting the limit doesn't change the next result.
+   * Given to Ace as "maxLines": up to it the editor grows with the text, above it it scrolls. Never under 6 lines.
+   */
+  function fitBody() {
+    const element = bodyEditor.current;
+
+    const ace = (element as any)?.getEditor?.();
+
+    const root = element?.closest("popover-modal")?.shadowRoot;
+
+    const part = (selector: string) => root?.querySelector<HTMLElement>(selector) ?? null;
+
+    const scrolled = part(".body");
+
+    // not initialized yet / not displayed (modal closed, list of md files shown instead of the form)
+    if (!element || !ace || !scrolled || element.offsetHeight === 0) {
+      return;
+    }
+
+    const rest =
+      (part(".header")?.offsetHeight ?? 0) +
+      (part(".footer")?.offsetHeight ?? 0) +
+      (scrolled.scrollHeight - element.offsetHeight);
+
+    // 2 * 24px: margins of the modal (--modal-margin), 4px: its borders and rounding of the heights above
+    const room = window.innerHeight - 2 * 24 - 4 - rest;
+
+    const lines = Math.max(6, Math.floor(room / (ace.renderer.lineHeight || 16)));
+
+    if (ace.getOption("maxLines") !== lines) {
+      ace.setOption("maxLines", lines);
+    }
+  }
+
+  // the limit follows everything which changes the room: the window, the form (errors, hints), the editor itself
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const element = bodyEditor.current;
+
+    const observer = new ResizeObserver(fitBody);
+
+    if (element) {
+      observer.observe(element);
+
+      // the form around it
+      if (element.closest("form")) {
+        observer.observe(element.closest("form") as Element);
+      }
+
+      // the editor is built asynchronously (Ace is loaded on demand): the first count when it is there
+      (element as any).ready?.then(fitBody);
+    }
+
+    window.addEventListener("resize", fitBody);
+
+    return () => {
+      observer.disconnect();
+
+      window.removeEventListener("resize", fitBody);
+    };
+  }, [open, plan, result]);
 
   async function save() {
     setSaving(true);
