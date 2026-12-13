@@ -14,6 +14,8 @@
  *    What gave the score is marked (Highlight.tsx): selected dir segments in the column "snippet", words of the
  *    description, selected tags, and words of the body in the tooltip of point 5
  * 4. CRUD: "New snippet", "edit" / "clone" / "delete" in every row (SnippetEditor.tsx - modal,
+ *    "edit" is a link: the edited snippet is in the url (&e=path), so it can be opened in a new browser tab,
+ *    shared and reloaded with the form opened. Closing the form removes the param.
  *    DELETE /agents_md/snippet). "clone" = new snippet filled with the data of that row.
  *    After every change the search is executed again.
  * 5. hover over a cell of the column "snippet": full body of that snippet in a tooltip on the right of the cell
@@ -71,11 +73,27 @@ type Props = {
 // what the editor is doing: undefined = closed. file: edited snippet / snippet to copy from / null for a new one
 type Editing = undefined | { mode: EditorMode; file: string | null };
 
+/**
+ * Url of this page as it is now + the form "edit" of the given snippet opened (&e=path): href of "edit" of a row.
+ *
+ *   editUrl("style/react.md")   // "/pages/.../index.html?t=snippets&g=react&e=style%2Freact.md"
+ */
+function editUrl(snippet: string): string {
+  const url = new URL(location.href);
+
+  url.searchParams.set("e", snippet);
+
+  return `${url.pathname}${url.search}`;
+}
+
 export default function SearchTab({ allTags, onTags }: Props) {
   // the query: values straight from the url, setParam writes them there
   const { params, setParam } = useSearchParams();
 
   const { description, body, dir, tags, priority, mode, list, not_in_sync } = params;
+
+  // path of the snippet opened in the form "edit" - from the url (&e=...), "" = not opened
+  const edited = params.edit;
 
   // sub tab "list of paths": the table shows only snippets listed in the textarea
   const listMode = mode === "list";
@@ -84,7 +102,34 @@ export default function SearchTab({ allTags, onTags }: Props) {
 
   const [data, setData] = useState<SearchResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState<Editing>(undefined);
+  /**
+   * The form of a snippet (modal). Two sources:
+   *   "edit"            - the url (&e=path, `edited` above): "edit" of a row is a link, so it can be opened in a new
+   *                       browser tab and the page comes with the form of that snippet opened; reload keeps it
+   *   "new" / "clone"   - state `other` below: nothing to link to, a form which is being filled
+   * `editing` is what the modal shows: "new" / "clone" when one of them is opened, otherwise the one of the url.
+   * setEditing(value) keeps both in order (undefined closes everything).
+   */
+  const [other, setOther] = useState<Editing>(undefined);
+
+  const editing: Editing = other ?? (edited !== "" ? { mode: "edit", file: edited } : undefined);
+
+  function setEditing(value: Editing) {
+    if (value?.mode === "edit" && value.file !== null) {
+      setOther(undefined);
+
+      setParam("edit", value.file);
+
+      return;
+    }
+
+    setOther(value);
+
+    // "new" / "clone" opened, or everything closed: no snippet is edited anymore
+    if (edited !== "") {
+      setParam("edit", "");
+    }
+  }
   // increased to run the same search again (after CRUD, button "Refresh")
   const [reload, setReload] = useState(0);
 
@@ -427,14 +472,27 @@ export default function SearchTab({ allTags, onTags }: Props) {
                 </td>
                 <td className="agents_md_path agents_md_nowrap">{item.created ?? ""}</td>
                 <td className="actions agents_md_actions">
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => setEditing({ mode: "edit", file: item.snippet })}
+                  {/*
+                    a link, not a button: the form "edit" of a snippet is a state of the url (&e=path).
+                    Plain click: only the param changes - the same page, the modal opens. CMD / CTRL + click,
+                    middle click, "open in new tab" of the context menu: the browser opens that url, the page
+                    comes with the modal of this snippet opened
+                  */}
+                  <a
+                    href={editUrl(item.snippet)}
+                    className="agents_md_search_edit"
+                    onClick={(e) => {
+                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey) {
+                        e.preventDefault();
+
+                        setEditing({ mode: "edit", file: item.snippet });
+                      }
+                    }}
                     data-testid={`agents-md-search-edit-${item.snippet}`}
+                    data-no-link-popup=""
                   >
                     edit
-                  </button>
+                  </a>
                   <button
                     type="button"
                     className="secondary"

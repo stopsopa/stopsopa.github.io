@@ -19,6 +19,7 @@
  *   p  search: priority - order of the criteria, one letter each, the same letters as the keys above:
  *      d description, b body, r dir, g tags. "gdrb" = tags, description, dir, body
  *   ns search: checkbox "Not in sync" (1) - only snippets which differ in an md file listing them
+ *   e  tab "Snippets": path of the snippet opened in the form "edit" (modal): &e=style/react.md. Not there: closed
  *   s  sub tab of the tab "Snippets": "filters" (default, the search above) or "list"
  *   l  sub tab "list": paths of snippets separated with "," - only these are in the table
  *      ?t=snippets&s=list&l=css/nesting.md,node_js/strip.md   (built by snippetsListUrl())
@@ -325,6 +326,9 @@ export const { useQueryParams: useSearchParams } = createUseQueryParams({
   },
   // sub tab "list of paths": content of the textarea as typed, split into paths by listPaths()
   list: { default: "", key: "l", fastChanging: true, encode: (value) => value, decode: (value) => value },
+  // snippet opened in the form "edit" (modal of the tab "Snippets"): its path (&e=style/react.md), "" = closed.
+  // In the url, so "edit" of a row is a real link: open in a new browser tab gives the page with that form opened
+  edit: { default: "", key: "e", encode: (value) => value, decode: (value) => value },
   // text inputs: fastChanging - can change many times a second (Safari limits number of url changes)
   description: { default: "", key: "d", fastChanging: true, encode: (value) => value, decode: (value) => value },
   body: { default: "", key: "b", fastChanging: true, encode: (value) => value, decode: (value) => value },

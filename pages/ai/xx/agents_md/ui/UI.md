@@ -68,6 +68,10 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
 | "filters"       | (default) | result of the search: description, body, dir, tags, priority (`d`, `b`, `r`, `g`, `p`) |
 | "list of paths" | `list`    | only snippets listed in the textarea (`l`), in that order, no scores                   |
 
+- "edit" of a row is a **link**, drawn as a link of gcp-css (`agents-md-search-edit-${snippet}`): the snippet opened in the form is in the url
+  (`e=style/react.md`, `urlState.ts`). Plain click: the same page, only the param changes and the modal opens.
+  CMD / CTRL + click, middle click, "open in new tab": a new browser tab with that form opened. Reload keeps the
+  form, closing it removes the param. "New snippet" and "clone" are not in the url.
 - "filters": next to "New snippet" the button "Refresh" (`agents-md-search-refresh`): the same search again, so the
   table and its "not in sync" flags show the current state after something changed outside of the tab (md file of
   a project edited, repository cloned). "Loading..." while the request is on its way.

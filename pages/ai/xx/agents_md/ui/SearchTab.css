@@ -138,6 +138,28 @@
       padding-top: 0;
       padding-bottom: 0;
 
+      /*
+        "edit" is a link (its form is a state of the url, SearchTab.tsx) and it looks like one: the link of gcp-css
+        (css/gcp-css.css "TEXT": its colour, thin underline which gets thicker on hover). Written out here because
+        "td > a" of table.agents_md_table_pretty (agents_md.entry.css) turns links of a table into bold ones without
+        the underline - the class twice: has to win with that rule (loaded later, otherwise the same specificity).
+      */
+      a.agents_md_search_edit.agents_md_search_edit {
+        margin: 0 8px 0 0;
+        color: var(--gcp-css-link, #0c67df);
+        font-size: 12px;
+        font-weight: normal;
+        text-decoration-line: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 3px;
+        cursor: pointer;
+
+        &:hover {
+          text-decoration-line: underline;
+          text-decoration-thickness: 2px;
+        }
+      }
+
       /* edit / delete: gcp-css secondary buttons, made small to keep rows low */
       button {
         min-width: 0;
