@@ -439,3 +439,8 @@ body.layout :is(h1, h2, h3, h4, h5, h6) {
     }
   }
 }
+
+/* empty room under the main tabs (agents_md.entry.tsx): the end of the page can be scrolled up from the bottom edge */
+.agents_md_bottom_room {
+  height: 2000px;
+}

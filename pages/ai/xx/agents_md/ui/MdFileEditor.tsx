@@ -190,6 +190,21 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }
     }, 60);
   }
 
+  /**
+   * Scrolls the page so the cursor of the editor is in the middle of the screen. Used by "insert" of
+   * MdFileSnippets.tsx: the snippet goes above the line of the cursor, which can be far from what is on the screen.
+   * At once (not animated): the snippet is inserted 0.2 sec later, the page has to be there by then.
+   * The editor has no scrollbar of its own (<ace-editor> is as high as its content), so the element of the cursor
+   * (.ace_cursor of Ace) is scrolled into view.
+   */
+  function revealCursor() {
+    const ace = (editor.current as any)?.getEditor?.();
+
+    const cursor = ace?.container.querySelector(".ace_cursor") as HTMLElement | null;
+
+    cursor?.scrollIntoView({ block: "center", behavior: "instant" });
+  }
+
   const [file, setFile] = useState<MdFileResponse | null>(null);
 
   const [loading, setLoading] = useState(false);
@@ -743,6 +758,8 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }
         }}
         // hover over a row of the box: lines of the match of that snippet marked in the editor
         onShow={showLines}
+        // "insert" with "insert now": the page goes to the cursor of the editor first, the snippet is put there a moment later
+        onReveal={revealCursor}
       />
 
       {/* second question of "Pull": only with not saved changes */}

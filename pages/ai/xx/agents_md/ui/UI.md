@@ -459,6 +459,10 @@ Every row has a state (`data-state`, row `agents-md-md-file-snippets-row-${snipp
   (e.g. after "add").
 - file loaded / pulled / saved: added and removed are forgotten, the list starts again from the json
 
+"insert" with the checkbox "insert now" (not with the diff modal): the page is first scrolled to the cursor of the editor (middle of the
+screen, `revealCursor()` of `MdFileEditor.tsx`), 0.2 sec later the snippet is put there. Under the main tabs
+there are 200px of empty room (`agents_md_bottom_room`), so also the end of the editor can be brought up.
+
 #### Overlapping snippets
 
 More than one snippet can match the same lines of the md file (versions of a snippet for different projects, a

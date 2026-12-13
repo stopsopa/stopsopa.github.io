@@ -137,6 +137,13 @@ function App() {
           </TabPanel>
         ))}
       </Tabs>
+
+      {/*
+        200px of empty room under the tabs (outside of them, the same for every tab): the editor of an md file is
+        the last thing of the page, without it its last lines can't be scrolled up from the bottom edge of the window
+        (e.g. to the middle of the screen, where "insert" brings the cursor)
+      */}
+      <div className="agents_md_bottom_room" />
     </div>
   );
 }

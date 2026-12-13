@@ -12,6 +12,9 @@
  *     stored={["css/nesting.md"]}                 // "snippets" of the md file from the json of the project
  *     onSnippets={(snippets) => { ... }}          // the list as it would be saved now, after every change of it
  *     getLine={() => 42}                          // line of the cursor in the editor (1-based), for "insert"
+ *     onReveal={() => { ... }}                    // optional: scroll the page to that cursor ("insert" with the
+ *                                                 // checkbox "insert now" calls it, waits 0.2 sec and only then
+ *                                                 // puts the snippet there. Not used with the diff modal)
  *     onShow={(range) => { ... }}                 // hover over a row: [first, last] line of its match, null on leave
  *   />
  *
@@ -146,6 +149,9 @@ type Props = {
   getLine: () => number | undefined;
   // hover over a row: lines of the md file (1-based, inclusive) where the snippet was matched, null: nothing to show
   onShow: (range: [number, number] | null) => void;
+  // optional: scrolls the page so the cursor of the editor is on the screen. Called by "insert" with the checkbox
+  // "insert now" before the snippet is put there, so the user sees where it goes
+  onReveal?: () => void;
 };
 
 /**
@@ -230,6 +236,9 @@ function bodyOf(text: string, cut: Cut): string {
   );
 }
 
+// "insert": how long the page stays on the place of the cursor before the snippet is put there
+const INSERT_DELAY_MS = 200;
+
 export default function MdFileSnippets({
   md_file,
   reload,
@@ -240,6 +249,7 @@ export default function MdFileSnippets({
   onSnippets,
   getLine,
   onShow,
+  onReveal,
 }: Props) {
   const [matched, setMatched] = useState<Matched | null>(null);
 
@@ -640,6 +650,21 @@ export default function MdFileSnippets({
       setError("editor is not ready");
 
       return;
+    }
+
+    /**
+     * Checkbox "insert now" (the snippet goes straight to the editor): first show WHERE - the page is scrolled to
+     * the cursor of the editor (the box "Matching snippets" stays on the screen while the editor can be scrolled
+     * far away), and only 0.2 sec later the snippet is put there. Without it the text appeared somewhere out of
+     * sight. Not with the diff modal: there the place is shown in the diff, nothing is scrolled and nothing waits.
+     */
+    if (insertNow) {
+      onReveal?.();
+
+      // buttons are locked already now: a second click during the wait must not insert the snippet twice
+      setBusy(true);
+
+      await new Promise((resolve) => setTimeout(resolve, INSERT_DELAY_MS));
     }
 
     const count = splitLines(content).length;
