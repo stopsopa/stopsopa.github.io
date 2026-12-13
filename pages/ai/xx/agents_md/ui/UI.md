@@ -88,15 +88,16 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
      snippet later from projects which were not here) stay in the modal (`agents-md-snippet-delete-done`) until
      "Close" (`agents-md-snippet-delete-close`). Nothing listed the snippet: the modal closes at once.
      The table is reloaded as soon as the snippet is gone
-- "filters": next to "New snippet" the button "Refresh" (`agents-md-search-refresh`): the same search again, so the
+- at the very top of the tab, above the sub tabs, one row: "New snippet" (`agents-md-search-new`), "Refresh"
+  (`agents-md-search-refresh`) and the checkbox "Not in sync". "Refresh": the same search again, so the
   table and its "not in sync" flags show the current state after something changed outside of the tab (md file of
   a project edited, repository cloned). "Loading..." while the request is on its way.
 - "filters" never limit the table: always all snippets, matching ones (any score above `0`) on the top and green,
   with the score of every criterion in its column, the rest below them. Tags: `TagsField.tsx` (select of existing
   tags only). Under "priority" the formula of the score for the filled filters and the current order
   (`formula()` of `SnippetFilters.tsx`) - it changes with every reorder.
-- "filters": checkbox "Not in sync" on the left of "priority" (`agents-md-search-not-in-sync`, in the url: `ns=1`,
-  `rowStart` of `SnippetFilters.tsx`): ticked - only snippets with `"in_sync": false` stay in the table (filtered in
+- checkbox "Not in sync" in that top row, right next to the buttons (`agents-md-search-not-in-sync`, in the url:
+  `ns=1`): ticked - only snippets with `"in_sync": false` stay in the table (filtered in
   the browser from the answer of the search; unknown sync - `null` - is hidden too).
 - form of a snippet (`SnippetEditor.tsx`), only in the edit mode: on the left of the "Check changes (dry run)" button there is
   `similarity N%` (`agents-md-editor-similarity`) - how similar the edited body is to the body as it was loaded

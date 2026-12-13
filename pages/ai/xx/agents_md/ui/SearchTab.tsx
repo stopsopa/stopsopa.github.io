@@ -34,10 +34,12 @@
  * The query (description, body, dir, selected tags, priority) lives in the url, not in React state: urlState.ts
  * ("queryparams-react" skill). Reload / shared link open the same search, tab "Tags" sets tags the same way.
  *
+ * At the very top of the tab, one row: "New snippet", "Refresh" (the same search again: the table and its flags
+ * "not in sync" as they are right now) and the checkbox "Not in sync".
+ *
  * Two sub tabs (<Tabs> of pages/tabs/Tabs.tsx) above the table = two ways of picking snippets of the table,
  * the opened one is in the url too (&s=filters | &s=list):
- *   "filters"       - points 1 and 2 above + "New snippet" + "Refresh" (the same search again: the table and its
- *                     flags "not in sync" as they are right now)
+ *   "filters"       - points 1 and 2 above
  *   "list of paths" - textarea ("textarea-resize" skill) with paths of snippets separated with "," (or new lines):
  *                     only these snippets are in the table, in that order, no scores (&l=css/a.md,node/b.md).
  *                     All snippets are fetched (search with empty query) and filtered here.
@@ -222,10 +224,10 @@ export default function SearchTab({ allTags, onTags }: Props) {
   }, [description, body, dir, tags, priority, reload, listMode]);
 
   // rows of the table. List mode: only snippets from the textarea, in its order
-  const rows = listMode
-    ? paths.flatMap((path) => data?.list.find((item) => item.snippet === path) ?? [])
-    : // checkbox "Not in sync" (sub tab "filters"): only snippets reported as "in_sync": false (?sync=1 of the search)
-      (data?.list ?? []).filter((item) => !not_in_sync || item.in_sync === false);
+  // checkbox "Not in sync" (both sub tabs): only snippets reported as "in_sync": false (?sync=1 of the search)
+  const rows = (
+    listMode ? paths.flatMap((path) => data?.list.find((item) => item.snippet === path) ?? []) : data?.list ?? []
+  ).filter((item) => !not_in_sync || item.in_sync === false);
 
   /**
    * What to mark in the table and in the tooltip with the body (Highlight.tsx): values of the filters.
@@ -256,35 +258,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
 
   return (
     <div className="agents_md_search">
-      {/* two ways of picking snippets of the table below, the opened one is in the url (&s=) */}
-      <Tabs index={listMode ? 1 : 0} onChange={(index) => setParam("mode", index === 1 ? "list" : "filters")}>
-      <Tab label="filters" data-testid="agents-md-search-tab-filters">
-      {/* description, body, dir, tags, priority + formula: shared with the popup "add snippet" (SnippetPicker.tsx) */}
-      <SnippetFilters
-        value={{ description, body, dir, tags, priority }}
-        onChange={(key, value) => setParam(key, value)}
-        allTags={allTags}
-        /*
-          Checkbox "Not in sync", on the left of "priority" in the same line (the same as in the tab "Projects").
-          ticked: only snippets with "in_sync": false stay in the table - the ones which are not exactly the same
-          in an md file of a project which lists them (state in the url: &ns=1).
-          gcp-css checkbox: flat .checkbox-wrapper, input first, label directly after it.
-          --gcp-css-field-gap 0: no space below the wrapper, it shares the line with the priority
-        */
-        rowStart={
-          <div className="checkbox-wrapper" style={{ "--gcp-css-field-gap": "0px" } as React.CSSProperties}>
-            <input
-              type="checkbox"
-              id={`${id}-not-in-sync`}
-              checked={not_in_sync}
-              onChange={(e) => setParam("not_in_sync", e.target.checked)}
-              data-testid="agents-md-search-not-in-sync"
-            />
-            <label htmlFor={`${id}-not-in-sync`}>Not in sync</label>
-          </div>
-        }
-      />
-
+      {/* top of the tab, above the sub tabs: "New snippet", "Refresh", checkbox "Not in sync" - one row */}
       <div className="row">
         <button
           type="button"
@@ -306,7 +280,35 @@ export default function SearchTab({ allTags, onTags }: Props) {
         >
           {loading ? "Loading..." : "Refresh"}
         </button>
+        {/*
+          Checkbox "Not in sync", in the same row, right next to the buttons (works for both sub tabs below).
+          ticked: only snippets with "in_sync": false stay in the table - the ones which are not exactly the same
+          in an md file of a project which lists them (state in the url: &ns=1).
+          gcp-css checkbox: flat .checkbox-wrapper, input first, label directly after it.
+          --gcp-css-field-gap 0: no space below the wrapper, it shares the line with the buttons
+        */}
+        <div className="checkbox-wrapper" style={{ "--gcp-css-field-gap": "0px" } as React.CSSProperties}>
+          <input
+            type="checkbox"
+            id={`${id}-not-in-sync`}
+            checked={not_in_sync}
+            onChange={(e) => setParam("not_in_sync", e.target.checked)}
+            data-testid="agents-md-search-not-in-sync"
+          />
+          <label htmlFor={`${id}-not-in-sync`}>Not in sync</label>
+        </div>
       </div>
+
+      {/* two ways of picking snippets of the table below, the opened one is in the url (&s=) */}
+      <Tabs index={listMode ? 1 : 0} onChange={(index) => setParam("mode", index === 1 ? "list" : "filters")}>
+      <Tab label="filters" data-testid="agents-md-search-tab-filters">
+      {/* description, body, dir, tags, priority + formula: shared with the popup "add snippet" (SnippetPicker.tsx) */}
+      <SnippetFilters
+        value={{ description, body, dir, tags, priority }}
+        onChange={(key, value) => setParam(key, value)}
+        allTags={allTags}
+      />
+
       </Tab>
       <Tab label="list of paths" data-testid="agents-md-search-tab-list">
         {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
