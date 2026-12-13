@@ -47,26 +47,6 @@ else {
 </general code logic>
 
 
-<bash>
-
-when working with bash and generally any shell script absolutely always follow 'bash-scripting' skill
-when editing and when creating new shell scripts
-
-</bash>
-
-<existing code comments>
-When you working with existing code and there are comments around functions and generally comment explaining what is happening then leave them all in place.
-The same for comments demonstrating how to use given library or script. Those have to say.
-Can be only extended. Like new examples added to the comment. That is desirable if covers new cases/ new arguments or new functionalities. Everywhere where logic can be modified by external aruguments or by different ways of callins script and so on.
-
-Also above avery new function and even moderately important functionality block or separate unit of logic it is desirable to also have new comments describing the intention and purpose of that function or functionality.
-
-if just one line of comment is needed then use singe line comments (like with two slashes in js).
-But if more than one then use comment type (/\*_ ... _/).
-
-</existing code comments>
-
-
 # Code Documentation and Comments
 
 When creating modules, shell scripts, libraries, or other code units, document their **purpose and broader intent** in the top comment section. Include context that cannot be inferred from the code itself, such as why the code was created, what problem it solves, and its role in the bigger picture. Use multiline comments when appropriate.
@@ -84,6 +64,11 @@ When creating modules, shell scripts, libraries, or other code units, document t
 Keep documentation concise and focused. Where possible, use a short numbered list to describe the main execution steps. Explain non-obvious behavior and design decisions, but do not describe code that is already self-explanatory.
 
 If it is unclear whether additional documentation is needed, ask before proceeding.
+
+
+# Leave existing comments
+
+When working with code and you encounter existing comments avoid removing it. Only when asked then you can touch it. or if you remove particular block of code (function or block or class, some unit of code) then you are allowed to remove code which had anything to do with it.
 
 
 
@@ -615,24 +600,24 @@ Code/commits/PRs: write normal. "stop grug" or "normal mode": revert. Level pers
 
 </grug>
 
-# React
-
 <react>
+
 When modeling react components try to don't use useCallback as an optimisation.
 Avoid premature optimisation.
 Use it though when it seems important for performance or for the logic. When it is obvious that rerender will happen many times per second and it will be reasonable to use it.
-Just avoid premature optimisation. Most of the time it only generates noise in the code. Especially when final solution is still in the process of making.
+Just avoid premature optimisation. Most of the time it only generates noise in the code. Especially when final solution is still in the process of modeling.
+
 </react>
 
 # General Web Coding style
 
 <css>
-In this project we cant use scss. We have to use only css.
+In this project we cant use scss. We have to use only css only.
 
-Always use just css. Use nesting in css since modern browsers support it, like
+Use nesting in css since modern browsers support it, like
 
 ```
-.my_box { /* back with comment second trzy */
+.my_box {
     background: red;
 
     .my_inner_box {
@@ -660,14 +645,13 @@ if you need though some universal styles which makes sense to reuse then put it 
 
 
 <end to end testing>
-When building end to end tests make sure that all elements we interact with have data-testid attribute (If we can help it - if given code is in control of this project) and use that to to find elements. This way modifying ui I have clear picture where I should be careful when modifying layout because of given data-testid is important for some tests.
-</end to end testing>
 
-<ui>
+When building end to end tests make sure that all elements we interact with have data-testid attribute (If we can help it - if given code is in control of this project) and use that to to find elements. This way modifying ui I have clear picture where I should be careful when modifying layout because of given data-testid is important for some tests.
+
 
 When building interactive elements. Generally when building UI make sure to always add unique data-testid to every interactive element user will be pressing, touching and any other interaction. Also all emenents you suspsect will be touched by end to end testing
 
-</ui>
+</end to end testing>
 
 # Node version
 

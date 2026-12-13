@@ -99,8 +99,8 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   typed text: everything lowercase -> file name uppercase (without `.md`) -> everything lowercase ...
 - form of a snippet, field "Body": `<ace-editor>` (`ace-editor-web-component` skill, markdown syntax, as high as
   its content, `agents-md-editor-body`) instead of a textarea. Read only while the snippet is being loaded. A long body scrolls inside of the editor,
-  not the modal: the editor is limited (`maxLines` of Ace) to the room the modal has left in the window, counted
-  again on every change of size (`fitBody()` of `SnippetEditor.tsx`).
+  not the modal: the box of the editor gets a css `max-height` = the room the modal has left in the window,
+  counted again on every change of size (`fitBody()` of `SnippetEditor.tsx`). Ace itself is not reconfigured.
 - form of a snippet, **save of an edited snippet in two steps** (`../CHANGE_SNIPPET_CONTENT.md`): a changed body is
   also written to md files of projects which list the snippet, and that is shown before it happens.
   1. "Check changes (dry run)" ("Check move and changes (dry run)" when the path was changed; the label says

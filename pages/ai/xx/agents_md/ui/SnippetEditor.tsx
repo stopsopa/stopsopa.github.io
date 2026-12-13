@@ -30,7 +30,7 @@
  *
  * Long body: the scrollbar is in the editor, not in the modal. <ace-editor> normally grows with its content, so
  * a long snippet made the whole modal scroll (fields above and the buttons moved away). Here the editor is given
- * a limit (option "maxLines" of Ace) = the room the modal has left for it in the window, so the modal always fits
+ * a limit (css max-height of its box) = the room the modal has left for it in the window, so the modal always fits
  * and the editor scrolls inside - see fitBody(). Counted again when the window, the form or the editor change size.
  *
  * File: FileField.tsx - input with the list of existing directories / files matching what was typed.
@@ -331,7 +331,12 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
    * "everything which is not the editor" = header + footer + (whole content of the scrolled part - the editor),
    * taken from the parts of <popover-modal> (lib/popover/modal.ts: .header, .body, .footer in its shadow root).
    * It doesn't depend on how high the editor is right now, so setting the limit doesn't change the next result.
-   * Given to Ace as "maxLines": up to it the editor grows with the text, above it it scrolls. Never under 6 lines.
+   *
+   * Given to the editor as css "max-height" of its box (.ace-container in the shadow root of <ace-editor>).
+   * <ace-editor> itself sets "height" of that box to the height of the whole text after every change; max-height
+   * caps it, Ace sees the smaller box and scrolls inside. Nothing of Ace is reconfigured.
+   * (The first version used the option "maxLines" of Ace: then Ace resized that box too, the component and Ace
+   * kept overwriting each other on every key press and the editor jumped to its top while typing.)
    */
   function fitBody() {
     const element = bodyEditor.current;
@@ -344,8 +349,10 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
 
     const scrolled = part(".body");
 
+    const container = element?.shadowRoot?.querySelector<HTMLElement>(".ace-container") ?? null;
+
     // not initialized yet / not displayed (modal closed, list of md files shown instead of the form)
-    if (!element || !ace || !scrolled || element.offsetHeight === 0) {
+    if (!element || !ace || !scrolled || !container || element.offsetHeight === 0) {
       return;
     }
 
@@ -357,16 +364,16 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
     // 2 * 24px: margins of the modal (--modal-margin), 4px: its borders and rounding of the heights above
     const room = window.innerHeight - 2 * 24 - 4 - rest;
 
-    const lines = Math.max(6, Math.floor(room / (ace.renderer.lineHeight || 16)));
+    const lineHeight = ace.renderer.lineHeight || 16;
 
-    if (ace.getOption("maxLines") !== lines) {
-      ace.setOption("maxLines", lines);
-    }
+    // whole lines only, never under 6 of them (the minimal height of the editor, attribute min-height-lines)
+    const limit = `${Math.max(6, Math.floor(room / lineHeight)) * lineHeight}px`;
 
-    // with "maxLines" Ace sizes itself only by its lines: the minimal height has to be its option too
-    // (the attribute min-height-lines of the component alone left a one line editor for a short body)
-    if (ace.getOption("minLines") !== 6) {
-      ace.setOption("minLines", 6);
+    if (container.style.maxHeight !== limit) {
+      container.style.maxHeight = limit;
+
+      // Ace reads the new size of its box: from now on it scrolls inside when the text is higher
+      ace.resize();
     }
   }
 

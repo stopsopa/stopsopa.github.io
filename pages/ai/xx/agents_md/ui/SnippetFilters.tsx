@@ -149,30 +149,7 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
       <div className="query">
         {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
         {/* .field: the input + button clearing it, on its right */}
-        <div className="field">
-          <div className="input-wrapper">
-            <input
-              type="text"
-              id={`${id}-description`}
-              value={description}
-              onChange={(e) => onChange("description", e.target.value)}
-              placeholder="e.g. type stripping"
-              data-testid={`${testid}-description`}
-            />
-            <label htmlFor={`${id}-description`}>Description (fuzzy)</label>
-          </div>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => onChange("description", "")}
-            disabled={description === ""}
-            title="clear"
-            data-testid={`${testid}-description-clear`}
-          >
-            ✕
-          </button>
-        </div>
-
+        {/* order of the inputs: body first, then description (the order of "priority" below is separate) */}
         <div className="field">
           <div className="input-wrapper">
             <input
@@ -192,6 +169,30 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
             disabled={body === ""}
             title="clear"
             data-testid={`${testid}-body-clear`}
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="field">
+          <div className="input-wrapper">
+            <input
+              type="text"
+              id={`${id}-description`}
+              value={description}
+              onChange={(e) => onChange("description", e.target.value)}
+              placeholder="e.g. type stripping"
+              data-testid={`${testid}-description`}
+            />
+            <label htmlFor={`${id}-description`}>Description (fuzzy)</label>
+          </div>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => onChange("description", "")}
+            disabled={description === ""}
+            title="clear"
+            data-testid={`${testid}-description-clear`}
           >
             ✕
           </button>
