@@ -597,11 +597,12 @@ Where the code differs from / adds to the points above:
   a snippet which is not the same anymore is exactly what the update is for. It still requires no `missing`, no
   `extra` and no `conflicts`.
 - **md files updated by the save are not touched by `update.sh`** (points 2, 6 - changed after the first use of
-  replaying reports). `update.sh` has two kinds of lines:
-  - `update '<project>' '<md file>'` - the save could not update that md file (project not cloned here, not in
-    sync, not found ...): a call of matcher, dry run / `--force`
-  - `live '<project>' '<md file>' '<path>'` - the save has updated it itself, live (or it already had the new
-    body): only printed ("updated live, when the snippet was saved - nothing to do"), never checked, never written
+  replaying reports). `update.sh` has only lines of the md files the save could not update:
+  - `update '<project>' '<md file>'` - project not cloned here, not in sync, not found ...: a call of matcher,
+    dry run / `--force`
+  - an md file the save has updated itself (or which already had the new body) is **not in the script at all**:
+    no work is left for it. (For some time such md files were listed with `live ...` lines which only printed
+    "updated live" - removed, reports generated then still have them.) What was replaced: `diffs/` of the report
 
   Why: reports are replayed later, in order, for projects which were not here. By then an md file which was
   updated live has a newer version of the snippet; an `update` call from an older report would find that newer

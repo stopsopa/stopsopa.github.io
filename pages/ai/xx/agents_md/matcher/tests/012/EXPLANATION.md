@@ -33,7 +33,7 @@ Generated before the first request (all `out.*`):
 | dry run of a save with the same body                   | `md_files` empty                                                      |
 | `delete` + `"propagate":"dryrun"`                      | `projects` has p1, p1 `replaced` (lines 3-7 + the empty line under), p2 `directory`; nothing written |
 | `delete` + `"propagate":true`                          | body removed from the md file of p1, `snippets` of p1 / p2 empty, snippet file gone, report `..._css__a__deleted` |
-| directory of that report                               | `update.sh` (valid bash, `--remove`: `live` p1, `update` p2), `old.md`, no `new.md`, `diffs/` of p1 |
+| directory of that report                               | `update.sh` (valid bash, `--remove`: `update` p2, nothing about p1), `old.md`, no `new.md`, `diffs/` of p1 |
 | the same delete again                                  | answered from the journal, still one report                           |
 | `update_from_snippet` + `"remove":true`                | body not in the md file: `already`. Md file reset (body inside, not listed): `replaced`, then `already` |
 

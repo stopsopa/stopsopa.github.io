@@ -338,7 +338,7 @@ EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "propagate true: snippet saved, md file of p1 updated, report written"
 
-COMMAND="cd '${_DIR}'/out.reports/*_css__a && ls && ls diffs && cat old.md new.md && bash -n update.sh && grep -c '^update ' update.sh && grep -c '^live ' update.sh"
+COMMAND="cd '${_DIR}'/out.reports/*_css__a && ls && ls diffs && cat old.md new.md && bash -n update.sh && grep -c '^update ' update.sh && (grep -c '^live ' update.sh || true)"
 EXPECTED_STDOUT="diffs
 new.md
 old.md
@@ -354,10 +354,10 @@ line three
 line four
 line five
 1
-1"
+0"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "report: update.sh (valid bash: 'update' for the md file which was not updated, 'live' for the one the save has updated), old.md, new.md, diff of p1"
+test "report: update.sh (valid bash: 'update' only for the md file which was not updated, nothing about the one the save has updated), old.md, new.md, diff of p1"
 
 COMMAND="save true '${FIVE}' && ls '${_DIR}/out.reports' | wc -l | tr -d ' ' && jq -c '[.[] | {snippet, done}]' '${_DIR}/out.reports/journal.json'"
 EXPECTED_STDOUT='{"dryrun":false,"results":["github.com:t__p1.git replaced","github.com:t__p2.git error"],"report":true}
@@ -413,7 +413,7 @@ EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "delete true: snippet removed from the md file of p1 (no double empty line left), from 'snippets' of projects and from the library, report written"
 
-COMMAND="cd '${_DIR}'/out.reports/*_css__a__deleted && ls && ls diffs && cat old.md && bash -n update.sh && grep -c -- '--old old.md --remove' update.sh && grep -c '^live .github.com:t__p1.git. ' update.sh && grep -c '^update .github.com:t__p2.git. ' update.sh"
+COMMAND="cd '${_DIR}'/out.reports/*_css__a__deleted && ls && ls diffs && cat old.md && bash -n update.sh && grep -c -- '--old old.md --remove' update.sh && (grep -c 'github.com:t__p1.git' update.sh || true) && grep -c '^update .github.com:t__p2.git. ' update.sh"
 EXPECTED_STDOUT="diffs
 old.md
 update.sh
@@ -424,11 +424,11 @@ line three
 line four
 line five
 1
-1
+0
 1"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "report of the delete: update.sh (valid bash, calls matcher with --remove: 'live' for p1, 'update' for not cloned p2), old.md (no new.md), diff of p1"
+test "report of the delete: update.sh (valid bash, calls matcher with --remove: 'update' for not cloned p2, nothing about cleaned p1), old.md (no new.md), diff of p1"
 
 COMMAND="del true && ls -d '${_DIR}'/out.reports/*__deleted | wc -l | tr -d ' '"
 EXPECTED_STDOUT='{"dryrun":false,"remove":true,"p1":{"result":"replaced","start":3,"end":7},"p2":"directory","report":true}
