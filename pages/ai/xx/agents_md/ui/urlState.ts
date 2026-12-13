@@ -124,6 +124,7 @@ const PROJECT_LETTERS: Record<ProjectField, string> = { name: "n", project_dir: 
  *   pp  priority - order of the criteria, one letter each: n name, d project_dir, m md_files, s snippets
  *   pi  checkbox "Not in sync" (1): only projects with at least one md file not in sync with its snippets
  *   px  checkbox "Exclude missing projects" (1): without projects whose repository is not cloned on this machine
+ *   pe  name of the project opened in the form "Edit" (modal): &pe=github.com:owner__repo.git. Not there: closed
  *
  *   const { params, setParam } = useProjectsSearchParams();
  *   <input value={params.name} onChange={(e) => setParam("name", e.target.value)} />
@@ -141,6 +142,9 @@ export const { useQueryParams: useProjectsSearchParams } = createUseQueryParams(
     encode: (value) => (value ? "1" : "0"),
     decode: (value) => value === "1",
   },
+  // project opened in the form "Edit" (modal of the tab "Projects"): its name (&pe=github.com:owner__repo.git),
+  // "" = closed. In the url, so "Edit" of a row is a real link: a new browser tab comes with that form opened
+  edit: { default: "", key: "pe", encode: (value) => value, decode: (value) => value },
   // checkbox "Exclude missing projects": the list is asked without not cloned projects (&px=1)
   exclude_missing: {
     default: false,

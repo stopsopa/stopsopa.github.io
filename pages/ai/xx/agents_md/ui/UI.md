@@ -217,6 +217,11 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
   (`agents-md-propagate-path-[project]-[md file]`, opened at the first replaced line), and the report under the
   list - the command which runs it (`agents-md-propagate-report`, copy only) and `update.sh` itself
   (`agents-md-propagate-report-file`, with "open in IDE").
+- "Edit" of a row is a **link**, drawn as a link of gcp-css (`agents-md-projects-edit-${name}`): the project
+  opened in the form is in the url (`pe=github.com:owner__repo.git`, `urlState.ts`). Plain click: the same page,
+  only the param changes and the modal opens. CMD / CTRL + click, middle click, "open in new tab": a new browser
+  tab with that form opened. Reload keeps the form, closing / saving removes the param. "Create" and "Clone" are
+  not in the url.
 - "Create" / "Clone" / "Edit": one modal with one form (`ProjectEditor.tsx`, `/lib/popover/PopoverModal.tsx`).
   The mode is shown as a badge in the header (`agents-md-projects-mode`: CREATE / EDIT) and in the label of the
   button ("Create project" / "Save changes")

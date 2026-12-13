@@ -185,3 +185,25 @@
   float: right;
   margin-left: 12px;
 }
+
+/*
+  "Edit" of a row of the table of projects: a link (its form is a state of the url, ProjectsTab.tsx), drawn as
+  the link of gcp-css (css/gcp-css.css "TEXT": its colour, thin underline which gets thicker on hover).
+  Written out, with a long selector: "td > a" of table.agents_md_table_pretty (agents_md.entry.css) turns links
+  of a table into bold ones without the underline.
+*/
+.agents_md .agents_md_projects table.agents_md_table.agents_md_table_pretty td > a.agents_md_projects_edit {
+  margin-right: 6px;
+  color: var(--gcp-css-link, #0c67df);
+  font-size: 11px;
+  font-weight: normal;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration-line: underline;
+    text-decoration-thickness: 2px;
+  }
+}

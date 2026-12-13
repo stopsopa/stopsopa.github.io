@@ -291,6 +291,18 @@ body.layout :is(h1, h2, h3, h4, h5, h6) {
       background: #e6f4ea;
     }
 
+    /*
+      a green row (found by the search) under the pointer keeps its colour - so, unlike a plain row, it showed
+      nothing on hover. It gets a frame: thick green edge on the left + a thin line around the row
+      (box-shadow of the row: nothing moves, cells keep their size), and a slightly deeper green.
+    */
+    tbody tr.found:hover {
+      background: #d7eedd;
+      box-shadow:
+        inset 4px 0 0 #188038,
+        inset 0 0 0 1px #188038;
+    }
+
     tbody tr.not_found,
     tbody tr.not_found:hover {
       background: #f8f9fa;

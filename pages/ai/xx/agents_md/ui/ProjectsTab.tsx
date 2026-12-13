@@ -117,6 +117,19 @@ export function NotCloned() {
   );
 }
 
+/**
+ * Url of this page as it is now + the form "Edit" of the given project opened (&pe=name): href of "Edit" of a row.
+ *
+ *   editUrl("github.com:a__b.git")   // "/pages/.../index.html?t=projects&pe=github.com%3Aa__b.git"
+ */
+function editUrl(project: string): string {
+  const url = new URL(location.href);
+
+  url.searchParams.set("pe", project);
+
+  return `${url.pathname}${url.search}`;
+}
+
 // tooltip of the flag: what is not in sync, per md file
 function syncTitle(project: ProjectWithSync): string {
   // the whole project is not here: nothing about its md files and snippets
@@ -186,8 +199,25 @@ export default function ProjectsTab() {
   // matcher couldn't say which projects are in sync (the list is shown anyway, flags "?")
   const [syncError, setSyncError] = useState<string | null>(null);
 
-  // modal (ProjectEditor.tsx): undefined = closed, null = new project, project = edit it
-  const [editing, setEditing] = useState<Project | null | undefined>(undefined);
+  /**
+   * Modal with the form of a project (ProjectEditor.tsx). Two sources:
+   *   "Edit" of a row       - the url (&pe=name of the project, `edited` below): "Edit" is a link, so it can be
+   *                           opened in a new browser tab and the page comes with the form of that project opened;
+   *                           reload keeps it
+   *   new project / "Clone" - state `other`: undefined = none, null = new project, project = the one to copy
+   * `editing` (computed below, where the url and the list are known) is what the modal gets: `other` when a new /
+   * cloned one is opened, otherwise the project named in the url (once the list is loaded).
+   */
+  const [other, setOther] = useState<Project | null | undefined>(undefined);
+
+  // closes the modal (undefined) / opens the form of a new project (null). Both: no project is edited anymore
+  function setEditing(value: null | undefined) {
+    setOther(value);
+
+    if (query.edit !== "") {
+      setQuery("edit", "");
+    }
+  }
 
   // true: the project in "editing" is not edited but copied - create mode, form filled with its data
   const [clone, setClone] = useState(false);
@@ -201,7 +231,21 @@ export default function ProjectsTab() {
 
     setInitial(undefined);
 
-    setEditing(project);
+    // edit: the project goes to the url, the modal follows it
+    if (project !== null && !copy) {
+      setOther(undefined);
+
+      setQuery("edit", project.name);
+
+      return;
+    }
+
+    // new / clone: state. The url doesn't point to an edited project anymore
+    setOther(project);
+
+    if (query.edit !== "") {
+      setQuery("edit", "");
+    }
   }
 
   /**
@@ -282,6 +326,10 @@ export default function ProjectsTab() {
   const { params: query, setParam: setQuery } = useProjectsSearchParams();
 
   const { name, project_dir, md_files, snippets, priority, not_in_sync, exclude_missing } = query;
+
+  // what the modal shows, see the comment of `other`: new / clone from the state, otherwise the project of the url
+  const editing: Project | null | undefined =
+    other !== undefined ? other : query.edit !== "" ? list.find((project) => project.name === query.edit) : undefined;
 
   // the list is loaded on start and again whenever "Exclude missing projects" changes (the server filters it)
   useEffect(() => {
@@ -613,14 +661,27 @@ export default function ProjectsTab() {
                 ))}
               </td>
               <td className="actions agents_md_actions">
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => open(project)}
+                {/*
+                  a link, not a button: the form "Edit" of a project is a state of the url (&pe=name).
+                  Plain click: only the param changes - the same page, the modal opens. CMD / CTRL + click,
+                  middle click, "open in new tab": the browser opens that url, the page comes with the modal of
+                  this project opened. Drawn as a link of gcp-css (ProjectsTab.css)
+                */}
+                <a
+                  href={editUrl(project.name)}
+                  className="agents_md_projects_edit"
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey) {
+                      e.preventDefault();
+
+                      open(project);
+                    }
+                  }}
                   data-testid={`agents-md-projects-edit-${project.name}`}
+                  data-no-link-popup=""
                 >
                   Edit
-                </button>{" "}
+                </a>{" "}
                 <button
                   type="button"
                   className="secondary"
