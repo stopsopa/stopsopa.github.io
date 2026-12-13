@@ -32,7 +32,8 @@
  *
  * Two sub tabs (<Tabs> of pages/tabs/Tabs.tsx) above the table = two ways of picking snippets of the table,
  * the opened one is in the url too (&s=filters | &s=list):
- *   "filters"       - points 1 and 2 above + "New snippet"
+ *   "filters"       - points 1 and 2 above + "New snippet" + "Refresh" (the same search again: the table and its
+ *                     flags "not in sync" as they are right now)
  *   "list of paths" - textarea ("textarea-resize" skill) with paths of snippets separated with "," (or new lines):
  *                     only these snippets are in the table, in that order, no scores (&l=css/a.md,node/b.md).
  *                     All snippets are fetched (search with empty query) and filtered here.
@@ -84,8 +85,11 @@ export default function SearchTab({ allTags, onTags }: Props) {
   const [data, setData] = useState<SearchResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(undefined);
-  // increased to run the same search again (after CRUD)
+  // increased to run the same search again (after CRUD, button "Refresh")
   const [reload, setReload] = useState(0);
+
+  // the search is on its way: the button "Refresh" says so
+  const [loading, setLoading] = useState(false);
 
   // number of the last request: responses of older ones (still typing) are ignored
   const lastRequest = useRef(0);
@@ -132,6 +136,8 @@ export default function SearchTab({ allTags, onTags }: Props) {
   }
 
   useEffect(() => {
+    setLoading(true);
+
     const timer = setTimeout(async () => {
       const request = ++lastRequest.current;
 
@@ -154,6 +160,11 @@ export default function SearchTab({ allTags, onTags }: Props) {
       } catch (e) {
         if (request === lastRequest.current) {
           setError((e as Error).message);
+        }
+      } finally {
+        // only the newest request ends the "loading": an older one is followed by another
+        if (request === lastRequest.current) {
+          setLoading(false);
         }
       }
     }, 250);
@@ -249,6 +260,19 @@ export default function SearchTab({ allTags, onTags }: Props) {
           data-testid="agents-md-search-new"
         >
           New snippet
+        </button>{" "}
+        {/*
+          the same search again: the table (scores, the flags "not in sync" of the first column) as it is right now,
+          after something changed outside of this tab - md files of projects edited, a repository cloned ...
+        */}
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => setReload(reload + 1)}
+          disabled={loading}
+          data-testid="agents-md-search-refresh"
+        >
+          {loading ? "Loading..." : "Refresh"}
         </button>
       </div>
       </Tab>

@@ -68,6 +68,9 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
 | "filters"       | (default) | result of the search: description, body, dir, tags, priority (`d`, `b`, `r`, `g`, `p`) |
 | "list of paths" | `list`    | only snippets listed in the textarea (`l`), in that order, no scores                   |
 
+- "filters": next to "New snippet" the button "Refresh" (`agents-md-search-refresh`): the same search again, so the
+  table and its "not in sync" flags show the current state after something changed outside of the tab (md file of
+  a project edited, repository cloned). "Loading..." while the request is on its way.
 - "filters" never limit the table: always all snippets, matching ones (any score above `0`) on the top and green,
   with the score of every criterion in its column, the rest below them. Tags: `TagsField.tsx` (select of existing
   tags only). Under "priority" the formula of the score for the filled filters and the current order
