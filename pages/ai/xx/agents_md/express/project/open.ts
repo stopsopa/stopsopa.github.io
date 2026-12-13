@@ -12,7 +12,9 @@
  *         (every value in double quotes - a path with a space stays one argument when the line is pasted)
  *
  *   # the same + "dryrun": true - nothing is started, only the command which would be: for the UI to show it
- *   # and to copy it to the clipboard ("command_text": one line to paste to a terminal)
+ *   # and to copy it to the clipboard ("command_text": one line to paste to a terminal).
+ *   # An md file of a project doesn't have to exist for it (the repository may be not cloned yet): the UI shows
+ *   # the command and the button anyway, the real request - when the button is pressed - checks the file.
  *   {"name": "github.com:stopsopa__play-app.git", "md_file": "AGENTS.md", "line": 10, "column": 1, "dryrun": true}
  *     -> {"opened": false, "command": [...], "command_text": "..."}
  *
@@ -102,14 +104,16 @@ async function projectMdFile(
   name: unknown,
   md_file: unknown,
   line: string,
-  column: string
+  column: string,
+  // true ("dryrun" of the request): the md file doesn't have to exist, only the command is built
+  dryrun: boolean
 ): Promise<{ command: string; values: OpenValues }> {
   const projectsDir = getProjectsDir();
 
   // 400 when md_file is not listed in md_files of the project, 404 when there is no such project
   const { md_file_abs } = await resolveMdFile(projectsDir, name, md_file);
 
-  if (!fs.existsSync(md_file_abs) || !fs.statSync(md_file_abs).isFile()) {
+  if (!dryrun && (!fs.existsSync(md_file_abs) || !fs.statSync(md_file_abs).isFile())) {
     throw new HttpError(404, `md file doesn't exist: ${md_file_abs}`);
   }
 
@@ -139,7 +143,7 @@ export default async function open(req: Request, res: Response) {
     const { command, values } =
       file !== undefined && file !== null
         ? reportFile(file, line, column)
-        : await projectMdFile(name, md_file, line, column);
+        : await projectMdFile(name, md_file, line, column, req.body?.dryrun === true);
 
     const [program, ...args] = openArgs(command, values);
 

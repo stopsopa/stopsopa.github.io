@@ -99,6 +99,12 @@ export default function ProjectTab() {
       lines.push(`listed, but overlapping each other (choose one): ${row.conflicts.join(", ")}`);
     }
 
+    if (row.stale?.length > 0) {
+      lines.push(
+        `in the file, but not the same as the snippet: ${row.stale.map((s) => `${s.snippet} (${s.similarity}%)`).join(", ")}`
+      );
+    }
+
     return lines.join("\n");
   }
 

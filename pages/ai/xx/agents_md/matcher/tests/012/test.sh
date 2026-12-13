@@ -58,11 +58,22 @@ function reset_md {
 
 reset_md
 
+# matcher updates an md file only in a directory which is a git repository of the project (remote "origin")
+git -C "${_DIR}/out.work/p1" init --quiet
+git -C "${_DIR}/out.work/p1" remote add origin "git@github.com:t/p1.git"
+
+# p3: its directory exists, but it is a clone of another repository
+mkdir -p "${_DIR}/out.work/p3"
+printf '# Title\n\nline one\nline two\nline three\nline four\n' > "${_DIR}/out.work/p3/AGENTS.md"
+git -C "${_DIR}/out.work/p3" init --quiet
+git -C "${_DIR}/out.work/p3" remote add origin "https://github.com/somebody/else.git"
+
 printf -- '---\ndescription: test snippet\ncreated: 2025-01-01 00:00:00\n---\n\nline one\nline two\nline three\nline four\n' > "${_DIR}/out.snippets/css/a.md"
 
 # p1: cloned, lists the snippet. p2: lists it too, its directory doesn't exist
 printf '%s' "{\"project_dir\":\"${_DIR}/out.work/p1\",\"md_files\":[{\"md_file\":\"AGENTS.md\",\"snippets\":[\"css/a.md\"]}]}" > "${_DIR}/out.projects/github.com:t__p1.git.json"
 printf '%s' "{\"project_dir\":\"${_DIR}/out.work/p2\",\"md_files\":[{\"md_file\":\"AGENTS.md\",\"snippets\":[\"css/a.md\"]}]}" > "${_DIR}/out.projects/github.com:t__p2.git.json"
+printf '%s' "{\"project_dir\":\"${_DIR}/out.work/p3\",\"md_files\":[{\"md_file\":\"AGENTS.md\",\"snippets\":[\"css/a.md\"]}]}" > "${_DIR}/out.projects/github.com:t__p3.git.json"
 
 # bodies for update_from_snippet (old.md / new.md of a report)
 B="${_DIR}/out.bodies"
@@ -229,6 +240,29 @@ EXPECTED_STDOUT='{"status":400,"error":"'"'"'snippet'"'"' is required (path of t
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "wrong request: all problems listed"
+
+COMMAND="req '{\"cmd\":\"update_from_snippet\",\"project\":\"github.com:t__p2.git\",\"md_file\":\"AGENTS.md\",\"snippet\":\"css/a.md\",\"old\":\"${B}/four.md\",\"new\":\"${B}/five.md\"}' | jq -c '.data | {result, failed, git_remote}'"
+EXPECTED_STDOUT='{"result":"error","failed":"directory","git_remote":null}'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "not cloned project: the check which failed is 'directory'"
+
+COMMAND="req '{\"cmd\":\"update_from_snippet\",\"project\":\"github.com:t__p3.git\",\"md_file\":\"AGENTS.md\",\"snippet\":\"css/a.md\",\"old\":\"${B}/four.md\",\"new\":\"${B}/five.md\"}' | jq -c '.data | {result, failed, git_remote}' && cat '${_DIR}/out.work/p3/AGENTS.md'"
+EXPECTED_STDOUT='{"result":"error","failed":"git","git_remote":"https://github.com/somebody/else.git"}
+# Title
+
+line one
+line two
+line three
+line four'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "directory with another git repository (remote origin is not the project): 'git', the md file is not touched"
+
+# p3 is only for the two tests above: the tests of "propagate" below work with p1 and p2
+rm "${_DIR}/out.projects/github.com:t__p3.git.json"
+
+req '{"cmd":"sync"}' > /dev/null
 
 # ---- update with propagate
 

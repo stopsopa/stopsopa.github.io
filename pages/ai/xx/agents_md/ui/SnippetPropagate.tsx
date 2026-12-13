@@ -130,7 +130,7 @@ type Check = { state: "ok" | "bad" | "skipped"; text: string };
  * "failed" of the row names the check which stopped the update).
  */
 function checks(row: PropagateMdFile, threshold: number | null, dryrun: boolean): Check[] {
-  const order = ["registered", "exists", "writable", "in_sync", "found"];
+  const order = ["registered", "directory", "git", "exists", "writable", "in_sync", "found"];
 
   // index of the check which failed, order.length = none ("write" is after all of them)
   const failed = row.failed === null || row.failed === "write" ? order.length : order.indexOf(row.failed);
@@ -146,9 +146,19 @@ function checks(row: PropagateMdFile, threshold: number | null, dryrun: boolean)
       ok: "project is registered, the md file is in its md_files and lists this snippet",
       bad: row.error ?? "project / md file / snippet is not registered",
     },
+    directory: {
+      skipped: "does the directory of the project exist",
+      ok: `directory of the project exists: ${row.project_dir_abs}`,
+      bad: `directory of the project doesn't exist - the repository is not cloned here: ${row.project_dir_abs}`,
+    },
+    git: {
+      skipped: "is that directory the git repository of the project",
+      ok: `that directory is the git repository of the project: remote origin ${row.git_remote ?? ""}`,
+      bad: row.error ?? "that directory is not the git repository of the project",
+    },
     exists: {
-      skipped: "do the directory of the project and the md file exist",
-      ok: "directory of the project and the md file exist, the md file was read",
+      skipped: "does the md file exist",
+      ok: "the md file exists and was read",
       bad: row.error ?? "md file doesn't exist",
     },
     writable: {
@@ -279,7 +289,9 @@ export default function SnippetPropagate({ data }: Props) {
               value={row.md_file_abs || `${row.project_dir_abs} ${row.md_file}`}
               label={`${row.md_file} of ${row.project}`}
               testid={`agents-md-propagate-path-${row.project}-${row.md_file}`}
-              open={row.exists ? { name: row.project, md_file: row.md_file, line: row.start ?? 1 } : undefined}
+              // also for an md file which is not there now (repository not cloned yet): the modal can stay open
+              // while the repository is brought, the button works then. Pressed too early: the tooltip says why
+              open={row.md_file_abs ? { name: row.project, md_file: row.md_file, line: row.start ?? 1 } : undefined}
             />
 
             {/* what was made sure of for this md file, in the order of the checks */}

@@ -15,7 +15,9 @@
  *
  * Checks of update_md_file(), in this order (the first which fails decides about "result"):
  *   1. "error"       the project / the md file is not registered, the md file doesn't list the snippet,
- *                    the md file doesn't exist or can't be read / written
+ *                    the directory of the project doesn't exist (not cloned) or is another git repository
+ *                    (remote "origin" has to be the repository of the project), the md file doesn't exist or
+ *                    can't be read / written
  *   2. "not_in_sync" the project of the md file is not in sync (the rule of cmd "projects", projects::md_sync()).
  *                    Measured with the library as it was BEFORE the change: for the changed snippet the old body
  *                    is used in md files which still have the old one, the new body in the ones already updated
@@ -112,13 +114,18 @@ pub struct Outcome {
      * The check which stopped the update, None when the md file has / will have the new body. In the order they
      * are made - the ones before it passed, the ones after it were not made:
      *   "registered" project exists, md file is in its md_files and lists the snippet
-     *   "exists"     directory of the project and the md file exist, the md file can be read
+     *   "directory"  directory of the project exists (it doesn't: the repository is not cloned there)
+     *   "git"        that directory is a git repository whose remote "origin" is the repository of the project
+     *   "exists"     the md file exists and can be read
      *   "writable"   md file can be written
      *   "in_sync"    project is in sync
      *   "found"      old body found with similarity >= threshold
      *   "write"      (real run only) writing of the md file failed
      */
     pub failed: Option<&'static str>,
+    // url of the remote "origin" of the directory of the project, as git gives it. None: not asked (an earlier
+    // check failed) / not a git repository / no such remote
+    pub git_remote: Option<String>,
 }
 
 impl Outcome {
@@ -130,7 +137,7 @@ impl Outcome {
     // fields of the json object, without the brackets
     pub fn fields(&self) -> String {
         format!(
-            "\"project\":{},\"project_dir_abs\":{},\"md_file\":{},\"md_file_abs\":{},\"exists\":{},\"writable\":{},\"result\":{},\"similarity\":{},\"start\":{},\"end\":{},\"diff\":{},\"missing\":{},\"extra\":{},\"conflicts\":{},\"in_update_sh\":{},\"failed\":{},\"error\":{}",
+            "\"project\":{},\"project_dir_abs\":{},\"md_file\":{},\"md_file_abs\":{},\"exists\":{},\"writable\":{},\"result\":{},\"similarity\":{},\"start\":{},\"end\":{},\"diff\":{},\"missing\":{},\"extra\":{},\"conflicts\":{},\"in_update_sh\":{},\"failed\":{},\"git_remote\":{},\"error\":{}",
             json::string(&self.project),
             json::string(&self.project_dir_abs),
             json::string(&self.md_file),
@@ -150,6 +157,7 @@ impl Outcome {
                 Some(check) => json::string(check),
                 None => "null".to_string(),
             },
+            json::optional_string(&self.git_remote),
             json::optional_string(&self.error),
         )
     }
@@ -426,6 +434,7 @@ pub fn update_md_file(projects: &Projects, library: &[&Snippet], request: &Reque
         conflicts: Vec::new(),
         error: None,
         failed: Some("registered"),
+        git_remote: None,
     };
 
     // ---- 1. is it registered, is it there
@@ -481,13 +490,43 @@ pub fn update_md_file(projects: &Projects, library: &[&Snippet], request: &Reque
         return outcome;
     }
 
-    outcome.failed = Some("exists");
+    outcome.failed = Some("directory");
 
     if !project_dir.is_dir() {
         outcome.error = Some(format!("directory of the project doesn't exist: {}", project_dir.display()));
 
         return outcome;
     }
+
+    // the directory is there - but is it this repository? Another one cloned / moved there must not be touched
+    outcome.failed = Some("git");
+
+    outcome.git_remote = git_origin(&project_dir);
+
+    let same = outcome
+        .git_remote
+        .as_deref()
+        .is_some_and(|remote| repository_id(remote) == repository_id(request.project));
+
+    if !same {
+        outcome.error = Some(match &outcome.git_remote {
+            Some(remote) => format!(
+                "directory {} is another git repository: its remote origin is {}, expected the repository of project {}",
+                project_dir.display(),
+                remote,
+                request.project
+            ),
+            None => format!(
+                "directory {} is not a git repository with a remote origin (expected the repository of project {})",
+                project_dir.display(),
+                request.project
+            ),
+        });
+
+        return outcome;
+    }
+
+    outcome.failed = Some("exists");
 
     let content = match fs::read_to_string(&abs) {
         Ok(content) => content,
@@ -609,6 +648,66 @@ pub fn update_md_file(projects: &Projects, library: &[&Snippet], request: &Reque
     outcome
 }
 
+/**
+ * Url of the remote "origin" of the git repository in `dir` (`git -C dir remote get-url origin`).
+ * None: git is not installed, `dir` is not a git repository, it has no remote "origin".
+ * Read only - nothing of the repository is changed.
+ */
+fn git_origin(dir: &Path) -> Option<String> {
+    let output = process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["remote", "get-url", "origin"])
+        .stdin(process::Stdio::null())
+        .stderr(process::Stdio::null())
+        .output()
+        .ok()?;
+
+    if !output.status.success() {
+        return None;
+    }
+
+    let url = String::from_utf8_lossy(&output.stdout).trim().to_string();
+
+    if url.is_empty() {
+        None
+    } else {
+        Some(url)
+    }
+}
+
+/**
+ * One form for everything which names a git repository, to compare a remote url with the name of a project
+ * (the name of a project is the normalised git url of its repository, ../../lib/projectName.ts):
+ *
+ *   repository_id("git@github.com:stopsopa/play-app.git")       -> "github.com/stopsopa/play-app"
+ *   repository_id("https://github.com/stopsopa/play-app.git")   -> "github.com/stopsopa/play-app"
+ *   repository_id("ssh://git@github.com/stopsopa/play-app")     -> "github.com/stopsopa/play-app"
+ *   repository_id("github.com:stopsopa__play-app.git")          -> "github.com/stopsopa/play-app"   (name of a project)
+ *
+ * Lowercase, no protocol, no user, no ".git", no "/" at the end, ":" after the host and "__" of a project name as "/".
+ */
+fn repository_id(url: &str) -> String {
+    let mut id = url.trim().to_lowercase();
+
+    if let Some(index) = id.find("://") {
+        id = id[index + 3..].to_string();
+    }
+
+    // "git@" (or any user) in front of the host
+    if let Some(index) = id.find('@') {
+        if !id[..index].contains('/') {
+            id = id[index + 1..].to_string();
+        }
+    }
+
+    let id = id.trim_end_matches('/');
+
+    let id = id.strip_suffix(".git").unwrap_or(id);
+
+    id.replacen(':', "/", 1).replace("__", "/")
+}
+
 // (project, md file) of every md file of every valid project which lists one of the given paths of a snippet
 pub fn targets(projects: &Projects, paths: &[&str]) -> Vec<(String, String)> {
     let mut found: Vec<(String, String)> = Vec::new();
@@ -684,7 +783,11 @@ const UPDATE_SH: &str = r#"#
 # Can be called from any directory. Safe to run many times: without --force it only reads, with --force
 # an md file which already has the new body is left alone.
 #
-# exit code: 0 - no md file failed, 1 - at least one not found / not in sync / error
+# A project whose repository is not cloned on this machine (its directory doesn't exist): the script says which
+# repository is expected where. Run it again when the repository is there - it updates the file then.
+#
+# exit code: 0 - every md file has the new body (or will have it: dry run), 1 - at least one is not updated:
+#                not cloned here / another repository in its directory / not found / not in sync / error
 #
 
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
@@ -732,6 +835,8 @@ cd "${_DIR}" || {
 TO_UPDATE="0"
 UPDATED="0"
 ALREADY="0"
+# the repository of the project is not on this machine (yet): to be done later, by running this script again
+WAITING="0"
 FAILED="0"
 
 # one call = one md file of one project: update <project> <md file>
@@ -747,7 +852,11 @@ function update {
   echo "${OUTPUT}"
 
   if [[ "${CODE}" != "0" ]]; then
-    FAILED="$((FAILED + 1))"
+
+    case "${OUTPUT%%$'\n'*}" in
+      *"not cloned here"*) WAITING="$((WAITING + 1))" ;;
+      *) FAILED="$((FAILED + 1))" ;;
+    esac
 
     return
   fi
@@ -764,20 +873,20 @@ function update {
 if [[ -n "${DRYRUN}" ]]; then
   cat <<EEE
 
-dry run, nothing was changed. ${TO_UPDATE} to update, ${ALREADY} already updated, ${FAILED} failed
+dry run, nothing was changed. ${TO_UPDATE} to update, ${ALREADY} already updated, ${WAITING} waiting for a repository which is not cloned here, ${FAILED} failed
 to update:  /bin/bash "${_DIR}/update.sh" --force
 
 EEE
 else
   cat <<EEE
 
-${UPDATED} updated, ${ALREADY} already updated, ${FAILED} failed
+${UPDATED} updated, ${ALREADY} already updated, ${WAITING} waiting for a repository which is not cloned here, ${FAILED} failed
 
 EEE
 fi
 
-if [[ "${FAILED}" != "0" ]]; then
-  echo "${0} error: FAILED=>${FAILED}< md file(s) could not be checked / updated, see the lines above" >&2
+if [[ "${FAILED}" != "0" || "${WAITING}" != "0" ]]; then
+  echo "${0} error: not everything is updated: WAITING=>${WAITING}< md file(s) of repositories not cloned here, FAILED=>${FAILED}< with another problem - see above, fix it and run this script again" >&2
 
   exit 1
 fi

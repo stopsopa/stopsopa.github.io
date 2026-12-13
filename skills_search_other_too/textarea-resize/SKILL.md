@@ -61,6 +61,14 @@ or `import "https://stopsopa.github.io/cdn/textarea-resize/textareaResize.js";` 
 Everything else (HTML, behaviour, API) is the same as with local files. Only the `*.js` pair works this way - browser
 can't load `*.ts`.
 
+**Import it before the app renders** (the first import of the entry file). The `value` setter of
+`HTMLTextAreaElement.prototype` is patched the moment the module is imported, and a framework which creates
+a controlled textarea (React) keeps the setter it found then: a textarea created before the import is never
+resized when the framework sets its value later (only by typing and on a change of its size).
+
+**Nothing is ever done to the element**: the library only measures it and writes css to `<head>`, the only global
+change is that one setter of the prototype.
+
 # HTML
 
 ```html
@@ -82,6 +90,10 @@ Nothing else to call. Height is recalculated on:
 - `textarea.value = "..."` from js (`value` setter of `HTMLTextAreaElement.prototype` is patched)
 
 # How it sets the height
+
+Height = `scrollHeight` + what takes room inside of the box: a horizontal scrollbar which is not an overlay
+(textarea with `white-space: pre` / `nowrap` and a long line - detected from the geometry, 0 when there is none) and,
+with `box-sizing: border-box`, the borders. So the last line is never covered.
 
 Per textarea it maintains `<style id="css_<id>">` in `<head>` with
 `textarea[data-textareaautoresize="<id>"] { overflow-y: hidden; resize: none; height: <scrollHeight>px; }`

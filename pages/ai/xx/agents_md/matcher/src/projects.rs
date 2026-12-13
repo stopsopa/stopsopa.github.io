@@ -28,7 +28,11 @@
  *              alternative of the listed one (another version of the same text), ignored
  *   conflicts = listed + matching, and its lines overlap the lines of another listed + matching snippet
  *              (two snippets claim the same text: only one of them can stay on the list)
- *   in_sync  = no missing, no extra, no conflicts, md file could be read (not existing md file = empty file)
+ *   stale    = listed + matching, but not exactly the body of the snippet (similarity below 100): the snippet was
+ *              changed in the library or its text was edited in the md file. Only cmd "projects" / "project"
+ *              (status()) - md_sync(), used to decide if a project can be updated (propagate.rs), doesn't count it:
+ *              a stale snippet is exactly what an update is for
+ *   in_sync  = no missing, no extra, no conflicts, no stale, md file could be read (not existing md file = empty file)
  *
  * Overlap = ranges of lines of two matches (similarity_start - similarity_end) share at least one line.
  * Nothing about it is stored: always derived from the matches and from "snippets".
@@ -430,7 +434,8 @@ impl Projects {
      *
      *   {"name":"github.com:a__b.git","in_sync":false,"error":null,"md_files":[
      *     {"md_file":"AGENTS.md","md_file_abs":"/abs/AGENTS.md","exists":true,"in_sync":false,
-     *      "missing":["css/nesting.md"],"extra":["node_js/strip.md"],"conflicts":[],"error":null}
+     *      "missing":["css/nesting.md"],"extra":["node_js/strip.md"],"conflicts":[],
+     *      "stale":[{"snippet":"css/a.md","similarity":97}],"error":null}
      *   ]}
      */
     pub fn status(&self, snippets: &[&Snippet], threshold: usize, only: Option<&str>) -> String {
@@ -477,14 +482,42 @@ impl Projects {
                     conflicts,
                 } = md_sync(snippets, &content, &row.snippets, threshold);
 
-                let in_sync = error.is_none() && missing.is_empty() && extra.is_empty() && conflicts.is_empty();
+                /*
+                 * stale: listed and matching (similarity >= threshold, so not "missing"), but the text in the md
+                 * file is not exactly the body of the snippet (similarity below 100) - the snippet was changed in
+                 * the library, or its text was edited in the md file. The same rule as "in_sync" of cmd "snippets"
+                 * (snippets_status()), seen from the side of the project: without it a project was "in sync"
+                 * while one of its snippets was reported as "not the same" in that very md file.
+                 */
+                let present: Vec<&Snippet> = snippets
+                    .iter()
+                    .filter(|s| row.snippets.contains(&s.path) && !missing.contains(&s.path))
+                    .copied()
+                    .collect();
+
+                let stale: Vec<(String, usize)> = if present.is_empty() || content.trim().is_empty() {
+                    Vec::new()
+                } else {
+                    matching::similarities(&present, &content)
+                        .into_iter()
+                        .filter(|(_, similarity)| *similarity < 100)
+                        .collect()
+                };
+
+                let in_sync =
+                    error.is_none() && missing.is_empty() && extra.is_empty() && conflicts.is_empty() && stale.is_empty();
 
                 if !in_sync {
                     all_in_sync = false;
                 }
 
+                let stale_json: Vec<String> = stale
+                    .iter()
+                    .map(|(path, similarity)| format!("{{\"snippet\":{},\"similarity\":{}}}", json::string(path), similarity))
+                    .collect();
+
                 rows.push(format!(
-                    "{{\"md_file\":{},\"md_file_abs\":{},\"exists\":{},\"in_sync\":{},\"missing\":{},\"extra\":{},\"conflicts\":{},\"error\":{}}}",
+                    "{{\"md_file\":{},\"md_file_abs\":{},\"exists\":{},\"in_sync\":{},\"missing\":{},\"extra\":{},\"conflicts\":{},\"stale\":[{}],\"error\":{}}}",
                     json::string(&row.md_file),
                     json::string(&abs.to_string_lossy()),
                     exists,
@@ -492,6 +525,7 @@ impl Projects {
                     json::string_list(&missing),
                     json::string_list(&extra),
                     json::string_list(&conflicts),
+                    stale_json.join(","),
                     json::optional_string(&error),
                 ));
             }

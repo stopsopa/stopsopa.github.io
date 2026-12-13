@@ -973,7 +973,9 @@ written as in a terminal - quotes, `\` + new line to continue:
 | `$AGENTS_MD_WORKDIR`     | optional | value of that env var                                                      |
 | `$project_dir`           | optional | `project_dir` of the json file. `$AGENTS_MD_WORKDIR/$project_dir` written together is replaced as a whole with the absolute directory of the project (right also for an absolute `project_dir`) |
 
-- `"dryrun": true` in the request: everything is validated the same way, nothing is started, `opened` is `false`.
+- `"dryrun": true` in the request: everything is validated the same way - except that an md file of a project
+  doesn't have to exist (not cloned yet: the UI still shows the command and the button) - nothing is started,
+  `opened` is `false`.
   For the UI: it shows and copies `command_text` - the command as one line to paste to a terminal
   (every response has it, next to `command`)
 - instead of `name` + `md_file`: `"file": "/abs/reports/2026-12-13_10-15-02_css__nesting/update.sh"` - a file of

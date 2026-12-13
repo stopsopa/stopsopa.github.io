@@ -504,11 +504,52 @@ Where the code differs from / adds to the points above:
 - **server in CI** (point 10): with env var `CI` wrong `AGENTS_MD_*` variables don't stop `server.ts`, they are only
   printed - the directories of agents_md don't exist in the pipeline and the server is needed there for the tests
   of the rest of the site.
-- **revert** (point 6): under every `updated` / `already updated` line `cli/matcher.sh` prints the command which
-  takes that md file back to what it was before the replace, when the diff of that replace is in `diffs/` of the
-  report - path of the diff relative to the directory of the report, where the commands are run:
-  `revert:  patch -R '/abs/project/AGENTS.md' 'diffs/github.com:a__b.git__AGENTS.md.diff'`.
-  After it `update.sh` answers `would be updated` for that md file again.
+- **no diff in the terminal, files and a revert command instead** (points 4, 6): `cli/matcher.sh` (so `update.sh`)
+  doesn't print the diff of an md file - it can be long. Under every `updated` / `already updated` line, when the
+  diff of that replace is in `diffs/` of the report (a patch file: `--- path`, `+++ path`, one `@@` hunk), it
+  prints the file and the command which takes the md file back to what it was before the replace - paths of the
+  diff relative to the directory of the report, where the commands are run:
+
+  ```
+  updated (100%, lines 89-132): /abs/play-app/AGENTS.md
+    diff:    'diffs/github.com:stopsopa__play-app.git__AGENTS.md.diff'
+    revert:  cd '/abs/reports/2026-12-13_10-15-02_css__nesting'
+             patch -R '/abs/play-app/AGENTS.md' 'diffs/github.com:stopsopa__play-app.git__AGENTS.md.diff'
+  ```
+
+  (`cd` to the directory of the report first: `update.sh` can be called from any directory, the relative path of
+  the diff works only there)
+
+  After the revert `update.sh` answers `would be updated` for that md file again. Under `would be updated` (dry
+  run): where the diff will be saved by the real run - nothing was changed yet, so nothing to revert.
+  The diff as text is still in the answer of matcher (`--json`, field `diff`) and in the UI.
+- **the repository has to be there, and it has to be that repository** (points 3, 6). Checks of an md file, in
+  order: project registered -> its directory exists -> that directory is a git repository whose remote `origin`
+  is the repository of the project (ssh or https url, both fine) -> md file exists -> can be written -> project in
+  sync -> already / found -> replace. `failed` of the answer names the check which stopped it: `registered`,
+  `directory`, `git`, `exists`, `writable`, `in_sync`, `found`, `write`.
+  Directory missing (not cloned on this machine) or another repository in it: `update.sh` prints a block instead
+  of one line - urls of the repository (ssh and https), the directory it is expected in, the md file waiting for
+  the update and `git clone ...` to paste - and counts it as "waiting", not "failed". Run the script again when
+  the repository is there: it updates the file then. `update()` of `update.sh` still takes only the project and
+  the md file - where the directory is and which repository is expected come from the json file of the project at
+  the moment of the call, so a report keeps working after a repository was moved.
+
+  ```
+  not cloned here: github.com:stopsopa__play-app.git - directory of the project doesn't exist
+    repository:   git@github.com:stopsopa/play-app.git
+                  https://github.com/stopsopa/play-app.git
+    expected in:  /Users/me/Workspace/STOPSOPA__play-app/STOPSOPA__play-app
+    to update:    /Users/me/Workspace/STOPSOPA__play-app/STOPSOPA__play-app/AGENTS.md
+    bring the repository there and run this script again - it will update the file then:
+      git clone 'git@github.com:stopsopa/play-app.git' '/Users/me/Workspace/STOPSOPA__play-app/STOPSOPA__play-app'
+  ```
+- **"in sync" of the list of projects is stricter than the one which allows an update** (point 3).
+  `GET /agents_md/project/list?sync=1` (cmd `projects`) also reports `stale` - a listed snippet which is in the md
+  file, but not exactly (similarity below 100) - and such a project is `"in_sync": false` there: the tab "Projects"
+  flags it, as the tab "Snippets" flags the snippet. The check before an update (point 3) doesn't count `stale`:
+  a snippet which is not the same anymore is exactly what the update is for. It still requires no `missing`, no
+  `extra` and no `conflicts`.
 - **`xx install`** in `matcher/` (`matcher/install.sh`): checks cargo / jq / nc, `cargo fetch`, compiles. Needed
   once after this change: `Cargo.toml` got the `md5` crate (key of the journal).
 - not tested automatically: `update.sh` (only `bash -n` in `matcher/tests/012`) and `cli/matcher.sh` - both talk

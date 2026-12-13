@@ -81,6 +81,8 @@ export type MdFileSync = {
   extra: string[];
   // listed + matching, but overlapping another listed + matching one (MATCHER.md "Overlapping snippets")
   conflicts: string[];
+  // listed + matching, but the text in the md file is not exactly the body of the snippet (similarity below 100)
+  stale: { snippet: string; similarity: number }[];
   error: string | null;
 };
 
@@ -119,6 +121,12 @@ function syncTitle(project: ProjectWithSync): string {
 
       if (row.conflicts?.length > 0) {
         lines.push(`  listed, but overlapping each other (choose one): ${row.conflicts.join(", ")}`);
+      }
+
+      if (row.stale?.length > 0) {
+        lines.push(
+          `  in the file, but not the same as the snippet: ${row.stale.map((s) => `${s.snippet} (${s.similarity}%)`).join(", ")}`
+        );
       }
 
       return lines.join("\n");

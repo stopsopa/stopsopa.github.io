@@ -72,6 +72,39 @@ function rememberScroll(target: Element) {
   };
 }
 
+/**
+ * What has to be added to scrollHeight to get the css "height" under which the whole content is visible (px).
+ * scrollHeight is only the content with its padding. Two things can take a part of the box away from it:
+ *
+ * 1. a horizontal scrollbar. A textarea which doesn't wrap its lines (white-space: pre / nowrap + overflow-x:
+ *    auto | scroll) gets one when a line is longer than the textarea. Where scrollbars are classic (always visible,
+ *    taking space: Windows, Linux, macOS with "Show scroll bars: always" or with a mouse connected) it is drawn
+ *    INSIDE of the box, over its bottom - a textarea exactly scrollHeight high has its last line covered by it.
+ *    Detected from the geometry, no guessing from css: offsetHeight (whole box) - clientHeight (box without
+ *    borders and without the horizontal scrollbar) - borders = what the scrollbar takes. Overlay scrollbars (drawn
+ *    over the content, taking no space) and no scrollbar at all give 0.
+ *
+ * 2. borders, with "box-sizing: border-box": css height is then the height with the borders, so they come off
+ *    the room for the content (2px of the last line cut with the usual 1px border).
+ *
+ * A textarea which is not displayed gives 0. To be called while the textarea is at "height: auto" (any height
+ * works: neither of the two depends on it).
+ */
+function extraHeight(target: HTMLTextAreaElement) {
+  const style = getComputedStyle(target);
+
+  const borders = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+
+  // not displayed: no geometry, nothing to add
+  if (target.offsetHeight === 0) {
+    return 0;
+  }
+
+  const scrollbar = Math.max(0, Math.round(target.offsetHeight - target.clientHeight - borders));
+
+  return scrollbar + (style.boxSizing === "border-box" ? Math.round(borders) : 0);
+}
+
 function resizeTextarea(target: HTMLTextAreaElement, mode: "update" | "delete") {
   if (target.matches("textarea[data-textareaautoresize]")) {
     const id = target.getAttribute("data-textareaautoresize");
@@ -107,7 +140,8 @@ function resizeTextarea(target: HTMLTextAreaElement, mode: "update" | "delete") 
         id,
       });
 
-      const height = target.scrollHeight;
+      // content + what the horizontal scrollbar and (border-box) the borders take from the box, see the function
+      const height = target.scrollHeight + extraHeight(target);
 
       addCss(`textarea[data-textareaautoresize="${id}"]{overflow-y: hidden;resize: none;height:${height}px;}`, {
         id,
@@ -120,6 +154,56 @@ function resizeTextarea(target: HTMLTextAreaElement, mode: "update" | "delete") 
 
     removeCss({ id });
   }
+}
+
+/**
+ * `textarea.value = "..."` from js has to measure the textarea again: the "value" setter of
+ * HTMLTextAreaElement.prototype is replaced with one which calls the original and then measures.
+ * Only the prototype is touched - never an element.
+ *
+ * WHEN it is installed matters, and that is why it is done at once when this module is imported (bottom of the
+ * file) and not together with the listeners on DOMContentLoaded: code which keeps a reference to the setter it
+ * found on the prototype calls that one forever. Frameworks do it for a controlled textarea (React: "value
+ * tracking" on mount), so a textarea created BEFORE the patch is never measured on a value set by the framework -
+ * e.g. a form inside of a modal which is rendered once on start and filled later (fetch -> setState): the loaded
+ * text stayed in a textarea with the height of the empty one. The prototype needs no DOM, so there is nothing to
+ * wait for.
+ *
+ * So: IMPORT THIS MODULE BEFORE THE APP RENDERS (the first import of the entry file). Imported later, textareas
+ * created before it are resized only by typing and by ResizeObserver.
+ *
+ * Safe to call many times: installed once, until tearDownListener() puts the original setter back.
+ */
+function patchValueSetter() {
+  if (originalValueDescriptor || typeof HTMLTextAreaElement === "undefined") {
+    return;
+  }
+
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");
+
+  if (!descriptor?.get || !descriptor?.set) {
+    return;
+  }
+
+  originalValueDescriptor = descriptor;
+
+  const originalGet = descriptor.get;
+  const originalSet = descriptor.set;
+
+  Object.defineProperty(HTMLTextAreaElement.prototype, "value", {
+    configurable: descriptor.configurable,
+    enumerable: descriptor.enumerable,
+
+    get() {
+      return originalGet.call(this);
+    },
+
+    set(value: string) {
+      originalSet.call(this, value);
+
+      resizeTextarea(this, "update");
+    },
+  });
 }
 
 function handleAddedNode(node: Node) {
@@ -196,31 +280,13 @@ function initListener() {
       });
     });
 
+    // textareas which are already in the DOM: rendered before this library was initialised
     document.querySelectorAll<HTMLTextAreaElement>("textarea[data-textareaautoresize]").forEach((textarea) => {
       resizeObserver?.observe(textarea);
     });
 
-    originalValueDescriptor = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");
-
-    if (originalValueDescriptor?.get && originalValueDescriptor?.set) {
-      const originalGet = originalValueDescriptor.get;
-      const originalSet = originalValueDescriptor.set;
-
-      Object.defineProperty(HTMLTextAreaElement.prototype, "value", {
-        configurable: originalValueDescriptor.configurable,
-        enumerable: originalValueDescriptor.enumerable,
-
-        get() {
-          return originalGet.call(this);
-        },
-
-        set(value: string) {
-          originalSet.call(this, value);
-
-          resizeTextarea(this, "update");
-        },
-      });
-    }
+    // normally already done when this module was imported, see patchValueSetter()
+    patchValueSetter();
   }
 
   count++;
@@ -257,6 +323,9 @@ function tearDownListener() {
 
 // Auto-initialize if in browser
 if (typeof window !== "undefined" && typeof document !== "undefined") {
+  // at once, also while the document is still loading: has to be there before anything creates a textarea
+  patchValueSetter();
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initListener);
   } else {

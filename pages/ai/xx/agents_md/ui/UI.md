@@ -94,7 +94,8 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
      in sync / error, with the reason), project (link to the tab "Project"), the md file as `<FileLine>` (path + copy, command which opens it + copy +
      "open in IDE", `agents-md-propagate-path-[project]-[md file]`, see `<FileLine>` above), the list of checks made for
      that md file in the order matcher makes them (`agents-md-propagate-checks-...`: passed ones with a green tick,
-     the one which stopped the update red with the reason, the ones not made after it grey) - registered, exists,
+     the one which stopped the update red with the reason, the ones not made after it grey) - registered,
+     directory of the project exists, it is the git repository of the project (remote origin), md file exists,
      writable, project in sync, old body found with similarity / required threshold / lines - and the diff of the
      replaced lines (closed, `agents-md-propagate-diff-...`; opened: read only `<MonacoDiff>` of the `monaco-wc-react`
      skill - left: lines of the md file now, right: after the update. One editor per opened diff). A move of the snippet is announced above the list.

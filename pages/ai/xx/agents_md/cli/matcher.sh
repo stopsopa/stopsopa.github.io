@@ -45,18 +45,28 @@
 #   # 1c. update_from_snippet: one md file of one project gets the new body of a snippet
 #   #     (../CHANGE_SNIPPET_CONTENT.md, used by update.sh of a report). Different than every other cmd:
 #   #       - relative --old / --new are relative to pwd of the caller (made absolute here)
-#   #       - the answer is printed for a human: one coloured line with the result, then the diff
+#   #       - the answer is printed for a human: one coloured line with the result. The diff is not printed:
+#   #         under the line there is the path of the file with it and the command which reverts the md file
 #   #         (--json: raw json of matcher instead, as for every other cmd)
 #   #       - exit code: 0 - "replaced" / "already", 1 - "not_found" / "not_in_sync" / "error"
 #   #     Safe to call again: the second call answers "already updated" and writes nothing.
-#   #       - under "updated" / "already updated": the command which reverts that md file, when the diff of its
-#   #         replace is there (diffs/[project]__[md file].diff next to --old, written by the real replace):
-#   #           revert:  patch -R '/abs/play-app/AGENTS.md' 'diffs/github.com:stopsopa__play-app.git__AGENTS.md.diff'
+#   #       - under "updated" / "already updated", when the diff of that replace is there
+#   #         (diffs/[project]__[md file].diff next to --old, a patch file written by the real replace):
+#   #           diff:    'diffs/github.com:stopsopa__play-app.git__AGENTS.md.diff'
+#   #           revert:  cd '/abs/reports/2026-12-13_10-15-02_css__nesting'
+#   #                    patch -R '/abs/play-app/AGENTS.md' 'diffs/github.com:stopsopa__play-app.git__AGENTS.md.diff'
+#   #         ("cd" to the directory the relative path of the diff starts in: update.sh can be called from anywhere)
+#   #         under "would be updated" (dry run): where the diff will be saved by the real run
+#   #       - the directory of the project doesn't exist (the repository is not cloned on this machine), or
+#   #         another git repository is there (its remote "origin" is not the repository of the project):
+#   #         a block instead of one line of an error - urls of the repository (ssh and https), the directory it
+#   #         is expected in, the md file waiting for the update, "git clone ..." to paste. Exit code 1: run the
+#   #         same command again when the repository is there
 #   #         The path of the diff is relative to pwd when --old was given relative (as in update.sh of a report).
 #   cd /abs/reports/2026-12-13_10-15-02_css__nesting
 #   /bin/bash /abs/pages/ai/xx/agents_md/cli/matcher.sh update_from_snippet \
 #     --snippet css/nesting.md --project github.com:stopsopa__play-app.git --md_file AGENTS.md --old old.md --new new.md --dryrun
-#       # would be updated (91%, lines 12-18): /abs/play-app/AGENTS.md    + the diff. Nothing is written
+#       # would be updated (91%, lines 12-18): /abs/play-app/AGENTS.md    Nothing is written
 #   /bin/bash /abs/pages/ai/xx/agents_md/cli/matcher.sh update_from_snippet \
 #     --snippet css/nesting.md --project github.com:stopsopa__play-app.git --md_file AGENTS.md --old old.md --new new.md
 #       # updated (91%, lines 12-18): /abs/play-app/AGENTS.md
@@ -313,9 +323,12 @@ GRAY=$'\033[38;5;244m'
 GREEN=$'\033[32m'
 YELLOW=$'\033[33m'
 RED=$'\033[31m'
+CYAN=$'\033[36m'
+BOLD=$'\033[1m'
 RESET=$'\033[0m'
 
-# first line: "<colour> <text of the line>", then the diff (when there is one)
+# one line: "<colour> <text of the line>". The diff itself is not printed (it can be long): under the line there
+# is the path of the file with it and the command which reverts the md file with it, see below
 TEXT="$(jq -r '
   .data as $d
   | ($d.md_file_abs // "" | if . == "" then "\($d.project // "") \($d.md_file // "")" else . end) as $path
@@ -336,10 +349,13 @@ TEXT="$(jq -r '
       "red not found (best match \($d.similarity)%, required \($d.threshold)%): \($path)"
     elif $d.result == "not_in_sync" then
       "red not in sync (\($why)): \($path)"
+    elif $d.failed == "directory" then
+      "red not cloned here: \($d.project) - directory of the project doesn\u0027t exist"
+    elif $d.failed == "git" then
+      "red another repository in the directory of \($d.project)"
     else
       "red error: \($path) - \($d.error // "unknown error")"
-    end,
-    (if $d.result == "replaced" and $d.diff then $d.diff else empty end)
+    end
 ' <<< "${RESPONSE}")"
 
 if [[ "${?}" != "0" || -z "${TEXT}" ]]; then
@@ -347,10 +363,7 @@ if [[ "${?}" != "0" || -z "${TEXT}" ]]; then
   exit 1
 fi
 
-# first line: colour + text, the rest: the diff
-FIRST="${TEXT%%$'\n'*}"
-
-COLOUR="${FIRST%% *}"
+COLOUR="${TEXT%% *}"
 
 case "${COLOUR}" in
   green) COLOUR="${GREEN}" ;;
@@ -358,35 +371,101 @@ case "${COLOUR}" in
   *) COLOUR="${RED}" ;;
 esac
 
-echo "${COLOUR}${FIRST#* }${RESET}"
-
-if [[ "${TEXT}" == *$'\n'* ]]; then
-  echo "${TEXT#*$'\n'}"
-fi
+echo "${COLOUR}${TEXT#* }${RESET}"
 
 RESULT="$(jq -r '.data.result // ""' <<< "${RESPONSE}")"
 
-# how to revert: the md file has the new body (it was replaced now or before) and the diff of that replace is kept
-# in "diffs" next to --old. Not for a dry run which would replace: nothing was changed yet.
-if [[ -n "${OLD_GIVEN}" && ( "${RESULT}" == "already" || ( "${RESULT}" == "replaced" && "$(jq -r '.data.dryrun' <<< "${RESPONSE}")" != "true" ) ) ]]; then
+FAILED_CHECK="$(jq -r '.data.failed // ""' <<< "${RESPONSE}")"
 
-  # the same name matcher gives the file: [project]__[md file with "/" -> "__"].diff
+# The repository of the project is not where it should be: the directory doesn't exist (not cloned on this
+# machine), or another repository is there. Nothing can be done now, so instead of one line of an error: what is
+# expected where, and that the same command will do the job once the repository is there.
+if [[ "${FAILED_CHECK}" == "directory" || "${FAILED_CHECK}" == "git" ]]; then
+
+  PROJECT="$(jq -r '.data.project' <<< "${RESPONSE}")"
+
+  PROJECT_DIR="$(jq -r '.data.project_dir_abs' <<< "${RESPONSE}")"
+
+  MD_FILE_ABS="$(jq -r '.data.md_file_abs' <<< "${RESPONSE}")"
+
+  # name of a project -> urls of its repository: github.com:owner__repo.git
+  #   -> git@github.com:owner/repo.git, https://github.com/owner/repo.git
+  GIT_HOST="${PROJECT%%:*}"
+
+  GIT_PATH="${PROJECT#*:}"
+
+  GIT_PATH="${GIT_PATH//__//}"
+
+  GIT_SSH="git@${GIT_HOST}:${GIT_PATH}"
+
+  GIT_HTTPS="https://${GIT_HOST}/${GIT_PATH}"
+
+  if [[ "${FAILED_CHECK}" == "directory" ]]; then
+
+    cat <<EEE
+  ${BOLD}repository:${RESET}   ${CYAN}${GIT_SSH}${RESET}
+                ${CYAN}${GIT_HTTPS}${RESET}
+  ${BOLD}expected in:${RESET}  ${YELLOW}${PROJECT_DIR}${RESET}
+  ${BOLD}to update:${RESET}    ${MD_FILE_ABS}
+  ${GRAY}bring the repository there and run this script again - it will update the file then:
+    git clone '${GIT_SSH}' '${PROJECT_DIR}'${RESET}
+EEE
+  else
+
+    GIT_REMOTE="$(jq -r '.data.git_remote // "not a git repository, or it has no remote origin"' <<< "${RESPONSE}")"
+
+    cat <<EEE
+  ${BOLD}directory:${RESET}    ${YELLOW}${PROJECT_DIR}${RESET}
+  ${BOLD}found there:${RESET}  ${RED}${GIT_REMOTE}${RESET}
+  ${BOLD}expected:${RESET}     ${CYAN}${GIT_SSH}${RESET}
+                ${CYAN}${GIT_HTTPS}${RESET}
+  ${BOLD}to update:${RESET}    ${MD_FILE_ABS}
+  ${GRAY}nothing was touched. Put the repository of the project there (or fix "project_dir" of the project)
+  and run this script again - it will update the file then${RESET}
+EEE
+  fi
+fi
+
+DRYRUN_ANSWER="$(jq -r '.data.dryrun' <<< "${RESPONSE}")"
+
+# The diff of a replace is a file: "diffs" next to --old, written by matcher when it really replaces
+# ([project]__[md file with "/" -> "__"].diff, a patch file: "--- path", "+++ path", "@@ ... @@", - and + lines).
+# Instead of printing the diff, under the line of the result:
+#   replaced now / replaced before ("already") and the file is there:
+#       diff:    diffs/github.com:a__b.git__AGENTS.md.diff
+#       revert:  cd '/abs/reports/2026-12-13_10-15-02_css__nesting'
+#                patch -R '/abs/AGENTS.md' 'diffs/github.com:a__b.git__AGENTS.md.diff'
+#   dry run which would replace: where the diff will be once it is done (nothing to revert yet)
+# Paths of the diff as --old was given: relative to pwd of the caller (old.md -> diffs/...), or absolute.
+if [[ -n "${OLD_GIVEN}" && ( "${RESULT}" == "already" || "${RESULT}" == "replaced" ) ]]; then
+
   DIFF_NAME="$(jq -r '"\(.data.project)__\(.data.md_file | gsub("/"; "__")).diff"' <<< "${RESPONSE}")"
 
-  # as --old was given: relative to pwd of the caller (old.md -> diffs/...), or absolute
   DIFF_DIR="$(dirname "${OLD_GIVEN}")/diffs"
 
   DIFF_DIR="${DIFF_DIR#./}"
 
   DIFF_FILE="${DIFF_DIR}/${DIFF_NAME}"
 
-  # this script did cd to the root of the repository: the file is checked from where the caller is
-  if [[ -f "$(cd "${_PWD}" && cd "${DIFF_DIR}" 2>/dev/null && pwd)/${DIFF_NAME}" ]]; then
+  MD_FILE_ABS="$(jq -r '.data.md_file_abs' <<< "${RESPONSE}")"
 
-    MD_FILE_ABS="$(jq -r '.data.md_file_abs' <<< "${RESPONSE}")"
+  if [[ "${RESULT}" == "replaced" && "${DRYRUN_ANSWER}" == "true" ]]; then
+
+    echo "${GRAY}  diff:    nothing was changed yet. The real run (--force) saves it to '${DIFF_FILE}' and prints how to revert${RESET}"
+
+  # this script did cd to the root of the repository: the file is checked from where the caller is
+  elif [[ -f "$(cd "${_PWD}" && cd "${DIFF_DIR}" 2>/dev/null && pwd)/${DIFF_NAME}" ]]; then
+
+    # absolute directory the relative path of the diff starts in (directory of the report): update.sh can be
+    # called from anywhere, so the revert is given with "cd" there first - then it works wherever it is pasted
+    REPORT_DIR="$(cd "${_PWD}" && cd "$(dirname "${OLD_GIVEN}")" 2>/dev/null && pwd)"
 
     # single quotes: nothing in the paths is expanded by the shell the command is pasted to
-    echo "${GRAY}  revert:  patch -R '${MD_FILE_ABS}' '${DIFF_FILE}'${RESET}"
+    cat <<EEE
+${GRAY}  diff:    '${DIFF_FILE}'
+  revert:  cd '${REPORT_DIR}'
+           patch -R '${MD_FILE_ABS}' '${DIFF_FILE}'${RESET}
+EEE
   fi
 fi
 

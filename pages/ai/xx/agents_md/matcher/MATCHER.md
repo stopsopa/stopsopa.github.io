@@ -594,7 +594,12 @@ Checks, in this order - the first which fails decides about `result`:
 - **in sync is measured with the library as it was before the change**: for `snippet` the old body is used in md
   files which still have it, the new body in the ones already updated. The snippet missing in the md file of the
   request itself is not "not in sync" - it is `not_found`.
-- `failed`: the check which stopped the update - `registered`, `exists`, `writable`, `in_sync`, `found`, `write`
+- checks before the md file is read: the directory of the project exists (`failed: "directory"` - the repository
+  is not cloned on this machine) and it is the git repository of the project (`failed: "git"`): remote `origin`
+  (`git -C dir remote get-url origin`, in the answer as `git_remote`) has to name the same repository as the name
+  of the project - ssh and https urls are both fine, compared without protocol, user and `.git`. Another repository
+  (or no git repository) in that directory is never touched.
+- `failed`: the check which stopped the update - `registered`, `directory`, `git`, `exists`, `writable`, `in_sync`, `found`, `write`
   (the real write failed) - the checks before it passed, the ones after it were not made. `null`: nothing stopped
   it (`replaced` / `already`). The UI lists the checks of every md file from it.
 - `diff`: unified diff of the replaced block (`-` lines are the lines of the md file). A real replace keeps it in
@@ -733,7 +738,11 @@ cmd `projects`, for every md file of every project (md files are not watched - r
 - `extra` = matching, not listed in `snippets` (add it to the list, or remove it from the md file) - except the ones
   excluded by a listed snippet, see "Overlapping snippets"
 - `conflicts` = listed snippets which overlap each other, see "Overlapping snippets"
-- `in_sync` = no `missing`, no `extra`, no `conflicts`, the file could be read. Not existing md file = empty file
+- `stale` = listed and matching, but the text in the md file is not exactly the body of the snippet (similarity
+  below `100`): `[{ "snippet": "css/a.md", "similarity": 97 }]`. The snippet was changed in the library, or its
+  text was edited in the md file. The same strictness as cmd `snippets` ("Snippets in sync"), from the side of the
+  project - so a project is never "in sync" while one of its snippets is reported as not the same in its md file.
+- `in_sync` = no `missing`, no `extra`, no `conflicts`, no `stale`, the file could be read. Not existing md file = empty file
   (nothing matches)
 - `in_sync` of a project = all its md files in sync (project without md files: `true`, invalid json: `false`)
 
@@ -801,8 +810,9 @@ echo '{"cmd":"snippets"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh |
 
 - md files checked for a snippet = md files of all projects which have it in their `snippets`. Nothing else: an md
   file where the snippet only matches (not listed) is not checked (that is `extra` of cmd `projects`)
-- `in_sync` of a row = `similarity` `100` (exact substring, "Similarity"). `99` and less = `false` - **stricter than
-  cmd `projects`**, where `similarity_threshold_percentage` is enough (so no config is needed here).
+- `in_sync` of a row = `similarity` `100` (exact substring, "Similarity"). `99` and less = `false`. Cmd `projects`
+  agrees with it: there such a snippet is `stale` and its md file / project is not in sync either (the threshold
+  `similarity_threshold_percentage` only decides if it is `missing`). No config is needed here.
   md file not on the disk: `similarity` `0`, `exists` `false`. md file which can't be read: `error`, `false`
 - `in_sync` of a snippet = all its rows in sync. Snippet listed nowhere: `true`, `"md_files": []`
 - skipped: projects with an invalid json file (reported by cmd `projects`), listed paths which are not valid

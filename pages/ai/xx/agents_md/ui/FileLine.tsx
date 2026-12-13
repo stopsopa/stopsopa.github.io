@@ -26,7 +26,10 @@
  *   - the command of line 2 is asked from the server with "dryrun": true (nothing is started): the command of the
  *     project / of config.json with the placeholders filled in, one line ready to paste to a terminal
  *   - "open in IDE" sends the same request without "dryrun": the server runs it
- *   - the server refuses (file doesn't exist, not allowed ...): the reason is shown in line 2, in red
+ *   - the server refuses (not allowed, wrong project ...): the reason is shown in line 2, in red
+ *   - an md file of a project which doesn't exist right now (repository not cloned yet): line 2 and the button
+ *     are there anyway - the command can be built without the file. "open in IDE" pressed while the file is
+ *     still missing: the tooltip says so. Pressed after the repository was brought: it opens.
  *
  * Feedback: dark tooltip above the pressed button - "copied", "opened" or the error ("popover-react-tooltip" skill:
  * popover="hint" placed with showPopover({ source }); popover.css is imported in agents_md.entry.tsx).

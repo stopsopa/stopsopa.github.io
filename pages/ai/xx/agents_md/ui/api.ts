@@ -133,7 +133,9 @@ export type PropagateMdFile = {
   // not updated: update.sh of the report still has work to do for it
   in_update_sh: boolean;
   // the check which stopped the update (the ones before it passed, the ones after it were not made), null: none
-  failed: "registered" | "exists" | "writable" | "in_sync" | "found" | "write" | null;
+  failed: "registered" | "directory" | "git" | "exists" | "writable" | "in_sync" | "found" | "write" | null;
+  // remote "origin" of the directory of the project, as git gives it. null: not asked / not a git repository
+  git_remote: string | null;
   error: string | null;
 };
 
