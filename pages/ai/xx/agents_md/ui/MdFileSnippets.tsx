@@ -33,9 +33,9 @@
  *        - resolved text without the context differs from the body of the snippet: the snippet is saved the same
  *          way the form of a snippet saves it (SnippetEditor.tsx, ../CHANGE_SNIPPET_CONTENT.md "Save in two steps"),
  *          description and tags kept:
- *            a. dry run (PUT /agents_md/snippet, "propagate": "dryrun"). No md file of any project lists the
- *               snippet: saved at once
- *            b. otherwise the diff is replaced with the list of those md files (<SnippetPropagate>), "Proceed"
+ *            a. dry run (PUT /agents_md/snippet, "propagate": "dryrun"), nothing is written
+ *            b. always: the diff is replaced with the list of md files of projects which list the snippet
+ *               (<SnippetPropagate>, can be empty), "Proceed"
  *               sends the real run ("propagate": true): snippet saved, md files of other projects updated, report
  *               written. The list of what really happened stays in the modal until "Close"
  *        - the part of the md file is replaced with the resolved text IN MEMORY (onApply) - the md file itself is
@@ -782,18 +782,17 @@ export default function MdFileSnippets({
         };
 
         if (plan === null) {
-          // step 1: dry run, nothing is written. md files of projects involved: show them and wait for "Proceed"
+          // step 1: dry run, nothing is written. Always shown and waits for "Proceed", also when no md file of any
+          // project lists the snippet: a change of a snippet of the library is never saved without that step
           const dry = await api<PropagateResponse>("PUT", "/snippet", { ...request, propagate: "dryrun" });
 
-          if (dry.md_files.length > 0) {
-            setPlan(dry);
-            setBusy(false);
+          setPlan(dry);
+          setBusy(false);
 
-            return;
-          }
+          return;
         }
 
-        // step 2 (or nothing lists the snippet): snippet saved, md files updated, report written
+        // step 2: snippet saved, md files updated, report written
         const saved = await api<PropagateResponse>("PUT", "/snippet", { ...request, propagate: true });
 
         setPlan(null);
@@ -1137,8 +1136,10 @@ export default function MdFileSnippets({
         */}
         {step === "plan" && (
           <p data-testid="agents-md-md-file-snippets-diff-plan">
-            The body of the snippet was changed in the diff, and these md files of projects list that snippet. Nothing
-            is saved yet. "Proceed" saves the snippet and updates them, then the diff is applied to the editor.
+            The body of the snippet <b>{diff?.item.snippet}</b> was changed in the diff. Nothing is saved yet.{" "}
+            {(plan?.md_files.length ?? 0) > 0
+              ? 'These md files of projects list that snippet: "Proceed" saves the snippet and updates them, then the diff is applied to the editor.'
+              : 'No md file of any project lists that snippet (a snippet added here counts after "Save" of this md file): "Proceed" saves only the snippet, then the diff is applied to the editor.'}
           </p>
         )}
 

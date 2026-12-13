@@ -420,8 +420,8 @@ Purpose: go through the snippets found in the md file and bring the md file and 
 - "Apply":
   1. resolved text without the context differs from the body of the snippet: the snippet is saved as the form of
      a snippet saves it (`../CHANGE_SNIPPET_CONTENT.md` "Save in two steps", description and tags kept):
-     dry run (`PUT /agents_md/snippet`, `"propagate": "dryrun"`). No md file of any project lists the snippet:
-     saved at once. Otherwise the diff is replaced with the list of those md files (`<SnippetPropagate>`,
+     dry run (`PUT /agents_md/snippet`, `"propagate": "dryrun"`). Then always (also when no md file
+     of any project lists the snippet) the diff is replaced with the list of those md files (`<SnippetPropagate>`,
      `agents-md-md-file-snippets-diff-plan`): "Back to the diff" (`agents-md-md-file-snippets-diff-back`) or
      "Proceed: save snippet and update N md file(s)" (`agents-md-md-file-snippets-diff-proceed`) - the real run
      (`"propagate": true`). Its list of what really happened stays in the modal
