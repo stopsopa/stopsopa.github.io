@@ -14,11 +14,22 @@
  *     open={{ name: "github.com:stopsopa__play-app.git", md_file: "AGENTS.md", line: 12 }}
  *   />
  *
+ *   // more lines (commands to paste to a terminal): a read only textarea instead of the input, as high as its
+ *   // content ("textarea-resize" skill). "multiline" = its id for that library: unique on the page, letters,
+ *   // digits, - and _, starting with a letter
+ *   <FileLine
+ *     value={"mkdir -p '/abs/play-app'\ncd '/abs/play-app'\ngit clone 'git@github.com:stopsopa/play-app.git' ."}
+ *     label="commands which clone the repository"
+ *     testid="agents-md-project-clone"
+ *     multiline="agents-md-project-clone"
+ *   />
+ *
  *   // file of a report (anything inside of AGENTS_MD_REPORTS_DIR)
  *   <FileLine value={report} label="update.sh of the report" testid="agents-md-report-file" open={{ file: report }} />
  *
  * What is rendered:
- *   line 1: [ value, read only, a click selects all of it ] [copy]
+ *   line 1: [ value, read only, a click selects all of it ] [copy]       ("multiline": a textarea as wide as its
+ *           longest line - not stretched - copy on its right)
  *   line 2: [ full command which opens the file in the IDE ] [copy] [open in IDE]      (only with "open")
  *
  * "open" is the body of POST /agents_md/project/open (../express/project/open.ts) - what the server is allowed
@@ -42,6 +53,9 @@ import React, { useEffect, useId, useRef, useState } from "react";
 
 import { api } from "./api.ts";
 
+// "textarea-resize" skill: height of <textarea data-textareaautoresize> follows its content ("multiline")
+import "../../../../../skills_search_other_too/textarea-resize/textareaResize.ts";
+
 import "./FileLine.css";
 
 // what the server opens: an md file of a project, or a file of a report. Body of POST /agents_md/project/open
@@ -60,6 +74,9 @@ type Props = {
   testid: string;
   // given: line 2 with the command which opens the file in the IDE + "open in IDE"
   open?: OpenTarget;
+  // given: the value has more lines - a read only textarea as high as its content instead of the input.
+  // The value of this prop is the id for the "textarea-resize" library (data-textareaautoresize): unique on the page
+  multiline?: string;
 };
 
 // the "copy" icon (two sheets)
@@ -82,7 +99,7 @@ function CopyIcon() {
   );
 }
 
-export default function FileLine({ value, label, testid, open }: Props) {
+export default function FileLine({ value, label, testid, open, multiline }: Props) {
   const tipId = useId();
 
   const tip = useRef<HTMLSpanElement | null>(null);
@@ -179,14 +196,30 @@ export default function FileLine({ value, label, testid, open }: Props) {
     // no-gcp-css: plain inputs and buttons, not gcp-css fields
     <div className="agents_md_file_line no-gcp-css">
       <div className="agents_md_file_line_row">
-        <input
-          type="text"
-          readOnly
-          value={value}
-          onFocus={(e) => e.currentTarget.select()}
-          aria-label={label}
-          data-testid={testid}
-        />
+        {multiline ? (
+          <textarea
+            readOnly
+            value={value}
+            rows={1}
+            // as wide as its longest line (monospace), not stretched over the whole row: the block takes only the
+            // room it needs. Too narrow a parent: it shrinks and the line scrolls
+            cols={Math.max(...value.split("\n").map((line) => line.length)) + 1}
+            spellCheck={false}
+            onFocus={(e) => e.currentTarget.select()}
+            data-textareaautoresize={multiline}
+            aria-label={label}
+            data-testid={testid}
+          />
+        ) : (
+          <input
+            type="text"
+            readOnly
+            value={value}
+            onFocus={(e) => e.currentTarget.select()}
+            aria-label={label}
+            data-testid={testid}
+          />
+        )}
         <button
           type="button"
           onClick={(e) => copy(value, e.currentTarget)}

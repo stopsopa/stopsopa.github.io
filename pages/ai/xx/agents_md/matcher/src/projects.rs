@@ -431,6 +431,8 @@ impl Projects {
     /**
      * Json of cmd "projects" (without the brackets of the list): one element per project, sorted by name.
      * `only`: Some(name) - only that project (cmd "project"), None - all of them (cmd "projects").
+     * `exclude_missing`: true - projects whose directory doesn't exist (repository not cloned on this machine,
+     * "cloned":false) are not in the answer. A filter of the answer only: nothing changes in memory.
      *
      *   {"name":"github.com:a__b.git","in_sync":false,"cloned":true,"project_dir_abs":"/abs","error":null,"md_files":[
      *     {"md_file":"AGENTS.md","md_file_abs":"/abs/AGENTS.md","exists":true,"in_sync":false,
@@ -438,7 +440,7 @@ impl Projects {
      *      "stale":[{"snippet":"css/a.md","similarity":97}],"error":null}
      *   ]}
      */
-    pub fn status(&self, snippets: &[&Snippet], threshold: usize, only: Option<&str>) -> String {
+    pub fn status(&self, snippets: &[&Snippet], threshold: usize, only: Option<&str>, exclude_missing: bool) -> String {
         let mut items: Vec<String> = Vec::new();
 
         for (name, entry) in &self.entries {
@@ -469,6 +471,12 @@ impl Projects {
              * - the snippets are not missing in a file, the whole project is.
              */
             if !project_dir.is_dir() {
+                // "exclude_missing" of cmd "projects": such a project is left out of the answer. Only of the
+                // answer - it stays in memory as every other project
+                if exclude_missing {
+                    continue;
+                }
+
                 let rows: Vec<String> = project
                     .md_files
                     .iter()

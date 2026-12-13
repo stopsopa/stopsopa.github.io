@@ -122,6 +122,7 @@ const PROJECT_LETTERS: Record<ProjectField, string> = { name: "n", project_dir: 
  *   ps  snippets listed by md files of the project
  *   pp  priority - order of the criteria, one letter each: n name, d project_dir, m md_files, s snippets
  *   pi  checkbox "Not in sync" (1): only projects with at least one md file not in sync with its snippets
+ *   px  checkbox "Exclude missing projects" (1): without projects whose repository is not cloned on this machine
  *
  *   const { params, setParam } = useProjectsSearchParams();
  *   <input value={params.name} onChange={(e) => setParam("name", e.target.value)} />
@@ -136,6 +137,13 @@ export const { useQueryParams: useProjectsSearchParams } = createUseQueryParams(
   not_in_sync: {
     default: false,
     key: "pi",
+    encode: (value) => (value ? "1" : "0"),
+    decode: (value) => value === "1",
+  },
+  // checkbox "Exclude missing projects": the list is asked without not cloned projects (&px=1)
+  exclude_missing: {
+    default: false,
+    key: "px",
     encode: (value) => (value ? "1" : "0"),
     decode: (value) => value === "1",
   },

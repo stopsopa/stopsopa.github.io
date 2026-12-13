@@ -152,6 +152,11 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
   snippet is matching the md file, no other snippet is matching it - "matching" as in "Matching snippets").
   in sync - nothing, not in sync - black and white "X" svg (tooltip: per md file what is listed but not in the file, what is in the
   file but not listed), "?" - matcher didn't answer (`agents-md-projects-sync-error` above the table).
+  **Checkbox "Exclude missing projects"** (`agents-md-projects-exclude-missing`, next to "Create" / "Refresh", in
+  the url: `px=1`): projects whose repository is not cloned on this machine are not listed. Filtered on the
+  server by matcher (`GET /agents_md/project/list?sync=1&exclude_missing=1` -> cmd `projects` with
+  `exclude_missing`), the list is loaded again on every change. Their link in the column "project" is grey
+  (`agents_md_projects_not_cloned`) when they are listed.
   **Repository not cloned on this machine** (the directory of the project doesn't exist, `cloned: false` of the
   list): grey dashed mark (`NotCloned` of `ProjectsTab.tsx`, `data-sync="missing"`) instead of the "X" - it is not
   a problem of sync, nothing is reported as missing in its md files. Its snippets are not flagged in the tab
@@ -234,6 +239,11 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
 
 ## Tab "Project"
 
+- repository not cloned on this machine (the directory of the project doesn't exist, `cloned: false` of
+  `/project/sync`): under the line "directory: ..." a box (`agents-md-project-not-cloned`) with the commands which
+  bring it exactly there - `mkdir -p '<dir>'`, `cd '<dir>'`, `git clone '<ssh url>' .` - in a read only textarea
+  as high as its content (`<FileLine multiline>`, `agents-md-project-clone`, `textarea-resize` skill) with the copy
+  button on its right (`agents-md-project-clone-copy`).
 - first column of the table of md files (`agents-md-project-sync-${md_file}`): black and white "X" (`SyncX.tsx`) for an
   md file not in sync with its `snippets` (`GET /agents_md/project/sync`, tooltip: what is listed but not in the file,
   what is in the file but not listed), nothing when in sync, "?" when matcher didn't answer. Loaded with the project

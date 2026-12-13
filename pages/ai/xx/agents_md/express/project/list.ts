@@ -50,7 +50,11 @@ export default async function list(req: Request, res: Response) {
       }
     }
 
-    if (req.query.sync === undefined) {
+    // ?exclude_missing=1: without projects whose directory doesn't exist (repository not cloned on this machine).
+    // Filtered by matcher (cmd "projects" with "exclude_missing"), so it needs matcher also without ?sync=1
+    const excludeMissing = req.query.exclude_missing === "1";
+
+    if (req.query.sync === undefined && !excludeMissing) {
       res.json({ list, errors });
 
       return;
@@ -62,7 +66,7 @@ export default async function list(req: Request, res: Response) {
     const byName = new Map<string, any>();
 
     try {
-      const answer = await matcherRequest({ cmd: "projects" });
+      const answer = await matcherRequest({ cmd: "projects", exclude_missing: excludeMissing });
 
       threshold = answer.threshold;
 
@@ -74,7 +78,11 @@ export default async function list(req: Request, res: Response) {
     }
 
     res.json({
-      list: list.map((project) => {
+      // exclude_missing: only projects matcher has returned (it left out the not cloned ones). Matcher didn't
+      // answer: nothing can be excluded, the whole list is returned with "sync_error"
+      list: list
+        .filter((project) => !excludeMissing || sync_error !== null || byName.has(project.name))
+        .map((project) => {
         const found = byName.get(project.name);
 
         // cloned: false - the directory of the project doesn't exist (repository not cloned on this machine):

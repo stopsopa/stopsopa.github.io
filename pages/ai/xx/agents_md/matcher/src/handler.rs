@@ -295,14 +295,25 @@ fn update_from_snippet(state: &mut State, data: &Json) -> Result<String, Failure
  * {"cmd":"projects"} - every project of AGENTS_MD_PROJECTS_DIR (kept in memory, projects.rs): is every md file in
  * sync with its "snippets" list. md files are read from the disk on every request (they are not watched).
  * 500 when AGENTS_MD_PROJECTS_DIR was not set on start or similarity_threshold_percentage is not in config.json.
+ *
+ * {"cmd":"projects","exclude_missing":true} - the same without projects whose directory doesn't exist (repository
+ * not cloned on this machine, "cloned":false in the full answer). Only the answer is filtered: all projects stay
+ * in memory.
  */
-fn projects_status(state: &State) -> Result<String, Failure> {
+fn projects_status(state: &State, data: &Json) -> Result<String, Failure> {
     let threshold = projects_threshold(state)?;
+
+    // {"cmd":"projects","exclude_missing":true}: without projects whose directory doesn't exist (not cloned here)
+    let exclude_missing = match data.get("exclude_missing") {
+        None | Some(Json::Null) => false,
+        Some(Json::Bool(value)) => *value,
+        Some(other) => return Err(fail(400, &format!("'exclude_missing' has to be a boolean, got {}", other.kind()))),
+    };
 
     Ok(format!(
         "\"threshold\":{},\"projects\":[{}]",
         threshold,
-        state.projects.status(&state.snippets(), threshold, None)
+        state.projects.status(&state.snippets(), threshold, None, exclude_missing)
     ))
 }
 
@@ -341,7 +352,7 @@ fn project_status(state: &mut State, data: &Json) -> Result<String, Failure> {
     Ok(format!(
         "\"threshold\":{},\"project\":{}",
         threshold,
-        state.projects.status(&state.snippets(), threshold, Some(&name))
+        state.projects.status(&state.snippets(), threshold, Some(&name), false)
     ))
 }
 
@@ -425,7 +436,7 @@ fn dispatch(state: &mut State, data: &Json) -> Result<String, Failure> {
         Some("match") => match_md(state, data),
         Some("compare") => compare_texts(data),
         Some("update_from_snippet") => update_from_snippet(state, data),
-        Some("projects") => projects_status(state),
+        Some("projects") => projects_status(state, data),
         Some("project") => project_status(state, data),
         Some("projects_search") => search_projects(state, data),
         Some("snippets") => snippets_status(state),

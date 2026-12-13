@@ -29,6 +29,31 @@
       }
     }
 
+    /* "multiline": the same look as the input. Height: set by the "textarea-resize" library, so none here.
+       Lines are not wrapped (commands), a long one scrolls - the library leaves room for that scrollbar */
+    textarea {
+      /* width from "cols" (longest line), can shrink in a narrow parent - never stretched */
+      flex: 0 1 auto;
+      min-width: 0;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 4px 6px;
+      border: 1px solid #dadce0;
+      border-radius: 4px;
+      background: #f8f9fa;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 18px;
+      color: #3c4043;
+      white-space: pre;
+      overflow-x: auto;
+    }
+
+    /* next to a textarea the buttons stay at the top, with their own height */
+    &:has(textarea) {
+      align-items: flex-start;
+    }
+
     button {
       flex: 0 0 auto;
       display: inline-flex;

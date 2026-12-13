@@ -36,3 +36,22 @@
   color: #9aa0a6;
   font-weight: bold;
 }
+
+/* box "repository is not cloned" of the tab "Project" (ProjectTab.tsx): text + commands to copy (FileLine.tsx) */
+.agents_md_project_clone {
+  /* only as wide as the commands need, on the left: the room on the right belongs to the box "Matching snippets" */
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  border: 1px dashed #9aa0a6;
+  border-radius: 4px;
+  background: #f8f9fa;
+
+  p {
+    margin: 0;
+    font-size: 13px;
+    color: #5f6368;
+  }
+}

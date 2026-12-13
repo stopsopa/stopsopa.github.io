@@ -98,7 +98,9 @@ behaviour everywhere, instead of a plain text / a link / an own "Copy" button in
 <FileLine value={report} label="update.sh of the report" testid="agents-md-propagate-report-file" open={{ file: report }} />
 ```
 
-- line 1: the value in a read only input (a click selects all of it) + a button with the copy icon
+- line 1: the value in a read only input (a click selects all of it) + a button with the copy icon.
+  More lines (commands to paste): `multiline="unique-id"` - a read only textarea as high as its content
+  (`textarea-resize` skill) instead of the input, e.g. the commands which clone a repository in the tab "Project"
 - line 2, only with `open`: the full command which opens the file in the IDE, ready to paste to a terminal (every
   value in double quotes) + copy + "open in IDE" - the server runs that command
   (`POST /agents_md/project/open`, `express/ENDPOINTS.md` "Open in IDE")

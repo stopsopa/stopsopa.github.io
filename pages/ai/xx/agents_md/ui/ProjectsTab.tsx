@@ -220,14 +220,17 @@ export default function ProjectsTab() {
     }
   }, [fromUrl.git]);
 
+  // exclude_missing (checkbox, declared below with the other values of the url) is the one of the render this
+  // function belongs to: it is only called from effects and handlers, so always with the current value
   async function load() {
     setLoading(true);
     setError(null);
 
     try {
+      // exclude_missing: filtered by matcher - projects not cloned on this machine are not in the answer
       const json = await api<{ list: ProjectWithSync[]; errors: string[]; sync_error: string | null }>(
         "GET",
-        "/project/list?sync=1"
+        `/project/list?sync=1${exclude_missing ? "&exclude_missing=1" : ""}`
       );
 
       setList(json.list);
@@ -240,14 +243,18 @@ export default function ProjectsTab() {
     }
   }
 
-  useEffect(() => {
-    load();
-  }, []);
-
   // filters of the fuzzy search: values straight from the url, setParam writes them there
   const { params: query, setParam: setQuery } = useProjectsSearchParams();
 
-  const { name, project_dir, md_files, snippets, priority, not_in_sync } = query;
+  const { name, project_dir, md_files, snippets, priority, not_in_sync, exclude_missing } = query;
+
+  // the list is loaded on start and again whenever "Exclude missing projects" changes (the server filters it)
+  useEffect(() => {
+    load();
+  }, [exclude_missing]);
+
+  // id of the checkbox "Exclude missing projects" (label "for")
+  const excludeMissingId = useId();
 
   // id of the checkbox "Not in sync" (label "for")
   const notInSyncId = useId();
@@ -360,6 +367,22 @@ export default function ProjectsTab() {
         >
           {loading ? "Loading..." : "Refresh"}
         </button>
+        {/*
+          "Exclude missing projects": projects whose repository is not cloned on this machine (grey in the table)
+          are not listed. Filtered on the server, by matcher (cmd "projects" with "exclude_missing") - the list is
+          loaded again on every change. State in the url: &px=1.
+          gcp-css checkbox: flat .checkbox-wrapper, input first, label directly after it
+        */}
+        <span className="checkbox-wrapper" style={{ "--gcp-css-field-gap": "0px" } as React.CSSProperties}>
+          <input
+            type="checkbox"
+            id={excludeMissingId}
+            checked={exclude_missing}
+            onChange={(e) => setQuery("exclude_missing", e.target.checked)}
+            data-testid="agents-md-projects-exclude-missing"
+          />
+          <label htmlFor={excludeMissingId}>Exclude missing projects</label>
+        </span>
         {/* shown in the table / all: differ when the checkbox "Not in sync" hides some */}
         <span className="agents_md_projects_count" data-testid="agents-md-projects-count">
           Projects: {rows.length === list.length ? list.length : `${rows.length} of ${list.length}`}
@@ -505,6 +528,8 @@ export default function ProjectsTab() {
                 {/* link to the tab "Project" of this project (?t=project&project=...) */}
                 <a
                   href={`?t=project&project=${encodeURIComponent(project.name)}`}
+                  // grey: the repository of the project is not cloned on this machine (ProjectsTab.css)
+                  className={project.cloned === false ? "agents_md_projects_not_cloned" : undefined}
                   onClick={(e) => {
                     // plain click: only our params change, the rest of the url stays. CMD / CTRL + click: new browser tab
                     if (!e.metaKey && !e.ctrlKey) {

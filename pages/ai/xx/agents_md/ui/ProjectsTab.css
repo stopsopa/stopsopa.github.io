@@ -160,3 +160,18 @@
   white-space: pre;
   overflow-x: auto;
 }
+
+/*
+  link of a project whose repository is not cloned on this machine (ProjectsTab.tsx, "cloned": false): grey instead
+  of the blue of a link - it is there, but nothing of it can be checked. Long selector: has to win with
+  "td > a" of table.agents_md_table.agents_md_table_pretty (agents_md.entry.css).
+*/
+.agents_md .agents_md_projects table.agents_md_table.agents_md_table_pretty td > a.agents_md_projects_not_cloned {
+  color: #9aa0a6;
+  font-weight: normal;
+}
+
+/* checkbox "Exclude missing projects" in the row of "Create" / "Refresh": some air on its left */
+.agents_md_projects .agents_md_projects_bar .checkbox-wrapper {
+  margin-left: 10px;
+}

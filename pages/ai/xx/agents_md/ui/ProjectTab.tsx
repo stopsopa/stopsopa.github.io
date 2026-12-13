@@ -24,6 +24,8 @@ import React, { useEffect, useId, useState } from "react";
 
 import { api } from "./api.ts";
 
+import FileLine from "./FileLine.tsx";
+
 import MdFileEditor from "./MdFileEditor.tsx";
 
 import ProjectEditor from "./ProjectEditor.tsx";
@@ -62,12 +64,17 @@ export default function ProjectTab() {
 
   const [syncError, setSyncError] = useState<string | null>(null);
 
+  // false: the directory of the project doesn't exist - the repository is not cloned on this machine
+  // ("cloned" of cmd "project" of matcher). null: not known (yet)
+  const [cloned, setCloned] = useState<boolean | null>(null);
+
   // bumped after a save of the editor: sync is loaded again
   const [syncReload, setSyncReload] = useState(0);
 
   useEffect(() => {
     setSync(null);
     setSyncError(null);
+    setCloned(null);
 
     if (name === "") {
       return;
@@ -76,8 +83,17 @@ export default function ProjectTab() {
     // response for a project which is not the current one anymore is ignored
     let current = true;
 
-    api<{ project: { md_files: MdFileSync[] } }>("GET", `/project/sync?name=${encodeURIComponent(name)}`)
-      .then((json) => current && setSync(Object.fromEntries(json.project.md_files.map((row) => [row.md_file, row]))))
+    api<{ project: { cloned: boolean | null; md_files: MdFileSync[] } }>(
+      "GET",
+      `/project/sync?name=${encodeURIComponent(name)}`
+    )
+      .then((json) => {
+        if (current) {
+          setSync(Object.fromEntries(json.project.md_files.map((row) => [row.md_file, row])));
+
+          setCloned(json.project.cloned);
+        }
+      })
       .catch((e) => current && setSyncError((e as Error).message));
 
     return () => {
@@ -224,6 +240,29 @@ export default function ProjectTab() {
               Edit / add md file
             </button>
           </p>
+
+          {/*
+            repository not cloned on this machine (its directory doesn't exist): the commands which bring it
+            exactly where the project expects it, to copy and paste to a terminal
+          */}
+          {cloned === false && (
+            <div className="agents_md_project_clone" data-testid="agents-md-project-not-cloned">
+              <p>
+                The repository is not cloned on this machine - the directory of the project doesn't exist. To bring it
+                there:
+              </p>
+              <FileLine
+                value={[
+                  `mkdir -p '${project.project_dir_abs}'`,
+                  `cd '${project.project_dir_abs}'`,
+                  `git clone '${project.ssh}' .`,
+                ].join("\n")}
+                label={`commands which clone ${project.name}`}
+                testid="agents-md-project-clone"
+                multiline="agents-md-project-clone"
+              />
+            </div>
+          )}
 
           <ProjectEditor
             editing={editing ? project : undefined}
