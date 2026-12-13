@@ -175,3 +175,13 @@
 .agents_md_projects .agents_md_projects_bar .checkbox-wrapper {
   margin-left: 10px;
 }
+
+/*
+  buttons "copy" / "open in IDE" of the directory of a project, in the column "project" on the right of its name
+  (<FileLine input={false}>, ProjectsTab.tsx). float: the link stays a direct child of the cell (its look comes
+  from "td > a" of agents_md.entry.css), the buttons go to the right edge of the cell.
+*/
+.agents_md_projects .agents_md_projects_dir_buttons {
+  float: right;
+  margin-left: 12px;
+}

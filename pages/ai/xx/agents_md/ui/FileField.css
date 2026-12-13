@@ -56,3 +56,36 @@
     }
   }
 }
+
+/* the field + the button "aA" (flip the case) on its right, FileField.tsx */
+.agents_md_file_row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+
+  .agents_md_file_field {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* as high as the input of gcp-css, never stretched */
+  .agents_md_file_case {
+    flex: 0 0 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0 10px;
+    font-family: monospace;
+  }
+
+  /* live result of the normalisation: what will be sent to the server */
+  .agents_md_file_normalised code {
+    font-family: monospace;
+    font-weight: bold;
+    color: #188038;
+    overflow-wrap: anywhere;
+  }
+
+  .helper-text .invalid {
+    color: #d93025;
+  }
+}

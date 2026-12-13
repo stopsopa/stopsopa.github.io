@@ -97,6 +97,53 @@
 }
 
 /*
+  input={false}: only the buttons [copy] [open in IDE], side by side - e.g. in a cell of a table.
+  The same look as the buttons of a row above, a bit lower to fit a compact row.
+*/
+.agents_md_file_line.agents_md_file_line_buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+
+  button {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 26px;
+    min-width: 0;
+    height: 22px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #dadce0;
+    border-radius: 4px;
+    background: white;
+    color: #5f6368;
+    font-weight: normal;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: #f1f3f4;
+      color: #1a73e8;
+    }
+
+    svg {
+      display: block;
+    }
+
+    &.agents_md_file_line_open {
+      width: auto;
+      padding: 0 6px;
+      font-size: 11px;
+      line-height: 16px;
+      white-space: nowrap;
+    }
+  }
+}
+
+/*
   dark tooltip of the buttons: "copied", "opened", an error. Top level: a popover, in the top layer.
   No "display" here: a closed popover has to stay hidden.
 */

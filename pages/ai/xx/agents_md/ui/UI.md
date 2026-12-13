@@ -86,6 +86,13 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   (`agents-md-editor-similarity-threshold`) - `similarity_threshold_percentage` of `config.json` (`config.ts`,
   loaded with every opening of the form; not shown when the config is broken). Similarity below it: red badge -
   the edited snippet would not match md files which still have the old text.
+- form of a snippet, field "File" (`FileField.tsx`, `normaliseFile.ts`): anything can be typed, the path which is
+  sent is the normalised one - split by `/`, every segment trimmed, white characters -> one `_`, regional
+  characters -> ascii (`ąćę` -> `ace`), empty segments (any `/` on the edges) dropped, `.md` added unless it is
+  there (any case). The case is kept. Shown live under the field whenever it differs from the typed text
+  ("will be saved as: ...", `agents-md-editor-file-normalised`), with the characters the server would refuse
+  (`agents-md-editor-file-refused`). Button "aA" on the right (`agents-md-editor-file-case`) flips the case of the
+  typed text: everything lowercase -> file name uppercase (without `.md`) -> everything lowercase ...
 - form of a snippet, field "Body": `<ace-editor>` (`ace-editor-web-component` skill, markdown syntax, as high as
   its content, `agents-md-editor-body`) instead of a textarea. Read only while the snippet is being loaded. A long body scrolls inside of the editor,
   not the modal: the editor is limited (`maxLines` of Ace) to the room the modal has left in the window, counted
@@ -167,6 +174,10 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
   server by matcher (`GET /agents_md/project/list?sync=1&exclude_missing=1` -> cmd `projects` with
   `exclude_missing`), the list is loaded again on every change. Their link in the column "project" is grey
   (`agents_md_projects_not_cloned`) when they are listed.
+  **Column "project", on the right of the name**: buttons of the directory of the project
+  (`<FileLine input={false}>`): copy its absolute path (`agents-md-projects-dir-${name}-copy`) and "open in IDE"
+  (`agents-md-projects-dir-${name}-open`: the directory with the first md file of the project in front; a project
+  without md files has only "copy"). Tooltip "copied" / "opened" / the error above the pressed button.
   **Repository not cloned on this machine** (the directory of the project doesn't exist, `cloned: false` of the
   list): grey dashed mark (`NotCloned` of `ProjectsTab.tsx`, `data-sync="missing"`) instead of the "X" - it is not
   a problem of sync, nothing is reported as missing in its md files. Its snippets are not flagged in the tab
@@ -253,6 +264,10 @@ prints / opens the url of the project right away.
 
 ## Tab "Project"
 
+- under the name of the project: its absolute directory as `<FileLine>` (`agents-md-project-dir`) -
+  the path + copy (`agents-md-project-dir-copy`), and the command which opens the project in the IDE + copy +
+  "open in IDE" (`agents-md-project-dir-open`): the directory of the project with the md file opened in the editor
+  below (or its first md file) in front. No md files: only the path and copy.
 - repository not cloned on this machine (the directory of the project doesn't exist, `cloned: false` of
   `/project/sync`): under the line "directory: ..." a box (`agents-md-project-not-cloned`) with the commands which
   bring it exactly there - `mkdir -p '<dir>'`, `cd '<dir>'`, `git clone '<ssh url>' .` - in a read only textarea

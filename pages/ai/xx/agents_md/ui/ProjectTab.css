@@ -55,3 +55,20 @@
     color: #5f6368;
   }
 }
+
+/*
+  head of the tab "Project" (ProjectTab.tsx): name of the project and, under it, the directory of the project as
+  <FileLine> (path + copy, command + copy + "open in IDE"). Not the whole width: on the left, as wide as a path
+  needs - the room on the right belongs to the box "Matching snippets".
+*/
+.agents_md .agents_md_project .agents_md_project_head {
+  margin-bottom: 8px;
+
+  h3 {
+    margin: 4px 0 0;
+  }
+
+  .agents_md_project_dir {
+    max-width: 900px;
+  }
+}

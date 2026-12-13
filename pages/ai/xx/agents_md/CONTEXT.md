@@ -106,11 +106,14 @@ behaviour everywhere, instead of a plain text / a link / an own "Copy" button in
   (`POST /agents_md/project/open`, `express/ENDPOINTS.md` "Open in IDE")
 - `open` says what the server may open: an md file of a project (`{ name, md_file }`) or a file of a report
   (`{ file }`), + optional `line` / `column`. Anything else can only be copied (no `open`).
+- no room for a field (a cell of a table): `input={false}` - only the buttons `[copy] [open in IDE]`, side by side
 - feedback: dark tooltip above the pressed button - "copied", "opened", or the error
 - the command comes from the project (`open_command` of its json file), default: `open_in_ide_command` of config.json
 - `data-testid`: `[testid]`, `[testid]-copy`, `[testid]-command`, `[testid]-command-copy`, `[testid]-open`
 
-Used by: the list of md files and the report of the save of a snippet (`ui/SnippetPropagate.tsx`).
+Used by: the list of md files and the report of the save of a snippet (`ui/SnippetPropagate.tsx`), the directory
+of a project and the commands which clone it in the tab "Project" (`ui/ProjectTab.tsx`), the buttons of the
+directory of every project in the table of the tab "Projects" (`ui/ProjectsTab.tsx`, `input={false}`).
 A new place which shows a path of a file: use `<FileLine>`, extend it when something is missing.
 
 # resolve

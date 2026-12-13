@@ -24,6 +24,11 @@
  *     multiline="agents-md-project-clone"
  *   />
  *
+ *   // only the buttons, no inputs - for a place with no room for a field (a cell of a table): [copy] [open in IDE]
+ *   // in one line. "copy" copies the value, the command of the IDE is not shown (and not asked from the server)
+ *   <FileLine value={project.project_dir_abs} label="directory of the project" testid="agents-md-projects-dir-x"
+ *     open={{ name: project.name, md_file: "AGENTS.md" }} input={false} />
+ *
  *   // file of a report (anything inside of AGENTS_MD_REPORTS_DIR)
  *   <FileLine value={report} label="update.sh of the report" testid="agents-md-report-file" open={{ file: report }} />
  *
@@ -31,6 +36,8 @@
  *   line 1: [ value, read only, a click selects all of it ] [copy]       ("multiline": a textarea as wide as its
  *           longest line - not stretched - copy on its right)
  *   line 2: [ full command which opens the file in the IDE ] [copy] [open in IDE]      (only with "open")
+ *
+ * input={false}: [copy] [open in IDE] only (the second one with "open"), side by side.
  *
  * "open" is the body of POST /agents_md/project/open (../express/project/open.ts) - what the server is allowed
  * to open: an md file of a project ({ name, md_file }) or a file of a report ({ file }), + optional line / column.
@@ -77,6 +84,8 @@ type Props = {
   // given: the value has more lines - a read only textarea as high as its content instead of the input.
   // The value of this prop is the id for the "textarea-resize" library (data-textareaautoresize): unique on the page
   multiline?: string;
+  // false: no inputs, only the buttons "copy" (of the value) and - with "open" - "open in IDE". Default: true
+  input?: boolean;
 };
 
 // the "copy" icon (two sheets)
@@ -99,7 +108,7 @@ function CopyIcon() {
   );
 }
 
-export default function FileLine({ value, label, testid, open, multiline }: Props) {
+export default function FileLine({ value, label, testid, open, multiline, input = true }: Props) {
   const tipId = useId();
 
   const tip = useRef<HTMLSpanElement | null>(null);
@@ -119,7 +128,8 @@ export default function FileLine({ value, label, testid, open, multiline }: Prop
   useEffect(() => {
     setCommand(null);
 
-    if (target === null) {
+    // only buttons: the command is shown nowhere, so it is not asked (a table would ask once per row)
+    if (target === null || !input) {
       return;
     }
 
@@ -190,6 +200,48 @@ export default function FileLine({ value, label, testid, open, multiline }: Prop
     } catch (e) {
       showTip((e as Error).message, button);
     }
+  }
+
+  // the tooltip of the buttons, shown by showTip() next to the pressed one
+  const tooltip = (
+    <span
+      id={tipId}
+      ref={tip}
+      data-popover
+      className="top agents_md_file_line_tip"
+      data-testid={`${testid}-tip`}
+      {...{ popover: "hint" }}
+    >
+      {tipText}
+    </span>
+  );
+
+  // input={false}: only the buttons, in one line
+  if (!input) {
+    return (
+      <span className="agents_md_file_line agents_md_file_line_buttons no-gcp-css">
+        <button
+          type="button"
+          onClick={(e) => copy(value, e.currentTarget)}
+          aria-label={`copy ${label}`}
+          data-testid={`${testid}-copy`}
+        >
+          <CopyIcon />
+        </button>
+        {open && (
+          <button
+            type="button"
+            className="agents_md_file_line_open"
+            onClick={(e) => openInIde(e.currentTarget)}
+            aria-label={`open ${label} in IDE`}
+            data-testid={`${testid}-open`}
+          >
+            open in IDE
+          </button>
+        )}
+        {tooltip}
+      </span>
+    );
   }
 
   return (
@@ -263,17 +315,7 @@ export default function FileLine({ value, label, testid, open, multiline }: Prop
         </div>
       )}
 
-      {/* tooltip of the buttons, shown by showTip() next to the pressed one */}
-      <span
-        id={tipId}
-        ref={tip}
-        data-popover
-        className="top agents_md_file_line_tip"
-        data-testid={`${testid}-tip`}
-        {...{ popover: "hint" }}
-      >
-        {tipText}
-      </span>
+      {tooltip}
     </div>
   );
 }

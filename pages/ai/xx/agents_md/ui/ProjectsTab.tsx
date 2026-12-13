@@ -46,6 +46,8 @@ import ProjectFilters, { givenFields } from "./ProjectFilters.tsx";
 
 import { Fuzzy } from "./Highlight.tsx";
 
+import FileLine from "./FileLine.tsx";
+
 import SyncX from "./SyncX.tsx";
 
 // dark tooltip of the flags (.agents_md_snippet_sync_hint), the same as the one of the flag of a snippet
@@ -577,6 +579,24 @@ export default function ProjectsTab() {
                   {/* words matching the filter "Project (fuzzy)" are marked, the same below for the other filters */}
                   <Fuzzy text={project.name} query={name} />
                 </a>
+                {/*
+                  on the right of the name: the directory of the project as buttons only (<FileLine input={false}>,
+                  ../CONTEXT.md "Presenting files") - copy its absolute path, open the project in the IDE (its
+                  directory with its first md file in front; no md files: only copy)
+                */}
+                <span className="agents_md_projects_dir_buttons">
+                  <FileLine
+                    value={project.project_dir_abs}
+                    label={`directory of ${project.name}`}
+                    testid={`agents-md-projects-dir-${project.name}`}
+                    open={
+                      project.md_files.length > 0
+                        ? { name: project.name, md_file: project.md_files[0].md_file }
+                        : undefined
+                    }
+                    input={false}
+                  />
+                </span>
               </td>
               <td data-testid={`agents-md-projects-score-${project.name}`}>{found?.score ?? "-"}</td>
               {priority.map((field) => (

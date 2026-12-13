@@ -673,3 +673,12 @@ When building interactive elements. Generally when building UI make sure to alwa
 
 Specified in files `.nvmrc` and `.tool-versions` - report when these two are not matching or are not defined at all.
 
+
+## Browser Interaction
+
+- Do not launch browsers, click around, or inspect the UI unless explicitly asked.
+- I prefer to test the application myself and provide feedback.
+- Focus on implementation and code-level checks. Only investigate or perform browser-based testing when I explicitly request it.
+- You might aks if test but don't test without asking
+- 
+

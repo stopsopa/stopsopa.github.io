@@ -216,7 +216,36 @@ export default function ProjectTab() {
 
   return (
     <div className="agents_md_project" data-testid="agents-md-project">
-      <h3 data-testid="agents-md-project-name">{name}</h3>
+      {/* name of the project and, under it, where it is on the disk: <FileLine> (../CONTEXT.md "Presenting files") */}
+      <div className="agents_md_project_head">
+        <h3 data-testid="agents-md-project-name">{name}</h3>
+
+        {/*
+          absolute directory of the project: the path, a button which copies it, and under it the command which
+          opens the project in the IDE + copy + "open in IDE". The IDE opens the directory of the project
+          (--folder-uri of the command) with one of its md files in front: the one opened in the editor below,
+          otherwise the first one. A project without md files: only the path and copy (the server opens files).
+        */}
+        {project && (
+          <div className="agents_md_project_dir">
+            <FileLine
+              value={project.project_dir_abs}
+              label={`directory of ${project.name}`}
+              testid="agents-md-project-dir"
+              open={
+                project.md_files.length > 0
+                  ? {
+                      name: project.name,
+                      md_file: project.md_files.some((row) => row.md_file === md_file)
+                        ? md_file
+                        : project.md_files[0].md_file,
+                    }
+                  : undefined
+              }
+            />
+          </div>
+        )}
+      </div>
 
       {loading && <p>Loading...</p>}
 

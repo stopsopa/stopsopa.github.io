@@ -8,9 +8,15 @@
  *       edited snippet: its own path is fine (marked "current" in the list), changing the value = moving the
  *       snippet, so again it can't be a path of another existing snippet
  *
+ * - anything can be typed: what is sent to the server is the NORMALISED path (normaliseFile() of normaliseFile.ts:
+ *   segments trimmed, white characters -> "_", regional characters -> ascii, "/" on the edges dropped, ".md"
+ *   added). It is shown live under the field ("will be saved as: ...") whenever it differs from what is typed,
+ *   together with characters the server would refuse. The form sends normaliseFile(value), not the value.
+ * - button "aA" on the right of the field flips the case of the typed text (flipCase()): everything lowercase ->
+ *   file name uppercase (without ".md") -> everything lowercase -> ...
  * - every change of the value loads suggestions for it. The list is shown only after the user typed or focused
  *   the field (not for a value which just came from outside, like the prefilled path of a clone)
- * - conflict: the value is a path of an existing snippet (other than "current"). The field goes into the error
+ * - conflict: the normalised value is a path of an existing snippet (other than "current"). The field goes into the error
  *   state (gcp-css: data-error on the wrapper + .error) and onConflict(true) is called - the form should not
  *   allow saving. The api refuses it anyway (409), this is only to say it before saving.
  * - click (or arrow down / up + Enter) on a directory: puts "dir/" into the field and lists that directory - keep
@@ -25,6 +31,8 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { api } from "./api.ts";
+
+import { flipCase, normaliseFile, normalisePrefix, notAllowed } from "./normaliseFile.ts";
 
 import "../../../../services/url/popover.css";
 
@@ -63,7 +71,11 @@ export default function FileField({ id, value, onChange, disabled, current, onCo
   // true after the user typed / focused the field: only then loaded suggestions open the list
   const wantOpen = useRef(false);
 
-  const path = value.trim();
+  // what will be sent to the server (the form does the same): the typed text normalised
+  const path = normaliseFile(value);
+
+  // characters of it the server refuses: named under the field while typing
+  const refused = notAllowed(path);
 
   const conflict = path !== "" && path === taken && path !== current;
 
@@ -73,7 +85,12 @@ export default function FileField({ id, value, onChange, disabled, current, onCo
 
     let found: Suggestion[] = [];
     try {
-      const json = await api<{ list: Suggestion[] }>("GET", `/snippet/paths?q=${encodeURIComponent(text)}`);
+      // asked with the typed text in the form the paths of the library have (spaces -> "_" ...): the raw text
+      // would find nothing, and an existing snippet with the same normalised path would not be noticed
+      const json = await api<{ list: Suggestion[] }>(
+        "GET",
+        `/snippet/paths?q=${encodeURIComponent(normalisePrefix(text))}`
+      );
 
       found = json.list;
     } catch {
@@ -83,7 +100,10 @@ export default function FileField({ id, value, onChange, disabled, current, onCo
     if (request === lastRequest.current) {
       setItems(found);
       setActive(-1);
-      setTaken(found.some((item) => item.type === "file" && item.path === text.trim()) ? text.trim() : null);
+      // suggestions are for what is typed so far (browsing directories), "taken" is about the path which will be sent
+      setTaken(
+        found.some((item) => item.type === "file" && item.path === normaliseFile(text)) ? normaliseFile(text) : null
+      );
 
       // true: show, false: hide. Safe when it is already in that state
       list.current?.togglePopover(wantOpen.current && found.length > 0);
@@ -175,7 +195,9 @@ export default function FileField({ id, value, onChange, disabled, current, onCo
   const moving = current !== null && path !== current;
 
   return (
-    // gcp-css: data-error on the wrapper switches the error state on (red field, .error visible)
+    // the field and, on its right, the button which flips the case of the typed text
+    <div className="agents_md_file_row">
+    {/* gcp-css: data-error on the wrapper switches the error state on (red field, .error visible) */}
     <div className="input-wrapper agents_md_file_field" data-error={conflict ? "" : undefined}>
       <input
         ref={input}
@@ -210,9 +232,22 @@ export default function FileField({ id, value, onChange, disabled, current, onCo
         snippet with this path already exists - change the path, nothing will be overwritten
       </div>
       <div className="helper-text" id={`${id}-helper`}>
+        {/* live: the path which will be sent, when it is not exactly what is typed */}
+        {path !== "" && path !== value && (
+          <span className="agents_md_file_normalised">
+            will be saved as: <code data-testid="agents-md-editor-file-normalised">{path}</code>
+            <br />
+          </span>
+        )}
+        {refused.length > 0 && (
+          <span className="invalid" data-testid="agents-md-editor-file-refused">
+            not allowed characters: {refused.join(" ")} - only letters, digits, _ - . and / can be in a path
+            <br />
+          </span>
+        )}
         {moving
           ? `snippet will be moved here from ${current}`
-          : "path relative to the snippets directory, missing directories are created"}
+          : "path relative to the snippets directory, missing directories are created. Type anything: spaces, regional characters and a missing .md are fixed for you"}
       </div>
 
       {/* always rendered (togglePopover needs the element), in the top layer when open */}
@@ -242,6 +277,22 @@ export default function FileField({ id, value, onChange, disabled, current, onCo
           </li>
         ))}
       </ul>
+    </div>
+    {/* flips the case of the typed text: all lowercase <-> file name uppercase (flipCase() of normaliseFile.ts) */}
+    <button
+      type="button"
+      className="secondary agents_md_file_case"
+      onClick={() => {
+        onChange(flipCase(value));
+
+        input.current?.focus();
+      }}
+      disabled={disabled || value.trim() === ""}
+      aria-label="flip the case of the path: all lowercase / file name uppercase"
+      data-testid="agents-md-editor-file-case"
+    >
+      aA
+    </button>
     </div>
   );
 }

@@ -34,6 +34,8 @@
  * and the editor scrolls inside - see fitBody(). Counted again when the window, the form or the editor change size.
  *
  * File: FileField.tsx - input with the list of existing directories / files matching what was typed.
+ * Anything can be typed there: the path which is sent is normaliseFile(path) (normaliseFile.ts) - spaces -> "_",
+ * regional characters -> ascii, ".md" added ... - shown live under the field. Button "aA" flips the case.
  * Tags: TagsField.tsx - select ("composite-select-react" skill) with all known tags, typing a new one creates it.
  * Similarity (only edit): the body as it was loaded is kept (initialBody) and while the body is edited (debounce)
  * both are sent to POST /agents_md/matcher/compare - how much it changed by the algorithm which finds snippets
@@ -61,6 +63,9 @@ import { api, type CompareResponse, type PropagateResponse, type Snippet } from 
 import { loadConfig } from "./config.ts";
 
 import FileField from "./FileField.tsx";
+
+// the path which is sent: what is typed in the field "file", normalised (FileField.tsx shows it live)
+import { normaliseFile } from "./normaliseFile.ts";
 
 import SnippetPropagate from "./SnippetPropagate.tsx";
 
@@ -357,6 +362,12 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
     if (ace.getOption("maxLines") !== lines) {
       ace.setOption("maxLines", lines);
     }
+
+    // with "maxLines" Ace sizes itself only by its lines: the minimal height has to be its option too
+    // (the attribute min-height-lines of the component alone left a one line editor for a short body)
+    if (ace.getOption("minLines") !== 6) {
+      ace.setOption("minLines", 6);
+    }
   }
 
   // the limit follows everything which changes the room: the window, the form (errors, hints), the editor itself
@@ -399,7 +410,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
 
       if (editing) {
         // "file" field changed = move: api refuses (409) when the new path is taken, nothing is changed then
-        const request = { file, new_file: path.trim(), ...payload };
+        const request = { file, new_file: normaliseFile(path), ...payload };
 
         // step 1: dry run, nothing is written. md files involved: show them and wait for "Proceed"
         const dry = await api<PropagateResponse>("PUT", "/snippet", { ...request, propagate: "dryrun" });
@@ -415,7 +426,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
         await api<PropagateResponse>("PUT", "/snippet", { ...request, propagate: true });
       } else {
         // new and clone: POST only creates, it never overwrites an existing snippet (409)
-        await api<Snippet>("POST", "/snippet", { file: path.trim(), ...payload });
+        await api<Snippet>("POST", "/snippet", { file: normaliseFile(path), ...payload });
       }
 
       onSaved();
@@ -436,7 +447,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
     try {
       const done = await api<PropagateResponse>("PUT", "/snippet", {
         file,
-        new_file: path.trim(),
+        new_file: normaliseFile(path),
         meta: { description, tags },
         body,
         propagate: true,
@@ -466,7 +477,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
     edit: `${file}`,
   }[mode];
 
-  const moving = editing && path.trim() !== file;
+  const moving = editing && normaliseFile(path) !== file;
 
   // edit: the first press only checks (dry run), nothing is saved by it - the label has to say so
   const saveLabel = editing
