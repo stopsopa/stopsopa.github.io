@@ -119,6 +119,14 @@ pub fn start(shared: Arc<Shared>) -> notify::Result<RecommendedWatcher> {
             } else {
                 for path in &paths {
                     state.sync_path(path);
+
+                    // something was removed / moved away outside of matcher: the directories it has left empty
+                    // go too, up to (never including) the snippets dir - the same as after cmd "delete"
+                    if !path.exists() {
+                        if let Some(parent) = path.parent() {
+                            crate::crud::remove_empty_dirs(&dir, parent);
+                        }
+                    }
                 }
             }
 

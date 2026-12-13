@@ -622,6 +622,20 @@ Report of a save, written by cmd `update` with `"propagate": true`:
     diffs/        what was replaced in md files
 ```
 
+### Empty directories
+
+No empty directory is left in the snippets dir (the dir itself always stays):
+
+- `delete`, `update` with `new_file`: the directories that snippet has left empty are removed, from its directory
+  up to the snippets dir - only that path, nothing else is walked
+- `create` / a move which failed: the directories made for it a moment ago are removed
+- a file removed or moved away **outside of matcher** (by hand, by git): the watcher does the same for its path
+- everything else - directories which were already empty, left by something matcher didn't see: removed when the
+  process starts and by cmd `sync` (the whole snippets dir is walked, any depth)
+
+Never removed: a directory which is not really empty (a `.DS_Store` is a file), directories whose name starts
+with `.` with everything inside.
+
 ### delete
 
 ```json

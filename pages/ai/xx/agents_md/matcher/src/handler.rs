@@ -448,6 +448,13 @@ fn dispatch(state: &mut State, data: &Json) -> Result<String, Failure> {
         Some("update") => crud::update(state, data),
         Some("delete") => crud::delete(state, data),
         Some("sync") => {
+            // directories left empty by something else than matcher go first (crud.rs sweep_empty_dirs())
+            let removed = crud::sweep_empty_dirs(&state.dir);
+
+            if removed > 0 {
+                crate::log(&format!("sync: {} empty directories removed from the snippets dir", removed));
+            }
+
             state.sync_all();
             state.projects.sync_all();
 

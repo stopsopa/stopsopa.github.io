@@ -70,6 +70,11 @@ git -C "${_DIR}/out.work/p3" remote add origin "https://github.com/somebody/else
 
 printf -- '---\ndescription: test snippet\ncreated: 2025-01-01 00:00:00\n---\n\nline one\nline two\nline three\nline four\n' > "${_DIR}/out.snippets/css/a.md"
 
+# empty directories left in the library by something else than matcher: removed when the process starts
+# (not the ones with a file inside, not the hidden ones)
+mkdir -p "${_DIR}/out.snippets/empty/deep/deeper" "${_DIR}/out.snippets/css/empty" "${_DIR}/out.snippets/.hidden/dir" "${_DIR}/out.snippets/kept"
+printf 'not a snippet\n' > "${_DIR}/out.snippets/kept/file.txt"
+
 # p1: cloned, lists the snippet. p2: lists it too, its directory doesn't exist
 printf '%s' "{\"project_dir\":\"${_DIR}/out.work/p1\",\"md_files\":[{\"md_file\":\"AGENTS.md\",\"snippets\":[\"css/a.md\"]}]}" > "${_DIR}/out.projects/github.com:t__p1.git.json"
 printf '%s' "{\"project_dir\":\"${_DIR}/out.work/p2\",\"md_files\":[{\"md_file\":\"AGENTS.md\",\"snippets\":[\"css/a.md\"]}]}" > "${_DIR}/out.projects/github.com:t__p2.git.json"
@@ -118,6 +123,28 @@ function save {
 P1="github.com:t__p1.git"
 
 FIVE='"line one\nline two\nline three\nline four\nline five"'
+
+# ---- empty directories of the library
+
+COMMAND="req '{\"cmd\":\"tags\"}' > /dev/null && cd '${_DIR}/out.snippets' && find . -type d | sort"
+EXPECTED_STDOUT='.
+./.hidden
+./.hidden/dir
+./css
+./kept'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "start of the process: empty directories of the snippets dir are gone (any depth), hidden ones and not empty ones stay"
+
+COMMAND="mkdir -p '${_DIR}/out.snippets/again/deep' && req '{\"cmd\":\"sync\"}' > /dev/null && cd '${_DIR}/out.snippets' && find . -type d | sort"
+EXPECTED_STDOUT='.
+./.hidden
+./.hidden/dir
+./css
+./kept'
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "cmd sync: empty directories made in the meantime are removed too"
 
 # ---- update_from_snippet: lines added at the end
 

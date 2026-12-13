@@ -373,6 +373,13 @@ pub fn run(config: Config) -> i32 {
 
         let mut state = shared.state();
 
+        // directories of the snippets dir left empty by something else than matcher (crud.rs sweep_empty_dirs())
+        let removed = crate::crud::sweep_empty_dirs(&config.dir);
+
+        if removed > 0 {
+            log(&format!("{} empty directories removed from >{}<", removed, config.dir.display()));
+        }
+
         state.sync_all();
 
         log(&format!(

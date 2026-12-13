@@ -18,6 +18,8 @@
  *
  * 2. [data-popover-hover] - show on hover and on keyboard focus, hide on leave / blur
  *    <span popovertarget="id" data-popover-hover>      default delays: 300ms to show, 500ms to hide
+ *    A popover shared by many elements and already shown for one of them moves to the next one at once (no
+ *    delay between neighbours), the delay to show applies only when it is not visible.
  *    <span popovertarget="id" data-popover-hover="0:1000">        show:hide in milliseconds
  *    <span popovertarget="id" data-popover-hover tabindex="0">    reachable with Tab: shown on focus too
  *    The popover stays open while the mouse is over the element or over the popover itself, and while
@@ -139,6 +141,19 @@ function scheduleShow(invoker: HTMLElement, popover: HTMLElement) {
     clearTimeout(state.hideTimer); // a popover shared by many invokers: leaving the previous one must not hide it
   }
   const next: Hover = { invoker };
+  /**
+   * A popover shared by many invokers (one tooltip for all rows of a list) which is already shown for another
+   * one: moved to the new invoker AT ONCE, no delay. The delay is for showing something which is not there yet;
+   * once it is visible its content usually follows the pointer immediately (the page changes it on mouseenter),
+   * so a position which follows 300ms later is a visible jump: new text first, then the box moves.
+   * hide + show in the same task: nothing in between is painted.
+   */
+  if (isOpen(popover) && state?.invoker !== invoker) {
+    hide(popover);
+    show(popover, invoker);
+    hovered.set(popover, next);
+    return;
+  }
   next.showTimer = setTimeout(() => {
     next.showTimer = undefined;
     if (!invoker.isConnected || !popover.isConnected) return;

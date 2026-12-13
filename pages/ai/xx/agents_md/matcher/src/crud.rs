@@ -9,6 +9,11 @@
  * So the response (and its "tags" / "errors", added by handler.rs) already shows the new state.
  *
  * "file" is a path relative to the snippets dir, like "directory/another/file.md".
+ * No empty directories are left in the snippets dir: delete and move remove the directories they emptied, up to
+ * (never including) the snippets dir - remove_empty_dirs(). A create / move which failed removes the directories
+ * it has made. Directories emptied by somebody else: sweep_empty_dirs() on start and on cmd "sync", and the
+ * watcher (watcher.rs) for a file removed outside of matcher.
+ *
  * Nothing outside of that directory can be read / written / deleted. Protection against going up in directories:
  *   1. whitelist of characters (no "\", "%", NUL, spaces, ...), has to end with .md
  *   2. no absolute path, no empty / "." / ".." segment
@@ -199,7 +204,7 @@ fn io_failure(what: &str, rel: &str, e: std::io::Error) -> Failure {
  * Removes directory `start` and its parents as long as they are empty, never the snippets dir itself.
  * Reverse of what create does (create_dir_all) - used after a snippet was deleted or moved somewhere else.
  */
-fn remove_empty_dirs(dir: &Path, start: &Path) {
+pub fn remove_empty_dirs(dir: &Path, start: &Path) {
     let mut current = start.to_path_buf();
 
     // remove_dir fails on not empty directory - that stops the cleanup
@@ -209,6 +214,64 @@ fn remove_empty_dirs(dir: &Path, start: &Path) {
             None => break,
         };
     }
+}
+
+/**
+ * Removes EVERY empty directory under the snippets dir (any depth, a directory which only has empty directories
+ * inside goes too), never the snippets dir itself. Returns how many were removed.
+ *
+ * remove_empty_dirs() above cleans only the path of the snippet a command has just deleted / moved. This one is
+ * for what it can't see: directories left empty by something else than matcher (files removed by hand, by git,
+ * before that cleaning existed). Called when the process starts and by cmd "sync".
+ *
+ *   let removed = crud::sweep_empty_dirs(&state.dir);
+ *
+ * Not touched: directories whose name starts with "." (.git ...) with everything inside, and anything which is
+ * not really empty (a .DS_Store is a file). Symlinks are not followed.
+ */
+pub fn sweep_empty_dirs(dir: &Path) -> usize {
+    // returns (number of removed directories, is `current` empty now)
+    fn walk(current: &Path, depth: usize) -> (usize, bool) {
+        let entries = match fs::read_dir(current) {
+            Ok(entries) => entries,
+            // can't be read: left alone, and its parent is not empty then
+            Err(_) => return (0, false),
+        };
+
+        let mut removed = 0;
+
+        let mut empty = true;
+
+        for entry in entries.flatten() {
+            let path = entry.path();
+
+            let hidden = entry.file_name().to_string_lossy().starts_with('.');
+
+            // symlink_metadata: a symlink to a directory is an entry of this directory, not a directory to enter
+            let is_dir = fs::symlink_metadata(&path).map(|m| m.is_dir()).unwrap_or(false);
+
+            // 32: the same protection against a tree which is too deep as in state.rs
+            if !is_dir || hidden || depth >= 32 {
+                empty = false;
+
+                continue;
+            }
+
+            let (count, child_empty) = walk(&path, depth + 1);
+
+            removed += count;
+
+            if child_empty && fs::remove_dir(&path).is_ok() {
+                removed += 1;
+            } else {
+                empty = false;
+            }
+        }
+
+        (removed, empty)
+    }
+
+    walk(dir, 0).0
 }
 
 /**
@@ -271,16 +334,30 @@ pub fn create(state: &mut State, data: &Json) -> Result<String, Failure> {
     }
 
     // create_new: fail when the file appeared in the meantime
-    let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&path).map_err(|e| {
-        if e.kind() == std::io::ErrorKind::AlreadyExists {
-            fail(409, "snippet already exists")
-        } else {
-            io_failure("can't create snippet", &rel, e)
-        }
-    })?;
+    let created = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::AlreadyExists {
+                fail(409, "snippet already exists")
+            } else {
+                io_failure("can't create snippet", &rel, e)
+            }
+        })
+        .and_then(|mut file| {
+            file.write_all(snippet::encode(&entries, &payload.body).as_bytes())
+                .map_err(|e| io_failure("can't write snippet", &rel, e))
+        });
 
-    file.write_all(snippet::encode(&entries, &payload.body).as_bytes())
-        .map_err(|e| io_failure("can't write snippet", &rel, e))?;
+    // the snippet was not created: directories made for it a moment ago don't stay behind empty
+    if let Err(failure) = created {
+        if let Some(parent) = path.parent() {
+            remove_empty_dirs(&state.dir, parent);
+        }
+
+        return Err(failure);
+    }
 
     state.refresh_file(&rel);
 
@@ -443,16 +520,30 @@ fn save(state: &mut State, rel: &str, data: &Json, payload: Payload, resume: boo
     }
 
     // new place first, the old file is removed only when that worked
-    let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&new_path).map_err(|e| {
-        if e.kind() == std::io::ErrorKind::AlreadyExists {
-            fail(409, "snippet already exists")
-        } else {
-            io_failure("can't create snippet", &new_rel, e)
-        }
-    })?;
+    let written = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&new_path)
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::AlreadyExists {
+                fail(409, "snippet already exists")
+            } else {
+                io_failure("can't create snippet", &new_rel, e)
+            }
+        })
+        .and_then(|mut file| {
+            file.write_all(content.as_bytes())
+                .map_err(|e| io_failure("can't write snippet", &new_rel, e))
+        });
 
-    file.write_all(content.as_bytes())
-        .map_err(|e| io_failure("can't write snippet", &new_rel, e))?;
+    // the move failed: directories made for the new place a moment ago don't stay behind empty
+    if let Err(failure) = written {
+        if let Some(parent) = new_path.parent() {
+            remove_empty_dirs(&state.dir, parent);
+        }
+
+        return Err(failure);
+    }
 
     state.refresh_file(&new_rel);
 
