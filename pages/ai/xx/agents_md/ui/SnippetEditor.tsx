@@ -23,6 +23,11 @@
  * on every opening here.
  * Inputs and buttons: gcp-css ("gcp-css" skill, class "gcp-css" on the modal).
  *
+ * Body: <ace-editor> ("ace-editor-web-component" skill, the component is loaded in index.html, markdown syntax),
+ * as high as its content. It is not controlled by React: the state "body" is the truth - every change of it is
+ * assigned to the element (element.value = body, a no-op when it is the same text, so the cursor stays while
+ * typing), and every edit of the user ("input" of the element) goes back to the state.
+ *
  * File: FileField.tsx - input with the list of existing directories / files matching what was typed.
  * Tags: TagsField.tsx - select ("composite-select-react" skill) with all known tags, typing a new one creates it.
  * Similarity (only edit): the body as it was loaded is kept (initialBody) and while the body is edited (debounce)
@@ -42,7 +47,7 @@
  * new / clone: one step, nothing lists a snippet which doesn't exist yet.
  * onSaved() is called after successful save, onCancel() when the modal asks to close (Esc, x, Cancel).
  */
-import React, { useEffect, useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
@@ -56,12 +61,12 @@ import SnippetPropagate from "./SnippetPropagate.tsx";
 
 import TagsField from "./TagsField.tsx";
 
-// "textarea-resize" skill: height of <textarea data-textareaautoresize> follows its content
-import "../../../../../skills_search_other_too/textarea-resize/textareaResize.ts";
-
 import "./SnippetEditor.css";
 
 export type EditorMode = "new" | "clone" | "edit";
+
+// <ace-editor> element: .value like in a textarea
+type AceEditorElement = HTMLElement & { value: string };
 
 // how long the body has to stay untouched before it is sent to /matcher/compare
 const COMPARE_DEBOUNCE_MS = 400;
@@ -106,6 +111,9 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
 
   // edit, step 2: answer of the real save - what was done. Shown instead of the form until the modal is closed
   const [result, setResult] = useState<PropagateResponse | null>(null);
+
+  // <ace-editor> of the body
+  const bodyEditor = useRef<AceEditorElement | null>(null);
 
   // prefix of ids: inputs (label "for") and the form (buttons in the footer of the modal point to it)
   const id = useId();
@@ -282,6 +290,28 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
     similarityState = "below";
   }
 
+  /**
+   * state "body" -> <ace-editor>: the form was cleared, a snippet was loaded ... Assigning is safe at any moment
+   * (also before the component has initialized) and does nothing when the editor already has that text - which is
+   * the case after every edit of the user, so the cursor is never moved by it.
+   */
+  useEffect(() => {
+    if (bodyEditor.current) {
+      bodyEditor.current.value = body;
+    }
+  }, [body]);
+
+  // <ace-editor> -> state "body": "input" is fired only for edits of the user, not for values assigned above
+  useEffect(() => {
+    const element = bodyEditor.current;
+
+    const onInput = () => setBody(element?.value ?? "");
+
+    element?.addEventListener("input", onInput);
+
+    return () => element?.removeEventListener("input", onInput);
+  }, []);
+
   async function save() {
     setSaving(true);
     setError(null);
@@ -382,7 +412,9 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
           {title}
         </>
       }
-      width="800px"
+      // half wider than the 800px it used to have: the body is edited in <ace-editor>, lines of a snippet are long.
+      // The modal itself never gets wider than the window (max-width of lib/popover/modal.ts)
+      width="1200px"
       animation="fade"
       className="gcp-css"
       data-testid="agents-md-editor"
@@ -498,20 +530,23 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
         {/* existing tags to pick from the dropdown, typing a not existing one offers "+ create" */}
         <TagsField value={tags} onChange={setTags} allTags={allTags} disabled={loading} />
 
-        <div className="input-wrapper">
-          <textarea
-            id={`${id}-body`}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder=" "
-            // height follows the content ("textarea-resize" skill), rows = minimal height.
-            // The value has to be unique on the page: there is one form of a snippet
-            data-textareaautoresize="agents-md-editor-body"
-            rows={6}
-            disabled={loading}
-            data-testid="agents-md-editor-body"
-          />
-          <label htmlFor={`${id}-body`}>Body *</label>
+        {/*
+          body in <ace-editor> (see the top comment). no-gcp-css: not a gcp-css field, so a plain label above it.
+          createElement: custom element, no need to teach typescript the tag
+        */}
+        <div className="agents_md_editor_body no-gcp-css">
+          <label htmlFor="agents-md-snippet-editor-body">Body *</label>
+          {React.createElement("ace-editor", {
+            ref: bodyEditor,
+            // unique among all <ace-editor> of the page (the component refuses a repeated id): one form of a snippet
+            id: "agents-md-snippet-editor-body",
+            lang: "markdown",
+            // as high as the content, never lower than this
+            "min-height-lines": "6",
+            // while the snippet is being loaded nothing can be typed. Not set (undefined): editable
+            readonly: loading ? "" : undefined,
+            "data-testid": "agents-md-editor-body",
+          })}
         </div>
 
         {error && step === "form" && (

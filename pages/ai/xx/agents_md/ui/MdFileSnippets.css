@@ -430,6 +430,24 @@
   --gcp-css-font-size: 13px;
 }
 
+/*
+  Box and label on one horizontal axis. gcp-css pushes the box 2px down ("top: 2px") to sit on the baseline of
+  its regular, bigger font; with the 13px label of this box that made the box hang below the text.
+  Here: both centered in the row, the label as high as the box (18px), nothing shifted.
+  Three classes: has to win with the rules of .gcp-css .checkbox-wrapper (css/gcp-css.css).
+*/
+.agents_md_snippets_option.checkbox-wrapper.gcp-css {
+  align-items: center;
+
+  input {
+    top: 0;
+  }
+
+  label {
+    line-height: 18px;
+  }
+}
+
 /* dark tooltip of those checkboxes ("popover-react-tooltip" skill) */
 .agents_md_snippets_option_tip {
   max-width: 300px;
