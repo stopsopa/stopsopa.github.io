@@ -28,3 +28,17 @@
   white-space: pre-line;
   --popover-offset: 6px;
 }
+
+/* one md file of the tooltip of the flag (SnippetSync.tsx): its own line, the link "open project" at its end */
+.agents_md_snippet_sync_hint .agents_md_snippet_sync_row {
+  display: block;
+
+  /* a link on the dark background of the tooltip */
+  a {
+    margin-left: 4px;
+    color: #8ab4f8;
+    font-weight: 600;
+    text-decoration: underline;
+    white-space: nowrap;
+  }
+}

@@ -337,7 +337,7 @@ EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "propagate true: snippet saved, md file of p1 updated, report written"
 
-COMMAND="cd '${_DIR}'/out.reports/*_css__a && ls && ls diffs && cat old.md new.md && bash -n update.sh && grep -c '^update ' update.sh"
+COMMAND="cd '${_DIR}'/out.reports/*_css__a && ls && ls diffs && cat old.md new.md && bash -n update.sh && grep -c '^update ' update.sh && grep -c '^live ' update.sh"
 EXPECTED_STDOUT="diffs
 new.md
 old.md
@@ -352,10 +352,11 @@ line two
 line three
 line four
 line five
-2"
+1
+1"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "report: update.sh (valid bash, one call per md file - also for the not updated one), old.md, new.md, diff of p1"
+test "report: update.sh (valid bash: 'update' for the md file which was not updated, 'live' for the one the save has updated), old.md, new.md, diff of p1"
 
 COMMAND="save true '${FIVE}' && ls '${_DIR}/out.reports' | wc -l | tr -d ' ' && jq -c '[.[] | {snippet, done}]' '${_DIR}/out.reports/journal.json'"
 EXPECTED_STDOUT='{"dryrun":false,"results":["github.com:t__p1.git replaced","github.com:t__p2.git error"],"report":true}

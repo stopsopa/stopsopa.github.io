@@ -550,6 +550,18 @@ Where the code differs from / adds to the points above:
   flags it, as the tab "Snippets" flags the snippet. The check before an update (point 3) doesn't count `stale`:
   a snippet which is not the same anymore is exactly what the update is for. It still requires no `missing`, no
   `extra` and no `conflicts`.
+- **md files updated by the save are not touched by `update.sh`** (points 2, 6 - changed after the first use of
+  replaying reports). `update.sh` has two kinds of lines:
+  - `update '<project>' '<md file>'` - the save could not update that md file (project not cloned here, not in
+    sync, not found ...): a call of matcher, dry run / `--force`
+  - `live '<project>' '<md file>' '<path>'` - the save has updated it itself, live (or it already had the new
+    body): only printed ("updated live, when the snippet was saved - nothing to do"), never checked, never written
+
+  Why: reports are replayed later, in order, for projects which were not here. By then an md file which was
+  updated live has a newer version of the snippet; an `update` call from an older report would find that newer
+  text "similar enough" to its `old.md` and put its own, older body back - every replayed report rewrote a file
+  which was fine all the time (it ended right only because the last report ran last).
+  Reports generated before this change still have `update` for those md files.
 - **`xx install`** in `matcher/` (`matcher/install.sh`): checks cargo / jq / nc, `cargo fetch`, compiles. Needed
   once after this change: `Cargo.toml` got the `md5` crate (key of the journal).
 - not tested automatically: `update.sh` (only `bash -n` in `matcher/tests/012`) and `cli/matcher.sh` - both talk

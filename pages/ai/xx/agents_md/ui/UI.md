@@ -133,6 +133,9 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
 | "Matching snippets" of an md file (project) | `MdFileSnippets.tsx` | `/matcher?sync=1`          | `not_in_sync` of a row of           |
 |                                             |                      |                            | `<SnippetRows>`: "X" next to ≠ / ✓ |
 
+- `<SnippetSyncFlag>`, the tooltip: every md file which differs is one line ending with the link "open project"
+  (`[testid of the flag]-project-[project]-[md file]`) - the tab "Project" with that project and that md file.
+  The tooltip stays open while the pointer is over it. Plain click: no reload, CMD / CTRL + click: new browser tab.
 - `<SnippetSyncFlag>`: the "X" is a link to the first md file which differs, opened in the tab "Project"
   (`?t=project&project=...&md=...`). `data-testid` given by the list, `data-sync="bad" | "unknown"`.
 - the flag is about **all projects**, not about the md file a list is shown for: in "Matching snippets" the ≠ / ✓

@@ -11,7 +11,10 @@
  *   </td>
  *
  * The "X" is a link to the first md file which differs, opened in the tab "Project" (?t=project&project=...&md=...).
- * Hover: dark tooltip ("popover-react-tooltip" skill, no "title") with all md files which differ - syncText().
+ * Hover: dark tooltip ("popover-react-tooltip" skill, no "title") with all md files which differ, one per line,
+ * each with a link "open project" on its right: the tab "Project" with that project and that md file
+ * (?t=project&project=...&md=...). The tooltip stays open while the pointer is over it, so the link can be reached.
+ * Plain click: only the params of the url change (no reload), CMD / CTRL + click: a new browser tab.
  *
  * Used by SearchTab.tsx, SnippetPicker.tsx, MatcherTab.tsx. SnippetRows.tsx draws the "X" itself (its own shared
  * tooltip) from syncText() given in "not_in_sync" of a row (MdFileSnippets.tsx).
@@ -19,6 +22,8 @@
 import React, { useId } from "react";
 
 import { type SnippetSync } from "./api.ts";
+
+import { useTabParams } from "./urlState.ts";
 
 import SyncX from "./SyncX.tsx";
 
@@ -62,6 +67,12 @@ export default function SnippetSyncFlag({ item, testid }: Props) {
   // id of the tooltip of this flag
   const id = useId();
 
+  // links of the tooltip: the tab "Project" is opened by changing the params of the url, without a reload
+  const { setParams } = useTabParams();
+
+  // md files which really differ (null = project not cloned here: not a problem of the snippet, not listed)
+  const differ = (item.md_files ?? []).filter((row) => row.in_sync === false);
+
   // in sync, or the list was not asked with ?sync=1: nothing to signal
   if (item.in_sync === true || item.in_sync === undefined) {
     return null;
@@ -89,7 +100,37 @@ export default function SnippetSyncFlag({ item, testid }: Props) {
         {state === "bad" ? <SyncX /> : "?"}
       </a>
       <span id={id} data-popover className="top agents_md_snippet_sync_hint" {...{ popover: "hint" }}>
-        {syncText(item) ?? "matcher didn't say if this snippet is the same in md files of projects which list it"}
+        {item.in_sync === false ? (
+          <>
+            not the same in:
+            {differ.map((row) => (
+              <span key={`${row.project} ${row.md_file}`} className="agents_md_snippet_sync_row">
+                {row.project} · {row.md_file}:{" "}
+                {row.error ?? (row.exists ? `similarity ${row.similarity}%` : "md file doesn't exist")}{" "}
+                {/* that project, with that md file opened in its editor */}
+                <a
+                  href={`?t=project&project=${encodeURIComponent(row.project)}&md=${encodeURIComponent(row.md_file)}`}
+                  onClick={(e) => {
+                    // rows of some tables are clickable (MatcherTab.tsx): the link is not a click on the row
+                    e.stopPropagation();
+
+                    if (!e.metaKey && !e.ctrlKey) {
+                      e.preventDefault();
+
+                      setParams({ tab: "project", project: row.project, md_file: row.md_file });
+                    }
+                  }}
+                  data-testid={`${testid}-project-${row.project}-${row.md_file}`}
+                  data-no-link-popup=""
+                >
+                  open project
+                </a>
+              </span>
+            ))}
+          </>
+        ) : (
+          "matcher didn't say if this snippet is the same in md files of projects which list it"
+        )}
       </span>
     </>
   );
