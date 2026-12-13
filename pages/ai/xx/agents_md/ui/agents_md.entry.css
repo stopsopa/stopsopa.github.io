@@ -429,10 +429,6 @@ body.layout :is(h1, h2, h3, h4, h5, h6) {
         word-break: break-word;
       }
 
-      &.section {
-        background: #fff6cc;
-      }
-
       &.match {
         background: #c9f2c9;
       }

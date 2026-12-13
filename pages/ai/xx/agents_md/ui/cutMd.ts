@@ -1,7 +1,6 @@
 /**
  * Cuts an md file around a range of lines - the part of the md file where matcher found a snippet
- * (union of md_section_start / md_section_end and similarity_start / similarity_end,
- * see ../matcher/MATCHER.md "match"). Used by MdFileSnippets.tsx to build both sides of the diff of one snippet.
+ * (similarity_start - similarity_end, see ../matcher/MATCHER.md "match"). Used by MdFileSnippets.tsx to build both sides of the diff of one snippet.
  *
  * Line numbers are 1-based, inclusive (as returned by matcher).
  *

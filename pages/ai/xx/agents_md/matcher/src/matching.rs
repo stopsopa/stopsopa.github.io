@@ -1,14 +1,13 @@
 /*
  * cmd "match": finds snippets in an md file (AGENTS.md, CLAUDE.md ...): how similar the found text is and where
- * it is. Full spec: MATCHER.md "Similarity", "Chunks", algorithms: ../TOOLS.md
+ * it is. Full spec: MATCHER.md "Similarity", algorithms: ../TOOLS.md
  *
- *   matching::run(&snippets, &md_content, 50, 50)
- *     -> {"snippet":"css.md","similarity":100,"similarity_start":5,"similarity_end":8,"md_section_start":5,
- *         "md_section_end":10,"description":"...","created":"...","tags":[]},{...}
+ *   matching::run(&snippets, &md_content, 50)
+ *     -> {"snippet":"css.md","similarity":100,"similarity_start":5,"similarity_end":8,
+ *         "description":"...","created":"...","tags":[]},{...}
  *        (json of the elements of "list", without the brackets)
  *
  * For every snippet: exact substring check of its body, otherwise Sellers on lines.
- * Then chunks of the md file the match belongs to.
  */
 
 use crate::json;
@@ -192,111 +191,14 @@ pub fn find_match(snippet_lines: &[String], md_joined: &str, md_chars: &[Vec<cha
     }
 }
 
-// header: 1-6 "#" at the very beginning of the line followed by a space
-fn is_header(line: &str) -> bool {
-    let hashes = line.chars().take_while(|c| *c == '#').count();
-
-    hashes >= 1 && hashes <= 6 && line[hashes..].starts_with(' ')
-}
-
-/**
- * Splits the md file into chunks: header + everything up to the next header.
- * Text before the first header is a chunk too. "#" inside fenced code blocks (``` or ~~~, 3 or more) is not a header.
- * Returns list of (first line, last line), 1-based inclusive, covering the whole file.
- */
-fn find_chunks(md_lines: &[&str]) -> Vec<(usize, usize)> {
-    let mut starts: Vec<usize> = vec![1];
-
-    /*
-     * (character, length) of the fence we are inside of. Like in CommonMark a block is closed only by a line
-     * with the same character, at least as many of them as in the opening fence, and nothing else:
-     * a block opened with ```` is not closed by ``` (that is how ``` is shown inside of a code block),
-     * a block opened with ``` is not closed by ~~~.
-     */
-    let mut fence: Option<(char, usize)> = None;
-
-    for (index, line) in md_lines.iter().enumerate() {
-        let trimmed = line.trim_start();
-
-        // length of the run of ` or ~ the line starts with
-        let run = |c: char| trimmed.chars().take_while(|x| *x == c).count();
-
-        match fence {
-            Some((c, length)) => {
-                let count = run(c);
-
-                // c is ascii, so count is also the number of bytes
-                if count >= length && trimmed[count..].trim().is_empty() {
-                    fence = None;
-                }
-            }
-            None => {
-                if run('`') >= 3 {
-                    fence = Some(('`', run('`')));
-                } else if run('~') >= 3 {
-                    fence = Some(('~', run('~')));
-                } else if index > 0 && is_header(line) {
-                    starts.push(index + 1);
-                }
-            }
-        }
-    }
-
-    let mut chunks: Vec<(usize, usize)> = Vec::new();
-
-    for (index, start) in starts.iter().enumerate() {
-        let end = if index + 1 < starts.len() {
-            starts[index + 1] - 1
-        } else {
-            md_lines.len()
-        };
-
-        chunks.push((*start, end));
-    }
-
-    chunks
-}
-
-/**
- * Chunks the match belongs to: every chunk covered by the match in at least `min_section_coverage` percent.
- * Returns (first line of the first selected chunk, last line of the last selected chunk) or None.
- */
-fn section_range(chunks: &[(usize, usize)], start: usize, end: usize, min_section_coverage: usize) -> Option<(usize, usize)> {
-    let mut result: Option<(usize, usize)> = None;
-
-    for &(chunk_start, chunk_end) in chunks {
-        let from = chunk_start.max(start);
-        let to = chunk_end.min(end);
-
-        // no common line with the match
-        if from > to {
-            continue;
-        }
-
-        let overlap = to - from + 1;
-        let length = chunk_end - chunk_start + 1;
-
-        if overlap * 100 >= min_section_coverage * length {
-            result = match result {
-                Some((first, _)) => Some((first, chunk_end)),
-                None => Some((chunk_start, chunk_end)),
-            };
-        }
-    }
-
-    result
-}
-
 /**
  * Matches every given snippet against the md file and returns json of "list" (without the brackets),
  * one element per snippet, in the given order.
  */
-pub fn run(snippets: &[&Snippet], md_content: &str, min_similarity: usize, min_section_coverage: usize) -> String {
+pub fn run(snippets: &[&Snippet], md_content: &str, min_similarity: usize) -> String {
     let md_lines: Vec<&str> = md_content.lines().collect();
     let md_joined = md_lines.join("\n");
     let md_chars: Vec<Vec<char>> = md_lines.iter().map(|l| l.trim_end().chars().collect()).collect();
-
-    let chunks = find_chunks(&md_lines);
 
     let mut items: Vec<String> = Vec::new();
 
@@ -306,19 +208,12 @@ pub fn run(snippets: &[&Snippet], md_content: &str, min_similarity: usize, min_s
         // below min_similarity the snippet is "not found": positions are null, similarity stays
         let found = if similarity >= min_similarity { range } else { None };
 
-        let section = match found {
-            Some((start, end)) => section_range(&chunks, start, end, min_section_coverage),
-            None => None,
-        };
-
         items.push(format!(
-            "{{\"snippet\":{},\"similarity\":{},\"similarity_start\":{},\"similarity_end\":{},\"md_section_start\":{},\"md_section_end\":{},\"description\":{},\"created\":{},\"tags\":{}}}",
+            "{{\"snippet\":{},\"similarity\":{},\"similarity_start\":{},\"similarity_end\":{},\"description\":{},\"created\":{},\"tags\":{}}}",
             json::string(&snippet.path),
             similarity,
             json::number(found.map(|r| r.0)),
             json::number(found.map(|r| r.1)),
-            json::number(section.map(|r| r.0)),
-            json::number(section.map(|r| r.1)),
             json::optional_string(&snippet.meta.description),
             json::optional_string(&snippet.meta.created),
             json::string_list(&snippet.meta.tags),

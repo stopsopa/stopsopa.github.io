@@ -89,7 +89,7 @@ EXPECTED_CODE="0"
 test "metadata is yaml: one line of tags, block and flow sequence, quoted value with a colon, comment. Tags of a snippet: lowercase, distinct, in the order of the file"
 
 COMMAND="req '{\"cmd\":\"match\",\"file\":\"${MD}\",\"snippets\":[\"a.md\",\"group/b.md\"]}'"
-EXPECTED_STDOUT="{\"ok\":true,\"data\":{\"md_file\":\"${MD}\",\"list\":[{\"snippet\":\"a.md\",\"similarity\":100,\"similarity_start\":3,\"similarity_end\":3,\"md_section_start\":null,\"md_section_end\":null,\"description\":\"first\",\"created\":null,\"tags\":[\"beta\",\"alpha\"]},{\"snippet\":\"group/b.md\",\"similarity\":0,\"similarity_start\":null,\"similarity_end\":null,\"md_section_start\":null,\"md_section_end\":null,\"description\":\"second\",\"created\":null,\"tags\":[\"gamma\",\"alpha\"]}],${TAGS},\"errors\":[]}}"
+EXPECTED_STDOUT="{\"ok\":true,\"data\":{\"md_file\":\"${MD}\",\"list\":[{\"snippet\":\"a.md\",\"similarity\":100,\"similarity_start\":3,\"similarity_end\":3,\"description\":\"first\",\"created\":null,\"tags\":[\"beta\",\"alpha\"]},{\"snippet\":\"group/b.md\",\"similarity\":0,\"similarity_start\":null,\"similarity_end\":null,\"description\":\"second\",\"created\":null,\"tags\":[\"gamma\",\"alpha\"]}],${TAGS},\"errors\":[]}}"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "matching: tags of every snippet in its element, top level 'tags' are tags of the whole library (not only of 'snippets')"

@@ -3,17 +3,17 @@
 Every snippet here is an exact substring of `AGENTS.md`, so `similarity` is always `100`.
 The test checks the basics: positions, order of the list, how stdin is read.
 
-`AGENTS.md` (15 lines) has three chunks: `# Title` (1-4), `## CSS` (5-10), `## React` (11-15).
+`AGENTS.md` (15 lines) has three sections: `# Title` (1-4), `## CSS` (5-10), `## React` (11-15).
 
 | case                                      | expected                                                                                 |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `snippets/css.md`                         | lines 5-8, covers 4 of 6 lines of chunk CSS (66%) -> section 5-10                        |
-| `snippets/twice.md` (text is in 2 places) | first place wins: line 9. 1 of 6 lines of the chunk -> section `null`                    |
+| `snippets/css.md`                         | lines 5-8                                                                                |
+| `snippets/twice.md` (text is in 2 places) | first place wins: line 9                                                                 |
 | `snippets/part_of_line.md`                | substring in the middle of line 8 is still exact match: 8-8                              |
 | `snippets/mid_line.md`                    | starts in the middle of line 7, ends in the middle of line 8: 7-8                        |
-| `snippets/whole.md` (copy of AGENTS.md)   | 1-15, all chunks covered -> section 1-15                                                 |
+| `snippets/whole.md` (copy of AGENTS.md)   | 1-15                                                                                     |
 | `out.padded.md` (generated)               | empty lines at the beginning / end of the snippet are ignored                            |
-| `out.crlf.md` (generated)                 | windows line endings in the snippet don't matter. 3 of 6 lines = exactly 50% -> included |
+| `out.crlf.md` (generated)                 | windows line endings in the snippet don't matter: 5-7                                    |
 | `out.no_new_line.md` (generated)          | snippet without new line at the end                                                      |
 | 3 snippets, one given twice               | list in the order of stdin, nothing is deduplicated                                      |
 | empty stdin                               | valid: `"list":[]`, exit code 0                                                          |

@@ -26,7 +26,7 @@
  *      (loaded live with every match, ./config.ts). Only matching snippets are listed.
  *   3. click on a row: modal on top with <MonacoDiff resolve>:
  *        left  - part of the md file: 5 lines above + chunk + 5 lines below (cutMd() of ./cutMd.ts, chunk =
- *                union of md_section_start - md_section_end and similarity_start - similarity_end, see range())
+ *                lines similarity_start - similarity_end, see range())
  *        right - the same 5 lines above + body of the snippet (GET /agents_md/snippet) + the same 5 lines below
  *      The user makes both sides the same.
  *   4. "Apply" (active when both sides are the same):
@@ -53,8 +53,8 @@
  *          list. It is not in the md file yet: row "not in md file"
  *        - "insert" in a row "not in md file": the user puts the cursor in the editor where the snippet should go
  *          (getLine), the diff modal of point 3 opens with the body of the snippet put above that line (insert()).
- *          Checkbox "insert now" (under the rows, off by default): no diff modal, the body goes to the editor at once
- *        - checkbox "highlight" (under the rows, off by default): only when ticked hover over a row marks the lines
+ *          Checkbox "insert now" (under the rows, off by default, remembered in localStorage): no diff modal, the body goes to the editor at once
+ *        - checkbox "highlight" (under the rows, off by default, remembered in localStorage): only when ticked hover over a row marks the lines
  *          of its match in the editor (onShow)
  *        - rows "not in md file" also: snippets from the json which matcher doesn't find in the md file anymore
  *      New "stored" (file loaded / saved): added and removed are forgotten.
@@ -96,14 +96,17 @@ import { cutMd, splitLines, trimEmptyLines, type Cut } from "./cutMd.ts";
 
 import "./MdFileSnippets.css";
 
+// localStorage: state of the checkboxes "highlight" / "insert now", shared by all projects ("1" / "0")
+const STORAGE_HIGHLIGHT = "agents_md_md_file_snippets_highlight";
+
+const STORAGE_INSERT_NOW = "agents_md_md_file_snippets_insert_now";
+
 // one element of "list" of POST /agents_md/matcher
 type MatchItem = SnippetSync & {
   snippet: string;
   similarity: number;
   similarity_start: number | null;
   similarity_end: number | null;
-  md_section_start: number | null;
-  md_section_end: number | null;
   description: string | null;
   // added here (match()): chunk of the md file === body of the snippet
   sync?: boolean;
@@ -154,24 +157,14 @@ type Props = {
   onReveal?: () => void;
 };
 
-/**
- * Range of lines of the md file shown in the diff: the chunk(s) of the match AND the match itself (union of both).
- * Why union: a snippet with a heading inside starts in the chunk of the previous heading of the md file. That chunk
- * is big, so it is not selected (min_section_coverage) and md_section_start points to the heading inside the snippet.
- * With the section alone lines of the snippet above that heading would be out of the diff: shown as missing,
- * inserted again by every "Apply" and never "in sync".
- */
+// range of lines of the md file shown in the diff: exactly what matcher matched
 function range(item: MatchItem): [number, number] {
-  const start = item.similarity_start as number;
-
-  const end = item.similarity_end as number;
-
-  return [Math.min(item.md_section_start ?? start, start), Math.max(item.md_section_end ?? end, end)];
+  return [item.similarity_start as number, item.similarity_end as number];
 }
 
 /**
  * cutMd() for a match, with empty lines at the edges of the chunk moved out of it, to the context.
- * Why: a section reported by matcher can end with the empty line standing before the next heading, but body of a
+ * Why: a range reported by matcher can have an empty line at its edge, but body of a
  * snippet is always compared / saved without empty lines around (trimEmptyLines()) - with that line in the chunk
  * the snippet could never be "in sync" and the diff could never be resolved for good.
  *
@@ -262,10 +255,17 @@ export default function MdFileSnippets({
   const [pickerOpen, setPickerOpen] = useState(false);
 
   // checkbox "highlight": hover over a row marks the lines of its match in the editor (onShow)
-  const [highlight, setHighlight] = useState(false);
+  const [highlight, setHighlight] = useState(() => localStorage.getItem(STORAGE_HIGHLIGHT) === "1");
 
   // checkbox "insert now": "insert" of a row puts the snippet at the cursor of the editor without the diff modal
-  const [insertNow, setInsertNow] = useState(false);
+  const [insertNow, setInsertNow] = useState(() => localStorage.getItem(STORAGE_INSERT_NOW) === "1");
+
+  // both checkboxes are remembered: the same choice in every project / md file, also after reload
+  useEffect(() => {
+    localStorage.setItem(STORAGE_HIGHLIGHT, highlight ? "1" : "0");
+
+    localStorage.setItem(STORAGE_INSERT_NOW, insertNow ? "1" : "0");
+  }, [highlight, insertNow]);
 
   // ids of the two checkboxes and of their tooltips
   const optionsId = useId();
@@ -715,8 +715,6 @@ export default function MdFileSnippets({
           similarity: 0,
           similarity_start: line,
           similarity_end: line,
-          md_section_start: null,
-          md_section_end: null,
           description: snippet.meta.description,
         },
         snippet,

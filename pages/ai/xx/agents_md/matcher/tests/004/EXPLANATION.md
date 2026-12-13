@@ -17,7 +17,7 @@ Fixed files: `AGENTS.md`, `snippets/ok.md` (valid), `snippets/empty.md` (0 bytes
 | wrong md file and wrong snippet together                                                      | both listed                                                      |
 | no argument / two arguments                                                                   | `expected exactly one argument (path to the md file), got N`     |
 | unknown option                                                                                | `unknown option: --foo`                                          |
-| value of `--min-similarity` / `--min-section-coverage` is not an integer 0-100, or is missing | `... needs an integer 0-100, got: ...`                           |
+| value of `--min-similarity` is not an integer 0-100, or is missing                              | `... needs an integer 0-100, got: ...`                           |
 
 Errors of the metadata section of a snippet are tested in `../005`.
 

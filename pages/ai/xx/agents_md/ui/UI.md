@@ -390,9 +390,8 @@ Purpose: go through the snippets found in the md file and bring the md file and 
   (`agents-md-md-file-snippets-refresh`), and before a diff is opened when the editor was edited since the last match
 - click on a row (`agents-md-md-file-snippets-item-${snippet}`): modal above everything
   (`agents-md-md-file-snippets-diff`) with `<MonacoDiff resolve>`:
-  - left: part of the md file - 5 lines above + chunk + 5 lines below. Chunk = union of lines `md_section_start` -
-    `md_section_end` and `similarity_start` - `similarity_end` (section alone would lose lines of a snippet standing
-    above its first heading: they belong to the not selected chunk of the previous heading of the md file). Cut by `cutMd()` of `cutMd.ts`
+  - left: part of the md file - 5 lines above + chunk + 5 lines below. Chunk = lines `similarity_start` -
+    `similarity_end` (exactly what matcher matched). Cut by `cutMd()` of `cutMd.ts`
     (`before + above + chunk + below + after === content`)
   - right: the same 5 lines above + body of the snippet (`GET /agents_md/snippet`) + the same 5 lines below
   - the user makes both sides the same, then "Apply" (`agents-md-md-file-snippets-diff-apply`).
@@ -444,7 +443,7 @@ Every row has a state (`data-state`, row `agents-md-md-file-snippets-row-${snipp
   the snippet between (empty lines added around). "Apply" as always: editor only, changed body saves the snippet.
   Cursor: `getEditor().getCursorPosition()` of `<ace-editor>` (prop `getLine` of `MdFileSnippets.tsx`).
 - two gcp-css checkboxes in the line of "+ add snippet", on the left (prop `addStart` of `<SnippetRows>`), both off
-  by default, not kept anywhere (`useState`), each explained by a dark tooltip:
+  by default, remembered in `localStorage` (one choice for all projects), each explained by a dark tooltip:
   - "highlight" (`agents-md-md-file-snippets-highlight`): only when ticked hover over a row marks the lines of its
     match in the editor (`onShow`)
   - "insert now" (`agents-md-md-file-snippets-insert-now`): "insert" puts the snippet above the line of the cursor

@@ -26,7 +26,6 @@ Algorithm of matching: **Sellers run on lines, with a fuzzy cost per line** - de
 - **snippet** - one file from the library: metadata section + body. The body is the string we look for in the md file
 - **library** - all `*.md` files of `AGENTS_MD_SNIPPETS_DIR`, any depth. Subdirectories are just groups.
 - **match** - the range of lines in the md file which is the most similar to the snippet
-- **chunk** - a header of the md file and everything which follows up to the next header (see "Chunks")
 - **state** - all snippets of the library parsed and kept in memory of the process (see "State in memory")
 
 ## Process
@@ -131,7 +130,7 @@ echo '{"cmd":"tags"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh
 echo '{"cmd":"match","file":"/abs/path/to/AGENTS.md"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh | jq
 
 # custom thresholds (both default 50), only two snippets
-echo '{"cmd":"match","file":"/abs/path/to/AGENTS.md","min_similarity":70,"min_section_coverage":30,"snippets":["css.md","typescript/tsconfig.md"]}' \
+echo '{"cmd":"match","file":"/abs/path/to/AGENTS.md","min_similarity":70,"snippets":["css.md","typescript/tsconfig.md"]}' \
   | /bin/bash pages/ai/xx/agents_md/matcher/request.sh | jq
 
 echo '{"cmd":"search","query":{"tags":["css"]}}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh | jq
@@ -220,7 +219,7 @@ with `new_file`: the second delivery answers `409` / `404` although the first on
 
 | `cmd`    | other fields                                                 | answer (+ `tags`, `errors`) |
 | -------- | ------------------------------------------------------------ | --------------------------- |
-| `match`  | `file`, `min_similarity`, `min_section_coverage`, `snippets` | `md_file`, `list`           |
+| `match`  | `file`, `min_similarity`, `snippets`                         | `md_file`, `list`           |
 | `compare` | `old`, `new`                                                | `similarity`, `new_in_old`, `old_in_new` |
 | `update_from_snippet` | `snippet`, `project`, `md_file`, `old`, `new`, `dryrun` | `result`, `similarity`, `start`, `end`, `diff`, ... |
 | `projects` | -                                                          | `threshold`, `projects`     |
@@ -246,7 +245,6 @@ Unknown `cmd`, no `cmd`, `data` which is not an object: `400`.
   "cmd": "match",
   "file": "/abs/path/to/AGENTS.md",
   "min_similarity": 50,
-  "min_section_coverage": 50,
   "snippets": ["css.md", "react.md"]
 }
 ```
@@ -255,10 +253,6 @@ Unknown `cmd`, no `cmd`, `data` which is not an object: `400`.
   an absolute one.
 - `min_similarity` (integer `0`-`100`, default `50`) - how similar the match has to be to the snippet to say that
   the snippet was found, see "Not found"
-- `min_section_coverage` (integer `0`-`100`, default: `min_section_coverage` of `../config.json` - file from env var
-  `AGENTS_MD_MATCHER_CONFIG`, relative to the root of the project = pwd of the process, required, read on start
-  and again on every `match`; missing / broken: no start, or `500` when broken later) - how much of a chunk has to be covered by the match to
-  include that chunk in `md_section_start` / `md_section_end`, see "Which chunks the match belongs to"
 - `snippets` (optional): paths relative to `AGENTS_MD_SNIPPETS_DIR`, spaces around are trimmed.
   - not given: all valid snippets of the library, sorted by path
   - given: only these, in the given order (the same path twice is reported twice). `[]` gives `"list": []`.
@@ -276,8 +270,6 @@ Answer (formatted only for readability):
       "similarity": 100,
       "similarity_start": 120,
       "similarity_end": 152,
-      "md_section_start": 118,
-      "md_section_end": 152,
       "description": "Some description of this snippet",
       "created": "2025-06-10 12:50:40",
       "tags": ["css"]
@@ -287,8 +279,6 @@ Answer (formatted only for readability):
       "similarity": 12,
       "similarity_start": null,
       "similarity_end": null,
-      "md_section_start": null,
-      "md_section_end": null,
       "description": null,
       "created": null,
       "tags": []
@@ -307,12 +297,10 @@ Answer (formatted only for readability):
 | `similarity`             | integer `0`-`100`, percent. `100` only for the exact substring (see below) |
 | `similarity_start`       | first line of the match in the md file                                     |
 | `similarity_end`         | last line of the match in the md file                                      |
-| `md_section_start`       | first line of the chunk (or chunks) the match belongs to (see "Chunks")    |
-| `md_section_end`         | last line of the chunk (or chunks) the match belongs to                    |
 | `description`, `created` | from the metadata of the snippet, `null` when missing                      |
 | `tags` (of a snippet)    | its tags: lowercase, distinct, in the order of the file. `[]` when none    |
 
-All four positions are **line numbers of the md file, 1-based, inclusive** (like in an editor).
+Both positions are **line numbers of the md file, 1-based, inclusive** (like in an editor).
 
 Problems of the request are collected and returned together (`400`, joined with `; `): wrong `min_*`, no `file`,
 md file which doesn't exist / is not a file / is empty / can't be read, wrong `snippets`.
@@ -941,78 +929,10 @@ Sellers always returns some best match, even when the snippet is not in the md f
 So when `similarity` is lower than `min_similarity` (default `50`):
 
 - `similarity` is still the calculated number
-- `similarity_start`, `similarity_end`, `md_section_start`, `md_section_end` are `null`
+- `similarity_start`, `similarity_end` are `null`
 
 The same when no line of the md file was matched at all (`similarity` `0`): there is no range to show,
 also with `"min_similarity": 0`.
-
-## Chunks
-
-The md file is seen as a list of chunks which cover the whole file, without gaps and without overlapping:
-
-- a chunk starts at a line with a header (`#` ... `######` followed by a space) and ends at the line before the
-  next header (or at the last line of the file)
-- header of any level starts a new chunk. Nesting of headers is ignored: `## A` followed by `### B` are two chunks.
-- text before the first header is a chunk too (chunk without a header, starts at line 1)
-- a line starting with `#` inside a fenced code block (` ``` ` or `~~~`) is not a header.
-  Fences work like in CommonMark: 3 or more characters open a block, it is closed only by a line with the same
-  character, at least as many of them, and nothing else. So ` ``` ` inside of a block opened with ` ```` `
-  doesn't close it, and `~~~` doesn't close a block opened with ` ``` `.
-- only this kind of headers is recognised (no headers underlined with `===` / `---`)
-
-### Which chunks the match belongs to
-
-For every chunk which has at least one common line with the match:
-
-- `overlap` = number of lines of the chunk which are inside the match
-- `coverage` = `overlap / number of lines of the chunk`
-
-Only the percentage decides. A chunk is selected when `coverage >= min_section_coverage` (default `50`),
-otherwise it is excluded.
-
-Result:
-
-- `md_section_start` = first line of the first selected chunk
-- `md_section_end` = last line of the last selected chunk
-- no chunk selected (the match is only a small part of every chunk it touches) -> both are `null`,
-  `similarity_start` / `similarity_end` are still returned
-
-Examples with default `min_section_coverage` `50` (match marked with `|`):
-
-```
- 1  # A            chunk B (5-8): overlap 2, coverage 50% -> selected
- 2  text
- 3                 -> md_section_start: 5
- 4                    md_section_end:   8
- 5  # B
- 6  text  |
- 7  text  |
- 8  text
- 9  # C
-10  text
-```
-
-```
- 1  # A            chunk A (1-4):  overlap 1, coverage 25%  -> excluded
- 2  text           chunk B (5-7):  overlap 3, coverage 100% -> selected
- 3  text           chunk C (8-10): overlap 2, coverage 66%  -> selected
- 4  text  |
- 5  # B   |        -> md_section_start: 5
- 6  text  |           md_section_end:   10
- 7  text  |
- 8  # C   |
- 9  text  |
-10  text
-```
-
-```
- 1  # A            chunk A (1-6): overlap 2, coverage 33% -> excluded
- 2  text
- 3  text  |        -> md_section_start: null
- 4  text  |           md_section_end:   null
- 5  text
- 6  text
-```
 
 ## Search
 
@@ -1355,7 +1275,7 @@ adding crates for them: `flock`, `signal`, `localtime_r`. Unix only (macOS, Linu
 | `src/main.rs`     | entry: env vars, `log()`                                                                            |
 | `src/server.rs`   | the process: lock, socket, one thread per connection, protocol, subscribers, idle stop, signals     |
 | `src/handler.rs`  | `cmd` of a request -> module which executes it. Adds `tags` + `errors` (or `error` + `status`)      |
-| `src/matching.rs` | `match`: exact check, Sellers on lines, chunks                                                      |
+| `src/matching.rs` | `match`: exact check, Sellers on lines                                                              |
 | `src/projects.rs` | json files of projects in memory, cmd `projects` (md files in sync with their `snippets`)           |
 | `src/projects_search.rs` | `projects_search`: fuzzy ranking of projects kept in memory (scoring shared with `search.rs`) |
 | `src/search.rs`   | `search`: query, scores, ranking                                                                    |
@@ -1464,7 +1384,6 @@ set with the `AGENTS_MD_MATCHER_*` variables, so values from `.env` exported in 
 | ----- | --------------------------------------------------------------------------------------------- |
 | `001` | `match`: exact matches, form of the answer, `snippets`                                        |
 | `002` | `match`: similarity of not exact matches, `min_similarity`                                    |
-| `003` | `match`: chunks, `min_section_coverage`                                                       |
 | `004` | invalid snippets in `errors`, wrong requests (`error` + `status`), broken json                |
 | `005` | metadata section: valid and invalid forms                                                     |
 | `006` | `search`                                                                                      |
@@ -1485,9 +1404,7 @@ set with the `AGENTS_MD_MATCHER_*` variables, so values from `.env` exported in 
 - positions are lines (1-based, inclusive), not character offsets
 - `similarity` is an integer, so "almost exact" is `99`
 - below `min_similarity` positions are `null`, but the real `similarity` is still returned
-- `min_similarity`, `min_section_coverage`: both default `50`
-- when no chunk reaches `min_section_coverage` then `md_section_start` / `md_section_end` are `null`
-  (`null` = "not match": no chunk matched, no fallback to the chunk with the biggest overlap)
+- `min_similarity`: default `50`
 - search: one `score` = weighted average of criteria, weight halves with every position of `priority`
   (default order: `description`, `tags`, `dir`, `body`)
 - search: `description` / `body` are fuzzy (word by word), `tags` / `dir` are counting

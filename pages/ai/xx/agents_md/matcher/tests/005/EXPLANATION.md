@@ -4,7 +4,7 @@ Every snippet has to start with a metadata section: some text and then a line of
 (a leading line of dashes before that text is optional). matcher cuts it off and looks in the md file only for
 the rest (body). Content of the metadata doesn't matter, but it has to be there.
 
-`AGENTS.md` (8 lines, one chunk): `first rule` (3), `second rule` (4), `---` (6), `third rule` (8).
+`AGENTS.md` (8 lines): `first rule` (3), `second rule` (4), `---` (6), `third rule` (8).
 
 Valid forms (exit code 0):
 

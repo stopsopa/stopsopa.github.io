@@ -82,15 +82,15 @@ function match {
 
 # ---- builders of the expected json
 
-# item <snippet> <description as json> <created as json> <similarity> <start> <end> <section start> <section end>
+# item <snippet> <description as json> <created as json> <similarity> <start> <end>
 function item {
-  printf '{"snippet":"%s","similarity":%s,"similarity_start":%s,"similarity_end":%s,"md_section_start":%s,"md_section_end":%s,"description":%s,"created":%s,"tags":[]}' \
-    "${1}" "${4}" "${5}" "${6}" "${7}" "${8}" "${2}" "${3}"
+  printf '{"snippet":"%s","similarity":%s,"similarity_start":%s,"similarity_end":%s,"description":%s,"created":%s,"tags":[]}' \
+    "${1}" "${4}" "${5}" "${6}" "${2}" "${3}"
 }
 
 CREATED='"2025-06-10 12:50:40"'
 
-WITH_OPENING="$(item "with_opening.md" '"metadata between two separators, the standard form"' "${CREATED}" 100 3 4 null null)"
+WITH_OPENING="$(item "with_opening.md" '"metadata between two separators, the standard form"' "${CREATED}" 100 3 4)"
 
 # ok <elements of the list> [json of errors]
 function ok {
@@ -106,37 +106,37 @@ EXPECTED_CODE="0"
 test "metadata between two separators: only the body is searched for, exact match in lines 3-4"
 
 COMMAND="match '[\"out.without_opening.md\"]'"
-EXPECTED_STDOUT="$(ok "$(item "out.without_opening.md" '"no leading separator"' "${CREATED}" 100 3 4 null null)")"
+EXPECTED_STDOUT="$(ok "$(item "out.without_opening.md" '"no leading separator"' "${CREATED}" 100 3 4)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "no leading separator: metadata text and one separator is enough"
 
 COMMAND="match '[\"out.long_dashes.md\"]'"
-EXPECTED_STDOUT="$(ok "$(item "out.long_dashes.md" '"long separators"' null 100 3 3 null null)")"
+EXPECTED_STDOUT="$(ok "$(item "out.long_dashes.md" '"long separators"' null 100 3 3)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "separators longer than 3 dashes (5 and 10)"
 
 COMMAND="match '[\"out.blank_before_opening.md\"]'"
-EXPECTED_STDOUT="$(ok "$(item "out.blank_before_opening.md" '"empty lines first"' null 100 3 3 null null)")"
+EXPECTED_STDOUT="$(ok "$(item "out.blank_before_opening.md" '"empty lines first"' null 100 3 3)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "empty lines before the leading separator: it is still the leading one"
 
 COMMAND="match '[\"out.spaces_around_dashes.md\"]'"
-EXPECTED_STDOUT="$(ok "$(item "out.spaces_around_dashes.md" '"spaces around dashes"' null 100 3 3 null null)")"
+EXPECTED_STDOUT="$(ok "$(item "out.spaces_around_dashes.md" '"spaces around dashes"' null 100 3 3)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "spaces and tab around the dashes of a separator are ignored"
 
 COMMAND="match '[\"out.dashes_in_body.md\"]'"
-EXPECTED_STDOUT="$(ok "$(item "out.dashes_in_body.md" '"dashes also in the body"' null 100 4 8 1 8)")"
+EXPECTED_STDOUT="$(ok "$(item "out.dashes_in_body.md" '"dashes also in the body"' null 100 4 8)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "dashes in the body are part of the body: only the first separator after the metadata cuts (match 4-8)"
 
 COMMAND="match '[\"out.metadata_is_not_searched.md\"]'"
-EXPECTED_STDOUT="$(ok "$(item "out.metadata_is_not_searched.md" null null 100 8 8 null null)")"
+EXPECTED_STDOUT="$(ok "$(item "out.metadata_is_not_searched.md" null null 100 8 8)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "metadata 'first rule' (not a mapping: no description) is in the md file in line 3, but only the body 'third rule' is searched for: line 8"

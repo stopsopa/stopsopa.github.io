@@ -76,7 +76,7 @@ function match {
 # two invalid files of the library (snippets/empty.md has 0 bytes), present in every answer
 TAIL='"tags":[],"errors":["snippet is empty: empty.md","snippet is empty: out.whitespace.md"]'
 
-OK_ITEM='{"snippet":"ok.md","similarity":100,"similarity_start":3,"similarity_end":3,"md_section_start":null,"md_section_end":null,"description":"valid snippet","created":"2025-06-10 12:50:40","tags":[]}'
+OK_ITEM='{"snippet":"ok.md","similarity":100,"similarity_start":3,"similarity_end":3,"description":"valid snippet","created":"2025-06-10 12:50:40","tags":[]}'
 
 # failure <message> - answer to a request which can't be executed
 function failure {
@@ -174,18 +174,6 @@ EXPECTED_STDOUT="$(failure "'min_similarity' needs an integer 0-100")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "min_similarity over 100"
-
-COMMAND="match '${MD}' '[\"ok.md\"]' ',\"min_section_coverage\":-1'"
-EXPECTED_STDOUT="$(failure "'min_section_coverage' needs an integer 0-100")"
-EXPECTED_STDERR=""
-EXPECTED_CODE="0"
-test "min_section_coverage below 0"
-
-COMMAND="match '${MD}' '[\"ok.md\"]' ',\"min_section_coverage\":50.5'"
-EXPECTED_STDOUT="$(failure "'min_section_coverage' needs an integer 0-100")"
-EXPECTED_STDERR=""
-EXPECTED_CODE="0"
-test "min_section_coverage is not an integer"
 
 # ---- request itself
 

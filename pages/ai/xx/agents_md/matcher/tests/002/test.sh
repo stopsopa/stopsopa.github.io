@@ -73,10 +73,10 @@ function match {
 
 # ---- builders of the expected json
 
-# item <snippet> <description> <created as json> <similarity> <start> <end> <section start> <section end>
+# item <snippet> <description> <created as json> <similarity> <start> <end>
 function item {
-  printf '{"snippet":"%s","similarity":%s,"similarity_start":%s,"similarity_end":%s,"md_section_start":%s,"md_section_end":%s,"description":"%s","created":%s,"tags":[]}' \
-    "${1}" "${4}" "${5}" "${6}" "${7}" "${8}" "${2}" "${3}"
+  printf '{"snippet":"%s","similarity":%s,"similarity_start":%s,"similarity_end":%s,"description":"%s","created":%s,"tags":[]}' \
+    "${1}" "${4}" "${5}" "${6}" "${2}" "${3}"
 }
 
 CREATED='"2025-06-10 12:50:40"'
@@ -96,73 +96,67 @@ function ok {
 # ---- tests
 
 COMMAND="match '[\"line_missing_in_md.md\"]'"
-EXPECTED_STDOUT="$(ok "$(line_missing_in_md 80 5 8 3 9)")"
+EXPECTED_STDOUT="$(ok "$(line_missing_in_md 80 5 8)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "snippet has 5 lines, md has only 4 of them: distance 1 of 5 -> 80"
 
 COMMAND="match '[\"line_extra_in_md.md\"]'"
-EXPECTED_STDOUT="$(ok "$(line_extra_in_md 66 5 8 3 9)")"
+EXPECTED_STDOUT="$(ok "$(line_extra_in_md 66 5 8)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "md has one extra line inside of the snippet: distance 1 of 3 -> 66, the extra line is part of the range"
 
 COMMAND="match '[\"line_changed.md\"]'"
-EXPECTED_STDOUT="$(ok "$(line_changed 98 5 7 null null)")"
+EXPECTED_STDOUT="$(ok "$(line_changed 98 5 7)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
-test "one character added in one line: 98. Match covers 3 of 7 lines of the chunk (42%) -> no section"
-
-COMMAND="match '[\"line_changed.md\"]' ',\"min_section_coverage\":40'"
-EXPECTED_STDOUT="$(ok "$(line_changed 98 5 7 3 9)")"
-EXPECTED_STDERR=""
-EXPECTED_CODE="0"
-test "the same with min_section_coverage 40: 42% is enough -> section 3-9"
+test "one character added in one line: 98"
 
 COMMAND="match '[\"out.trailing_whitespace.md\"]'"
-EXPECTED_STDOUT="$(ok "$(trailing_whitespace 99 5 6 null null)")"
+EXPECTED_STDOUT="$(ok "$(trailing_whitespace 99 5 6)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "difference only in whitespace at the end of lines: 99, because 100 is only for the exact substring"
 
 COMMAND="match '[\"not_there.md\"]'"
-EXPECTED_STDOUT="$(ok "$(not_there 0 null null null null)")"
+EXPECTED_STDOUT="$(ok "$(not_there 0 null null)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "snippet which is not in the md file at all: 0 and no positions, still a valid answer"
 
 COMMAND="match '[\"not_there.md\"]' ',\"min_similarity\":0'"
-EXPECTED_STDOUT="$(ok "$(not_there 0 null null null null)")"
+EXPECTED_STDOUT="$(ok "$(not_there 0 null null)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "the same with min_similarity 0: still no positions, no line of the md file was matched"
 
 COMMAND="match '[\"one_of_four.md\"]'"
-EXPECTED_STDOUT="$(ok "$(one_of_four 25 null null null null)")"
+EXPECTED_STDOUT="$(ok "$(one_of_four 25 null null)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "1 line of 4 is in the md file: 25 is below default min_similarity 50 -> similarity stays, positions are null"
 
 COMMAND="match '[\"one_of_four.md\"]' ',\"min_similarity\":25'"
-EXPECTED_STDOUT="$(ok "$(one_of_four 25 5 5 null null)")"
+EXPECTED_STDOUT="$(ok "$(one_of_four 25 5 5)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "the same with min_similarity 25: found, range is only the one matching line"
 
 COMMAND="match '[\"line_missing_in_md.md\"]' ',\"min_similarity\":80'"
-EXPECTED_STDOUT="$(ok "$(line_missing_in_md 80 5 8 3 9)")"
+EXPECTED_STDOUT="$(ok "$(line_missing_in_md 80 5 8)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "border: similarity 80 with min_similarity 80 is found"
 
 COMMAND="match '[\"line_missing_in_md.md\"]' ',\"min_similarity\":81'"
-EXPECTED_STDOUT="$(ok "$(line_missing_in_md 80 null null null null)")"
+EXPECTED_STDOUT="$(ok "$(line_missing_in_md 80 null null)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "border: similarity 80 with min_similarity 81 is not found"
 
 COMMAND="match '[\"line_changed.md\",\"not_there.md\",\"line_missing_in_md.md\"]'"
-EXPECTED_STDOUT="$(ok "$(line_changed 98 5 7 null null),$(not_there 0 null null null null),$(line_missing_in_md 80 5 8 3 9)")"
+EXPECTED_STDOUT="$(ok "$(line_changed 98 5 7),$(not_there 0 null null),$(line_missing_in_md 80 5 8)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "found and not found snippets in one request: every snippet judged separately"

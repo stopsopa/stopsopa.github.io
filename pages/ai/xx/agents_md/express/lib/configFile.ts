@@ -9,7 +9,7 @@
  *   AGENTS_MD_MATCHER_CONFIG="/Users/me/Workspace/agents_md/config.json"
  *
  *   configFile()   // "/abs/.../config.json"
- *   readConfig()   // { similarity_threshold_percentage: 88, min_section_coverage: 50, open_in_ide_command: "..." }
+ *   readConfig()   // { similarity_threshold_percentage: 88, open_in_ide_command: "..." }
  *
  * Read from the disk on every call: a change of the file works without restart.
  * Both throw Error (-> 500): env var not set, file can't be read, not a json object.

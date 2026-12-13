@@ -106,9 +106,6 @@ echo "${REVERSE}tests/001/test.sh${RESET}"
 echo "${REVERSE}tests/002/test.sh${RESET}"
 /bin/bash "${_DIR}/tests/002/test.sh"
 
-echo "${REVERSE}tests/003/test.sh${RESET}"
-/bin/bash "${_DIR}/tests/003/test.sh"
-
 echo "${REVERSE}tests/004/test.sh${RESET}"
 /bin/bash "${_DIR}/tests/004/test.sh"
 

@@ -8,8 +8,7 @@
  *    Matching (green row, "yes"): similarity >= "similarity_threshold_percentage" of the config
  *    (../CONTEXT.md "config.json"). Position found by matcher but similarity below it: not matching,
  *    the row can still be clicked to see what was found.
- * 4. click on a row highlights its match (similarity_start-end) and section (md_section_start-end)
- *    in the content of the md file and scrolls to it
+ * 4. click on a row highlights its match (similarity_start-end) in the content of the md file and scrolls to it
  *
  * 5. first column: "X" (SnippetSync.tsx) for a snippet which is not exactly the same in every md file of every
  *    project which lists it (asked with ?sync=1) - about all projects, not about the md file entered here
@@ -29,8 +28,6 @@ type MatchItem = SnippetSync & {
   similarity: number;
   similarity_start: number | null;
   similarity_end: number | null;
-  md_section_start: number | null;
-  md_section_end: number | null;
   description: string | null;
   created: string | null;
 };
@@ -95,7 +92,7 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
 
   // scroll md content to the beginning of the selected match
   useEffect(() => {
-    const line = item?.similarity_start ?? item?.md_section_start;
+    const line = item?.similarity_start;
 
     if (line) {
       document.getElementById(`agents-md-line-${line}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -167,7 +164,6 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
                 <th>matching</th>
                 <th>similarity</th>
                 <th>match lines</th>
-                <th>section lines</th>
                 <th>description</th>
                 <th>created</th>
               </tr>
@@ -187,7 +183,6 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
                   <td data-testid={`agents-md-row-${i}-matching`}>{matching(m) ? "yes" : "no"}</td>
                   <td>{m.similarity}%</td>
                   <td>{range(m.similarity_start, m.similarity_end)}</td>
-                  <td>{range(m.md_section_start, m.md_section_end)}</td>
                   <td>{m.description ?? ""}</td>
                   <td className="agents_md_path agents_md_nowrap">{m.created ?? ""}</td>
                 </tr>
@@ -201,10 +196,7 @@ export default function MatcherTab({ onTags }: { onTags: (tags: string[]) => voi
             {lines.map((text, i) => {
               const n = i + 1;
 
-              const cls = [
-                item && inRange(n, item.md_section_start, item.md_section_end) ? "section" : "",
-                item && inRange(n, item.similarity_start, item.similarity_end) ? "match" : "",
-              ].join(" ");
+              const cls = item && inRange(n, item.similarity_start, item.similarity_end) ? "match" : "";
 
               return (
                 <div key={n} id={`agents-md-line-${n}`} className={`line ${cls}`}>

@@ -32,7 +32,6 @@ repository). Matcher, express and the browser all read that one file; the browse
 
 | key                               | type            | meaning                                                                                                                                                                                                                                                                              |
 | --------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `min_section_coverage`            | integer 0 - 100 | read by **matcher** (env var `AGENTS_MD_MATCHER_CONFIG`, `matcher/src/config.rs`): how much of a chunk the match has to cover to report `md_section_start` / `md_section_end` (`matcher/MATCHER.md` "Which chunks the match belongs to"). Required: matcher doesn't start without it |
 | `similarity_threshold_percentage` | integer 0 - 100 | acceptance threshold: a snippet is accepted as **matching** the md file when its `similarity` (`matcher/MATCHER.md` "Similarity") is equal or higher than this                                                                                                                       |
 
 | `open_in_ide_command`             | string          | default command which opens a file of a project in an IDE (`express/lib/openCommand.ts`, `express/ENDPOINTS.md` "Open in IDE"): used for every project whose json file has no `open_command`, and the form of a new project starts with it. Has to contain `$ABSOLUTE_PATH_TO_FILE`, `$LINE`, `$COLUMN`; optional `$AGENTS_MD_WORKDIR/$project_dir` = directory of the project. Read by express on every use and by the ui (form of a project) |
@@ -44,9 +43,9 @@ Who reads it:
   matching by it (`ui/config.ts`, `ui/UI.md` "config.json"). Change of the file works without a build.
 - **matcher** also reads `similarity_threshold_percentage` (optional for it, required by cmd `projects`: which md
   files of projects are in sync with their `snippets`, `matcher/MATCHER.md` "Projects") - on every `projects`.
-- **matcher**: reads `min_section_coverage` (file from env var `AGENTS_MD_MATCHER_CONFIG`, relative to the root
-  of the project) on start and again on every `match` - change of the file works without restart.
-  `min_similarity` is still only in the request (default 50): below it matcher doesn't report a position at all.
+- **matcher**: checks the file (env var `AGENTS_MD_MATCHER_CONFIG`, relative to the root of the project) on
+  start and reads it again on every use - change of the file works without restart.
+  `min_similarity` is only in the request of `match` (default 50): below it matcher doesn't report a position at all.
   `similarity_threshold_percentage` is the decision made on top of what matcher reports.
 
 # Env vars

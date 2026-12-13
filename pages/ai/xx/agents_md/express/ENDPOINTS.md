@@ -200,8 +200,6 @@ snippet, top level `tags` and `errors`) + `md_content`:
       "similarity": 100,
       "similarity_start": 120,
       "similarity_end": 152,
-      "md_section_start": 118,
-      "md_section_end": 152,
       "description": "Some description of this snippet",
       "created": "2025-06-10 12:50:40",
       "tags": ["node", "typescript"]
@@ -211,8 +209,6 @@ snippet, top level `tags` and `errors`) + `md_content`:
       "similarity": 12,
       "similarity_start": null,
       "similarity_end": null,
-      "md_section_start": null,
-      "md_section_end": null,
       "description": "...",
       "created": "...",
       "tags": []
@@ -355,7 +351,6 @@ curl "http://localhost:${NODE_API_PORT}/agents_md/config" | jq
 ```json
 {
   "similarity_threshold_percentage": 88,
-  "min_section_coverage": 50,
   "open_in_ide_command": "...",
   "config_file": "/abs/path/config.json"
 }

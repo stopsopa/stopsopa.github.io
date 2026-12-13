@@ -3,7 +3,7 @@
  * (lib/configFile.ts), the same one the matcher process reads.
  *
  *   GET /agents_md/config
- *     -> {"similarity_threshold_percentage": 88, "min_section_coverage": 50, "open_in_ide_command": "...",
+ *     -> {"similarity_threshold_percentage": 88, "open_in_ide_command": "...",
  *         "config_file": "/abs/path/config.json"}
  *
  * Why an endpoint: the UI used to fetch the static file /pages/ai/xx/agents_md/config.json. With
