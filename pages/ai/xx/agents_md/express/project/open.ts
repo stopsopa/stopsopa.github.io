@@ -8,7 +8,8 @@
  *   {"name": "github.com:stopsopa__play-app.git", "md_file": "AGENTS.md", "line": 10, "column": 1}
  *     -> {"opened": true, "command": ["/Users/me/.../bin/code", "--folder-uri", "file:///abs/play-app",
  *                                     "--goto", "/abs/play-app/AGENTS.md:10:1"],
- *         "command_text": "\"/Users/me/.../bin/code\" --folder-uri file:///abs/play-app --goto /abs/play-app/AGENTS.md:10:1"}
+ *         "command_text": "\"/Users/me/.../bin/code\" --folder-uri \"file:///abs/play-app\" --goto \"/abs/play-app/AGENTS.md:10:1\""}
+ *         (every value in double quotes - a path with a space stays one argument when the line is pasted)
  *
  *   # the same + "dryrun": true - nothing is started, only the command which would be: for the UI to show it
  *   # and to copy it to the clipboard ("command_text": one line to paste to a terminal)

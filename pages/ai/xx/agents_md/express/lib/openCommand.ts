@@ -158,14 +158,16 @@ export function splitCommand(command: string): string[] {
 }
 
 /**
- * Program + arguments -> one line which does the same when pasted to a terminal: an argument with anything
- * a shell would touch goes in double quotes, with \ " $ and ` escaped.
+ * Program + arguments -> one line which does the same when pasted to a terminal.
+ * EVERY argument goes in double quotes (with \ " $ and ` escaped), also the ones which would not need it today:
+ * the line is copied, edited and reused, and a path which is safe now stops being safe the moment a directory
+ * with a space in its name appears in it. Only names of options (--goto, -n) stay bare, to keep it readable.
  *
- *   shellLine(["/a b/code", "--goto", "/x/AGENTS.md:10:1"])   // "/a b/code" --goto /x/AGENTS.md:10:1
+ *   shellLine(["/a b/code", "--goto", "/x/AGENTS.md:10:1"])   // "/a b/code" --goto "/x/AGENTS.md:10:1"
  */
 export function shellLine(args: string[]): string {
   return args
-    .map((arg) => (/^[A-Za-z0-9_\-./:=@%+,]+$/.test(arg) ? arg : `"${arg.replace(/[\\"$`]/g, "\\$&")}"`))
+    .map((arg) => (/^--?[A-Za-z0-9][A-Za-z0-9_-]*$/.test(arg) ? arg : `"${arg.replace(/[\\"$`]/g, "\\$&")}"`))
     .join(" ");
 }
 
