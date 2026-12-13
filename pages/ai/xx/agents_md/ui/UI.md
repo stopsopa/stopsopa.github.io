@@ -257,7 +257,9 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
     `agents-md-projects-dir-taken`). A clone starts with both, so both fields have to be changed
   - "directory of the project": relative to `AGENTS_MD_WORKDIR` or absolute
   - "md files": rows with a path relative to the directory of the project (`AGENTS.md`, `docs/MY_FILE.md`),
-    "Add md file" / "Remove". Under every row its `snippets`: textarea, one path per line. A new form starts with
+    "Add md file" / "Remove". Next to "Add md file": "+ AGENTS.md", "+ CLAUDE.md"
+    (`agents-md-projects-md-file-add-AGENTS.md` / `-CLAUDE.md`) - add that md file with one click (into the first
+    empty row, otherwise a new one), each hidden when that md file is already on the list. Under every row its `snippets`: textarea, one path per line. A new form starts with
     one empty row, rows left completely empty are not sent.
 - "Delete": asks in a popconfirm next to the button (`popover-react-popconfirm` skill, one for all rows,
   `agents-md-projects-delete-confirm` / `-delete-no` / `-delete-yes`), then removes only the json file of the project

@@ -501,6 +501,36 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
             Add md file
           </button>
 
+          {/*
+            Shortcuts: the two usual md files, one click each. Hidden when that md file is already on the list.
+            Goes into the first completely empty row (a new form starts with one), otherwise a new row
+          */}
+          {["AGENTS.md", "CLAUDE.md"]
+            .filter((name) => !form.md_files.some((row) => row.md_file.trim() === name))
+            .map((name) => (
+              <button
+                key={name}
+                type="button"
+                className="secondary"
+                style={{ marginLeft: 10 }}
+                onClick={() => {
+                  const empty = form.md_files.findIndex((row) => row.md_file.trim() === "" && row.snippets.trim() === "");
+
+                  setForm({
+                    ...form,
+                    md_files:
+                      empty === -1
+                        ? [...form.md_files, { ...EMPTY_MD_FILE, md_file: name }]
+                        : form.md_files.map((row, index) => (index === empty ? { ...row, md_file: name } : row)),
+                  });
+                }}
+                disabled={saving}
+                data-testid={`agents-md-projects-md-file-add-${name}`}
+              >
+                + {name}
+              </button>
+            ))}
+
           {formError && (
             <pre className="agents_md_error" data-testid="agents-md-projects-form-error">
               {formError}
