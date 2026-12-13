@@ -92,6 +92,29 @@ type MdFileResponse = {
 // the same snippets in any order = the same list
 const listKey = (snippets: string[]) => [...snippets].sort().join("\n");
 
+/**
+ * Scrolls the PAGE (window only) so an element rendered inside of Ace (marker, cursor) is in the middle of the screen.
+ *
+ * Never element.scrollIntoView() for anything inside of Ace: it scrolls every scrollable ancestor, also the
+ * "overflow: hidden" boxes of Ace (.ace_scroller, .ace_content). Ace doesn't know about such native scroll - the
+ * text is drawn moved up, but a click is still counted from the not scrolled position: the cursor landed a few
+ * lines above the place which was clicked. So: only window.scrollBy(), and native scroll of those boxes is put
+ * back to 0 (it also repairs an editor which was moved before).
+ */
+function scrollPageTo(ace: any, element: HTMLElement, behavior: ScrollBehavior) {
+  [ace.container, ...ace.container.querySelectorAll(".ace_scroller, .ace_content")].forEach((box: HTMLElement) => {
+    if (box.scrollTop !== 0 || box.scrollLeft !== 0) {
+      box.scrollTop = 0;
+
+      box.scrollLeft = 0;
+    }
+  });
+
+  const rect = element.getBoundingClientRect();
+
+  window.scrollBy({ top: rect.top + rect.height / 2 - window.innerHeight / 2, behavior });
+}
+
 // <ace-editor> element: .value like in a textarea
 type AceEditorElement = HTMLElement & { value: string };
 
@@ -185,7 +208,7 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }
 
       // scrolled only when its first line is not on the screen: no jumping while moving over rows of one place
       if (element && typeof top === "number" && (top < 0 || top > window.innerHeight - 80)) {
-        element.scrollIntoView({ block: "center", behavior: "smooth" });
+        scrollPageTo(ace, element, "smooth");
       }
     }, 60);
   }
@@ -202,7 +225,9 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }
 
     const cursor = ace?.container.querySelector(".ace_cursor") as HTMLElement | null;
 
-    cursor?.scrollIntoView({ block: "center", behavior: "instant" });
+    if (cursor) {
+      scrollPageTo(ace, cursor, "instant");
+    }
   }
 
   const [file, setFile] = useState<MdFileResponse | null>(null);
