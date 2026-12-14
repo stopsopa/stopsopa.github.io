@@ -67,6 +67,16 @@ import FileField from "./FileField.tsx";
 // the path which is sent: what is typed in the field "file", normalised (FileField.tsx shows it live)
 import { normaliseFile } from "./normaliseFile.ts";
 
+import { trimEmptyLines } from "./cutMd.ts";
+
+/**
+ * Body in the editor gets one empty line above and below (room to start typing before / after it, the text doesn't
+ * stick to the edges of the editor). Only for viewing: every request (save, compare) gets the body without them -
+ * trimEmptyLines() - so md files of projects and the snippet file never receive the padding (matcher trims empty
+ * lines around a body anyway).
+ */
+const pad = (body: string) => `\n${body}\n`;
+
 import SnippetPropagate from "./SnippetPropagate.tsx";
 
 import TagsField from "./TagsField.tsx";
@@ -206,9 +216,11 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
         if (!ignore) {
           setDescription(snippet.meta.description ?? "");
           setTags(snippet.meta.tags);
-          setBody(snippet.body);
-          setInitialBody(snippet.body);
-          setInitial(JSON.stringify([file, snippet.meta.description ?? "", snippet.meta.tags, snippet.body]));
+          // padded only in the editor (pad()), initialBody stays the real body - "old" of /matcher/compare
+          setBody(pad(snippet.body));
+          // trimmed the same way as the edited body is before it is compared
+          setInitialBody(trimEmptyLines(snippet.body));
+          setInitial(JSON.stringify([file, snippet.meta.description ?? "", snippet.meta.tags, pad(snippet.body)]));
         }
       })
       .catch((e) => {
@@ -238,7 +250,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
     }
 
     // back to the loaded body: no need to ask
-    if (body === initialBody) {
+    if (trimEmptyLines(body) === initialBody) {
       setSimilarity(100);
       return;
     }
@@ -247,7 +259,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
     let ignore = false;
 
     const handler = setTimeout(() => {
-      api<CompareResponse>("POST", "/matcher/compare", { old: initialBody, new: body })
+      api<CompareResponse>("POST", "/matcher/compare", { old: initialBody, new: trimEmptyLines(body) })
         .then((response) => {
           if (!ignore) {
             setSimilarity(response.similarity);
@@ -413,7 +425,8 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
     setError(null);
 
     try {
-      const payload = { meta: { description, tags }, body };
+      // without the padding of the editor (pad())
+      const payload = { meta: { description, tags }, body: trimEmptyLines(body) };
 
       if (editing) {
         // "file" field changed = move: api refuses (409) when the new path is taken, nothing is changed then
@@ -456,7 +469,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
         file,
         new_file: normaliseFile(path),
         meta: { description, tags },
-        body,
+        body: trimEmptyLines(body),
         propagate: true,
       });
 
@@ -537,40 +550,42 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
             <button type="button" onClick={proceed} disabled={saving} data-testid="agents-md-editor-proceed">
               {saving
                 ? "Saving..."
-                : `Proceed: save and update ${plan?.md_files.filter((row) => row.result === "replaced").length ?? 0} md file(s)`}
+                : `Proceed: save and update ${
+                    plan?.md_files.filter((row) => row.result === "replaced").length ?? 0
+                  } md file(s)`}
             </button>
           </>
         ) : (
-        <>
-          <button type="button" className="secondary" onClick={close} data-testid="agents-md-editor-cancel">
-            Cancel
-          </button>
-          {/* edit: how similar the body is to the loaded one (matcher's algorithm), 100% = not changed */}
-          {editing && similarity !== null && (
-            <span
-              className={`agents_md_editor_similarity ${similarityState}`}
-              data-testid="agents-md-editor-similarity"
+          <>
+            <button type="button" className="secondary" onClick={close} data-testid="agents-md-editor-cancel">
+              Cancel
+            </button>
+            {/* edit: how similar the body is to the loaded one (matcher's algorithm), 100% = not changed */}
+            {editing && similarity !== null && (
+              <span
+                className={`agents_md_editor_similarity ${similarityState}`}
+                data-testid="agents-md-editor-similarity"
+              >
+                similarity {similarity}%
+                {/* acceptance threshold of ../config.json: below it the snippet doesn't match an md file */}
+                {threshold !== null && (
+                  <span className="threshold" data-testid="agents-md-editor-similarity-threshold">
+                    {" "}
+                    / min {threshold}%
+                  </span>
+                )}
+              </span>
+            )}
+            {/* submits the form in the body of the modal */}
+            <button
+              type="submit"
+              form={`${id}-form`}
+              disabled={loading || saving || conflict}
+              data-testid="agents-md-editor-save"
             >
-              similarity {similarity}%
-              {/* acceptance threshold of ../config.json: below it the snippet doesn't match an md file */}
-              {threshold !== null && (
-                <span className="threshold" data-testid="agents-md-editor-similarity-threshold">
-                  {" "}
-                  / min {threshold}%
-                </span>
-              )}
-            </span>
-          )}
-          {/* submits the form in the body of the modal */}
-          <button
-            type="submit"
-            form={`${id}-form`}
-            disabled={loading || saving || conflict}
-            data-testid="agents-md-editor-save"
-          >
-            {saving ? savingLabel : saveLabel}
-          </button>
-        </>
+              {saving ? savingLabel : saveLabel}
+            </button>
+          </>
         )
       }
     >
