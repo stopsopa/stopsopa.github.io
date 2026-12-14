@@ -259,7 +259,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
   return (
     <div className="agents_md_search">
       {/* top of the tab, above the sub tabs: "New snippet", "Refresh", checkbox "Not in sync" - one row */}
-      <div className="row">
+      <div className="row top_bar">
         <button
           type="button"
           onClick={() => setEditing({ mode: "new", file: null })}

@@ -43,6 +43,27 @@
     gap: 8px;
     margin: 0 0 12px;
 
+    /*
+      top row of the tab: "New snippet", "Refresh", checkbox "Not in sync" - everything on one horizontal axis.
+      The checkbox of gcp-css is a grid (box + label) aligned to the top and with its own line-height: centered
+      here, the box against its label and the whole wrapper against the buttons
+    */
+    &.top_bar {
+      > * {
+        margin-top: 0;
+        margin-bottom: 0;
+      }
+
+      .checkbox-wrapper {
+        align-items: center;
+        margin-left: 10px;
+
+        label {
+          line-height: 18px;
+        }
+      }
+    }
+
     > .label {
       flex: 0 0 60px;
       font-weight: bold;
