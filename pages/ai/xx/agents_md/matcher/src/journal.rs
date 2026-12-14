@@ -5,7 +5,7 @@
  * Why: the client of matcher sends a request again when no complete answer came (the process died after doing
  * the work, before answering - MATCHER.md "WARNING"). The second delivery comes to a NEW process, which would see
  * the snippet already saved, nothing to update and would answer without the report. So what was started / done
- * is kept on the disk: [AGENTS_MD_MATCHER_DIR]/reports/journal.json, a json array, the newest entry last:
+ * is kept on the disk: [AGENTS_MD_STORAGE]/reports/journal.json, a json array, the newest entry last:
  *
  *   [
  *     { "md5": "9e107d9d372bb6826bd81d3542a419d6", "snippet": "css/nesting.md", "started": "2026-12-13 10:15:02",

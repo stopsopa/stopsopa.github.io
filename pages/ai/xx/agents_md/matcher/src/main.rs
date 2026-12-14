@@ -1,5 +1,5 @@
 /*
- * matcher - process which keeps a library of snippets (directory AGENTS_MD_MATCHER_DIR/snippets) in memory and answers
+ * matcher - process which keeps a library of snippets (directory AGENTS_MD_STORAGE/snippets) in memory and answers
  * requests about it on a unix socket: which snippets are present in a given *.md file (AGENTS.md, CLAUDE.md ...),
  * search, tags, and create / update / delete of snippets. Full spec: MATCHER.md, algorithms: ../TOOLS.md
  *
@@ -11,7 +11,7 @@
  *   - shell: request.sh next to this directory's Cargo.toml (through bash/socket/socket_on_demand/onDemandSocket.sh)
  * and it stops itself after AGENTS_MD_MATCHER_KEEP_ALIVE_SEC without incoming messages.
  *
- *   export AGENTS_MD_MATCHER_DIR=/abs/agents_md_data
+ *   export AGENTS_MD_STORAGE=/abs/agents_md_data
  *   export AGENTS_MD_MATCHER_SOCKET=var/matcher.sock
  *
  *   echo '{"cmd":"tags"}' | /bin/bash request.sh
@@ -26,14 +26,14 @@
  *   AGENTS_MD_MATCHER_LOCK           - lock file, taken before the socket is bound
  *   AGENTS_MD_MATCHER_LOG            - log file, lines are appended
  *   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - number > 0: stops that many seconds after the last incoming message
- *   AGENTS_MD_MATCHER_DIR            - existing data directory of agents_md, relative to AGENTS_MD_WORKDIR. Fixed layout:
+ *   AGENTS_MD_STORAGE            - existing data directory of agents_md, relative to AGENTS_MD_WORKDIR. Fixed layout:
  *                                        config.json - (required) config of agents_md (config.rs)
  *                                        snippets/   - existing directory with snippets
  *                                        projects/   - json files of projects (projects.rs), kept in memory for
  *                                                      cmd "projects", created when missing
  *                                        reports/    - reports of changed snippets (propagate.rs) and journal.json
  *                                                      (journal.rs), created when missing
- *   AGENTS_MD_WORKDIR                - absolute path of an existing directory: base of relative AGENTS_MD_MATCHER_DIR
+ *   AGENTS_MD_WORKDIR                - absolute path of an existing directory: base of relative AGENTS_MD_STORAGE
  *                                      and of relative "project_dir" of projects
  *
  * Relative paths are resolved against the current working directory. Missing directories of the three files
@@ -102,7 +102,7 @@ use std::time::Duration;
 //   projects/ - json files of projects (projects.rs)
 //   reports/  - reports of changed snippets (propagate.rs) and journal.json (journal.rs)
 //   config.json (config.rs)
-const MATCHER_DIR_ENV: &str = "AGENTS_MD_MATCHER_DIR";
+const MATCHER_DIR_ENV: &str = "AGENTS_MD_STORAGE";
 const SNIPPETS_DIR_NAME: &str = "snippets";
 const PROJECTS_DIR_NAME: &str = "projects";
 const REPORTS_DIR_NAME: &str = "reports";
@@ -113,7 +113,7 @@ const SOCKET_ENV: &str = "AGENTS_MD_MATCHER_SOCKET";
 const LOCK_ENV: &str = "AGENTS_MD_MATCHER_LOCK";
 const LOG_ENV: &str = "AGENTS_MD_MATCHER_LOG";
 
-// base of relative AGENTS_MD_MATCHER_DIR and of relative paths of projects
+// base of relative AGENTS_MD_STORAGE and of relative paths of projects
 const WORKDIR_ENV: &str = "AGENTS_MD_WORKDIR";
 
 const KEEP_ALIVE_ENV: &str = "AGENTS_MD_MATCHER_KEEP_ALIVE_SEC";
@@ -157,7 +157,7 @@ fn create_parent(path: &Path) {
 }
 
 /**
- * AGENTS_MD_MATCHER_DIR (required), relative to AGENTS_MD_WORKDIR (absolute value is taken as it is):
+ * AGENTS_MD_STORAGE (required), relative to AGENTS_MD_WORKDIR (absolute value is taken as it is):
  * canonical path (absolute, symlinks resolved) of an existing directory.
  * On any problem adds a message to `problems` and returns None.
  */
@@ -187,7 +187,7 @@ fn matcher_dir(workdir: &Path, problems: &mut Vec<String>) -> Option<PathBuf> {
 }
 
 /**
- * ${AGENTS_MD_MATCHER_DIR}/snippets: canonical path of an existing directory.
+ * ${AGENTS_MD_STORAGE}/snippets: canonical path of an existing directory.
  * On any problem adds a message to `problems` and returns None.
  */
 fn snippets_dir(matcher_dir: &Path, problems: &mut Vec<String>) -> Option<PathBuf> {
@@ -214,7 +214,7 @@ fn snippets_dir(matcher_dir: &Path, problems: &mut Vec<String>) -> Option<PathBu
 
 /**
  * AGENTS_MD_WORKDIR (required): absolute path of an existing directory.
- * Base of relative AGENTS_MD_MATCHER_DIR and of relative "project_dir" of every project
+ * Base of relative AGENTS_MD_STORAGE and of relative "project_dir" of every project
  * (the same as express).
  */
 fn workdir(problems: &mut Vec<String>) -> PathBuf {
@@ -240,7 +240,7 @@ fn workdir(problems: &mut Vec<String>) -> PathBuf {
 }
 
 /**
- * Directory `name` inside of AGENTS_MD_MATCHER_DIR: canonical path, created when missing (express does the same).
+ * Directory `name` inside of AGENTS_MD_STORAGE: canonical path, created when missing (express does the same).
  * Used for projects/ and reports/.
  */
 fn directory(matcher_dir: &Path, name: &str, problems: &mut Vec<String>) -> Option<PathBuf> {

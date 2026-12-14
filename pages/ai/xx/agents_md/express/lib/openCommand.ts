@@ -20,7 +20,7 @@
  *     also for a project whose "project_dir" is an absolute path.
  *
  * Default for a project which has no command yet (all existing ones) and for a new one: "open_in_ide_command" of
- * ../../config.json (AGENTS_MD_MATCHER_DIR/config.json, read again on every call).
+ * ../../config.json (AGENTS_MD_STORAGE/config.json, read again on every call).
  *
  *   missingPlaceholders('code --goto "$ABSOLUTE_PATH_TO_FILE"')   // ["$LINE", "$COLUMN"]
  *   defaultOpenCommand()                                          // "open_in_ide_command" of config.json, throws when wrong

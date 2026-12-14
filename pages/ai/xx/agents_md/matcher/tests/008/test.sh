@@ -64,9 +64,9 @@ export AGENTS_MD_MATCHER_KEEP_ALIVE_SEC="3"
 export AGENTS_MD_WORKDIR="$(cd "${_ROOT}/../../../../.." && pwd)"
 _REPORTS="${_DIR}/out.reports"
 
-# AGENTS_MD_MATCHER_DIR: one data directory with a fixed layout, built from the paths above (../matcher_dir.sh)
+# AGENTS_MD_STORAGE: one data directory with a fixed layout, built from the paths above (../matcher_dir.sh)
 source "${_DIR}/../matcher_dir.sh"
-export AGENTS_MD_MATCHER_DIR="$(matcher_dir "${_DIR}/out.matcher_dir" "${_CONFIG}" "${_SNIPPETS}" "${_PROJECTS}" "${_REPORTS}")"
+export AGENTS_MD_STORAGE="$(matcher_dir "${_DIR}/out.matcher_dir" "${_CONFIG}" "${_SNIPPETS}" "${_PROJECTS}" "${_REPORTS}")"
 
 source "${_ROOT}/bash/test.sh" "${0}"
 

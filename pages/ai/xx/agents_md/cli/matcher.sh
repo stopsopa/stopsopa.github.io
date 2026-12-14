@@ -112,8 +112,8 @@
 #   AGENTS_MD_MATCHER_LOCK           - lock file of the process
 #   AGENTS_MD_MATCHER_LOG            - log file of the process
 #   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - (integer) how long the process lives after the last request
-#   AGENTS_MD_WORKDIR                - (absolute) base of relative AGENTS_MD_MATCHER_DIR
-#   AGENTS_MD_MATCHER_DIR            - data directory of agents_md (config.json, snippets/, projects/, reports/),
+#   AGENTS_MD_WORKDIR                - (absolute) base of relative AGENTS_MD_STORAGE
+#   AGENTS_MD_STORAGE            - data directory of agents_md (config.json, snippets/, projects/, reports/),
 #                                      relative one is resolved from AGENTS_MD_WORKDIR - the same as express does
 #                                      (express/lib/projectFile.ts getMatcherDir())
 #   TIMEOUT_SEC                      - (default 10) total time for the request, see ../matcher/request.sh
@@ -187,21 +187,21 @@ source "${_ROOT}/bash/require_non_empty_var.sh"
 require_non_empty_var "${0}" "AGENTS_MD_MATCHER_SOCKET"
 require_non_empty_var "${0}" "AGENTS_MD_MATCHER_LOCK"
 require_non_empty_var "${0}" "AGENTS_MD_MATCHER_LOG"
-require_non_empty_var "${0}" "AGENTS_MD_MATCHER_DIR"
+require_non_empty_var "${0}" "AGENTS_MD_STORAGE"
 require_non_empty_and_matching_var "${0}" "AGENTS_MD_MATCHER_KEEP_ALIVE_SEC" "^[0-9]+$"
 require_non_empty_and_matching_var "${0}" "AGENTS_MD_WORKDIR" "^/"
 
 # relative data directory is relative to AGENTS_MD_WORKDIR (the same rule as express/lib/projectFile.ts)
-if [[ "${AGENTS_MD_MATCHER_DIR}" != /* ]]; then
-  AGENTS_MD_MATCHER_DIR="${AGENTS_MD_WORKDIR}/${AGENTS_MD_MATCHER_DIR}"
+if [[ "${AGENTS_MD_STORAGE}" != /* ]]; then
+  AGENTS_MD_STORAGE="${AGENTS_MD_WORKDIR}/${AGENTS_MD_STORAGE}"
 fi
 
-if [[ ! -d "${AGENTS_MD_MATCHER_DIR}/snippets" ]]; then
-  echo "${0} error: AGENTS_MD_MATCHER_DIR=>${AGENTS_MD_MATCHER_DIR}< is not a directory with subdirectory snippets (AGENTS_MD_WORKDIR=>${AGENTS_MD_WORKDIR}<)" >&2
+if [[ ! -d "${AGENTS_MD_STORAGE}/snippets" ]]; then
+  echo "${0} error: AGENTS_MD_STORAGE=>${AGENTS_MD_STORAGE}< is not a directory with subdirectory snippets (AGENTS_MD_WORKDIR=>${AGENTS_MD_WORKDIR}<)" >&2
   exit 1
 fi
 
-export AGENTS_MD_MATCHER_DIR
+export AGENTS_MD_STORAGE
 
 # relative paths of the env vars (socket, lock, log) are relative to the root of the repository
 cd "${_ROOT}" || {

@@ -33,7 +33,7 @@
  *   - an md file is replaced as a whole (temporary file + rename), everything outside of the replaced lines
  *     stays byte for byte (line endings, the last new line)
  *
- * Report of a save (directory [AGENTS_MD_MATCHER_DIR]/reports/[yyyy-mm-dd_hh-mm-ss]_[snippet]/):
+ * Report of a save (directory [AGENTS_MD_STORAGE]/reports/[yyyy-mm-dd_hh-mm-ss]_[snippet]/):
  *
  *   propagate::report_dir_name("2026-12-13 10:15:02", "css/nesting.md") -> "2026-12-13_10-15-02_css__nesting"
  *   propagate::write_bodies(&dir, &old_lines, &new_lines)               -> old.md, new.md
@@ -538,7 +538,7 @@ pub fn update_md_file(projects: &Projects, library: &[&Snippet], request: &Reque
         }
         None => {
             outcome.error = Some(format!(
-                "project >{}< doesn't exist: no {}.json in AGENTS_MD_MATCHER_DIR/projects",
+                "project >{}< doesn't exist: no {}.json in AGENTS_MD_STORAGE/projects",
                 request.project, request.project
             ));
 

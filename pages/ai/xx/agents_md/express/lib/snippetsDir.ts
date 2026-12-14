@@ -1,6 +1,6 @@
 /**
- * Directory with snippets for all agents_md endpoints: ${AGENTS_MD_MATCHER_DIR}/snippets (has to exist).
- * AGENTS_MD_MATCHER_DIR is absolute, or relative - then resolved from env var AGENTS_MD_WORKDIR
+ * Directory with snippets for all agents_md endpoints: ${AGENTS_MD_STORAGE}/snippets (has to exist).
+ * AGENTS_MD_STORAGE is absolute, or relative - then resolved from env var AGENTS_MD_WORKDIR
  * (./projectFile.ts getMatcherDir()).
  *
  * Read on every call (not cached at import), so a missing / wrong value fails only requests (500),

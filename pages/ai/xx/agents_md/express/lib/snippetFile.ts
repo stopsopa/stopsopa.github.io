@@ -3,7 +3,7 @@
  * validation of the "file" parameter, validation of { meta, body } payload, reading a snippet for the response,
  * error responses.
  *
- * "file" is a path relative to AGENTS_MD_MATCHER_DIR/snippets (see snippetsDir.ts), like "directory/another/file.md".
+ * "file" is a path relative to AGENTS_MD_STORAGE/snippets (see snippetsDir.ts), like "directory/another/file.md".
  * Nothing outside of that directory can be read / written / deleted. Protection against going up in directories:
  *   1. whitelist of characters (no "\", "%", NUL, spaces, ...), has to end with .md
  *   2. no absolute path, no empty / "." / ".." segment
@@ -107,7 +107,7 @@ function validateFile(snippetsDir: string, input: unknown): string {
 
 /**
  * Validates "file" parameter and returns absolute, real path of the existing snippet.
- * snippetsDir - realpath of AGENTS_MD_MATCHER_DIR/snippets.
+ * snippetsDir - realpath of AGENTS_MD_STORAGE/snippets.
  * Throws HttpError on anything suspicious.
  */
 export async function resolveExisting(snippetsDir: string, input: unknown): Promise<string> {
@@ -279,7 +279,7 @@ export async function loadSnippet(snippetsDir: string, file: string) {
       description: parsed.meta.description ?? parsed.meta.descripton ?? null,
       created: parsed.meta.created ?? null,
       tags: tagsOf(parsed.meta),
-      // relative to AGENTS_MD_MATCHER_DIR/snippets, symlinks resolved - the same format as "snippet" in /matcher response
+      // relative to AGENTS_MD_STORAGE/snippets, symlinks resolved - the same format as "snippet" in /matcher response
       relative_path: path.relative(snippetsDir, file).split(path.sep).join("/"),
     },
     body: parsed.body,

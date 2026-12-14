@@ -1,6 +1,6 @@
 /**
  * GET /agents_md/snippet/paths - suggestions for the "file" of a new snippet: what already exists in
- * AGENTS_MD_MATCHER_DIR/snippets under the path typed so far (directories to continue with and files which are taken).
+ * AGENTS_MD_STORAGE/snippets under the path typed so far (directories to continue with and files which are taken).
  *
  *   GET /agents_md/snippet/paths?q=           -> content of the snippets directory itself
  *   GET /agents_md/snippet/paths?q=node       -> "node_js/" (name starts with "node")
@@ -33,14 +33,14 @@ const LIMIT = 50;
 const allowed = /^[A-Za-z0-9_\-./]*$/;
 
 type Suggestion = {
-  // relative to AGENTS_MD_MATCHER_DIR/snippets, directory ends with "/"
+  // relative to AGENTS_MD_STORAGE/snippets, directory ends with "/"
   path: string;
   type: "dir" | "file";
 };
 
 export default async function paths(req: Request, res: Response) {
   try {
-    // realpath, throws (-> 500) when AGENTS_MD_MATCHER_DIR/snippets is not configured properly
+    // realpath, throws (-> 500) when AGENTS_MD_STORAGE/snippets is not configured properly
     const snippetsDir = getSnippetsDir();
 
     const q = req.query.q ?? "";

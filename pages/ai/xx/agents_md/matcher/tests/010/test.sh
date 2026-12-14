@@ -15,7 +15,7 @@
 # The matcher process is started by the first request (request.sh) on socket out.sock of this directory
 # and stops itself 3 sec after the last one. Its log: out.sock.log
 #
-# Projects: json files of projects/ of this directory (AGENTS_MD_MATCHER_DIR/projects). The library of snippets is not
+# Projects: json files of projects/ of this directory (AGENTS_MD_STORAGE/projects). The library of snippets is not
 # needed by this cmd: an empty directory out.snippets is created only because matcher requires one.
 #
 # Ephemeral files (gitignored in ../../.gitignore): out.*
@@ -57,9 +57,9 @@ export AGENTS_MD_MATCHER_KEEP_ALIVE_SEC="3"
 export AGENTS_MD_WORKDIR="$(cd "${_ROOT}/../../../../.." && pwd)"
 _REPORTS="${_DIR}/out.reports"
 
-# AGENTS_MD_MATCHER_DIR: one data directory with a fixed layout, built from the paths above (../matcher_dir.sh)
+# AGENTS_MD_STORAGE: one data directory with a fixed layout, built from the paths above (../matcher_dir.sh)
 source "${_DIR}/../matcher_dir.sh"
-export AGENTS_MD_MATCHER_DIR="$(matcher_dir "${_DIR}/out.matcher_dir" "${_CONFIG}" "${_SNIPPETS}" "${_PROJECTS}" "${_REPORTS}")"
+export AGENTS_MD_STORAGE="$(matcher_dir "${_DIR}/out.matcher_dir" "${_CONFIG}" "${_SNIPPETS}" "${_PROJECTS}" "${_REPORTS}")"
 
 source "${_ROOT}/bash/test.sh" "${0}"
 
@@ -178,7 +178,7 @@ test "no 'query' at all is the same as an empty query"
 # ---- errors
 
 COMMAND="search '{\"nam\":\"x\",\"priority\":[\"dir\",\"name\",\"name\"],\"snippets\":[\"a\"]}'"
-EXPECTED_STDOUT="$(failure "projects search query: unknown key 'nam' (allowed: name, project_dir, md_files, snippets, priority); projects search query: 'priority' has unknown element 'dir' (allowed: name, project_dir, md_files, snippets); projects search query: 'priority' has 'name' more than once; projects search query: 'snippets' has to be a string, got array")"
+EXPECTED_STDOUT="$(failure "projects search query: unknown key 'nam' (allowed: name, project_dir, md_files, snippets, snippets_list, priority); projects search query: 'priority' has unknown element 'dir' (allowed: name, project_dir, md_files, snippets); projects search query: 'priority' has 'name' more than once; projects search query: 'snippets' has to be a string, got array")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "wrong query: all problems listed (typo in a key, wrong priority, wrong type)"

@@ -4,7 +4,7 @@ Ranking of snippets against a query (MATCHER.md "Search"). No md file here, only
 and the json of the query given as a file - mostly through bash process substitution `--search <(printf ...)`,
 once as a regular file (`query.json`).
 
-`AGENTS_MD_MATCHER_DIR/snippets` = `snippets/` of this directory:
+`AGENTS_MD_STORAGE/snippets` = `snippets/` of this directory:
 
 | snippet                               | description                             | tags                 |
 | ------------------------------------- | --------------------------------------- | -------------------- |

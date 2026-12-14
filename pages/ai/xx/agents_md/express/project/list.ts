@@ -1,5 +1,5 @@
 /**
- * GET /agents_md/project/list - all projects from AGENTS_MD_MATCHER_DIR/projects, sorted by name.
+ * GET /agents_md/project/list - all projects from AGENTS_MD_STORAGE/projects, sorted by name.
  *
  *   { "list": [{ name, ssh, https, project_dir, project_dir_abs, md_files }], "errors": [] }
  *

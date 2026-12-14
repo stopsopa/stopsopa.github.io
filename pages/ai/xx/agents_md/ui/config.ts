@@ -1,7 +1,7 @@
 /**
  * config.json of the agents_md tool (described in ../CONTEXT.md "config.json") in the browser.
  *
- * Which file: ${AGENTS_MD_MATCHER_DIR}/config.json of the server (the directory is relative to AGENTS_MD_WORKDIR
+ * Which file: ${AGENTS_MD_STORAGE}/config.json of the server (the directory is relative to AGENTS_MD_WORKDIR
  * or absolute, it can live in another repository) - the same file matcher and express read. The
  * browser can't know that path, so it asks the server: GET /agents_md/config (../express/config.ts).
  * (It used to fetch the static /pages/ai/xx/agents_md/config.json - wrong as soon as the env var named another file.)

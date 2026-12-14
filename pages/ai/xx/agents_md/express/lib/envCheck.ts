@@ -10,12 +10,12 @@
  *
  *   const problems = agentsMdEnvProblems("/abs/root/of/the/repository");
  *   // [] - all good
- *   // ["env var AGENTS_MD_MATCHER_DIR is not set (data directory of agents_md ...)", ...]
+ *   // ["env var AGENTS_MD_STORAGE is not set (data directory of agents_md ...)", ...]
  *
  * | env var                          | has to be                                                               |
  * | -------------------------------- | ----------------------------------------------------------------------- |
  * | AGENTS_MD_WORKDIR                | absolute path of an existing directory                                  |
- * | AGENTS_MD_MATCHER_DIR            | existing directory (relative: from AGENTS_MD_WORKDIR) with:             |
+ * | AGENTS_MD_STORAGE            | existing directory (relative: from AGENTS_MD_WORKDIR) with:             |
  * |                                  |   config.json - existing, valid json                                    |
  * |                                  |   snippets/   - existing directory                                      |
  * |                                  |   projects/   - directory, created when missing                         |
@@ -72,11 +72,11 @@ export function agentsMdEnvProblems(root: string): string[] {
     }
   }
 
-  // AGENTS_MD_MATCHER_DIR relative to AGENTS_MD_WORKDIR, undefined when it can't be resolved / doesn't exist
+  // AGENTS_MD_STORAGE relative to AGENTS_MD_WORKDIR, undefined when it can't be resolved / doesn't exist
   let matcherDir: string | undefined;
 
   const matcherDirValue = required(
-    "AGENTS_MD_MATCHER_DIR",
+    "AGENTS_MD_STORAGE",
     "data directory of agents_md with config.json, snippets/, projects/, reports/"
   );
 
@@ -87,11 +87,11 @@ export function agentsMdEnvProblems(root: string): string[] {
     if (isDir(dir)) {
       matcherDir = dir;
     } else {
-      problems.push(`env var AGENTS_MD_MATCHER_DIR=>${matcherDirValue}< (resolved: >${dir}<) doesn't exist or is not a directory`);
+      problems.push(`env var AGENTS_MD_STORAGE=>${matcherDirValue}< (resolved: >${dir}<) doesn't exist or is not a directory`);
     }
   }
 
-  // directory inside of AGENTS_MD_MATCHER_DIR. create: made when missing, otherwise it has to exist
+  // directory inside of AGENTS_MD_STORAGE. create: made when missing, otherwise it has to exist
   function directory(name: string, create: boolean) {
     if (matcherDir === undefined) {
       return;
@@ -107,7 +107,7 @@ export function agentsMdEnvProblems(root: string): string[] {
 
     if (!isDir(dir)) {
       problems.push(
-        `AGENTS_MD_MATCHER_DIR/${name} (resolved: >${dir}<) ${create ? "is not a directory and can't be created" : "doesn't exist or is not a directory"}`
+        `AGENTS_MD_STORAGE/${name} (resolved: >${dir}<) ${create ? "is not a directory and can't be created" : "doesn't exist or is not a directory"}`
       );
     }
   }
@@ -127,7 +127,7 @@ export function agentsMdEnvProblems(root: string): string[] {
       JSON.parse(fs.readFileSync(file, "utf8"));
     } catch (e) {
       problems.push(
-        `AGENTS_MD_MATCHER_DIR/config.json (resolved: >${file}<) can't be read or is not a valid json: ${(e as Error).message}`
+        `AGENTS_MD_STORAGE/config.json (resolved: >${file}<) can't be read or is not a valid json: ${(e as Error).message}`
       );
     }
   }

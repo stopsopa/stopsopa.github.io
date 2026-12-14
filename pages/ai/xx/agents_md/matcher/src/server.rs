@@ -84,13 +84,13 @@ pub struct Config {
     // lock file, taken before the socket is bound
     pub lock: PathBuf,
     pub keep_alive: Duration,
-    // canonical path of AGENTS_MD_MATCHER_DIR/snippets
+    // canonical path of AGENTS_MD_STORAGE/snippets
     pub dir: PathBuf,
-    // canonical path of AGENTS_MD_MATCHER_DIR/projects, None = projects are not tracked
+    // canonical path of AGENTS_MD_STORAGE/projects, None = projects are not tracked
     pub projects_dir: Option<PathBuf>,
     // AGENTS_MD_WORKDIR: base of relative "project_dir" of projects
     pub workdir: PathBuf,
-    // canonical path of AGENTS_MD_MATCHER_DIR/reports
+    // canonical path of AGENTS_MD_STORAGE/reports
     pub reports_dir: PathBuf,
 }
 
@@ -401,7 +401,7 @@ pub fn run(config: Config) -> i32 {
                     config.workdir.display()
                 ));
             }
-            None => log("AGENTS_MD_MATCHER_DIR not set: projects are not tracked, cmd \"projects\" answers 500"),
+            None => log("AGENTS_MD_STORAGE not set: projects are not tracked, cmd \"projects\" answers 500"),
         }
     }
 

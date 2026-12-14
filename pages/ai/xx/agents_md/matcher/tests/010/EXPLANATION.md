@@ -3,7 +3,7 @@
 Fuzzy ranking of projects against a query (MATCHER.md "Search of projects"). Nothing is read from the disk by the
 cmd: json files of projects are in memory of the process since its start.
 
-`AGENTS_MD_MATCHER_DIR/projects` = `projects/` of this directory (the library of snippets is empty: `out.snippets`):
+`AGENTS_MD_STORAGE/projects` = `projects/` of this directory (the library of snippets is empty: `out.snippets`):
 
 | project                             | `project_dir`                           | md files -> snippets                             |
 | ----------------------------------- | --------------------------------------- | ------------------------------------------------ |

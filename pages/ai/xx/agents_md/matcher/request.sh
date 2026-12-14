@@ -8,7 +8,7 @@
 #
 #   # the same env vars express reads (.env of the project), so this script talks to the same process
 #   export AGENTS_MD_WORKDIR=/Users/me/Workspace
-#   export AGENTS_MD_MATCHER_DIR=STOPSOPA__agents_md/STOPSOPA__agents_md
+#   export AGENTS_MD_STORAGE=STOPSOPA__agents_md/STOPSOPA__agents_md
 #   export AGENTS_MD_MATCHER_SOCKET=var/matcher/matcher.sock
 #   export AGENTS_MD_MATCHER_LOCK=var/matcher/matcher.lock
 #   export AGENTS_MD_MATCHER_LOG=var/matcher/matcher.log
@@ -29,7 +29,7 @@
 # Env vars - every AGENTS_MD_* one is required, there are no defaults (../CHANGE_SNIPPET_CONTENT.md "Env vars").
 # Checked here before anything is sent, all missing ones are listed together:
 #   AGENTS_MD_MATCHER_SOCKET         - unix socket of the process
-#   AGENTS_MD_MATCHER_DIR            - data directory of agents_md (config.json, snippets/, projects/ - json files of
+#   AGENTS_MD_STORAGE            - data directory of agents_md (config.json, snippets/, projects/ - json files of
 #                                      projects kept in memory for {"cmd":"projects"}, reports/ - reports of changed
 #                                      snippets and journal.json), relative to AGENTS_MD_WORKDIR, read by the process.
 #                                      Used only when the process has to be started
@@ -37,15 +37,15 @@
 #   AGENTS_MD_MATCHER_LOG            - log file of the process, read by the process
 #   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - how many seconds the process lives after the last request,
 #                                      read by the process, so used only when the process has to be started
-#   AGENTS_MD_WORKDIR                - absolute, base of relative AGENTS_MD_MATCHER_DIR and project_dir
+#   AGENTS_MD_WORKDIR                - absolute, base of relative AGENTS_MD_STORAGE and project_dir
 #   Relative paths of socket / lock / log are relative to the root of the project: this script does cd there
 #   before the process is started
 #   TIMEOUT_SEC                      - (default 10) total time for the request
 #   MATCHER                          - (optional) path to the binary. Not defined -> taken from path.sh
 #                                      (compiles when the binary is missing)
 #
-# WARNING: one socket = one process = one AGENTS_MD_MATCHER_DIR. When a process already listens on the socket
-#          it answers, no matter what AGENTS_MD_MATCHER_DIR is here. Different directory -> different socket.
+# WARNING: one socket = one process = one AGENTS_MD_STORAGE. When a process already listens on the socket
+#          it answers, no matter what AGENTS_MD_STORAGE is here. Different directory -> different socket.
 #
 # exit code: 0 - response with "ok":true (also when "data" has "error" - that is a valid answer of matcher),
 #            1 - anything else
@@ -72,7 +72,7 @@ _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 # every AGENTS_MD_* env var is required: all missing ones are reported together
 MISSING=""
 
-for NAME in AGENTS_MD_MATCHER_SOCKET AGENTS_MD_MATCHER_DIR AGENTS_MD_MATCHER_LOCK AGENTS_MD_MATCHER_LOG AGENTS_MD_MATCHER_KEEP_ALIVE_SEC AGENTS_MD_WORKDIR; do
+for NAME in AGENTS_MD_MATCHER_SOCKET AGENTS_MD_STORAGE AGENTS_MD_MATCHER_LOCK AGENTS_MD_MATCHER_LOG AGENTS_MD_MATCHER_KEEP_ALIVE_SEC AGENTS_MD_WORKDIR; do
 
   # indirect expansion: value of the variable whose name is in NAME
   if [[ -z "${!NAME}" ]]; then
@@ -104,7 +104,7 @@ fi
 
 # read by the process when the bridge has to start it
 export AGENTS_MD_MATCHER_SOCKET
-export AGENTS_MD_MATCHER_DIR
+export AGENTS_MD_STORAGE
 export AGENTS_MD_MATCHER_LOCK
 export AGENTS_MD_MATCHER_LOG
 export AGENTS_MD_MATCHER_KEEP_ALIVE_SEC

@@ -1,12 +1,12 @@
 /**
- * config.json of agents_md as express sees it: ${AGENTS_MD_MATCHER_DIR}/config.json - the very
+ * config.json of agents_md as express sees it: ${AGENTS_MD_STORAGE}/config.json - the very
  * same file the matcher process reads (../../matcher/src/config.rs), so the server, matcher and the UI
  * (GET /agents_md/config, ../config.ts) always work with one config.
  *
- * AGENTS_MD_MATCHER_DIR can be relative to AGENTS_MD_WORKDIR or absolute (./projectFile.ts getMatcherDir()):
+ * AGENTS_MD_STORAGE can be relative to AGENTS_MD_WORKDIR or absolute (./projectFile.ts getMatcherDir()):
  *
- *   AGENTS_MD_MATCHER_DIR="STOPSOPA__agents_md/STOPSOPA__agents_md"  ->  $AGENTS_MD_WORKDIR/STOPSOPA__agents_md/STOPSOPA__agents_md/config.json
- *   AGENTS_MD_MATCHER_DIR="/Users/me/Workspace/agents_md"            ->  /Users/me/Workspace/agents_md/config.json
+ *   AGENTS_MD_STORAGE="STOPSOPA__agents_md/STOPSOPA__agents_md"  ->  $AGENTS_MD_WORKDIR/STOPSOPA__agents_md/STOPSOPA__agents_md/config.json
+ *   AGENTS_MD_STORAGE="/Users/me/Workspace/agents_md"            ->  /Users/me/Workspace/agents_md/config.json
  *
  *   configFile()   // "/abs/.../config.json"
  *   readConfig()   // { similarity_threshold_percentage: 88, open_in_ide_command: "..." }

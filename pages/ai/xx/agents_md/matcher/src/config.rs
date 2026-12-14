@@ -1,8 +1,8 @@
 /*
  * config.json of the agents_md tool (../../config.json, described in ../../CONTEXT.md "config.json") seen by matcher.
- * Location: ${AGENTS_MD_MATCHER_DIR}/config.json (required), main.rs resolves the directory and passes the path.
+ * Location: ${AGENTS_MD_STORAGE}/config.json (required), main.rs resolves the directory and passes the path.
  *
- *   AGENTS_MD_MATCHER_DIR="/abs/agents_md_data"   ->   /abs/agents_md_data/config.json
+ *   AGENTS_MD_STORAGE="/abs/agents_md_data"   ->   /abs/agents_md_data/config.json
  *
  *   { "similarity_threshold_percentage": 77 }   // optional, needed by cmd "projects"
  *
@@ -10,7 +10,7 @@
  * 2. cmd "projects" (and others needing the threshold) call config::load() on every request: change of the file works without restart of the process
  *
  *   config::load() -> Ok(Config { similarity_threshold_percentage: Some(77) })
- *   config::load() -> Err("config AGENTS_MD_MATCHER_DIR/config.json=>/abs/config.json<: 'similarity_threshold_percentage' has to be an integer 0-100, got string")
+ *   config::load() -> Err("config AGENTS_MD_STORAGE/config.json=>/abs/config.json<: 'similarity_threshold_percentage' has to be an integer 0-100, got string")
  */
 
 use std::fs;
@@ -20,7 +20,7 @@ use std::sync::OnceLock;
 use crate::json::{self, Json, Kind};
 
 // how the file is named in messages
-const CONFIG_LABEL: &str = "AGENTS_MD_MATCHER_DIR/config.json";
+const CONFIG_LABEL: &str = "AGENTS_MD_STORAGE/config.json";
 
 // absolute path of the config file, set once by init()
 static CONFIG_PATH: OnceLock<PathBuf> = OnceLock::new();
@@ -79,7 +79,7 @@ fn read(path: &PathBuf) -> Result<Config, String> {
 }
 
 /**
- * Called once on start with the absolute path of the file (${AGENTS_MD_MATCHER_DIR}/config.json, main.rs)
+ * Called once on start with the absolute path of the file (${AGENTS_MD_STORAGE}/config.json, main.rs)
  * and checks the file. On any problem adds a message to `problems`.
  */
 pub fn init(path: PathBuf, problems: &mut Vec<String>) {

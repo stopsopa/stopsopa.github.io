@@ -1,7 +1,7 @@
-# Helper for test.sh of the matcher tests: builds the data directory AGENTS_MD_MATCHER_DIR from fixtures
+# Helper for test.sh of the matcher tests: builds the data directory AGENTS_MD_STORAGE from fixtures
 # scattered around a test directory.
 #
-# Why: matcher reads one env var AGENTS_MD_MATCHER_DIR with a fixed layout inside (config.json, snippets/,
+# Why: matcher reads one env var AGENTS_MD_STORAGE with a fixed layout inside (config.json, snippets/,
 # projects/, reports/ - ../src/main.rs). Tests keep their fixtures where they always were (shared ../config.json,
 # snippets/ or out.snippets/, out.projects/, out.reports/), so here a directory of symlinks to them is created.
 # matcher canonicalizes every path, so answers and reports show the real paths (out.reports/..., not the links).
@@ -9,7 +9,7 @@
 # Usage (sourced, then called):
 #
 #   source "${_DIR}/../matcher_dir.sh"
-#   export AGENTS_MD_MATCHER_DIR="$(matcher_dir "${_DIR}/out.matcher_dir" \
+#   export AGENTS_MD_STORAGE="$(matcher_dir "${_DIR}/out.matcher_dir" \
 #       "${_DIR}/../config.json" "${_DIR}/snippets" "${_DIR}/out.projects" "${_DIR}/out.reports")"
 #
 #   -> prints "${_DIR}/out.matcher_dir", which contains:

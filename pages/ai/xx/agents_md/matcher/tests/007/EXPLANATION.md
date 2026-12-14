@@ -3,7 +3,7 @@
 `tags` line of the metadata section of a snippet and the list of all tags matcher prints in every mode
 (MATCHER.md "Tags").
 
-`AGENTS_MD_MATCHER_DIR/snippets` = `snippets/` of this directory:
+`AGENTS_MD_STORAGE/snippets` = `snippets/` of this directory:
 
 | snippet      | line in the metadata                                                                | tags read                    |
 | ------------ | ----------------------------------------------------------------------------------- | ---------------------------- |

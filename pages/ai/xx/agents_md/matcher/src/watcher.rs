@@ -1,5 +1,5 @@
 /*
- * Watches AGENTS_MD_MATCHER_DIR/snippets (recursively) and keeps the state in sync with changes made outside of this
+ * Watches AGENTS_MD_STORAGE/snippets (recursively) and keeps the state in sync with changes made outside of this
  * process: editor, git checkout, mv, rm -rf ... Full picture: MATCHER.md "Watcher".
  *
  * Crate `notify` delivers events of the system (FSEvents on macOS, inotify on Linux). What exactly an event
@@ -12,7 +12,7 @@
  *   3. for every distinct path: state.sync_path(). Watcher error / "rescan needed" / path outside: state.sync_all()
  *   4. state changed -> event {"event":"changed","tags":[...],"errors":[...]} to subscribers
  *
- * Also AGENTS_MD_MATCHER_DIR/projects (not recursively, only when set): its events go to state.projects.sync_path()
+ * Also AGENTS_MD_STORAGE/projects (not recursively, only when set): its events go to state.projects.sync_path()
  * (projects.rs) - json files of projects are written by express, every save / delete lands in memory this way.
  * They don't change tags / errors, so no event to subscribers for them.
  *
@@ -70,7 +70,7 @@ pub fn start(shared: Arc<Shared>) -> notify::Result<RecommendedWatcher> {
 
         let mut paths: BTreeSet<PathBuf> = BTreeSet::new();
 
-        // paths inside of AGENTS_MD_MATCHER_DIR/projects
+        // paths inside of AGENTS_MD_STORAGE/projects
         let mut project_paths: BTreeSet<PathBuf> = BTreeSet::new();
 
         // true = events can't be trusted, read the whole directory again

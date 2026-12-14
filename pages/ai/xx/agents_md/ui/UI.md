@@ -45,7 +45,7 @@ the running process (`../express/ENDPOINTS.md` "Matcher process").
 
 ## config.json
 
-The config of the tool (`../CONTEXT.md` "config.json": the file env var `AGENTS_MD_MATCHER_DIR/config.json` of the server
+The config of the tool (`../CONTEXT.md` "config.json": the file env var `AGENTS_MD_STORAGE/config.json` of the server
 points to, it can be outside of this repository) is loaded by the browser live - `config.ts`, `fetch` of
 `GET /agents_md/config` (`../express/config.ts`), not bundled, no cache.
 
@@ -140,7 +140,7 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
      updates the ones which were left) and `update.sh` itself (`agents-md-propagate-report-file`, "open in IDE"). "Close" (`agents-md-editor-done`)
      ends the save. "Back to the form" (`agents-md-editor-back`) in step 1: nothing was saved, edits are still there.
 - "list of paths": textarea (`agents-md-search-list`, `textarea-resize` skill, source: `/skills_search_other_too/textarea-resize/`) with
-  paths relative to `AGENTS_MD_MATCHER_DIR/snippets`, separated with `,` or new lines. All snippets are fetched
+  paths relative to `AGENTS_MD_STORAGE/snippets`, separated with `,` or new lines. All snippets are fetched
   (`POST /agents_md/snippet/search` with `{}`) and filtered in the browser. Paths not in the library are listed
   under the textarea (`agents-md-search-list-missing`).
 - link to it: `snippetsListUrl(paths)` of `urlState.ts` -> `?t=snippets&s=list&l=css/a.md,node/b.md`.

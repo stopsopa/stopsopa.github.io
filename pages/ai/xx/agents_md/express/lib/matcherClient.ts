@@ -2,7 +2,7 @@
  * The only way express talks to matcher (../../matcher/MATCHER.md): json over a unix socket to the matcher
  * process, through createClient() of /bash/socket/socket_on_demand/onDemandSocket.ts.
  *
- * Why: matcher keeps all snippets of AGENTS_MD_MATCHER_DIR/snippets parsed in memory (and in sync with the disk),
+ * Why: matcher keeps all snippets of AGENTS_MD_STORAGE/snippets parsed in memory (and in sync with the disk),
  * so nothing is read again on every request like it was with a cli command executed per request.
  * Nobody manages the process: the library starts the binary when nobody listens on the socket,
  * the process stops itself after AGENTS_MD_MATCHER_KEEP_ALIVE_SEC without requests. Next request starts it again.
@@ -38,8 +38,8 @@
  *   AGENTS_MD_MATCHER_SOCKET - unix socket
  *   AGENTS_MD_MATCHER_LOCK   - lock file of the process
  *   AGENTS_MD_MATCHER_LOG    - log of the process: start / stop, invalid snippets, watcher
- *   AGENTS_MD_MATCHER_DIR, AGENTS_MD_WORKDIR - (./projectFile.ts getMatcherDir()) passed to the process resolved
- *                              (absolute). Inside of AGENTS_MD_MATCHER_DIR the process finds config.json, snippets/,
+ *   AGENTS_MD_STORAGE, AGENTS_MD_WORKDIR - (./projectFile.ts getMatcherDir()) passed to the process resolved
+ *                              (absolute). Inside of AGENTS_MD_STORAGE the process finds config.json, snippets/,
  *                              projects/ (json files of projects kept in memory for cmd "projects") and reports/
  *                              (reports of changed snippets - cmd "update" with "propagate" - and journal.json)
  *   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - how many seconds the process lives after the
@@ -48,7 +48,7 @@
  *
  * Relative values are relative to the working directory of server.ts (root of the project) - the process is
  * started with the same one. Keep the path of the socket short: the system limits it to ~100 characters.
- * Like AGENTS_MD_MATCHER_DIR they are read on every request: missing value fails only requests (500).
+ * Like AGENTS_MD_STORAGE they are read on every request: missing value fails only requests (500).
  *
  * NOTICE: after "xx compile" in ../../matcher the running process is still the old binary.
  *         Wait AGENTS_MD_MATCHER_KEEP_ALIVE_SEC or stop it:
@@ -340,7 +340,7 @@ export function matcherKill(): Promise<MatcherKill> {
 }
 
 export async function matcherRequest(data: Record<string, unknown>): Promise<any> {
-  // throws (-> 500) when AGENTS_MD_MATCHER_DIR/snippets is not configured properly
+  // throws (-> 500) when AGENTS_MD_STORAGE/snippets is not configured properly
   getSnippetsDir();
 
   // clear message at once instead of a timeout of the library

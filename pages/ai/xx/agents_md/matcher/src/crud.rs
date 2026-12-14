@@ -1,5 +1,5 @@
 /*
- * cmd "get", "create", "update", "delete": the only place which writes to AGENTS_MD_MATCHER_DIR/snippets.
+ * cmd "get", "create", "update", "delete": the only place which writes to AGENTS_MD_STORAGE/snippets.
  * Full spec: MATCHER.md "Requests".
  * cmd "update" can also update md files of projects which list the snippet ("propagate", see update() below
  * and propagate.rs).
@@ -373,7 +373,7 @@ pub fn create(state: &mut State, data: &Json) -> Result<String, Failure> {
  *   - new_file (optional, different than file) = move: can't exist yet (409 - nothing is changed then),
  *     the snippet is written there, then the old file is removed together with directories left empty.
  *     Then the path is replaced in "snippets" of every project which lists the snippet: in memory and in the json
- *     files of AGENTS_MD_MATCHER_DIR/projects (state.projects.rename_snippet(), projects.rs). The answer of a move has
+ *     files of AGENTS_MD_STORAGE/projects (state.projects.rename_snippet(), projects.rs). The answer of a move has
  *     one more key: "projects":[{"name":"github.com:a__b.git","error":null}] - projects which listed it
  *
  * "propagate" (optional) - a changed body goes also to every md file of every project which lists the snippet
@@ -384,7 +384,7 @@ pub fn create(state: &mut State, data: &Json) -> Result<String, Failure> {
  *                             what would happen with every md file - "dryrun":true,"threshold":77,"report":null,"body_changed":..,
  *                             "rename":null | {"from","to","projects":[..]},"md_files":[..],"errors":[]
  *   true                    - snippet saved (and moved), md files updated, report written to
- *                             [AGENTS_MD_MATCHER_DIR]/reports/[time]_[snippet]/ (update.sh, old.md, new.md, diffs/).
+ *                             [AGENTS_MD_STORAGE]/reports/[time]_[snippet]/ (update.sh, old.md, new.md, diffs/).
  *                             Answer: the snippet as above + "dryrun":false,"threshold":77,"report":"/abs/.../update.sh" | null,
  *                             "md_files":[..],"errors":[..] (general problems: report / journal can't be written).
  *                             Delivered twice it is executed once (journal.rs).

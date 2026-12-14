@@ -1,7 +1,7 @@
 /**
  * Shared logic of the project CRUD handlers (../project/list.ts, get.ts, post.ts, put.ts, delete.ts).
  *
- * A project = one json file ${AGENTS_MD_MATCHER_DIR}/projects/${name}.json, where name is the normalised git url of the
+ * A project = one json file ${AGENTS_MD_STORAGE}/projects/${name}.json, where name is the normalised git url of the
  * repository (../../lib/projectName.ts): github.com:stopsopa__select-component.git.json
  *
  *   {
@@ -16,12 +16,12 @@
  *   }
  *
  * Env vars, read on every call (missing / wrong value fails only requests with 500, not the server on start):
- *   AGENTS_MD_MATCHER_DIR  - data directory of agents_md, relative to AGENTS_MD_WORKDIR or absolute. Fixed layout:
+ *   AGENTS_MD_STORAGE  - data directory of agents_md, relative to AGENTS_MD_WORKDIR or absolute. Fixed layout:
  *                              config.json - config of agents_md (./configFile.ts)
  *                              snippets/   - snippets (./snippetsDir.ts), has to exist
  *                              projects/   - json files of projects, created when missing
  *                              reports/    - reports of changed snippets + journal.json, created when missing
- *   AGENTS_MD_WORKDIR      - absolute path, base of relative "project_dir" and AGENTS_MD_MATCHER_DIR
+ *   AGENTS_MD_WORKDIR      - absolute path, base of relative "project_dir" and AGENTS_MD_STORAGE
  *
  *   const dir = getProjectsDir();
  *
@@ -44,11 +44,11 @@ import { HttpError } from "./snippetFile.ts";
 import { defaultOpenCommand, validateOpenCommand } from "./openCommand.ts";
 
 // data directory of agents_md: config.json, snippets/, projects/, reports/ (see the top comment)
-export const MATCHER_DIR_ENV = "AGENTS_MD_MATCHER_DIR";
+export const MATCHER_DIR_ENV = "AGENTS_MD_STORAGE";
 
 export const WORKDIR_ENV = "AGENTS_MD_WORKDIR";
 
-// fixed names inside of AGENTS_MD_MATCHER_DIR - the matcher (../../matcher/src/main.rs) uses the same ones
+// fixed names inside of AGENTS_MD_STORAGE - the matcher (../../matcher/src/main.rs) uses the same ones
 export const CONFIG_FILE_NAME = "config.json";
 export const SNIPPETS_DIR_NAME = "snippets";
 export const PROJECTS_DIR_NAME = "projects";
@@ -67,7 +67,7 @@ export type ProjectData = {
   open_command?: string;
 };
 
-// absolute AGENTS_MD_MATCHER_DIR (relative one is resolved from AGENTS_MD_WORKDIR), not checked for existence
+// absolute AGENTS_MD_STORAGE (relative one is resolved from AGENTS_MD_WORKDIR), not checked for existence
 export function getMatcherDir(): string {
   const value = process.env[MATCHER_DIR_ENV];
 
@@ -79,7 +79,7 @@ export function getMatcherDir(): string {
   return path.isAbsolute(value) ? value : path.resolve(getWorkdir(), value);
 }
 
-// absolute ${AGENTS_MD_MATCHER_DIR}/projects, created when missing
+// absolute ${AGENTS_MD_STORAGE}/projects, created when missing
 export function getProjectsDir(): string {
   const dir = path.join(getMatcherDir(), PROJECTS_DIR_NAME);
 
@@ -88,7 +88,7 @@ export function getProjectsDir(): string {
   return dir;
 }
 
-// absolute ${AGENTS_MD_MATCHER_DIR}/reports, created when missing
+// absolute ${AGENTS_MD_STORAGE}/reports, created when missing
 export function getReportsDir(): string {
   const dir = path.join(getMatcherDir(), REPORTS_DIR_NAME);
 

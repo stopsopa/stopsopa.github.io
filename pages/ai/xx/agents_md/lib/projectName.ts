@@ -1,6 +1,6 @@
 /**
  * Name of a project of agents_md: git url of a repository normalised to a form which can be a file name
- * (project is stored as ${AGENTS_MD_MATCHER_DIR}/projects/${name}.json, see ../express/ENDPOINTS.md "Projects").
+ * (project is stored as ${AGENTS_MD_STORAGE}/projects/${name}.json, see ../express/ENDPOINTS.md "Projects").
  *
  * Pure functions, no node / browser api: used by express (../express/project/) and by the ui (../ui/ProjectsTab.tsx).
  *

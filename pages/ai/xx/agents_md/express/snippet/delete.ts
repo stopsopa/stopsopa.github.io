@@ -1,5 +1,5 @@
 /**
- * DELETE /agents_md/snippet - removes one snippet from AGENTS_MD_MATCHER_DIR/snippets
+ * DELETE /agents_md/snippet - removes one snippet from AGENTS_MD_STORAGE/snippets
  *
  *   DELETE /agents_md/snippet?file=directory/another/file.md
  *   DELETE /agents_md/snippet  {"file": "directory/another/file.md"}
@@ -12,7 +12,7 @@
  * Steps in matcher (../../matcher/MATCHER.md "delete"):
  *   1. validate "file" (has to exist -> 404)
  *   2. remove the file
- *   3. remove parent directories left empty (never AGENTS_MD_MATCHER_DIR/snippets itself) - reverse of what create does
+ *   3. remove parent directories left empty (never AGENTS_MD_STORAGE/snippets itself) - reverse of what create does
  *   4. respond {"deleted": "directory/another/file.md", "tags": [...], "errors": [...]}
  *
  * "propagate" (optional, body or query - "true" / "dryrun"): the deleted snippet is also removed from projects
@@ -23,13 +23,13 @@
  *     nothing is written. -> {"dryrun": true, "remove": true, "projects": [{name, project_dir_abs, md_files}],
  *                             "md_files": [{project, md_file_abs, result, diff, ...}], "errors": []}
  *   DELETE /agents_md/snippet?file=css/a.md&propagate=true
- *     body of the snippet removed from md files, report written to AGENTS_MD_MATCHER_DIR/reports, snippet taken off
+ *     body of the snippet removed from md files, report written to AGENTS_MD_STORAGE/reports, snippet taken off
  *     "snippets" of projects, file removed.
  *     -> {"deleted": "css/a.md", "dryrun": false, "report": "/abs/.../update.sh", "md_files": [...], ...}
  *
  * Not sent: only the file of the snippet is removed, as before.
  *
- * With "propagate", before matcher is asked: [AGENTS_MD_MATCHER_DIR]/reports/../scripts/coordinate.sh ("dryrun": no
+ * With "propagate", before matcher is asked: [AGENTS_MD_STORAGE]/reports/../scripts/coordinate.sh ("dryrun": no
  * arguments, true: --force), as in ./put.ts (../lib/coordinate.ts). Result: "coordinate" of the response.
  *
  * Documented in ../ENDPOINTS.md

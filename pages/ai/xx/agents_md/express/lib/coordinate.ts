@@ -2,8 +2,8 @@
  * Runs scripts/coordinate.sh of the repository with the library of snippets before a snippet is changed / deleted
  * with "propagate" (../snippet/put.ts, ../snippet/delete.ts), ../../CHANGE_SNIPPET_CONTENT.md "coordinate.sh".
  *
- * What the script is: [AGENTS_MD_MATCHER_DIR]/reports/../scripts/coordinate.sh - it runs update.sh of every report
- * waiting in AGENTS_MD_MATCHER_DIR/reports, oldest first (and with --force removes the reports which have finished).
+ * What the script is: [AGENTS_MD_STORAGE]/reports/../scripts/coordinate.sh - it runs update.sh of every report
+ * waiting in AGENTS_MD_STORAGE/reports, oldest first (and with --force removes the reports which have finished).
  * So md files of projects are brought up to date with the older changes of snippets BEFORE the next change is
  * judged (dry run) / made (real run):
  *

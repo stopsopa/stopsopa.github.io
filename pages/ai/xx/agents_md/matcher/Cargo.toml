@@ -9,7 +9,7 @@ edition = "2021"
 [dependencies]
 # default-features = false: without "encoding" (encoding_rs), files are read as utf-8 strings before parsing
 yaml-rust2 = { version = "0.13", default-features = false }
-# filesystem events (FSEvents on macOS, inotify on Linux) for ${AGENTS_MD_MATCHER_DIR}/snippets
+# filesystem events (FSEvents on macOS, inotify on Linux) for ${AGENTS_MD_STORAGE}/snippets
 notify = "8"
 # json: parsing of requests / config.json / json files of projects, escaping of strings of responses,
 # writing json files of projects (src/json.rs).

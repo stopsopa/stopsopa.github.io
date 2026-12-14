@@ -98,9 +98,9 @@ export AGENTS_MD_MATCHER_LOCK="${_DIR}/out.sock.lock"
 export AGENTS_MD_MATCHER_LOG="${_DIR}/out.sock.log"
 _CONFIG="${_DIR}/config.json"
 
-# AGENTS_MD_MATCHER_DIR: one data directory with a fixed layout, built from the paths above (../matcher_dir.sh)
+# AGENTS_MD_STORAGE: one data directory with a fixed layout, built from the paths above (../matcher_dir.sh)
 source "${_DIR}/../matcher_dir.sh"
-export AGENTS_MD_MATCHER_DIR="$(matcher_dir "${_DIR}/out.matcher_dir" "${_CONFIG}" "${_SNIPPETS}" "${_PROJECTS}" "${_REPORTS}")"
+export AGENTS_MD_STORAGE="$(matcher_dir "${_DIR}/out.matcher_dir" "${_CONFIG}" "${_SNIPPETS}" "${_PROJECTS}" "${_REPORTS}")"
 export AGENTS_MD_MATCHER_KEEP_ALIVE_SEC="3"
 
 source "${_ROOT}/bash/test.sh" "${0}"
@@ -250,7 +250,7 @@ EXPECTED_CODE="0"
 test "project whose directory doesn't exist (not cloned): error"
 
 COMMAND="req '{\"cmd\":\"update_from_snippet\",\"project\":\"github.com:t__nope.git\",\"md_file\":\"AGENTS.md\",\"snippet\":\"css/a.md\",\"old\":\"${B}/four.md\",\"new\":\"${B}/five.md\"}' | jq -c '.data | {result, error}'"
-EXPECTED_STDOUT='{"result":"error","error":"project >github.com:t__nope.git< doesn'"'"'t exist: no github.com:t__nope.git.json in AGENTS_MD_MATCHER_DIR/projects"}'
+EXPECTED_STDOUT='{"result":"error","error":"project >github.com:t__nope.git< doesn'"'"'t exist: no github.com:t__nope.git.json in AGENTS_MD_STORAGE/projects"}'
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "project which is not registered: error"
@@ -404,7 +404,7 @@ EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "delete dryrun: projects which list the snippet, p1 - lines 3-7 (+ the empty line under) would be removed, p2 not cloned. Nothing is written"
 
-COMMAND="del true && cat '${MD}' && (test -e '${_DIR}/out.snippets/css/a.md' || echo 'snippet gone') && jq -c '.md_files[0].snippets' '${_DIR}/out.projects/${P1}.json' '${_DIR}/out.projects/github.com:t__p2.git.json'"
+COMMAND="del true && cat '${MD}' && ([ -e '${_DIR}/out.snippets/css/a.md' ] || echo 'snippet gone') && jq -c '.md_files[0].snippets' '${_DIR}/out.projects/${P1}.json' '${_DIR}/out.projects/github.com:t__p2.git.json'"
 EXPECTED_STDOUT='{"dryrun":false,"remove":true,"p1":{"result":"replaced","start":3,"end":7},"p2":"directory","report":true}
 # Title
 

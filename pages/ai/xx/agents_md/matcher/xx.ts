@@ -8,7 +8,7 @@
  *   xx compile
  *   xx path
  *   xx test
- *   # needs env vars AGENTS_MD_MATCHER_SOCKET and AGENTS_MD_MATCHER_DIR (.env of the project), see request.sh
+ *   # needs env vars AGENTS_MD_MATCHER_SOCKET and AGENTS_MD_STORAGE (.env of the project), see request.sh
  *   echo '{"cmd":"tags"}' | xx request
  *
  *   # from another directory
@@ -71,7 +71,7 @@ export default (setup: Commands, ctx: Ctx): Commands => {
       command: `
 /bin/bash "${ctx.configDir}/request.sh" "\${@}"
 `,
-      description: `send json from stdin to the matcher process (started when not running), needs env AGENTS_MD_MATCHER_SOCKET and AGENTS_MD_MATCHER_DIR: echo '{"cmd":"tags"}' | xx request  [./request.sh]`,
+      description: `send json from stdin to the matcher process (started when not running), needs env AGENTS_MD_MATCHER_SOCKET and AGENTS_MD_STORAGE: echo '{"cmd":"tags"}' | xx request  [./request.sh]`,
     },
     ...setup,
   };

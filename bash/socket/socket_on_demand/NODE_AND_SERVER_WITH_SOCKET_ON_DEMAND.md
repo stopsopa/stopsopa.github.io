@@ -224,7 +224,7 @@ When the node server is restarted rarely, B is less code. In this project (`node
 - **new binary, old daemon**: after `xx compile` the old daemon still runs for up to `KEEP_ALIVE_SEC`.
   Fix: `compile.sh` sends `{"cmd":"shutdown"}` (ignore failure), or the daemon compares mtime of its own binary
   on every request and exits when it changed (client then retries and starts the new one)
-- **env of the daemon is frozen at spawn**: `AGENTS_MD_MATCHER_DIR` and the like. Better send them inside
+- **env of the daemon is frozen at spawn**: `AGENTS_MD_STORAGE` and the like. Better send them inside
   every request than rely on env - the daemon can then serve many directories and never has stale config
 - **socket path max ~104 bytes** on macOS - `var/matcher.sock` relative to the project root is fine, deep absolute
   path may not be

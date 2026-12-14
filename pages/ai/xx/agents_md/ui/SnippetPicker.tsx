@@ -8,7 +8,7 @@
  *     open={open}
  *     onClose={() => setOpen(false)}
  *     listed={["css/nesting.md"]}          // already on the list: button disabled, label "added"
- *     onAdd={(snippet) => { ... }}         // path of the snippet, relative to AGENTS_MD_MATCHER_DIR/snippets
+ *     onAdd={(snippet) => { ... }}         // path of the snippet, relative to AGENTS_MD_STORAGE/snippets
  *   />
  *
  * First column: "X" of a snippet not in sync with md files of projects which list it (SnippetSync.tsx, ?sync=1).

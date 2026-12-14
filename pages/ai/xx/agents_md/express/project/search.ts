@@ -1,5 +1,5 @@
 /**
- * POST /agents_md/project/search - ranks projects (json files of AGENTS_MD_MATCHER_DIR/projects) against a fuzzy query
+ * POST /agents_md/project/search - ranks projects (json files of AGENTS_MD_STORAGE/projects) against a fuzzy query
  *
  *   POST /agents_md/project/search
  *   {

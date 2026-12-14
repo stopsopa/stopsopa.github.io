@@ -23,7 +23,7 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
     socket to the matcher process (see "Matcher process" below). Used by all endpoints except `/snippet/paths`.
   - `lib/snippetFile.ts` - `HttpError` + `sendError()` (common catch block of handlers), helpers of `/snippet/paths`
   - `lib/snippetsSync.ts` - `withSnippetsSync()`: `?sync=1` of `/snippet/search` and `/matcher`
-  - `lib/snippetsDir.ts` - `getSnippetsDir()`: reads and validates env var `AGENTS_MD_MATCHER_DIR/snippets`
+  - `lib/snippetsDir.ts` - `getSnippetsDir()`: reads and validates env var `AGENTS_MD_STORAGE/snippets`
 - `server.ts` (project root) mounts the router with one line:
 
   ```ts
@@ -37,7 +37,7 @@ Endpoints of the local dev server (`server.ts`) for the snippet matcher
 - UI: `../ui/index.html` + `../ui/agents_md.entry.tsx` (bundled to `/dist/agents_md.entry.bundle.js` + `.css`),
   open `/pages/ai/xx/agents_md/ui/index.html` on the dev server.
 
-## Env var AGENTS_MD_MATCHER_DIR/snippets
+## Env var AGENTS_MD_STORAGE/snippets
 
 Directory with snippets used by **all** endpoints (usually `pages/ai/xx/agents_md/snippets`, but can be any directory).
 
@@ -62,7 +62,7 @@ and return its answer. Matcher keeps all snippets parsed in memory, in sync with
 - nobody starts the process by hand: the first request starts the binary `../matcher/target/release/matcher`
   (has to be compiled: `xx compile` in `../matcher`, otherwise `500` with that hint), it stops itself after
   `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` seconds without requests, the next request starts it again
-- where the files of the process are - env vars (`.env`), read on every request like `AGENTS_MD_MATCHER_DIR/snippets`.
+- where the files of the process are - env vars (`.env`), read on every request like `AGENTS_MD_STORAGE/snippets`.
   The matcher binary and `../matcher/request.sh` read the very same ones, so everybody talks to the same process:
 
   | env var                    |                                                                              |
@@ -142,11 +142,11 @@ UI should replace its list of tags (to choose from) with `tags` of every respons
 current list, so it stays in sync without extra requests. Not empty `errors` is worth showing to the user.
 
 Exception: `GET /agents_md/snippet/paths` (doesn't talk to matcher) and errors raised before matcher is asked
-(`AGENTS_MD_MATCHER_DIR/snippets` not configured, wrong `file` of `/matcher`) have neither.
+(`AGENTS_MD_STORAGE/snippets` not configured, wrong `file` of `/matcher`) have neither.
 
 ## POST /agents_md/matcher (also GET)
 
-Runs matcher for all snippets from `AGENTS_MD_MATCHER_DIR/snippets` against one md file.
+Runs matcher for all snippets from `AGENTS_MD_STORAGE/snippets` against one md file.
 
 ```bash
 curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/matcher" \
@@ -180,9 +180,9 @@ curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/matcher" \
 
 ### What happens
 
-1. `file` is validated - on error `400`, `AGENTS_MD_MATCHER_DIR/snippets` is validated - on error `500`
+1. `file` is validated - on error `400`, `AGENTS_MD_STORAGE/snippets` is validated - on error `500`
 2. `{"cmd":"match","file":<file>}` is sent to the matcher process (see "Matcher process"). It compares the md file
-   with all valid snippets it has in memory (`${AGENTS_MD_MATCHER_DIR}/snippets/**/*.md`, subdirectories are just groups)
+   with all valid snippets it has in memory (`${AGENTS_MD_STORAGE}/snippets/**/*.md`, subdirectories are just groups)
 3. `md_content` - content of the md file - is added to its answer
 4. no answer from the process (binary not compiled, ...) or any other exception - `500` with the reason in `error`
 
@@ -221,7 +221,7 @@ snippet, top level `tags` and `errors`) + `md_content`:
 ```
 
 - `list` - all valid snippets, sorted by `snippet`
-- `snippet` - path relative to `AGENTS_MD_MATCHER_DIR/snippets`,
+- `snippet` - path relative to `AGENTS_MD_STORAGE/snippets`,
   ready to be passed as `file` to `/agents_md/snippet`
 - `similarity_start` = `null` - snippet not found in the md file
 - line numbers are 1-based, inclusive - they index lines of `md_content`
@@ -239,7 +239,7 @@ snippet, top level `tags` and `errors`) + `md_content`:
 | ------ | ----------------------------------------------------------------------------------- |
 | `400`  | `file` missing, not absolute, not `.md`, doesn't exist / not a file, is empty       |
 | `500`  | matcher binary not compiled, no answer from the matcher process - reason in `error` |
-| `500`  | `AGENTS_MD_MATCHER_DIR/snippets` not set, not absolute, not a directory                     |
+| `500`  | `AGENTS_MD_STORAGE/snippets` not set, not absolute, not a directory                     |
 
 ## GET /agents_md/matcher/status
 
@@ -339,7 +339,7 @@ Empty lines at the beginning and at the end of both texts don't count (like in t
 
 ## GET /agents_md/config
 
-`config.json` of agents_md for the browser: content of the file env var `AGENTS_MD_MATCHER_DIR/config.json` points to
+`config.json` of agents_md for the browser: content of the file env var `AGENTS_MD_STORAGE/config.json` points to
 (relative to the root of the repository or absolute) - the same file the matcher process reads - + `config_file`,
 the absolute path of the file which was read. Modules `config.ts`, `lib/configFile.ts`. Read on every request,
 `Cache-Control: no-store`. The UI (`../ui/config.ts`) takes everything of the config from here.
@@ -358,7 +358,7 @@ curl "http://localhost:${NODE_API_PORT}/agents_md/config" | jq
 
 | status | when                                                                              |
 | ------ | --------------------------------------------------------------------------------- |
-| `500`  | `AGENTS_MD_MATCHER_DIR/config.json` not set, file can't be read, not a json object         |
+| `500`  | `AGENTS_MD_STORAGE/config.json` not set, file can't be read, not a json object         |
 
 ## Snippet CRUD: /agents_md/snippet
 
@@ -372,7 +372,7 @@ curl "http://localhost:${NODE_API_PORT}/agents_md/config" | jq
 Next to them: `POST /agents_md/snippet/search` (`snippet/search.ts`), `GET /agents_md/snippet/tags`
 (`snippet/tags.ts`) and `GET /agents_md/snippet/paths` (`snippet/paths.ts`) - sections at the end of this document.
 
-All of them take `file` - path of the snippet relative to `AGENTS_MD_MATCHER_DIR/snippets` (rules in the GET section below).
+All of them take `file` - path of the snippet relative to `AGENTS_MD_STORAGE/snippets` (rules in the GET section below).
 `POST` no longer reads a snippet - it creates one.
 
 All four are executed by the matcher process (validation, reading, writing of files), the modules only forward
@@ -382,21 +382,21 @@ so no extra `GET /agents_md/snippet/tags` is needed.
 
 ## GET /agents_md/snippet
 
-Returns one snippet from `AGENTS_MD_MATCHER_DIR/snippets`, parsed into metadata and body.
+Returns one snippet from `AGENTS_MD_STORAGE/snippets`, parsed into metadata and body.
 
 ```bash
 curl "http://localhost:${NODE_API_PORT}/agents_md/snippet?file=typescript/tsconfig.md" | jq
 ```
 
-Parameter `file` (query; old name `path` is still accepted by GET) - path relative to `AGENTS_MD_MATCHER_DIR/snippets`:
+Parameter `file` (query; old name `path` is still accepted by GET) - path relative to `AGENTS_MD_STORAGE/snippets`:
 
 - required, has to end with `.md`
 - only characters `A-Z a-z 0-9 _ - . /` (no `\`, `%`, spaces, ...)
 - not absolute, no empty, `.` or `..` segments (`a//b.md`, `./a.md`, `a/../b.md` are rejected)
-- resolved path and its realpath (symlinks resolved) have to stay inside `AGENTS_MD_MATCHER_DIR/snippets`
+- resolved path and its realpath (symlinks resolved) have to stay inside `AGENTS_MD_STORAGE/snippets`
 - has to exist and be a file
 
-So nothing outside of `AGENTS_MD_MATCHER_DIR/snippets` can be read / written / deleted with these endpoints.
+So nothing outside of `AGENTS_MD_STORAGE/snippets` can be read / written / deleted with these endpoints.
 
 ### Response 200
 
@@ -417,7 +417,7 @@ So nothing outside of `AGENTS_MD_MATCHER_DIR/snippets` can be read / written / d
 - metadata section is parsed by matcher as regular yaml (`../matcher/MATCHER.md` "Metadata section of a snippet")
 - `meta.description` / `meta.created` - `null` when missing (`descripton` typo is accepted as `description`)
 - `meta.tags` - tags of the snippet: lowercase, distinct, `[]` when the snippet has none (`tag` key is read too)
-- `meta.relative_path` - path relative to `AGENTS_MD_MATCHER_DIR/snippets`
+- `meta.relative_path` - path relative to `AGENTS_MD_STORAGE/snippets`
   (the same form as `snippet` in `/matcher` response)
 - top level `tags` / `errors` - of the whole library
 - `body` - everything after the metadata section, without empty lines at the beginning and at the end
@@ -433,7 +433,7 @@ So nothing outside of `AGENTS_MD_MATCHER_DIR/snippets` can be read / written / d
 | `400`  | `file` missing, not `.md`, not allowed characters/segments, points outside |
 | `404`  | file doesn't exist / not a file                                            |
 | `422`  | file is not a valid snippet (no metadata section, invalid yaml, no body)   |
-| `500`  | `AGENTS_MD_MATCHER_DIR/snippets` not set / wrong, any other exception              |
+| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception              |
 
 ## POST /agents_md/snippet
 
@@ -461,7 +461,7 @@ Response `201` - the same form as GET (also top level `tags` with tags of the ne
 | ------ | ------------------------------------------------------------------------------------------ |
 | `400`  | wrong `file`, `meta.description`, `meta.tags` or `body`, parent segment is not a directory |
 | `409`  | `file` already exists                                                                      |
-| `500`  | `AGENTS_MD_MATCHER_DIR/snippets` not set / wrong, any other exception                              |
+| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception                              |
 
 ## PUT /agents_md/snippet
 
@@ -485,7 +485,7 @@ Json body: `file` (has to exist), `meta.description`, `body` - all mandatory, th
   together with directories left empty. `meta.relative_path` of the response is the new path.
   Not sent, empty or the same as `file` - no move.
   **Projects follow the move**: matcher replaces the old path with the new one in `snippets` of every md file of
-  every project which lists the snippet - in its memory and in the json files of `AGENTS_MD_MATCHER_DIR/projects`
+  every project which lists the snippet - in its memory and in the json files of `AGENTS_MD_STORAGE/projects`
   (`../matcher/MATCHER.md` "update"). Only then the response has `projects`: projects which listed the snippet,
   `[{ "name": "github.com:a__b.git", "error": null }]` (`error`: json file of that project couldn't be written).
 
@@ -505,7 +505,7 @@ Json body: `file` (has to exist), `meta.description`, `body` - all mandatory, th
     -H "Content-Type: application/json" \
     -d '{"file": "css/nesting.md", "meta": {"description": "d"}, "body": "new content", "propagate": "dryrun"}' | jq
 
-  # 2. the real save: snippet saved (and moved), md files updated, report written to AGENTS_MD_MATCHER_DIR/reports
+  # 2. the real save: snippet saved (and moved), md files updated, report written to AGENTS_MD_STORAGE/reports
   curl -X PUT "http://localhost:${NODE_API_PORT}/agents_md/snippet" \
     -H "Content-Type: application/json" \
     -d '{"file": "css/nesting.md", "meta": {"description": "d"}, "body": "new content", "propagate": true}' | jq
@@ -559,11 +559,11 @@ Response `200` - the same form as GET.
 | `400`  | wrong `file`, `new_file`, `meta.description`, `meta.tags`, `body` or `propagate` |
 | `404`  | file doesn't exist / not a file                                     |
 | `409`  | `new_file` already exists                                           |
-| `500`  | `AGENTS_MD_MATCHER_DIR/snippets` not set / wrong, any other exception       |
+| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception       |
 
 ## DELETE /agents_md/snippet
 
-Removes one snippet. Parent directories left empty are removed too (never `AGENTS_MD_MATCHER_DIR/snippets` itself).
+Removes one snippet. Parent directories left empty are removed too (never `AGENTS_MD_STORAGE/snippets` itself).
 
 ```bash
 curl -X DELETE "http://localhost:${NODE_API_PORT}/agents_md/snippet?file=directory/another/file.md" | jq
@@ -605,7 +605,7 @@ curl -X DELETE "http://localhost:${NODE_API_PORT}/agents_md/snippet?file=css/nes
 ```
 
 - with `propagate` (here and in `PUT`): before matcher is asked the server runs
-  `[AGENTS_MD_MATCHER_DIR]/reports/../scripts/coordinate.sh` (`dryrun`: no arguments, `true`: `--force`) - waiting reports of
+  `[AGENTS_MD_STORAGE]/reports/../scripts/coordinate.sh` (`dryrun`: no arguments, `true`: `--force`) - waiting reports of
   older changes first (`lib/coordinate.ts`, `../CHANGE_SNIPPET_CONTENT.md`). Response gets
   `"coordinate": { "script", "args", "code", "output", "error" }`. It never fails the request
 - `projects` of the dry run: projects which list the snippet. Of the real run: `[{ "name", "error" }]` - projects
@@ -619,11 +619,11 @@ curl -X DELETE "http://localhost:${NODE_API_PORT}/agents_md/snippet?file=css/nes
 | ------ | ------------------------------------------------------------- |
 | `400`  | wrong `file`                                                  |
 | `404`  | file doesn't exist / not a file                               |
-| `500`  | `AGENTS_MD_MATCHER_DIR/snippets` not set / wrong, any other exception |
+| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception |
 
 ## POST /agents_md/snippet/search
 
-Ranks snippets from `AGENTS_MD_MATCHER_DIR/snippets` against a query: fuzzy by `description` and `body`, counting by `tags`
+Ranks snippets from `AGENTS_MD_STORAGE/snippets` against a query: fuzzy by `description` and `body`, counting by `tags`
 and `dir`, with `priority` deciding which of them matters more.
 
 ```bash
@@ -709,7 +709,7 @@ Every element of `list` gets:
 - `md_files` - `[{ project, md_file, md_file_abs, exists, similarity, in_sync, error }]` (one per md file which lists
   the snippet, `[]` when none) / `null`
 
-Top level gets `sync_error` (message / `null`): cmd `snippets` failing (e.g. `AGENTS_MD_MATCHER_DIR/projects` not set)
+Top level gets `sync_error` (message / `null`): cmd `snippets` failing (e.g. `AGENTS_MD_STORAGE/projects` not set)
 doesn't fail the search.
 
 ### Errors
@@ -719,11 +719,11 @@ doesn't fail the search.
 | `400`  | body is not a json object, unknown key, wrong type of a value, unknown / repeated element of `priority` |
 |        | (all problems in one message, refused by matcher itself)                                                |
 | `500`  | matcher binary not compiled, no answer from the matcher process - reason in `error`                     |
-| `500`  | `AGENTS_MD_MATCHER_DIR/snippets` not set / wrong, any other exception                                           |
+| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception                                           |
 
 ## GET /agents_md/snippet/tags
 
-All tags used in snippets from `AGENTS_MD_MATCHER_DIR/snippets`: distinct, sorted, lowercase.
+All tags used in snippets from `AGENTS_MD_STORAGE/snippets`: distinct, sorted, lowercase.
 
 ```bash
 curl "http://localhost:${NODE_API_PORT}/agents_md/snippet/tags" | jq
@@ -741,11 +741,11 @@ The same `tags` (and `errors`) come with every response of the other endpoints w
 | status | when                                                                                |
 | ------ | ----------------------------------------------------------------------------------- |
 | `500`  | matcher binary not compiled, no answer from the matcher process - reason in `error` |
-| `500`  | `AGENTS_MD_MATCHER_DIR/snippets` not set / wrong, any other exception                       |
+| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception                       |
 
 ## GET /agents_md/snippet/dirs
 
-Directories of `AGENTS_MD_MATCHER_DIR/snippets` (the ones with snippets) which match a typed phrase, the best match first.
+Directories of `AGENTS_MD_STORAGE/snippets` (the ones with snippets) which match a typed phrase, the best match first.
 Used by the field "Dir" of the tab "Snippets" in the UI (suggestions while typing).
 
 ```bash
@@ -764,7 +764,7 @@ Parameter `q` (query) - the phrase, optional (missing / empty = all directories)
 }
 ```
 
-- `list` - paths relative to `AGENTS_MD_MATCHER_DIR/snippets`, each ends with `/`. Directories which contain the phrase
+- `list` - paths relative to `AGENTS_MD_STORAGE/snippets`, each ends with `/`. Directories which contain the phrase
   anywhere in the path (case ignored). Order: first the ones where a whole segment is the phrase
   (`fild/no/directory/`), then the ones where the phrase is found closer to the left. Nothing found: `[]`.
 - `tags` / `errors` - see "`tags` and `errors` in every response"
@@ -775,11 +775,11 @@ directories) for the field "file" of a new snippet.
 | status | when                                                                                |
 | ------ | ----------------------------------------------------------------------------------- |
 | `500`  | matcher binary not compiled, no answer from the matcher process - reason in `error` |
-| `500`  | `AGENTS_MD_MATCHER_DIR/snippets` not set / wrong, any other exception                       |
+| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception                       |
 
 ## GET /agents_md/snippet/paths
 
-Suggestions for `file` of a new snippet: what already exists in `AGENTS_MD_MATCHER_DIR/snippets` under the path typed so far -
+Suggestions for `file` of a new snippet: what already exists in `AGENTS_MD_STORAGE/snippets` under the path typed so far -
 directories to continue with and files (existing snippets, so names which are taken).
 Used by the field "file" of the "New snippet" form in the UI.
 
@@ -809,7 +809,7 @@ Parameter `q` (query) - what the user typed so far, optional (missing / empty = 
 }
 ```
 
-- `path` - relative to `AGENTS_MD_MATCHER_DIR/snippets`, directory ends with `/` (ready to type the next segment and to be
+- `path` - relative to `AGENTS_MD_STORAGE/snippets`, directory ends with `/` (ready to type the next segment and to be
   sent as `q` again)
 - directories first, then files, both sorted by name. At most 50 elements.
 - directory from `q` doesn't exist (the user is typing a new one), nothing matches: `"list": []` - not an error
@@ -820,20 +820,20 @@ Parameter `q` (query) - what the user typed so far, optional (missing / empty = 
 | status | when                                                                        |
 | ------ | --------------------------------------------------------------------------- |
 | `400`  | `q` has not allowed characters, is absolute, has `.` / `..` / empty segment |
-| `500`  | `AGENTS_MD_MATCHER_DIR/snippets` not set / wrong, any other exception               |
+| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception               |
 
 ## Projects: /agents_md/project
 
-List of projects the tool works with. A project = one json file in `AGENTS_MD_MATCHER_DIR/projects`:
-`${AGENTS_MD_MATCHER_DIR}/projects/${name}.json`, like `github.com:stopsopa__select-component.git.json`.
+List of projects the tool works with. A project = one json file in `AGENTS_MD_STORAGE/projects`:
+`${AGENTS_MD_STORAGE}/projects/${name}.json`, like `github.com:stopsopa__select-component.git.json`.
 
 Done in node only (`lib/projectFile.ts`), the matcher process is not involved: no `left_sec`, no `tags`.
 
 | env var                  |                                                                                 |
 | ------------------------ | ------------------------------------------------------------------------------- |
-| `AGENTS_MD_MATCHER_DIR`  | data directory, relative to `AGENTS_MD_WORKDIR` or absolute. Its `projects/`    |
+| `AGENTS_MD_STORAGE`  | data directory, relative to `AGENTS_MD_WORKDIR` or absolute. Its `projects/`    |
 |                          | holds the json files, created when missing                                      |
-| `AGENTS_MD_WORKDIR`      | absolute path, base of relative `project_dir` and `AGENTS_MD_MATCHER_DIR`       |
+| `AGENTS_MD_WORKDIR`      | absolute path, base of relative `project_dir` and `AGENTS_MD_STORAGE`       |
 
 Both read on every request: missing / wrong -> `500` with the reason in `error`.
 
@@ -925,7 +925,7 @@ Response of `GET`, `POST`, `PUT /project` (and every element of `list` of `/proj
   didn't answer) and `sync` (`[{ md_file, md_file_abs, exists, in_sync, missing, extra, conflicts, error }]` / `null`;
   `conflicts` and what is left out of `extra`: ../matcher/MATCHER.md "Overlapping snippets"), top level
   gets `threshold` and `sync_error` (message / `null`). Matcher failing doesn't fail the list.
-  Matcher gets `AGENTS_MD_MATCHER_DIR/projects` + `AGENTS_MD_WORKDIR` (resolved) when express starts it.
+  Matcher gets `AGENTS_MD_STORAGE/projects` + `AGENTS_MD_WORKDIR` (resolved) when express starts it.
 
   ```bash
   curl "http://localhost:${NODE_API_PORT}/agents_md/project/list?sync=1" | jq '.list[] | {name, in_sync}'
@@ -950,7 +950,7 @@ Response of `GET`, `POST`, `PUT /project` (and every element of `list` of `/proj
   md_files, error }], "tags", "errors", "left_sec" }`.
   Always **all** projects, the best first (score `0` after the found ones); no key given: `score: null`, sorted by
   `name`. `400` wrong query (unknown key, wrong type, wrong `priority` - refused by matcher), `500` matcher not
-  configured / `AGENTS_MD_MATCHER_DIR/projects` not known to the matcher process.
+  configured / `AGENTS_MD_STORAGE/projects` not known to the matcher process.
 
   ```bash
   curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/project/search" \
@@ -966,7 +966,7 @@ Response of `GET`, `POST`, `PUT /project` (and every element of `list` of `/proj
 | `404`  | project doesn't exist (`GET`, `PUT`, `DELETE`)                                      |
 | `409`  | `POST`: project already exists                                                      |
 | `422`  | `GET`: json file of the project is invalid                                          |
-| `500`  | `AGENTS_MD_MATCHER_DIR/projects` / `AGENTS_MD_WORKDIR` not set / wrong, any other exception |
+| `500`  | `AGENTS_MD_STORAGE/projects` / `AGENTS_MD_WORKDIR` not set / wrong, any other exception |
 
 ### Open in IDE: POST /agents_md/project/open
 
@@ -1010,7 +1010,7 @@ written as in a terminal - quotes, `\` + new line to continue:
   For the UI: it shows and copies `command_text` - the command as one line to paste to a terminal
   (every response has it, next to `command`)
 - instead of `name` + `md_file`: `"file": "/abs/reports/2026-12-13_10-15-02_css__nesting/update.sh"` - a file of
-  a report. It has to exist and to be inside of `AGENTS_MD_MATCHER_DIR/reports` (real paths: no `..`, no symlink out of
+  a report. It has to exist and to be inside of `AGENTS_MD_STORAGE/reports` (real paths: no `..`, no symlink out of
   it), otherwise `400` / `404`. The default command of `config.json` is used, the directory of the file is the
   "directory of the project" of the command. Nothing else on the disk can be opened by this endpoint.
 - the command is never taken from the request - only from the json file of the project / `config.json`
@@ -1122,4 +1122,4 @@ In the UI: `../ui/MdFileEditor.tsx` (`../ui/UI.md` "Save sequence").
 | `404`  | project doesn't exist, `GET`: md file doesn't exist on the disk                     |
 | `409`  | `PUT`: file on the disk is not the version of `md5` ("Save sequence"), not saved    |
 | `422`  | json file of the project is invalid                                                 |
-| `500`  | `AGENTS_MD_MATCHER_DIR/projects` / `AGENTS_MD_WORKDIR` not set / wrong, any other exception |
+| `500`  | `AGENTS_MD_STORAGE/projects` / `AGENTS_MD_WORKDIR` not set / wrong, any other exception |
