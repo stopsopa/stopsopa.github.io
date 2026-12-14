@@ -150,7 +150,7 @@ function update {
       *) FAILED="$((FAILED + 1))" ;;
     esac
 
-    return
+    return "${CODE}"
   fi
 
   # the first line of the output says what happened
@@ -159,7 +159,13 @@ function update {
     *"would be updated"*|*"would be removed"*) TO_UPDATE="$((TO_UPDATE + 1))" ;;
     *) UPDATED="$((UPDATED + 1))" ;;
   esac
+
+  return 0
 }
+
+# exit code of every "update" call is checked: TOTAL = calls made, SUCCEEDED = calls which returned 0
+TOTAL="0"
+SUCCEEDED="0"
 
 <% set event = "delete" if deleted else "save" %>
 <% for item in md_files %>
@@ -171,11 +177,33 @@ function update {
 # not updated by the <%= event %>, <%= item.error | default("", true) | replace("\n", " ") %><%= ": " ~ item.md_file_abs if item.md_file_abs else "" %>
 <% endif %>
 update <%= item.project | sh %> <%= item.md_file | sh %>
+if [[ "${?}" == "0" ]]; then
+  SUCCEEDED="$((SUCCEEDED + 1))"
+fi
+TOTAL="$((TOTAL + 1))"
 
 <% else %>
 # no md file is left to update
 
 <% endfor %>
+if [[ "${SUCCEEDED}" == "${TOTAL}" ]]; then
+  cat <<EEE
+${GREEN}
+all ${TOTAL} update call(s) returned exit code 0
+${RESET}
+EEE
+
+  if [[ ! -n "${DRYRUN}" ]]; then
+    echo "CAN BE REMOVED"
+  fi
+else
+  cat <<EEE >&2
+${RED}
+at least one update call failed: SUCCEEDED=>${SUCCEEDED}< of TOTAL=>${TOTAL}<
+${RESET}
+EEE
+fi
+
 if [[ -n "${DRYRUN}" ]]; then
   cat <<EEE
 
