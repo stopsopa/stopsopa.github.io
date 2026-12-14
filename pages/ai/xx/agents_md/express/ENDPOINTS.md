@@ -604,6 +604,10 @@ curl -X DELETE "http://localhost:${NODE_API_PORT}/agents_md/snippet?file=css/nes
 }
 ```
 
+- with `propagate` (here and in `PUT`): before matcher is asked the server runs
+  `[AGENTS_MD_REPORTS_DIR]/../scripts/coordinate.sh` (`dryrun`: no arguments, `true`: `--force`) - waiting reports of
+  older changes first (`lib/coordinate.ts`, `../CHANGE_SNIPPET_CONTENT.md`). Response gets
+  `"coordinate": { "script", "args", "code", "output", "error" }`. It never fails the request
 - `projects` of the dry run: projects which list the snippet. Of the real run: `[{ "name", "error" }]` - projects
   whose json file was rewritten (the snippet taken off their `snippets`)
 - `md_files`: `result` `replaced` = body of the snippet removed from the md file (dry run: would be), `already` =

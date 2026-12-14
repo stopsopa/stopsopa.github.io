@@ -159,6 +159,9 @@ export type PropagateResponse = Partial<Snippet> & {
   // general problems (report / journal can't be written)
   errors: string[];
   threshold?: number | null;
+  // scripts/coordinate.sh executed by the server before this step (../express/lib/coordinate.ts): waiting reports
+  // of older changes run first. code: exit code (null: not executed / killed), error: why it was not executed
+  coordinate?: { script: string; args: string[]; code: number | null; output: string; error: string | null };
   // true: answer of the delete of a snippet (DeleteResponse) - "replaced" means "removed from the md file",
   // "already": the body is not in the md file
   remove?: boolean;

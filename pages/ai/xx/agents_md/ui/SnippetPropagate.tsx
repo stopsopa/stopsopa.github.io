@@ -272,6 +272,29 @@ export default function SnippetPropagate({ data }: Props) {
         </p>
       )}
 
+      {/*
+        scripts/coordinate.sh which the server has executed before this step (reports of older changes first).
+        One line with how it ended, the output on click. Not 0: not an error of this step - e.g. a report still
+        waiting for a repository which is not cloned here
+      */}
+      {data.coordinate && (
+        <details
+          className={`agents_md_propagate_coordinate ${data.coordinate.code === 0 ? "ok" : "bad"}`}
+          data-testid="agents-md-propagate-coordinate"
+          data-code={String(data.coordinate.code)}
+        >
+          <summary>
+            before this step: <code>coordinate.sh{data.coordinate.args.map((arg) => ` ${arg}`).join("")}</code>{" "}
+            {data.coordinate.error
+              ? `was not executed: ${data.coordinate.error}`
+              : data.coordinate.code === 0
+                ? "- exit code 0, all waiting reports passed"
+                : `- exit code ${data.coordinate.code}: some waiting report is not finished (output inside)`}
+          </summary>
+          <pre>{data.coordinate.output || data.coordinate.script}</pre>
+        </details>
+      )}
+
       {data.errors.length > 0 && (
         <pre className="agents_md_error" data-testid="agents-md-propagate-errors">
           {data.errors.join("\n")}

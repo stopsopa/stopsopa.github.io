@@ -152,4 +152,32 @@
       overflow-wrap: anywhere;
     }
   }
+
+  /* scripts/coordinate.sh executed before this step: one line, the output opened with a click */
+  .agents_md_propagate_coordinate {
+    margin: 0 0 10px;
+    padding: 4px 8px;
+    border-left: 4px solid #dadce0;
+
+    &.ok {
+      border-left-color: #188038;
+    }
+
+    &.bad {
+      border-left-color: #f9ab00;
+    }
+
+    summary {
+      cursor: pointer;
+    }
+
+    pre {
+      max-height: 300px;
+      margin: 6px 0 0;
+      overflow: auto;
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  }
 }

@@ -625,6 +625,19 @@ Where the code differs from / adds to the points above:
 - **`update.sh` is rendered from a template**: `templates/update_sh.tpl` ([TEMPLATE_ENGINE.md](TEMPLATE_ENGINE.md)),
   not built in Rust anymore. `write_update_sh()` of `matcher/src/propagate.rs` only gives the data (path of
   `cli/matcher.sh`, snippet, time, `deleted`, md files left to update). Changing the script = editing that file.
+- **`coordinate.sh` before every step**: the save and the delete of a snippet with `propagate` (both steps of
+  the modal: dry run, real run) first run `[AGENTS_MD_REPORTS_DIR]/../scripts/coordinate.sh` - a script of the
+  repository with the library, which runs `update.sh` of every waiting report, oldest first. Before the dry run:
+  no arguments (changes nothing). Just before the real run: `--force` (md files which can be updated now are
+  updated, finished reports are removed). So a new change is always judged / made on md files which already have
+  the older changes. Done by express (`express/lib/coordinate.ts`), not by matcher: `update.sh` talks to the
+  matcher process, which handles one request at a time. It never stops the step: no such script, exit code other
+  than `0` (a report waiting for a not cloned repository), timeout (5 min) - only reported in `coordinate` of the
+  response (`{ script, args, code, output, error }`) and shown above the list of md files (one line, output on
+  click). Without `propagate` nothing is run.
+- **log of every run of `update.sh`**: `var/[yyyy-mm-dd_hh-mm-ss].log` next to the script - everything it printed
+  (stdout + stderr). A dry run has its own name, `var/[yyyy-mm-dd_hh-mm-ss]-dry-run.log`, so it is never taken for
+  a real run. The path of the log is the last line the script prints.
 - **verdict of `update.sh`**: every `update` call is made no matter how the previous ones ended (directory of
   a project missing, any error of matcher - `cli/matcher.sh` exits `1` for all of them, in update and in remove
   mode - never stop the script). At the end: nothing left to do -> green "This script succeeded / [path of

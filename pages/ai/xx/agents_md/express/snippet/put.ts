@@ -38,11 +38,16 @@
  *
  * Not sent: only the snippet is saved, as before.
  *
+ * With "propagate", before matcher is asked: [AGENTS_MD_REPORTS_DIR]/../scripts/coordinate.sh ("dryrun": no
+ * arguments, true: --force) - reports of older changes which are still waiting are run first (../lib/coordinate.ts).
+ * How it ended is in "coordinate" of the response: { script, args, code, output, error }. It never stops the save.
+ *
  * Documented in ../ENDPOINTS.md
  */
 import type { Request, Response } from "express";
 
 import { matcherRequest } from "../lib/matcherClient.ts";
+import { runCoordinate } from "../lib/coordinate.ts";
 import { sendError } from "../lib/snippetFile.ts";
 
 export default async function put(req: Request, res: Response) {
@@ -50,7 +55,12 @@ export default async function put(req: Request, res: Response) {
     // only these keys are forwarded ("created" of matcher's request is not for the api)
     const { file, new_file, meta, body, propagate } = req.body ?? {};
 
-    res.json(await matcherRequest({ cmd: "update", file, new_file, meta, body, propagate }));
+    // waiting reports first (scripts/coordinate.sh, --force before the real run), see ../lib/coordinate.ts
+    const coordinate = await runCoordinate(propagate);
+
+    const json = await matcherRequest({ cmd: "update", file, new_file, meta, body, propagate });
+
+    res.json(coordinate ? { ...json, coordinate } : json);
   } catch (e) {
     sendError(res, e);
   }
