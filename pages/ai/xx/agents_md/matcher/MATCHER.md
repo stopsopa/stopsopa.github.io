@@ -552,6 +552,9 @@ Design: `../CHANGE_SNIPPET_CONTENT.md`, code: `src/propagate.rs`.
   - `replaced` = the lines were removed (with one of the empty lines around the snippet when it had them on both
     sides), `already` = the body is not in the md file (similarity below the threshold). No `not_found`
   - the answer has `"remove": true`
+- called through `../cli/matcher.sh` (as `update.sh` of a report does) the result becomes the exit code: `0` only
+  for `replaced` and `already`, `1` for everything else (directory of the project / md file doesn't exist, not in
+  sync, not found, any error) - table in `../CHANGE_SNIPPET_CONTENT.md` "update_from_snippet"
 
 ```json
 {

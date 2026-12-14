@@ -48,7 +48,11 @@
 #   #       - the answer is printed for a human: one coloured line with the result. The diff is not printed:
 #   #         under the line there is the path of the file with it and the command which reverts the md file
 #   #         (--json: raw json of matcher instead, as for every other cmd)
-#   #       - exit code: 0 - "replaced" / "already", 1 - "not_found" / "not_in_sync" / "error"
+#   #       - exit code (update.sh of a report counts on it, the full list is at the very end of this script):
+#   #           0 - only "replaced" (md file changed by this run / --remove: snippet removed / --dryrun: would
+#   #               be) and "already" (nothing to do: new body is there / --remove: snippet is not in the md file)
+#   #           1 - everything else: directory of the project or the md file doesn't exist, another repository
+#   #               there, can't be read / written, not registered, not in sync, not found, any error
 #   #     Safe to call again: the second call answers "already updated" and writes nothing.
 #   #       - under "updated" / "already updated", when the diff of that replace is there
 #   #         (diffs/[project]__[md file].diff next to --old, a patch file written by the real replace):
@@ -501,7 +505,18 @@ EEE
   fi
 fi
 
-if [[ "${RESULT}" != "replaced" && "${RESULT}" != "already" ]]; then
-  # the reason is in the line printed above
-  exit 1
+# Exit code of update_from_snippet - update.sh of a report counts on it (its function "update" returns it):
+#   0 - only two results of matcher:
+#         "replaced" - the md file was changed by this run: new body put in / with --remove: snippet removed
+#                      (with --dryrun: it would be - nothing wrong was found)
+#         "already"  - nothing to do: the md file already has the new body / with --remove: the snippet is not
+#                      in that md file at all
+#   1 - anything else, the reason is in the line printed above: directory of the project doesn't exist (not
+#       cloned here), another repository in it, md file doesn't exist / can't be read / can't be written,
+#       project not registered, project not in sync, snippet not found (update mode), writing failed,
+#       wrong request, no answer from matcher
+if [[ "${RESULT}" == "replaced" || "${RESULT}" == "already" ]]; then
+  exit 0
 fi
+
+exit 1

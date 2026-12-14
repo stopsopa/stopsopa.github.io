@@ -132,6 +132,11 @@ WAITING="0"
 FAILED="0"
 
 # one call = one md file of one project: update <project> <md file>
+# Returns the exit code of matcher (cli/matcher.sh update_from_snippet):
+#   0 - the md file was changed by this run (--remove: snippet removed; dry run: it would be), or there was nothing
+#       to do (it already has the new body / --remove: the snippet is not in that md file at all)
+#   1 - anything else: directory of the project or the md file doesn't exist, another repository there, not in
+#       sync, not found, any error
 # ${DRYRUN} without quotes on purpose: empty = no argument at all
 function update {
   local OUTPUT

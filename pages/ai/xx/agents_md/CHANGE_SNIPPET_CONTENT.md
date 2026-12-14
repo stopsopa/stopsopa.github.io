@@ -185,8 +185,21 @@ Cmd of matcher which updates **one md file of one project**. Called through `cli
 - answer of matcher: one line of json (as every cmd): `result` (table of point 3, with `"dryrun": true` it says what
   would happen), `similarity`, `start`, `end`, `diff`. For this cmd `cli/matcher.sh` prints it for a human: one
   coloured line with the result and then the diff as text. Raw json: `--json`.
-- exit code of `cli/matcher.sh` for this cmd (for every other cmd it is `0` for every answer of matcher): `0` for
-  `replaced` / `already`, `1` for `not_found` / `not_in_sync` / `error` - with and without `--dryrun`.
+- exit code of `cli/matcher.sh` for this cmd (for every other cmd it is `0` for every answer of matcher):
+
+  | exit code | when                                                                                                  |
+  | --------- | ----------------------------------------------------------------------------------------------------- |
+  | `0`       | `replaced` - the md file was changed by this run: new body put in / `--remove`: snippet removed (`--dryrun`: it would be, nothing wrong was found) |
+  | `0`       | `already` - nothing to do: the md file already has the new body / `--remove`: the snippet is not in that md file at all |
+  | `1`       | directory of the project doesn't exist (repository not cloned here) / another repository is in it     |
+  | `1`       | md file doesn't exist, can't be read or can't be written, writing failed                              |
+  | `1`       | project / md file not registered, project not in sync, snippet not found (update mode only)           |
+  | `1`       | wrong request, no answer from matcher, anything else                                                   |
+
+  Only these two results give `0`, everything else is `1` - in update mode and with `--remove`, with and without
+  `--dryrun`. `update.sh` of a report counts on it: its function `update` returns this exit code, the script counts
+  calls which returned `0` (`SUCCEEDED` of `TOTAL`) and says "CAN BE REMOVED" only when all of them did in a run
+  with `--force`. Code: the end of `cli/matcher.sh`.
 
 # 5. Read only without the real run, idempotent with it
 
