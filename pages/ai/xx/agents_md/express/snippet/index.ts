@@ -1,5 +1,5 @@
 /**
- * Router with CRUD of snippets from AGENTS_MD_SNIPPETS_DIR, one module per http verb.
+ * Router with CRUD of snippets from AGENTS_MD_MATCHER_DIR/snippets, one module per http verb.
  * Used by ../index.ts: router.use(snippetRouter), so paths here are relative to /agents_md.
  *
  *   GET    /agents_md/snippet   read    get.ts

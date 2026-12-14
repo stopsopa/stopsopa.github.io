@@ -1,5 +1,5 @@
 /**
- * PUT /agents_md/snippet - replaces description and body of an existing snippet from AGENTS_MD_SNIPPETS_DIR,
+ * PUT /agents_md/snippet - replaces description and body of an existing snippet from AGENTS_MD_MATCHER_DIR/snippets,
  * optionally moves it to another path
  *
  *   PUT /agents_md/snippet
@@ -22,7 +22,7 @@
  *      "new_file": can't exist yet (409 - nothing is changed then), its missing directories are created,
  *      the snippet is written there, then the old file is removed together with directories left empty,
  *      then the old path is replaced by the new one in "snippets" of every project which lists it
- *      (memory of matcher + json files of AGENTS_MD_PROJECTS_DIR), response gets "projects": [{ name, error }]
+ *      (memory of matcher + json files of AGENTS_MD_MATCHER_DIR/projects), response gets "projects": [{ name, error }]
  *   5. respond with the snippet (the same form as GET)
  *
  * "propagate" (optional): a changed body goes also to every md file of every project which lists the snippet
@@ -33,12 +33,12 @@
  *     nothing is written. -> {"dryrun": true, "report": null, "body_changed": true, "rename": null,
  *                             "md_files": [{project, md_file_abs, result, similarity, diff, ...}], "errors": []}
  *   {"file": "css/a.md", "meta": {...}, "body": "...", "propagate": true}
- *     snippet saved (and moved), md files updated, report written to AGENTS_MD_REPORTS_DIR.
+ *     snippet saved (and moved), md files updated, report written to AGENTS_MD_MATCHER_DIR/reports.
  *     -> the snippet + {"dryrun": false, "report": "/abs/.../update.sh", "md_files": [...], "errors": []}
  *
  * Not sent: only the snippet is saved, as before.
  *
- * With "propagate", before matcher is asked: [AGENTS_MD_REPORTS_DIR]/../scripts/coordinate.sh ("dryrun": no
+ * With "propagate", before matcher is asked: [AGENTS_MD_MATCHER_DIR]/reports/../scripts/coordinate.sh ("dryrun": no
  * arguments, true: --force) - reports of older changes which are still waiting are run first (../lib/coordinate.ts).
  * How it ended is in "coordinate" of the response: { script, args, code, output, error }. It never stops the save.
  *

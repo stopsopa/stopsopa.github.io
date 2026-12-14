@@ -1,17 +1,15 @@
 
 # Runs matcher (matcher/target/release/matcher, compile first: xx compile in matcher/) for all snippets
-# from AGENTS_MD_SNIPPETS_DIR (listed by find_snippets.sh) against one md file and prints matcher's json.
-# "snippet" in the output is always relative to AGENTS_MD_SNIPPETS_DIR.
+# from ${AGENTS_MD_MATCHER_DIR}/snippets (listed by find_snippets.sh) against one md file and prints matcher's json.
+# "snippet" in the output is always relative to ${AGENTS_MD_MATCHER_DIR}/snippets.
 #
-# Env var AGENTS_MD_SNIPPETS_DIR is required. Relative value is resolved against the current working directory
+# Env var AGENTS_MD_MATCHER_DIR is required. Relative value is resolved against the current working directory
 # (before this script changes directory). Path to the md file is resolved against directory of this script.
 #
-# call from root
-# AGENTS_MD_SNIPPETS_DIR=pages/ai/xx/agents_md/snippets /bin/bash pages/ai/xx/agents_md/matcher.sh ../../../../AGENTS.md
-# or from directory where this file is
-# AGENTS_MD_SNIPPETS_DIR=snippets /bin/bash matcher.sh ../../../../AGENTS.md
+# call from the parent of the data directory
+# AGENTS_MD_MATCHER_DIR=STOPSOPA__agents_md/STOPSOPA__agents_md /bin/bash SPECIAL_web/SPECIAL_web/pages/ai/xx/agents_md/matcher.sh ../../../../AGENTS.md
 # or with absolute paths from anywhere
-# AGENTS_MD_SNIPPETS_DIR=/abs/path/snippets /bin/bash matcher.sh /abs/path/AGENTS.md
+# AGENTS_MD_MATCHER_DIR=/abs/path/agents_md_data /bin/bash matcher.sh /abs/path/AGENTS.md
 #
 
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
@@ -39,14 +37,14 @@ case ${_SHELL} in
     ;;
 esac
 
-if [[ "${AGENTS_MD_SNIPPETS_DIR}" == "" || ! -d "${AGENTS_MD_SNIPPETS_DIR}" ]]; then
-    echo "${_0} error: env var AGENTS_MD_SNIPPETS_DIR=>${AGENTS_MD_SNIPPETS_DIR}< has to be an existing directory" >&2
+if [[ "${AGENTS_MD_MATCHER_DIR}" == "" || ! -d "${AGENTS_MD_MATCHER_DIR}/snippets" ]]; then
+    echo "${_0} error: env var AGENTS_MD_MATCHER_DIR=>${AGENTS_MD_MATCHER_DIR}< has to be an existing directory with subdirectory snippets" >&2
     exit 1
 fi
 
 # absolute, so it still points to the same place after cd below
-AGENTS_MD_SNIPPETS_DIR="$(cd "${AGENTS_MD_SNIPPETS_DIR}" && pwd -P)"
-export AGENTS_MD_SNIPPETS_DIR
+AGENTS_MD_MATCHER_DIR="$(cd "${AGENTS_MD_MATCHER_DIR}" && pwd -P)"
+export AGENTS_MD_MATCHER_DIR
 
 cd "${_DIR}"
 

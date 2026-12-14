@@ -1,5 +1,5 @@
 /**
- * POST /agents_md/snippet - creates new snippet in AGENTS_MD_SNIPPETS_DIR
+ * POST /agents_md/snippet - creates new snippet in AGENTS_MD_MATCHER_DIR/snippets
  *
  *   POST /agents_md/snippet
  *   {"file": "directory/another/file.md", "meta": {"description": "...", "tags": ["css"]}, "body": "..."}

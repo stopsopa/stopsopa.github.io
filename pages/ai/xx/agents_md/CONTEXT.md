@@ -7,11 +7,11 @@ Read files:
 
 # General design
 
-Library of snippets (`*.md` files in `AGENTS_MD_SNIPPETS_DIR`) and tools to tell which of them are present in a
+Library of snippets (`*.md` files in `AGENTS_MD_MATCHER_DIR/snippets`) and tools to tell which of them are present in a
 given **md file** (`AGENTS.md`, `CLAUDE.md`, ...):
 
 - `matcher/` - rust process: keeps the library in memory, compares snippets with an md file, searches the library,
-  keeps json files of projects (`AGENTS_MD_PROJECTS_DIR`) in memory and tells which md files are not in sync with their
+  keeps json files of projects (`AGENTS_MD_MATCHER_DIR/projects`) in memory and tells which md files are not in sync with their
   `"snippets"` lists
 - `express/` - `/agents_md/...` endpoints of the local dev server, they talk to the matcher process
 - `ui/` - page using those endpoints
@@ -19,10 +19,9 @@ given **md file** (`AGENTS.md`, `CLAUDE.md`, ...):
 
 # config.json
 
-One place for decisions of the tool, shared by all its parts. **Which file: the one env var
-`AGENTS_MD_MATCHER_CONFIG` points to** - relative to the root of this repository
-(`pages/ai/xx/agents_md/config.json`, [config.json](config.json) next to this file) or absolute (a file of another
-repository). Matcher, express and the browser all read that one file; the browser gets it from
+One place for decisions of the tool, shared by all its parts. **Which file: `config.json` inside of the directory
+env var `AGENTS_MD_MATCHER_DIR` points to** - relative to `AGENTS_MD_WORKDIR` or absolute (usually another
+repository; [config.json](config.json) next to this file is only an example). Matcher, express and the browser all read that one file; the browser gets it from
 `GET /agents_md/config` (it can't know the path), never from a static url.
 
 ```json
@@ -44,7 +43,7 @@ Who reads it:
   matching by it (`ui/config.ts`, `ui/UI.md` "config.json"). Change of the file works without a build.
 - **matcher** also reads `similarity_threshold_percentage` (optional for it, required by cmd `projects`: which md
   files of projects are in sync with their `snippets`, `matcher/MATCHER.md` "Projects") - on every `projects`.
-- **matcher**: checks the file (env var `AGENTS_MD_MATCHER_CONFIG`, relative to the root of the project) on
+- **matcher**: checks the file (`${AGENTS_MD_MATCHER_DIR}/config.json`) on
   start and reads it again on every use - change of the file works without restart.
   `min_similarity` is only in the request of `match` (default 50): below it matcher doesn't report a position at all.
   `similarity_threshold_percentage` is the decision made on top of what matcher reports.
@@ -60,13 +59,10 @@ vars of its own, it lives on the endpoints of the server.
 | env var                            | has to be                                                                     |
 | ---------------------------------- | ----------------------------------------------------------------------------- |
 | `AGENTS_MD_WORKDIR`                | absolute path of an existing directory                                        |
-| `AGENTS_MD_SNIPPETS_DIR`           | existing directory (relative: from `AGENTS_MD_WORKDIR`)                       |
-| `AGENTS_MD_PROJECTS_DIR`           | directory, created when missing (relative: from `AGENTS_MD_WORKDIR`)          |
-| `AGENTS_MD_REPORTS_DIR`            | directory, created when missing (relative: from `AGENTS_MD_WORKDIR`): reports of changed snippets + `journal.json` ([CHANGE_SNIPPET_CONTENT.md](CHANGE_SNIPPET_CONTENT.md)) |
+| `AGENTS_MD_MATCHER_DIR`            | existing data directory (relative: from `AGENTS_MD_WORKDIR`) with fixed layout: `config.json` (existing, valid), `snippets/` (existing), `projects/` and `reports/` (created when missing; `reports/`: reports of changed snippets + `journal.json`, [CHANGE_SNIPPET_CONTENT.md](CHANGE_SNIPPET_CONTENT.md)) |
 | `AGENTS_MD_MATCHER_SOCKET`         | path of the unix socket of the matcher process (relative: from the root of this repository) |
 | `AGENTS_MD_MATCHER_LOCK`           | path of its lock file, the same                                               |
 | `AGENTS_MD_MATCHER_LOG`            | path of its log file, the same                                                |
-| `AGENTS_MD_MATCHER_CONFIG`         | existing valid `config.json` (relative: from the root of this repository)     |
 | `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` | number > 0: seconds the matcher process lives after the last request          |
 
 A new `AGENTS_MD_*` variable: add it to this table and to all four checks.
@@ -94,7 +90,7 @@ behaviour everywhere, instead of a plain text / a link / an own "Copy" button in
   open={{ name: row.project, md_file: row.md_file, line: 12 }}
 />
 
-// file of a report (inside of AGENTS_MD_REPORTS_DIR)
+// file of a report (inside of AGENTS_MD_MATCHER_DIR/reports)
 <FileLine value={report} label="update.sh of the report" testid="agents-md-propagate-report-file" open={{ file: report }} />
 ```
 

@@ -1,5 +1,5 @@
 /*
- * State of the process: all snippets of AGENTS_MD_SNIPPETS_DIR parsed and kept in memory.
+ * State of the process: all snippets of AGENTS_MD_MATCHER_DIR/snippets parsed and kept in memory.
  * Reading and parsing of the whole directory is the expensive part, so it is done once on start (sync_all())
  * and then only the changed files are read again. Full picture: MATCHER.md "State in memory".
  *
@@ -33,7 +33,7 @@ use crate::snippet::{self, Snippet};
 const MAX_DEPTH: usize = 32;
 
 pub struct State {
-    // canonical path (absolute, symlinks resolved) of AGENTS_MD_SNIPPETS_DIR
+    // canonical path (absolute, symlinks resolved) of AGENTS_MD_MATCHER_DIR/snippets
     pub dir: PathBuf,
     // grows with every real change of `entries`
     pub version: u64,
@@ -41,9 +41,9 @@ pub struct State {
     pub stop_requested: bool,
     // sorted by path, so every list built from it is sorted too
     entries: BTreeMap<String, Result<Snippet, String>>,
-    // json files of AGENTS_MD_PROJECTS_DIR (projects.rs), behind the same mutex - changes don't touch `version`
+    // json files of AGENTS_MD_MATCHER_DIR/projects (projects.rs), behind the same mutex - changes don't touch `version`
     pub projects: Projects,
-    // canonical path of AGENTS_MD_REPORTS_DIR: reports of changed snippets (propagate.rs) and journal.json (journal.rs)
+    // canonical path of AGENTS_MD_MATCHER_DIR/reports: reports of changed snippets (propagate.rs) and journal.json (journal.rs)
     pub reports_dir: PathBuf,
 }
 

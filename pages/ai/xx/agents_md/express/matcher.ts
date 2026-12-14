@@ -1,6 +1,6 @@
 /**
  * Express handler: asks the matcher process (cmd "match", see lib/matcherClient.ts) which snippets of
- * AGENTS_MD_SNIPPETS_DIR are present in one *.md file (AGENTS.md, CLAUDE.md, ...) and returns its answer
+ * AGENTS_MD_MATCHER_DIR/snippets are present in one *.md file (AGENTS.md, CLAUDE.md, ...) and returns its answer
  * extended with:
  *   - md_content - content of the md file
  *
@@ -18,7 +18,7 @@
  * ?sync=1 in the url (GET and POST): also is every snippet exactly the same in every md file of every project which
  * lists it: "in_sync" + "md_files" in every element of "list", top level "sync_error" (lib/snippetsSync.ts).
  *
- * list[].snippet is relative to AGENTS_MD_SNIPPETS_DIR (see lib/snippetsDir.ts).
+ * list[].snippet is relative to AGENTS_MD_MATCHER_DIR/snippets (see lib/snippetsDir.ts).
  *
  * Details: ENDPOINTS.md, matcher itself: ../matcher/MATCHER.md
  */

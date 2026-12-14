@@ -314,9 +314,9 @@ fn update_from_snippet(state: &mut State, data: &Json) -> Result<String, Failure
 }
 
 /**
- * {"cmd":"projects"} - every project of AGENTS_MD_PROJECTS_DIR (kept in memory, projects.rs): is every md file in
+ * {"cmd":"projects"} - every project of AGENTS_MD_MATCHER_DIR/projects (kept in memory, projects.rs): is every md file in
  * sync with its "snippets" list. md files are read from the disk on every request (they are not watched).
- * 500 when AGENTS_MD_PROJECTS_DIR was not set on start or similarity_threshold_percentage is not in config.json.
+ * 500 when AGENTS_MD_MATCHER_DIR/projects was not set on start or similarity_threshold_percentage is not in config.json.
  *
  * {"cmd":"projects","exclude_missing":true} - the same without projects whose directory doesn't exist (repository
  * not cloned on this machine, "cloned":false in the full answer). Only the answer is filtered: all projects stay
@@ -339,10 +339,10 @@ fn projects_status(state: &State, data: &Json) -> Result<String, Failure> {
     ))
 }
 
-// both cmd "projects" and "project" need AGENTS_MD_PROJECTS_DIR and similarity_threshold_percentage of config.json
+// both cmd "projects" and "project" need AGENTS_MD_MATCHER_DIR/projects and similarity_threshold_percentage of config.json
 fn projects_threshold(state: &State) -> Result<usize, Failure> {
     if state.projects.dir.is_none() {
-        return Err(fail(500, "env var AGENTS_MD_PROJECTS_DIR was not set when the matcher process started"));
+        return Err(fail(500, "env var AGENTS_MD_MATCHER_DIR was not set when the matcher process started"));
     }
 
     let config = config::load().map_err(|message| fail(500, &message))?;
@@ -381,11 +381,11 @@ fn project_status(state: &mut State, data: &Json) -> Result<String, Failure> {
 /**
  * {"cmd":"snippets"} - every valid snippet of the library: is it exactly the same (similarity 100) in every md
  * file of every project which lists it in "snippets" (projects.rs snippets_status(), MATCHER.md "Snippets in sync").
- * 500 when AGENTS_MD_PROJECTS_DIR was not set on start.
+ * 500 when AGENTS_MD_MATCHER_DIR/projects was not set on start.
  */
 fn snippets_status(state: &State) -> Result<String, Failure> {
     if state.projects.dir.is_none() {
-        return Err(fail(500, "env var AGENTS_MD_PROJECTS_DIR was not set when the matcher process started"));
+        return Err(fail(500, "env var AGENTS_MD_MATCHER_DIR was not set when the matcher process started"));
     }
 
     Ok(format!("\"snippets\":[{}]", state.projects.snippets_status(&state.snippets())))
@@ -412,11 +412,11 @@ fn search_snippets(state: &State, data: &Json) -> Result<String, Failure> {
  * {"cmd":"projects_search","query":{"name":"play app","snippets":"grug","priority":["snippets"]}} - ranks projects
  * kept in memory (projects.rs) against a fuzzy query, nothing is read from the disk (projects_search.rs,
  * MATCHER.md "Search of projects"). No "query" is the same as {}: all projects.
- * 400 wrong query, 500 when AGENTS_MD_PROJECTS_DIR was not set on start.
+ * 400 wrong query, 500 when AGENTS_MD_MATCHER_DIR/projects was not set on start.
  */
 fn search_projects(state: &State, data: &Json) -> Result<String, Failure> {
     if state.projects.dir.is_none() {
-        return Err(fail(500, "env var AGENTS_MD_PROJECTS_DIR was not set when the matcher process started"));
+        return Err(fail(500, "env var AGENTS_MD_MATCHER_DIR was not set when the matcher process started"));
     }
 
     let empty = Json::Object(Default::default());

@@ -15,7 +15,7 @@
 #   # the binary is a process behind a unix socket (see MATCHER.md), normally started by request.sh / express.
 #   # By hand, for debugging:
 #   MATCHER="$(/bin/bash pages/ai/xx/agents_md/matcher/path.sh)"
-#   AGENTS_MD_MATCHER_SOCKET=var/agents_md_matcher.sock AGENTS_MD_SNIPPETS_DIR=snippets "${MATCHER}"
+#   AGENTS_MD_MATCHER_SOCKET=var/agents_md_matcher.sock AGENTS_MD_MATCHER_DIR=/abs/agents_md_data "${MATCHER}"
 #
 # Steps:
 #   1. binary exists -> print its path, exit 0

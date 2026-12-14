@@ -15,7 +15,7 @@ What is checked:
 - **update in place**: new description + body, `created` kept, tags not sent = tags kept.
 - **update with `new_file`** (move): file lands in the new place, old file and directories left empty are removed,
   `tags: []` removes the `tags` line. State knows only the new path (search lists it, get of the old path is `404`).
-  **Projects follow** (`out.projects`, `AGENTS_MD_PROJECTS_DIR`): the json file of a project which listed the old
+  **Projects follow** (`out.projects`, `AGENTS_MD_MATCHER_DIR/projects`): the json file of a project which listed the old
   path has the new one in its place (no duplicate when the new one was listed too), written in the form of express
   (2 spaces), the answer names that project in `projects`, memory knows it at once (`projects_search`).
   Json file of a project which didn't list the snippet stays byte for byte.

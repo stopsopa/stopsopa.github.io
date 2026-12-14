@@ -59,11 +59,11 @@ S="${_DIR}/out.snippets"
 # the library starts empty, files are made by hand below (not through matcher)
 mkdir -p "${S}"
 
-export AGENTS_MD_SNIPPETS_DIR="${S}"
+_SNIPPETS="${S}"
 export AGENTS_MD_MATCHER_SOCKET="${_DIR}/out.sock"
 export AGENTS_MD_MATCHER_LOCK="${_DIR}/out.sock.lock"
 export AGENTS_MD_MATCHER_LOG="${_DIR}/out.sock.log"
-export AGENTS_MD_MATCHER_CONFIG="${_DIR}/../config.json"
+_CONFIG="${_DIR}/../config.json"
 
 # shorter name for the checks below
 SOCKET="${AGENTS_MD_MATCHER_SOCKET}"
@@ -72,8 +72,12 @@ export AGENTS_MD_MATCHER_KEEP_ALIVE_SEC="3"
 # every AGENTS_MD_* env var is required by matcher and request.sh (../../../CHANGE_SNIPPET_CONTENT.md "Env vars").
 # AGENTS_MD_WORKDIR: root of the repository - the working directory of the process (request.sh starts it there)
 export AGENTS_MD_WORKDIR="$(cd "${_ROOT}/../../../../.." && pwd)"
-export AGENTS_MD_PROJECTS_DIR="${_DIR}/out.projects"
-export AGENTS_MD_REPORTS_DIR="${_DIR}/out.reports"
+_PROJECTS="${_DIR}/out.projects"
+_REPORTS="${_DIR}/out.reports"
+
+# AGENTS_MD_MATCHER_DIR: one data directory with a fixed layout, built from the paths above (../matcher_dir.sh)
+source "${_DIR}/../matcher_dir.sh"
+export AGENTS_MD_MATCHER_DIR="$(matcher_dir "${_DIR}/out.matcher_dir" "${_CONFIG}" "${_SNIPPETS}" "${_PROJECTS}" "${_REPORTS}")"
 
 source "${_ROOT}/bash/test.sh" "${0}"
 

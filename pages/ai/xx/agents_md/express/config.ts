@@ -1,5 +1,5 @@
 /**
- * Express handler: config.json of agents_md for the browser - the file named by env var AGENTS_MD_MATCHER_CONFIG
+ * Express handler: config.json of agents_md for the browser - the file named by env var AGENTS_MD_MATCHER_DIR/config.json
  * (lib/configFile.ts), the same one the matcher process reads.
  *
  *   GET /agents_md/config
@@ -7,7 +7,7 @@
  *         "config_file": "/abs/path/config.json"}
  *
  * Why an endpoint: the UI used to fetch the static file /pages/ai/xx/agents_md/config.json. With
- * AGENTS_MD_MATCHER_CONFIG pointing somewhere else (another repository, an absolute path) the browser showed
+ * AGENTS_MD_MATCHER_DIR/config.json pointing somewhere else (another repository, an absolute path) the browser showed
  * values of a file nobody else was using.
  *
  * The content of the file as it is + "config_file" (absolute path of the file which was read).

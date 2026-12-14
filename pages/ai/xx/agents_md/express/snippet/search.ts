@@ -1,5 +1,5 @@
 /**
- * POST /agents_md/snippet/search - ranks snippets from AGENTS_MD_SNIPPETS_DIR against a query
+ * POST /agents_md/snippet/search - ranks snippets from AGENTS_MD_MATCHER_DIR/snippets against a query
  *
  *   POST /agents_md/snippet/search
  *   {

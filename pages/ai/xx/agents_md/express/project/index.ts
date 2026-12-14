@@ -1,5 +1,5 @@
 /**
- * Router with CRUD of projects (json files in AGENTS_MD_PROJECTS_DIR), one module per http verb.
+ * Router with CRUD of projects (json files in AGENTS_MD_MATCHER_DIR/projects), one module per http verb.
  * Used by ../index.ts: router.use(projectRouter), so paths here are relative to /agents_md.
  *
  *   GET    /agents_md/project/list   all projects  list.ts

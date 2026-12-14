@@ -1,5 +1,5 @@
 /*
- * Projects: all *.json files of AGENTS_MD_PROJECTS_DIR (top level only) parsed and kept in memory, plus cmd
+ * Projects: all *.json files of AGENTS_MD_MATCHER_DIR/projects (top level only) parsed and kept in memory, plus cmd
  * "projects" - for every md file of every project: is it in sync with its "snippets" list?
  * Full spec: MATCHER.md "Projects".
  *
@@ -62,7 +62,7 @@ pub struct Project {
 }
 
 pub struct Projects {
-    // canonical path of AGENTS_MD_PROJECTS_DIR, None when the env var was not set: nothing is tracked
+    // canonical path of AGENTS_MD_MATCHER_DIR/projects, None when the env var was not set: nothing is tracked
     pub dir: Option<PathBuf>,
     // base of relative "project_dir" (AGENTS_MD_WORKDIR, cwd of the process when not set)
     pub workdir: PathBuf,
@@ -381,7 +381,7 @@ impl Projects {
         true
     }
 
-    // the whole AGENTS_MD_PROJECTS_DIR again (start, cmd "sync", watcher lost events)
+    // the whole AGENTS_MD_MATCHER_DIR/projects again (start, cmd "sync", watcher lost events)
     pub fn sync_all(&mut self) -> bool {
         let dir = match &self.dir {
             Some(dir) => dir.clone(),
@@ -419,7 +419,7 @@ impl Projects {
     }
 
     /**
-     * Watcher: "something happened with this path". Only *.json files directly in AGENTS_MD_PROJECTS_DIR count,
+     * Watcher: "something happened with this path". Only *.json files directly in AGENTS_MD_MATCHER_DIR/projects count,
      * the dir itself = everything again. Returns true when the state changed.
      */
     pub fn sync_path(&mut self, path: &Path) -> bool {

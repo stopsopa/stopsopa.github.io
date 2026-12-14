@@ -1,20 +1,19 @@
-
-# Lists all snippets (*.md files, subdirectories are just groups) from directory AGENTS_MD_SNIPPETS_DIR,
+# Lists all snippets (*.md files, subdirectories are just groups) from directory ${AGENTS_MD_MATCHER_DIR}/snippets,
 # one path per line - input for the matcher (see matcher.sh, matcher/MATCHER.md).
-# Paths are printed as find gives them (prefixed with AGENTS_MD_SNIPPETS_DIR),
-# matcher normalises them anyway to paths relative to AGENTS_MD_SNIPPETS_DIR.
+# Paths are printed as find gives them (prefixed with ${AGENTS_MD_MATCHER_DIR}/snippets),
+# matcher normalises them anyway to paths relative to that directory.
 #
-# Relative AGENTS_MD_SNIPPETS_DIR is resolved against the current working directory.
+# Relative AGENTS_MD_MATCHER_DIR is resolved against the current working directory.
 #
-# call from root
-# AGENTS_MD_SNIPPETS_DIR=pages/ai/xx/agents_md/snippets /bin/bash pages/ai/xx/agents_md/find_snippets.sh
+# call from the parent of the data directory
+# AGENTS_MD_MATCHER_DIR=STOPSOPA__agents_md/STOPSOPA__agents_md /bin/bash pages/ai/xx/agents_md/find_snippets.sh
 # or with absolute path from anywhere
-# AGENTS_MD_SNIPPETS_DIR=/abs/path/snippets /bin/bash find_snippets.sh
+# AGENTS_MD_MATCHER_DIR=/abs/path/agents_md_data /bin/bash find_snippets.sh
 #
 
-if [[ "${AGENTS_MD_SNIPPETS_DIR}" == "" || ! -d "${AGENTS_MD_SNIPPETS_DIR}" ]]; then
-    echo "${0} error: env var AGENTS_MD_SNIPPETS_DIR=>${AGENTS_MD_SNIPPETS_DIR}< has to be an existing directory" >&2
+if [[ "${AGENTS_MD_MATCHER_DIR}" == "" || ! -d "${AGENTS_MD_MATCHER_DIR}/snippets" ]]; then
+    echo "${0} error: env var AGENTS_MD_MATCHER_DIR=>${AGENTS_MD_MATCHER_DIR}< has to be an existing directory with subdirectory snippets" >&2
     exit 1
 fi
 
-find "${AGENTS_MD_SNIPPETS_DIR}" -type f -name '*.md'
+find "${AGENTS_MD_MATCHER_DIR}/snippets" -type f -name '*.md'

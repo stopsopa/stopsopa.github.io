@@ -29,7 +29,7 @@
  *   <FileLine value={project.project_dir_abs} label="directory of the project" testid="agents-md-projects-dir-x"
  *     open={{ name: project.name, md_file: "AGENTS.md" }} input={false} />
  *
- *   // file of a report (anything inside of AGENTS_MD_REPORTS_DIR)
+ *   // file of a report (anything inside of AGENTS_MD_MATCHER_DIR/reports)
  *   <FileLine value={report} label="update.sh of the report" testid="agents-md-report-file" open={{ file: report }} />
  *
  * What is rendered:

@@ -10,18 +10,19 @@
  *
  *   const problems = agentsMdEnvProblems("/abs/root/of/the/repository");
  *   // [] - all good
- *   // ["env var AGENTS_MD_REPORTS_DIR is not set (directory of the reports of changed snippets ...)", ...]
+ *   // ["env var AGENTS_MD_MATCHER_DIR is not set (data directory of agents_md ...)", ...]
  *
  * | env var                          | has to be                                                               |
  * | -------------------------------- | ----------------------------------------------------------------------- |
  * | AGENTS_MD_WORKDIR                | absolute path of an existing directory                                  |
- * | AGENTS_MD_SNIPPETS_DIR           | existing directory (relative: from AGENTS_MD_WORKDIR)                   |
- * | AGENTS_MD_PROJECTS_DIR           | directory, created when missing (relative: from AGENTS_MD_WORKDIR)      |
- * | AGENTS_MD_REPORTS_DIR            | directory, created when missing (relative: from AGENTS_MD_WORKDIR)      |
+ * | AGENTS_MD_MATCHER_DIR            | existing directory (relative: from AGENTS_MD_WORKDIR) with:             |
+ * |                                  |   config.json - existing, valid json                                    |
+ * |                                  |   snippets/   - existing directory                                      |
+ * |                                  |   projects/   - directory, created when missing                         |
+ * |                                  |   reports/    - directory, created when missing                         |
  * | AGENTS_MD_MATCHER_SOCKET         | path of the unix socket (relative: from the root of the repository)     |
  * | AGENTS_MD_MATCHER_LOCK           | path of the lock file, the same                                         |
  * | AGENTS_MD_MATCHER_LOG            | path of the log file, the same                                          |
- * | AGENTS_MD_MATCHER_CONFIG         | existing config.json, valid json (relative: from the root)              |
  * | AGENTS_MD_MATCHER_KEEP_ALIVE_SEC | number > 0                                                              |
  */
 import fs from "node:fs";
@@ -40,7 +41,8 @@ function isDir(dir: string): boolean {
 
 /**
  * All problems of the AGENTS_MD_* env vars, empty array when there is none.
- * `root`: root of the repository - base of relative AGENTS_MD_MATCHER_* paths (working directory of matcher).
+ * `root`: root of the repository - working directory of matcher, base of relative AGENTS_MD_MATCHER_SOCKET / LOCK / LOG
+ * (not checked here, kept for the callers).
  */
 export function agentsMdEnvProblems(root: string): string[] {
   const problems: string[] = [];
@@ -70,20 +72,32 @@ export function agentsMdEnvProblems(root: string): string[] {
     }
   }
 
-  // directory relative to AGENTS_MD_WORKDIR. create: made when missing, otherwise it has to exist
-  function directory(name: string, what: string, create: boolean) {
-    const value = required(name, what);
+  // AGENTS_MD_MATCHER_DIR relative to AGENTS_MD_WORKDIR, undefined when it can't be resolved / doesn't exist
+  let matcherDir: string | undefined;
 
-    if (value === undefined) {
+  const matcherDirValue = required(
+    "AGENTS_MD_MATCHER_DIR",
+    "data directory of agents_md with config.json, snippets/, projects/, reports/"
+  );
+
+  // relative value can't be resolved without AGENTS_MD_WORKDIR - that problem is already on the list
+  if (matcherDirValue !== undefined && (path.isAbsolute(matcherDirValue) || workdir !== undefined)) {
+    const dir = path.resolve(workdir ?? "/", matcherDirValue);
+
+    if (isDir(dir)) {
+      matcherDir = dir;
+    } else {
+      problems.push(`env var AGENTS_MD_MATCHER_DIR=>${matcherDirValue}< (resolved: >${dir}<) doesn't exist or is not a directory`);
+    }
+  }
+
+  // directory inside of AGENTS_MD_MATCHER_DIR. create: made when missing, otherwise it has to exist
+  function directory(name: string, create: boolean) {
+    if (matcherDir === undefined) {
       return;
     }
 
-    if (!path.isAbsolute(value) && workdir === undefined) {
-      // can't be resolved, the problem of AGENTS_MD_WORKDIR is already on the list
-      return;
-    }
-
-    const dir = path.resolve(workdir ?? "/", value);
+    const dir = path.join(matcherDir, name);
 
     if (create) {
       try {
@@ -93,32 +107,27 @@ export function agentsMdEnvProblems(root: string): string[] {
 
     if (!isDir(dir)) {
       problems.push(
-        `env var ${name}=>${value}< (resolved: >${dir}<) ${create ? "is not a directory and can't be created" : "doesn't exist or is not a directory"}`
+        `AGENTS_MD_MATCHER_DIR/${name} (resolved: >${dir}<) ${create ? "is not a directory and can't be created" : "doesn't exist or is not a directory"}`
       );
     }
   }
 
-  directory("AGENTS_MD_SNIPPETS_DIR", "directory with snippets", false);
-  directory("AGENTS_MD_PROJECTS_DIR", "directory with json files of projects", true);
-  directory("AGENTS_MD_REPORTS_DIR", "directory of the reports of changed snippets", true);
+  directory("snippets", false);
+  directory("projects", true);
+  directory("reports", true);
 
   required("AGENTS_MD_MATCHER_SOCKET", "path of the unix socket of the matcher process");
   required("AGENTS_MD_MATCHER_LOCK", "path of the lock file of the matcher process");
   required("AGENTS_MD_MATCHER_LOG", "path of the log file of the matcher process");
 
-  const config = required(
-    "AGENTS_MD_MATCHER_CONFIG",
-    "config.json of agents_md relative to the root of the repository, e.g. pages/ai/xx/agents_md/config.json"
-  );
-
-  if (config !== undefined) {
-    const file = path.resolve(root, config);
+  if (matcherDir !== undefined) {
+    const file = path.join(matcherDir, "config.json");
 
     try {
       JSON.parse(fs.readFileSync(file, "utf8"));
     } catch (e) {
       problems.push(
-        `env var AGENTS_MD_MATCHER_CONFIG=>${config}< (resolved: >${file}<) can't be read or is not a valid json: ${(e as Error).message}`
+        `AGENTS_MD_MATCHER_DIR/config.json (resolved: >${file}<) can't be read or is not a valid json: ${(e as Error).message}`
       );
     }
   }

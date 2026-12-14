@@ -111,14 +111,11 @@
 #   AGENTS_MD_MATCHER_SOCKET         - unix socket of the process
 #   AGENTS_MD_MATCHER_LOCK           - lock file of the process
 #   AGENTS_MD_MATCHER_LOG            - log file of the process
-#   AGENTS_MD_MATCHER_CONFIG         - config.json of agents_md, relative to the root of the repository
 #   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - (integer) how long the process lives after the last request
-#   AGENTS_MD_WORKDIR                - (absolute) base of relative AGENTS_MD_SNIPPETS_DIR / AGENTS_MD_PROJECTS_DIR /
-#                                      AGENTS_MD_REPORTS_DIR
-#   AGENTS_MD_SNIPPETS_DIR           - directory with snippets, relative one is resolved from
-#                                      AGENTS_MD_WORKDIR - the same as express does (express/lib/snippetsDir.ts)
-#   AGENTS_MD_PROJECTS_DIR           - directory with json files of projects, passed to the process as it is
-#   AGENTS_MD_REPORTS_DIR            - directory of the reports of changed snippets, passed to the process as it is
+#   AGENTS_MD_WORKDIR                - (absolute) base of relative AGENTS_MD_MATCHER_DIR
+#   AGENTS_MD_MATCHER_DIR            - data directory of agents_md (config.json, snippets/, projects/, reports/),
+#                                      relative one is resolved from AGENTS_MD_WORKDIR - the same as express does
+#                                      (express/lib/projectFile.ts getMatcherDir())
 #   TIMEOUT_SEC                      - (default 10) total time for the request, see ../matcher/request.sh
 #
 # NOTICE: env vars are read by the process only when it starts. When it already runs (started by express or by
@@ -190,26 +187,23 @@ source "${_ROOT}/bash/require_non_empty_var.sh"
 require_non_empty_var "${0}" "AGENTS_MD_MATCHER_SOCKET"
 require_non_empty_var "${0}" "AGENTS_MD_MATCHER_LOCK"
 require_non_empty_var "${0}" "AGENTS_MD_MATCHER_LOG"
-require_non_empty_var "${0}" "AGENTS_MD_MATCHER_CONFIG"
-require_non_empty_var "${0}" "AGENTS_MD_SNIPPETS_DIR"
-require_non_empty_var "${0}" "AGENTS_MD_PROJECTS_DIR"
-require_non_empty_var "${0}" "AGENTS_MD_REPORTS_DIR"
+require_non_empty_var "${0}" "AGENTS_MD_MATCHER_DIR"
 require_non_empty_and_matching_var "${0}" "AGENTS_MD_MATCHER_KEEP_ALIVE_SEC" "^[0-9]+$"
 require_non_empty_and_matching_var "${0}" "AGENTS_MD_WORKDIR" "^/"
 
-# relative directory of snippets is relative to AGENTS_MD_WORKDIR (the same rule as express/lib/snippetsDir.ts)
-if [[ "${AGENTS_MD_SNIPPETS_DIR}" != /* ]]; then
-  AGENTS_MD_SNIPPETS_DIR="${AGENTS_MD_WORKDIR}/${AGENTS_MD_SNIPPETS_DIR}"
+# relative data directory is relative to AGENTS_MD_WORKDIR (the same rule as express/lib/projectFile.ts)
+if [[ "${AGENTS_MD_MATCHER_DIR}" != /* ]]; then
+  AGENTS_MD_MATCHER_DIR="${AGENTS_MD_WORKDIR}/${AGENTS_MD_MATCHER_DIR}"
 fi
 
-if [[ ! -d "${AGENTS_MD_SNIPPETS_DIR}" ]]; then
-  echo "${0} error: AGENTS_MD_SNIPPETS_DIR=>${AGENTS_MD_SNIPPETS_DIR}< is not a directory (AGENTS_MD_WORKDIR=>${AGENTS_MD_WORKDIR}<)" >&2
+if [[ ! -d "${AGENTS_MD_MATCHER_DIR}/snippets" ]]; then
+  echo "${0} error: AGENTS_MD_MATCHER_DIR=>${AGENTS_MD_MATCHER_DIR}< is not a directory with subdirectory snippets (AGENTS_MD_WORKDIR=>${AGENTS_MD_WORKDIR}<)" >&2
   exit 1
 fi
 
-export AGENTS_MD_SNIPPETS_DIR
+export AGENTS_MD_MATCHER_DIR
 
-# relative paths of the env vars (socket, config ...) are relative to the root of the repository
+# relative paths of the env vars (socket, lock, log) are relative to the root of the repository
 cd "${_ROOT}" || {
   echo "${0} error: can't cd to the root of the repository _ROOT=>${_ROOT}<" >&2
   exit 1

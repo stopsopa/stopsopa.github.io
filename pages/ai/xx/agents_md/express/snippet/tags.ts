@@ -1,5 +1,5 @@
 /**
- * GET /agents_md/snippet/tags - all tags used in snippets from AGENTS_MD_SNIPPETS_DIR: distinct, sorted, lowercase
+ * GET /agents_md/snippet/tags - all tags used in snippets from AGENTS_MD_MATCHER_DIR/snippets: distinct, sorted, lowercase
  *
  *   GET /agents_md/snippet/tags   ->   { "tags": ["config", "css", "node"], "errors": [] }
  *

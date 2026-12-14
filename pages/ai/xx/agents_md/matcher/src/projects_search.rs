@@ -1,5 +1,5 @@
 /*
- * cmd "projects_search": ranks projects (json files of AGENTS_MD_PROJECTS_DIR kept in memory, projects.rs)
+ * cmd "projects_search": ranks projects (json files of AGENTS_MD_MATCHER_DIR/projects kept in memory, projects.rs)
  * against a query. Full spec: MATCHER.md "Search of projects".
  *
  * Why here and not in express: all projects are already parsed in memory of this process (and follow the disk

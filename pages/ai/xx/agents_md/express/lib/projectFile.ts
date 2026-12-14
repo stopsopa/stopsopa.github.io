@@ -1,7 +1,7 @@
 /**
  * Shared logic of the project CRUD handlers (../project/list.ts, get.ts, post.ts, put.ts, delete.ts).
  *
- * A project = one json file ${AGENTS_MD_PROJECTS_DIR}/${name}.json, where name is the normalised git url of the
+ * A project = one json file ${AGENTS_MD_MATCHER_DIR}/projects/${name}.json, where name is the normalised git url of the
  * repository (../../lib/projectName.ts): github.com:stopsopa__select-component.git.json
  *
  *   {
@@ -16,10 +16,12 @@
  *   }
  *
  * Env vars, read on every call (missing / wrong value fails only requests with 500, not the server on start):
- *   AGENTS_MD_PROJECTS_DIR - directory with the json files, relative to AGENTS_MD_WORKDIR or absolute,
- *                            created when missing
- *   AGENTS_MD_WORKDIR      - absolute path, base of relative "project_dir", AGENTS_MD_PROJECTS_DIR
- *                            and AGENTS_MD_SNIPPETS_DIR (./snippetsDir.ts)
+ *   AGENTS_MD_MATCHER_DIR  - data directory of agents_md, relative to AGENTS_MD_WORKDIR or absolute. Fixed layout:
+ *                              config.json - config of agents_md (./configFile.ts)
+ *                              snippets/   - snippets (./snippetsDir.ts), has to exist
+ *                              projects/   - json files of projects, created when missing
+ *                              reports/    - reports of changed snippets + journal.json, created when missing
+ *   AGENTS_MD_WORKDIR      - absolute path, base of relative "project_dir" and AGENTS_MD_MATCHER_DIR
  *
  *   const dir = getProjectsDir();
  *
@@ -41,12 +43,17 @@ import { HttpError } from "./snippetFile.ts";
 
 import { defaultOpenCommand, validateOpenCommand } from "./openCommand.ts";
 
-export const PROJECTS_DIR_ENV = "AGENTS_MD_PROJECTS_DIR";
+// data directory of agents_md: config.json, snippets/, projects/, reports/ (see the top comment)
+export const MATCHER_DIR_ENV = "AGENTS_MD_MATCHER_DIR";
 
 export const WORKDIR_ENV = "AGENTS_MD_WORKDIR";
 
-// directory of the reports of changed snippets (matcher writes them, ../../CHANGE_SNIPPET_CONTENT.md) and of journal.json
-export const REPORTS_DIR_ENV = "AGENTS_MD_REPORTS_DIR";
+// fixed names inside of AGENTS_MD_MATCHER_DIR - the matcher (../../matcher/src/main.rs) uses the same ones
+export const CONFIG_FILE_NAME = "config.json";
+export const SNIPPETS_DIR_NAME = "snippets";
+export const PROJECTS_DIR_NAME = "projects";
+// reports of changed snippets (matcher writes them, ../../CHANGE_SNIPPET_CONTENT.md) and journal.json
+export const REPORTS_DIR_NAME = "reports";
 
 export type MdFile = {
   md_file: string;
@@ -60,30 +67,30 @@ export type ProjectData = {
   open_command?: string;
 };
 
-export function getProjectsDir(): string {
-  const value = process.env[PROJECTS_DIR_ENV];
+// absolute AGENTS_MD_MATCHER_DIR (relative one is resolved from AGENTS_MD_WORKDIR), not checked for existence
+export function getMatcherDir(): string {
+  const value = process.env[MATCHER_DIR_ENV];
 
   if (typeof value !== "string" || value.trim() === "") {
-    throw new Error(`env var ${PROJECTS_DIR_ENV} is not set (directory with json files of projects)`);
+    throw new Error(`env var ${MATCHER_DIR_ENV} is not set (data directory of agents_md: config.json, snippets, projects, reports)`);
   }
 
   // relative path is resolved from AGENTS_MD_WORKDIR (needed only then)
-  const dir = path.isAbsolute(value) ? value : path.resolve(getWorkdir(), value);
+  return path.isAbsolute(value) ? value : path.resolve(getWorkdir(), value);
+}
+
+// absolute ${AGENTS_MD_MATCHER_DIR}/projects, created when missing
+export function getProjectsDir(): string {
+  const dir = path.join(getMatcherDir(), PROJECTS_DIR_NAME);
 
   fsSync.mkdirSync(dir, { recursive: true });
 
   return dir;
 }
 
-// absolute AGENTS_MD_REPORTS_DIR (relative one is resolved from AGENTS_MD_WORKDIR), created when missing
+// absolute ${AGENTS_MD_MATCHER_DIR}/reports, created when missing
 export function getReportsDir(): string {
-  const value = process.env[REPORTS_DIR_ENV];
-
-  if (typeof value !== "string" || value.trim() === "") {
-    throw new Error(`env var ${REPORTS_DIR_ENV} is not set (directory of the reports of changed snippets)`);
-  }
-
-  const dir = path.isAbsolute(value) ? value : path.resolve(getWorkdir(), value);
+  const dir = path.join(getMatcherDir(), REPORTS_DIR_NAME);
 
   fsSync.mkdirSync(dir, { recursive: true });
 

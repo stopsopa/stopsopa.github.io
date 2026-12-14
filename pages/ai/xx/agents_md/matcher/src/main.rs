@@ -1,5 +1,5 @@
 /*
- * matcher - process which keeps a library of snippets (directory AGENTS_MD_SNIPPETS_DIR) in memory and answers
+ * matcher - process which keeps a library of snippets (directory AGENTS_MD_MATCHER_DIR/snippets) in memory and answers
  * requests about it on a unix socket: which snippets are present in a given *.md file (AGENTS.md, CLAUDE.md ...),
  * search, tags, and create / update / delete of snippets. Full spec: MATCHER.md, algorithms: ../TOOLS.md
  *
@@ -11,7 +11,7 @@
  *   - shell: request.sh next to this directory's Cargo.toml (through bash/socket/socket_on_demand/onDemandSocket.sh)
  * and it stops itself after AGENTS_MD_MATCHER_KEEP_ALIVE_SEC without incoming messages.
  *
- *   export AGENTS_MD_SNIPPETS_DIR=snippets
+ *   export AGENTS_MD_MATCHER_DIR=/abs/agents_md_data
  *   export AGENTS_MD_MATCHER_SOCKET=var/matcher.sock
  *
  *   echo '{"cmd":"tags"}' | /bin/bash request.sh
@@ -22,20 +22,19 @@
  * defaults - with a missing / wrong one the process doesn't start and lists all the problems
  * (../CHANGE_SNIPPET_CONTENT.md "Env vars"):
  *
- *   AGENTS_MD_SNIPPETS_DIR           - existing directory with snippets
  *   AGENTS_MD_MATCHER_SOCKET         - path of the unix socket
  *   AGENTS_MD_MATCHER_LOCK           - lock file, taken before the socket is bound
  *   AGENTS_MD_MATCHER_LOG            - log file, lines are appended
  *   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - number > 0: stops that many seconds after the last incoming message
- *   AGENTS_MD_MATCHER_CONFIG         - (required) config.json of agents_md (config.rs), e.g. pages/ai/xx/agents_md/config.json.
- *                                      Relative to the root of the project, so start the process there
- *   AGENTS_MD_PROJECTS_DIR           - directory with json files of projects (projects.rs), kept in memory
- *                                      for cmd "projects". Relative to AGENTS_MD_WORKDIR
- *   AGENTS_MD_REPORTS_DIR            - directory of the reports of changed snippets (propagate.rs) and of journal.json
- *                                      (journal.rs). Relative to AGENTS_MD_WORKDIR, created when missing
- *   AGENTS_MD_WORKDIR                - absolute path of an existing directory: base of relative AGENTS_MD_PROJECTS_DIR,
- *                                      AGENTS_MD_REPORTS_DIR and
- *                                      of relative "project_dir" of projects
+ *   AGENTS_MD_MATCHER_DIR            - existing data directory of agents_md, relative to AGENTS_MD_WORKDIR. Fixed layout:
+ *                                        config.json - (required) config of agents_md (config.rs)
+ *                                        snippets/   - existing directory with snippets
+ *                                        projects/   - json files of projects (projects.rs), kept in memory for
+ *                                                      cmd "projects", created when missing
+ *                                        reports/    - reports of changed snippets (propagate.rs) and journal.json
+ *                                                      (journal.rs), created when missing
+ *   AGENTS_MD_WORKDIR                - absolute path of an existing directory: base of relative AGENTS_MD_MATCHER_DIR
+ *                                      and of relative "project_dir" of projects
  *
  * Relative paths are resolved against the current working directory. Missing directories of the three files
  * are created.
@@ -98,20 +97,24 @@ use std::process;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
-// env var with the directory of snippets, "snippet" in every answer is relative to it
-const SNIPPETS_DIR_ENV: &str = "AGENTS_MD_SNIPPETS_DIR";
+// data directory of agents_md, fixed layout inside (the same names express uses, express/lib/projectFile.ts):
+//   snippets/ - "snippet" in every answer is relative to it
+//   projects/ - json files of projects (projects.rs)
+//   reports/  - reports of changed snippets (propagate.rs) and journal.json (journal.rs)
+//   config.json (config.rs)
+const MATCHER_DIR_ENV: &str = "AGENTS_MD_MATCHER_DIR";
+const SNIPPETS_DIR_NAME: &str = "snippets";
+const PROJECTS_DIR_NAME: &str = "projects";
+const REPORTS_DIR_NAME: &str = "reports";
+const CONFIG_FILE_NAME: &str = "config.json";
 
 // env vars with locations of files of the process, the same ones are read by express and request.sh
 const SOCKET_ENV: &str = "AGENTS_MD_MATCHER_SOCKET";
 const LOCK_ENV: &str = "AGENTS_MD_MATCHER_LOCK";
 const LOG_ENV: &str = "AGENTS_MD_MATCHER_LOG";
 
-// directory with json files of projects (projects.rs) + base of relative paths of projects
-const PROJECTS_DIR_ENV: &str = "AGENTS_MD_PROJECTS_DIR";
+// base of relative AGENTS_MD_MATCHER_DIR and of relative paths of projects
 const WORKDIR_ENV: &str = "AGENTS_MD_WORKDIR";
-
-// directory of reports of changed snippets (propagate.rs) and journal.json (journal.rs), relative to AGENTS_MD_WORKDIR
-const REPORTS_DIR_ENV: &str = "AGENTS_MD_REPORTS_DIR";
 
 const KEEP_ALIVE_ENV: &str = "AGENTS_MD_MATCHER_KEEP_ALIVE_SEC";
 
@@ -154,27 +157,56 @@ fn create_parent(path: &Path) {
 }
 
 /**
- * Reads AGENTS_MD_SNIPPETS_DIR and returns its canonical path (absolute, symlinks resolved).
- * Relative value is resolved against the current working directory.
+ * AGENTS_MD_MATCHER_DIR (required), relative to AGENTS_MD_WORKDIR (absolute value is taken as it is):
+ * canonical path (absolute, symlinks resolved) of an existing directory.
  * On any problem adds a message to `problems` and returns None.
  */
-fn snippets_dir(problems: &mut Vec<String>) -> Option<PathBuf> {
-    let value = match env_value(SNIPPETS_DIR_ENV) {
+fn matcher_dir(workdir: &Path, problems: &mut Vec<String>) -> Option<PathBuf> {
+    let value = match env_value(MATCHER_DIR_ENV) {
         Some(value) => value,
         None => {
-            problems.push(format!("env var {} is not set (directory with snippets)", SNIPPETS_DIR_ENV));
+            problems.push(format!(
+                "env var {} is not set (data directory of agents_md: config.json, snippets, projects, reports)",
+                MATCHER_DIR_ENV
+            ));
             return None;
         }
     };
 
-    match fs::canonicalize(&value) {
+    match fs::canonicalize(workdir.join(&value)) {
         Ok(dir) if dir.is_dir() => Some(dir),
         Ok(_) => {
-            problems.push(format!("{} is not a directory: >{}<", SNIPPETS_DIR_ENV, value));
+            problems.push(format!("{} is not a directory: >{}<", MATCHER_DIR_ENV, value));
             None
         }
         Err(e) => {
-            problems.push(format!("{} doesn't exist: >{}< ({})", SNIPPETS_DIR_ENV, value, e));
+            problems.push(format!("{} doesn't exist: >{}< ({})", MATCHER_DIR_ENV, value, e));
+            None
+        }
+    }
+}
+
+/**
+ * ${AGENTS_MD_MATCHER_DIR}/snippets: canonical path of an existing directory.
+ * On any problem adds a message to `problems` and returns None.
+ */
+fn snippets_dir(matcher_dir: &Path, problems: &mut Vec<String>) -> Option<PathBuf> {
+    let path = matcher_dir.join(SNIPPETS_DIR_NAME);
+
+    match fs::canonicalize(&path) {
+        Ok(dir) if dir.is_dir() => Some(dir),
+        Ok(_) => {
+            problems.push(format!("{}/{} is not a directory: >{}<", MATCHER_DIR_ENV, SNIPPETS_DIR_NAME, path.display()));
+            None
+        }
+        Err(e) => {
+            problems.push(format!(
+                "{}/{} doesn't exist: >{}< ({})",
+                MATCHER_DIR_ENV,
+                SNIPPETS_DIR_NAME,
+                path.display(),
+                e
+            ));
             None
         }
     }
@@ -182,7 +214,7 @@ fn snippets_dir(problems: &mut Vec<String>) -> Option<PathBuf> {
 
 /**
  * AGENTS_MD_WORKDIR (required): absolute path of an existing directory.
- * Base of relative AGENTS_MD_PROJECTS_DIR / AGENTS_MD_REPORTS_DIR and of relative "project_dir" of every project
+ * Base of relative AGENTS_MD_MATCHER_DIR and of relative "project_dir" of every project
  * (the same as express).
  */
 fn workdir(problems: &mut Vec<String>) -> PathBuf {
@@ -208,28 +240,23 @@ fn workdir(problems: &mut Vec<String>) -> PathBuf {
 }
 
 /**
- * Required env var with a directory, relative to AGENTS_MD_WORKDIR (absolute value is taken as it is):
- * canonical path, created when missing (express does the same). `what` describes it in the message.
- * Used for AGENTS_MD_PROJECTS_DIR and AGENTS_MD_REPORTS_DIR.
+ * Directory `name` inside of AGENTS_MD_MATCHER_DIR: canonical path, created when missing (express does the same).
+ * Used for projects/ and reports/.
  */
-fn directory(name: &str, what: &str, workdir: &Path, problems: &mut Vec<String>) -> Option<PathBuf> {
-    let value = match env_value(name) {
-        Some(value) => value,
-        None => {
-            problems.push(format!("env var {} is not set ({})", name, what));
-
-            return None;
-        }
-    };
-
-    let path = workdir.join(&value);
+fn directory(matcher_dir: &Path, name: &str, problems: &mut Vec<String>) -> Option<PathBuf> {
+    let path = matcher_dir.join(name);
 
     let _ = fs::create_dir_all(&path);
 
     match fs::canonicalize(&path) {
         Ok(dir) if dir.is_dir() => Some(dir),
         _ => {
-            problems.push(format!("{}=>{}< is not a directory and can't be created", name, value));
+            problems.push(format!(
+                "{}/{}=>{}< is not a directory and can't be created",
+                MATCHER_DIR_ENV,
+                name,
+                path.display()
+            ));
 
             None
         }
@@ -252,35 +279,37 @@ fn main() {
 
     if !args.is_empty() && !only_flag {
         problems.push(format!(
-            "matcher takes no arguments except '--flag <label>' or '--template <path>' (it is configured with env vars {}, {}, {}, {}, {}, {}, {}, {}, {}), got: {}",
-            SNIPPETS_DIR_ENV,
+            "matcher takes no arguments except '--flag <label>' or '--template <path>' (it is configured with env vars {}, {}, {}, {}, {}, {}), got: {}",
+            MATCHER_DIR_ENV,
             SOCKET_ENV,
             LOCK_ENV,
             LOG_ENV,
-            config::CONFIG_ENV,
             KEEP_ALIVE_ENV,
             WORKDIR_ENV,
-            PROJECTS_DIR_ENV,
-            REPORTS_DIR_ENV,
             args.join(" ")
         ));
     }
 
-    let dir = snippets_dir(&mut problems);
-
     let workdir = workdir(&mut problems);
 
-    let projects_dir = directory(PROJECTS_DIR_ENV, "directory with json files of projects", &workdir, &mut problems);
+    let matcher_dir = matcher_dir(&workdir, &mut problems);
 
-    let reports_dir = directory(
-        REPORTS_DIR_ENV,
-        "directory of the reports of changed snippets",
-        &workdir,
-        &mut problems,
-    );
+    let (dir, projects_dir, reports_dir) = match &matcher_dir {
+        Some(matcher_dir) => {
+            let dir = snippets_dir(matcher_dir, &mut problems);
 
-    // config.json has to be there and valid before anything is started
-    config::init(&mut problems);
+            let projects_dir = directory(matcher_dir, PROJECTS_DIR_NAME, &mut problems);
+
+            let reports_dir = directory(matcher_dir, REPORTS_DIR_NAME, &mut problems);
+
+            // config.json has to be there and valid before anything is started
+            config::init(matcher_dir.join(CONFIG_FILE_NAME), &mut problems);
+
+            (dir, projects_dir, reports_dir)
+        }
+        // the problem is already on the list
+        None => (None, None, None),
+    };
 
     let socket = env_value(SOCKET_ENV);
 

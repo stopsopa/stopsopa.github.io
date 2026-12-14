@@ -35,7 +35,7 @@ The old body is known to matcher at the moment of the save (state in memory), no
 
 # 2. Report: one directory per save
 
-In `AGENTS_MD_REPORTS_DIR` (point 10) every such save creates one directory,
+In `AGENTS_MD_MATCHER_DIR/reports` (point 10) every such save creates one directory,
 `[yyyy-mm-dd_hh-mm-ss]_[snippet_name]/`:
 
 ```
@@ -59,7 +59,7 @@ reports/
 - name of the directory: local time (as `created` of snippets, `clock.rs`) + the path of the snippet with `/` ->
   `__` and without `.md`: `css/nesting.md` -> `2026-12-13_10-15-02_css__nesting/`
 - `old.md` / `new.md` hold the body only, without the metadata section - the body is what is in md files
-- reports are kept: one directory per save, nothing cleans `AGENTS_MD_REPORTS_DIR`
+- reports are kept: one directory per save, nothing cleans `AGENTS_MD_MATCHER_DIR/reports`
 
 ## Reports are snapshots, replayed in order
 
@@ -162,7 +162,7 @@ Cmd of matcher which updates **one md file of one project**. Called through `cli
 | argument     | meaning                                                                                    |
 | ------------ | ------------------------------------------------------------------------------------------ |
 | `--snippet`  | path of the snippet in the library                                                         |
-| `--project`  | name of the project = name of its json file in `AGENTS_MD_PROJECTS_DIR` without `.json`    |
+| `--project`  | name of the project = name of its json file in `AGENTS_MD_MATCHER_DIR/projects` without `.json`    |
 | `--md_file`  | md file of that project, exactly as in `md_files` of its json file (`AGENTS.md`)           |
 | `--old`      | file with the body to look for (`old.md` of the report)                                    |
 | `--new`      | file with the body to put instead (`new.md` of the report)                                 |
@@ -171,7 +171,7 @@ Cmd of matcher which updates **one md file of one project**. Called through `cli
 - one execution = one project and one md file of it. The target is named the way the json file of the project
   names it, it is not a path on the disk. The call fails (`error`, exit code `1`, nothing touched) when:
   - `--project` or `--md_file` is not given
-  - there is no such project: no `[AGENTS_MD_PROJECTS_DIR]/github.com:stopsopa__play-app.git.json`
+  - there is no such project: no `[AGENTS_MD_MATCHER_DIR]/projects/github.com:stopsopa__play-app.git.json`
     (or the file is not a valid project)
   - the project has no such md file in its `md_files`
   - that md file doesn't list the snippet (`--snippet`) in its `snippets`
@@ -416,26 +416,23 @@ env vars of its own, it lives on the endpoints of the server).
 | env var                            | has to be                                                                     |
 | ---------------------------------- | ----------------------------------------------------------------------------- |
 | `AGENTS_MD_WORKDIR`                | absolute path of an existing directory                                        |
-| `AGENTS_MD_SNIPPETS_DIR`           | existing directory (relative: from `AGENTS_MD_WORKDIR`)                       |
-| `AGENTS_MD_PROJECTS_DIR`           | existing directory (relative: from `AGENTS_MD_WORKDIR`)                       |
-| `AGENTS_MD_REPORTS_DIR`            | directory which exists or can be created (relative: from `AGENTS_MD_WORKDIR`) |
+| `AGENTS_MD_MATCHER_DIR`            | existing data directory (relative: from `AGENTS_MD_WORKDIR`) with fixed layout: `config.json` (existing, valid), `snippets/` (existing), `projects/` and `reports/` (created when missing; `reports/`: reports of changed snippets + `journal.json`) |
 | `AGENTS_MD_MATCHER_SOCKET`         | path of the unix socket, its directory exists or can be created               |
 | `AGENTS_MD_MATCHER_LOCK`           | path of the lock file, the same                                               |
 | `AGENTS_MD_MATCHER_LOG`            | path of the log file, the same                                                |
-| `AGENTS_MD_MATCHER_CONFIG`         | existing valid `config.json` (relative: from the root of this repository)     |
 | `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` | positive integer                                                              |
 
-- `AGENTS_MD_REPORTS_DIR` is new: where the reports and the journal are. Passed to the matcher process by all
+- `AGENTS_MD_MATCHER_DIR/reports` is new: where the reports and the journal are. Passed to the matcher process by all
   three starters: express (`express/lib/matcherClient.ts`), `matcher/request.sh`, `cli/matcher.sh`.
 - no optional variables and no defaults (`AGENTS_MD_MATCHER_LOCK`, `AGENTS_MD_MATCHER_LOG`,
-  `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC`, `AGENTS_MD_PROJECTS_DIR`, `AGENTS_MD_WORKDIR` stop being optional)
+  `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC`, `AGENTS_MD_MATCHER_DIR/projects`, `AGENTS_MD_WORKDIR` stop being optional)
 - checked on start, all problems listed together:
-  - the server: one check of all nine when `express/index.ts` (the router) is loaded - importing it is enough,
+  - the server: one check of all seven when `express/index.ts` (the router) is loaded - importing it is enough,
     `server.ts` doesn't start with a wrong one (instead of failing single requests with `500`)
   - matcher binary: the same list in `main.rs`
-  - `cli/matcher.sh`, `matcher/request.sh`: `bash/require_non_empty_var.sh` for all nine before anything is sent
+  - `cli/matcher.sh`, `matcher/request.sh`: `bash/require_non_empty_var.sh` for all seven before anything is sent
 - one list of the variables with their rules in `CONTEXT.md`, the three checks follow it
-- tests of matcher (`matcher/tests/*/test.sh`) export all nine, tests of "optional variable not set" are removed
+- tests of matcher (`matcher/tests/*/test.sh`) export all seven (AGENTS_MD_MATCHER_DIR built by `matcher/tests/matcher_dir.sh`), tests of "optional variable not set" are removed
 
 # 11. Journal: a save is never executed twice
 
@@ -443,7 +440,7 @@ The client of matcher sends a request again when no complete answer came (the pr
 before answering - MATCHER.md "WARNING"). Without the journal the second delivery would see the body already
 saved, have nothing to update and answer without the report.
 
-- **where**: `[AGENTS_MD_REPORTS_DIR]/journal.json`, one file next to the directories of the reports. On the disk,
+- **where**: `[AGENTS_MD_MATCHER_DIR]/reports/journal.json`, one file next to the directories of the reports. On the disk,
   not in memory: the second delivery comes to a **new** process. Read from the disk by every real run. A file, not
   a directory, so the replay loop over `reports/*/update.sh` doesn't see it.
 - **key: md5 of the content which is about to be saved** - of the path of the snippet + its new metadata + its new
@@ -493,7 +490,7 @@ Real run, in this order:
 
 1. journal entry (point 11, key: `"delete"` + path). The same delete delivered again (the snippet is gone, the
    entry is done): the stored answer, nothing is executed
-2. directory of the report `[AGENTS_MD_REPORTS_DIR]/[yyyy-mm-dd_hh-mm-ss]_[snippet]__deleted/` with `old.md` -
+2. directory of the report `[AGENTS_MD_MATCHER_DIR]/reports/[yyyy-mm-dd_hh-mm-ss]_[snippet]__deleted/` with `old.md` -
    the body which is removed (there is no `new.md`)
 3. every md file which lists the snippet: the checks of point 3, then the lines of the snippet are removed
    (`diffs/` of the report keeps them). With the snippet goes one of the empty lines around it when it had them
@@ -502,7 +499,7 @@ Real run, in this order:
    `matcher.sh update_from_snippet --snippet ... --project ... --md_file ... --old old.md --remove [--dryrun]`.
    It removes the snippet later from md files which could not be cleaned now - repository not cloned on this
    machine, project not in sync ... Run it again when the project is there
-5. the snippet is taken off `snippets` of every project (json files of `AGENTS_MD_PROJECTS_DIR`)
+5. the snippet is taken off `snippets` of every project (json files of `AGENTS_MD_MATCHER_DIR/projects`)
 6. the file of the snippet is removed, journal entry done
 
 Results of an md file are the ones of point 3 with another meaning: `replaced` = the lines were removed,
@@ -626,7 +623,7 @@ Where the code differs from / adds to the points above:
   not built in Rust anymore. `write_update_sh()` of `matcher/src/propagate.rs` only gives the data (path of
   `cli/matcher.sh`, snippet, time, `deleted`, md files left to update). Changing the script = editing that file.
 - **`coordinate.sh` before every step**: the save and the delete of a snippet with `propagate` (both steps of
-  the modal: dry run, real run) first run `[AGENTS_MD_REPORTS_DIR]/../scripts/coordinate.sh` - a script of the
+  the modal: dry run, real run) first run `[AGENTS_MD_MATCHER_DIR]/reports/../scripts/coordinate.sh` - a script of the
   repository with the library, which runs `update.sh` of every waiting report, oldest first. Before the dry run:
   no arguments (changes nothing). Just before the real run: `--force` (md files which can be updated now are
   updated, finished reports are removed). So a new change is always judged / made on md files which already have

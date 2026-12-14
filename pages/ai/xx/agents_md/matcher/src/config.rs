@@ -1,10 +1,8 @@
 /*
  * config.json of the agents_md tool (../../config.json, described in ../../CONTEXT.md "config.json") seen by matcher.
- * Location: env var AGENTS_MD_MATCHER_CONFIG (required). Relative path is resolved against the current working
- * directory of the process, so the process has to be started in the root of the project
- * (express and request.sh do that).
+ * Location: ${AGENTS_MD_MATCHER_DIR}/config.json (required), main.rs resolves the directory and passes the path.
  *
- *   AGENTS_MD_MATCHER_CONFIG="pages/ai/xx/agents_md/config.json"
+ *   AGENTS_MD_MATCHER_DIR="/abs/agents_md_data"   ->   /abs/agents_md_data/config.json
  *
  *   { "similarity_threshold_percentage": 77 }   // optional, needed by cmd "projects"
  *
@@ -12,17 +10,17 @@
  * 2. cmd "projects" (and others needing the threshold) call config::load() on every request: change of the file works without restart of the process
  *
  *   config::load() -> Ok(Config { similarity_threshold_percentage: Some(77) })
- *   config::load() -> Err("config AGENTS_MD_MATCHER_CONFIG=>/abs/config.json<: 'similarity_threshold_percentage' has to be an integer 0-100, got string")
+ *   config::load() -> Err("config AGENTS_MD_MATCHER_DIR/config.json=>/abs/config.json<: 'similarity_threshold_percentage' has to be an integer 0-100, got string")
  */
 
-use std::env;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use crate::json::{self, Json, Kind};
 
-pub const CONFIG_ENV: &str = "AGENTS_MD_MATCHER_CONFIG";
+// how the file is named in messages
+const CONFIG_LABEL: &str = "AGENTS_MD_MATCHER_DIR/config.json";
 
 // absolute path of the config file, set once by init()
 static CONFIG_PATH: OnceLock<PathBuf> = OnceLock::new();
@@ -54,7 +52,7 @@ fn percent(data: &Json, key: &str, problems: &mut Vec<String>) -> usize {
 
 // reads and validates the file, all problems of its content are returned together
 fn read(path: &PathBuf) -> Result<Config, String> {
-    let prefix = format!("config {}=>{}<", CONFIG_ENV, path.display());
+    let prefix = format!("config {}=>{}<", CONFIG_LABEL, path.display());
 
     let content = fs::read_to_string(path).map_err(|e| format!("{}: can't be read ({})", prefix, e))?;
 
@@ -81,33 +79,10 @@ fn read(path: &PathBuf) -> Result<Config, String> {
 }
 
 /**
- * Called once on start: reads AGENTS_MD_MATCHER_CONFIG, resolves relative path against the current working
- * directory and checks the file. On any problem adds a message to `problems`.
+ * Called once on start with the absolute path of the file (${AGENTS_MD_MATCHER_DIR}/config.json, main.rs)
+ * and checks the file. On any problem adds a message to `problems`.
  */
-pub fn init(problems: &mut Vec<String>) {
-    let value = match env::var(CONFIG_ENV).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) {
-        Some(value) => value,
-        None => {
-            problems.push(format!(
-                "env var {} is not set (path to config.json of agents_md, relative to the root of the project)",
-                CONFIG_ENV
-            ));
-            return;
-        }
-    };
-
-    let mut path = PathBuf::from(&value);
-
-    if path.is_relative() {
-        match env::current_dir() {
-            Ok(cwd) => path = cwd.join(path),
-            Err(e) => {
-                problems.push(format!("{}=>{}< can't be resolved, no current working directory ({})", CONFIG_ENV, value, e));
-                return;
-            }
-        }
-    }
-
+pub fn init(path: PathBuf, problems: &mut Vec<String>) {
     if let Err(message) = read(&path) {
         problems.push(message);
     }
@@ -119,6 +94,6 @@ pub fn init(problems: &mut Vec<String>) {
 pub fn load() -> Result<Config, String> {
     match CONFIG_PATH.get() {
         Some(path) => read(path),
-        None => Err(format!("config {} was not initialised", CONFIG_ENV)),
+        None => Err(format!("config {} was not initialised", CONFIG_LABEL)),
     }
 }

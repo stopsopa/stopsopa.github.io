@@ -15,7 +15,7 @@
 # The matcher process is started by the first request (request.sh) on socket out.sock of this directory
 # and stops itself 3 sec after the last one. Its log: out.sock.log
 #
-# Projects: json files of projects/ of this directory (AGENTS_MD_PROJECTS_DIR). The library of snippets is not
+# Projects: json files of projects/ of this directory (AGENTS_MD_MATCHER_DIR/projects). The library of snippets is not
 # needed by this cmd: an empty directory out.snippets is created only because matcher requires one.
 #
 # Ephemeral files (gitignored in ../../.gitignore): out.*
@@ -44,18 +44,22 @@ rm -rf "${_DIR}"/out.*
 # empty library of snippets (git doesn't keep empty directories, so it is made here)
 mkdir -p "${_DIR}/out.snippets"
 
-export AGENTS_MD_SNIPPETS_DIR="${_DIR}/out.snippets"
-export AGENTS_MD_PROJECTS_DIR="${_DIR}/projects"
+_SNIPPETS="${_DIR}/out.snippets"
+_PROJECTS="${_DIR}/projects"
 export AGENTS_MD_MATCHER_SOCKET="${_DIR}/out.sock"
 export AGENTS_MD_MATCHER_LOCK="${_DIR}/out.sock.lock"
 export AGENTS_MD_MATCHER_LOG="${_DIR}/out.sock.log"
-export AGENTS_MD_MATCHER_CONFIG="${_DIR}/../config.json"
+_CONFIG="${_DIR}/../config.json"
 export AGENTS_MD_MATCHER_KEEP_ALIVE_SEC="3"
 
 # every AGENTS_MD_* env var is required by matcher and request.sh (../../../CHANGE_SNIPPET_CONTENT.md "Env vars").
 # AGENTS_MD_WORKDIR: root of the repository - the working directory of the process (request.sh starts it there)
 export AGENTS_MD_WORKDIR="$(cd "${_ROOT}/../../../../.." && pwd)"
-export AGENTS_MD_REPORTS_DIR="${_DIR}/out.reports"
+_REPORTS="${_DIR}/out.reports"
+
+# AGENTS_MD_MATCHER_DIR: one data directory with a fixed layout, built from the paths above (../matcher_dir.sh)
+source "${_DIR}/../matcher_dir.sh"
+export AGENTS_MD_MATCHER_DIR="$(matcher_dir "${_DIR}/out.matcher_dir" "${_CONFIG}" "${_SNIPPETS}" "${_PROJECTS}" "${_REPORTS}")"
 
 source "${_ROOT}/bash/test.sh" "${0}"
 

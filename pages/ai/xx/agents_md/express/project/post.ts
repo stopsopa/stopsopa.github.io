@@ -6,7 +6,7 @@
  * Steps:
  *   1. "url" (ssh or https form) is normalised to the name of the project (../../lib/projectName.ts)
  *   2. payload is validated (../lib/projectFile.ts validateProject())
- *   3. ${AGENTS_MD_PROJECTS_DIR}/${name}.json is written, 409 when it already exists
+ *   3. ${AGENTS_MD_MATCHER_DIR}/projects/${name}.json is written, 409 when it already exists
  *
  * Documented in ../ENDPOINTS.md
  */

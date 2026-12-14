@@ -2,8 +2,8 @@
  * Runs the matcher binary (../../matcher/target/release/matcher, spec: ../../matcher/MATCHER.md) directly
  * from node, without a shell script in between - for its modes which don't need an md file:
  *
- *   find "${AGENTS_MD_SNIPPETS_DIR}" -type f -name '*.md' | matcher --search <(echo "${JSON}")
- *   find "${AGENTS_MD_SNIPPETS_DIR}" -type f -name '*.md' | matcher --tags
+ *   find "${AGENTS_MD_MATCHER_DIR}/snippets" -type f -name '*.md' | matcher --search <(echo "${JSON}")
+ *   find "${AGENTS_MD_MATCHER_DIR}/snippets" -type f -name '*.md' | matcher --tags
  *
  * Steps:
  *   1. list of snippets: ../../find_snippets.sh (the same list matcher.sh uses)
@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 
 import { cli, type Substitution } from "../../../../../../lib/cli.ts";
 
-import { SNIPPETS_DIR_ENV } from "./snippetsDir.ts";
+import { getMatcherDir, MATCHER_DIR_ENV } from "./projectFile.ts";
 
 const th = (msg: string) => new Error(`agents_md matcherCli.ts error: ${msg}`);
 
@@ -38,7 +38,8 @@ const findSnippetsSh = path.join(agentsMdDir, "find_snippets.sh");
 const matcherBinary = path.join(agentsMdDir, "matcher", "target", "release", "matcher");
 
 export async function runMatcher(snippetsDir: string, args: (string | Substitution)[]): Promise<any> {
-  const env = { [SNIPPETS_DIR_ENV]: snippetsDir };
+  // find_snippets.sh lists ${AGENTS_MD_MATCHER_DIR}/snippets (snippetsDir is that directory, realpath)
+  const env = { [MATCHER_DIR_ENV]: getMatcherDir() };
 
   const list = await cli("/bin/bash", [findSnippetsSh], { env });
 

@@ -44,7 +44,7 @@ pub struct Meta {
 // one valid snippet, everything requests need is already computed
 #[derive(Clone, Debug, PartialEq)]
 pub struct Snippet {
-    // relative to AGENTS_MD_SNIPPETS_DIR, separator "/"
+    // relative to AGENTS_MD_MATCHER_DIR/snippets, separator "/"
     pub path: String,
     pub meta: Meta,
     // lines of the body, without empty lines at the beginning and at the end

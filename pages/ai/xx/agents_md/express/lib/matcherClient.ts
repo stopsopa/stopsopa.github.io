@@ -2,7 +2,7 @@
  * The only way express talks to matcher (../../matcher/MATCHER.md): json over a unix socket to the matcher
  * process, through createClient() of /bash/socket/socket_on_demand/onDemandSocket.ts.
  *
- * Why: matcher keeps all snippets of AGENTS_MD_SNIPPETS_DIR parsed in memory (and in sync with the disk),
+ * Why: matcher keeps all snippets of AGENTS_MD_MATCHER_DIR/snippets parsed in memory (and in sync with the disk),
  * so nothing is read again on every request like it was with a cli command executed per request.
  * Nobody manages the process: the library starts the binary when nobody listens on the socket,
  * the process stops itself after AGENTS_MD_MATCHER_KEEP_ALIVE_SEC without requests. Next request starts it again.
@@ -38,19 +38,17 @@
  *   AGENTS_MD_MATCHER_SOCKET - unix socket
  *   AGENTS_MD_MATCHER_LOCK   - lock file of the process
  *   AGENTS_MD_MATCHER_LOG    - log of the process: start / stop, invalid snippets, watcher
- *   AGENTS_MD_MATCHER_CONFIG - config.json of agents_md read by the process, relative to the root of
- *                              the project (the process is always started with pwd = root of the project)
- *   AGENTS_MD_PROJECTS_DIR, AGENTS_MD_WORKDIR - (./projectFile.ts) passed to the process resolved (absolute), it keeps
- *                              json files of projects in memory for cmd "projects"
- *   AGENTS_MD_REPORTS_DIR    - (./projectFile.ts getReportsDir()) passed resolved: reports of changed snippets
- *                              (cmd "update" with "propagate") and journal.json
+ *   AGENTS_MD_MATCHER_DIR, AGENTS_MD_WORKDIR - (./projectFile.ts getMatcherDir()) passed to the process resolved
+ *                              (absolute). Inside of AGENTS_MD_MATCHER_DIR the process finds config.json, snippets/,
+ *                              projects/ (json files of projects kept in memory for cmd "projects") and reports/
+ *                              (reports of changed snippets - cmd "update" with "propagate" - and journal.json)
  *   AGENTS_MD_MATCHER_KEEP_ALIVE_SEC - how many seconds the process lives after the
  *                              last request. Passed to the process only when it is started, so a new value
  *                              needs: restart of server.ts + stop of the running process
  *
  * Relative values are relative to the working directory of server.ts (root of the project) - the process is
  * started with the same one. Keep the path of the socket short: the system limits it to ~100 characters.
- * Like AGENTS_MD_SNIPPETS_DIR they are read on every request: missing value fails only requests (500).
+ * Like AGENTS_MD_MATCHER_DIR they are read on every request: missing value fails only requests (500).
  *
  * NOTICE: after "xx compile" in ../../matcher the running process is still the old binary.
  *         Wait AGENTS_MD_MATCHER_KEEP_ALIVE_SEC or stop it:
@@ -66,16 +64,9 @@ import { createClient, type Client } from "../../../../../../bash/socket/socket_
 
 import { HttpError } from "./snippetFile.ts";
 
-import { getSnippetsDir, SNIPPETS_DIR_ENV } from "./snippetsDir.ts";
+import { getSnippetsDir } from "./snippetsDir.ts";
 
-import {
-  getProjectsDir,
-  getReportsDir,
-  getWorkdir,
-  PROJECTS_DIR_ENV,
-  REPORTS_DIR_ENV,
-  WORKDIR_ENV,
-} from "./projectFile.ts";
+import { getMatcherDir, getProjectsDir, getReportsDir, getWorkdir, MATCHER_DIR_ENV, WORKDIR_ENV } from "./projectFile.ts";
 
 const SOCKET_ENV = "AGENTS_MD_MATCHER_SOCKET";
 const LOCK_ENV = "AGENTS_MD_MATCHER_LOCK";
@@ -93,9 +84,6 @@ const agentsMdDir = path.resolve(__dirname, "..", "..");
 
 // root of the project: working directory of the matcher process, relative AGENTS_MD_MATCHER_* paths point from here
 const projectRoot = path.resolve(agentsMdDir, "..", "..", "..", "..");
-
-// config.json of agents_md read by the process (../../matcher/src/config.rs), relative to the root of the project
-const CONFIG_ENV = "AGENTS_MD_MATCHER_CONFIG";
 
 const matcherBinary = path.join(agentsMdDir, "matcher", "target", "release", "matcher");
 
@@ -116,19 +104,11 @@ function env(name: string): string | undefined {
 // one client per socket path (in practice one: the env var doesn't change while the server runs)
 const clients = new Map<string, Client>();
 
-function getClient(snippetsDir: string): Client {
+function getClient(): Client {
   const socket = env(SOCKET_ENV);
 
   if (socket === undefined) {
     throw th(`env var ${SOCKET_ENV} is not set (path to the unix socket of the matcher process)`);
-  }
-
-  const config = env(CONFIG_ENV);
-
-  if (config === undefined) {
-    throw th(
-      `env var ${CONFIG_ENV} is not set (path to config.json of agents_md relative to the root of the project, e.g. pages/ai/xx/agents_md/config.json)`
-    );
   }
 
   let client = clients.get(socket);
@@ -157,10 +137,11 @@ function getClient(snippetsDir: string): Client {
     // the process writes its log to `log` itself, here only what it prints outside of it (problems on start, panics)
     const append = (chunk: any) => fs.appendFileSync(log, chunk);
 
-    // projects tracked by the process (cmd "projects") and reports of changed snippets: required, these throw
-    // (-> 500) when an env var is missing
-    const projectsDir = getProjectsDir();
-    const reportsDir = getReportsDir();
+    // data directory of agents_md (config.json, snippets, projects, reports): required, these throw (-> 500)
+    // when an env var is missing. projects/ and reports/ are created here when missing
+    const matcherDir = getMatcherDir();
+    getProjectsDir();
+    getReportsDir();
     const workdir = getWorkdir();
 
     client = createClient({
@@ -171,18 +152,15 @@ function getClient(snippetsDir: string): Client {
         args: ["--flag", MATCHER_FLAG],
         options: {
           // always the root of the project, no matter where the server was started: relative paths in env vars
-          // below (AGENTS_MD_MATCHER_CONFIG especially) are relative to it
+          // below (socket, lock, log) are relative to it
           pwd: projectRoot,
-          // all nine AGENTS_MD_* env vars: the process doesn't start without any of them
+          // all seven AGENTS_MD_* env vars: the process doesn't start without any of them
           env: {
             [SOCKET_ENV]: socket,
             [LOCK_ENV]: lock,
             [LOG_ENV]: log,
-            [SNIPPETS_DIR_ENV]: snippetsDir,
             [KEEP_ALIVE_ENV]: keepAlive,
-            [CONFIG_ENV]: config,
-            [PROJECTS_DIR_ENV]: projectsDir,
-            [REPORTS_DIR_ENV]: reportsDir,
+            [MATCHER_DIR_ENV]: matcherDir,
             [WORKDIR_ENV]: workdir,
           },
           onStdout: append,
@@ -362,15 +340,15 @@ export function matcherKill(): Promise<MatcherKill> {
 }
 
 export async function matcherRequest(data: Record<string, unknown>): Promise<any> {
-  // realpath, throws (-> 500) when AGENTS_MD_SNIPPETS_DIR is not configured properly
-  const snippetsDir = getSnippetsDir();
+  // throws (-> 500) when AGENTS_MD_MATCHER_DIR/snippets is not configured properly
+  getSnippetsDir();
 
   // clear message at once instead of a timeout of the library
   if (!fs.existsSync(matcherBinary)) {
     throw th(`matcher binary not found: ${matcherBinary} - compile it: 'xx compile' in ${agentsMdDir}/matcher`);
   }
 
-  const answer = await getClient(snippetsDir).request(data);
+  const answer = await getClient().request(data);
 
   // the process got a message right now = its countdown starts from the beginning
   const left_sec = Number(env(KEEP_ALIVE_ENV));

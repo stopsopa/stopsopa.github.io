@@ -1,6 +1,6 @@
 # matcher - spec
 
-Process which keeps a library of snippets (directory `AGENTS_MD_SNIPPETS_DIR`) in memory and answers requests
+Process which keeps a library of snippets (directory `AGENTS_MD_MATCHER_DIR/snippets`) in memory and answers requests
 about it on a unix socket:
 
 - `match` - which snippets are present in a given \*.md file (AGENTS.md, CLAUDE.md or any other), how similar the
@@ -8,7 +8,7 @@ about it on a unix socket:
 - `search` - ranking of snippets against a query
 - `tags` - list of all tags
 - `get`, `create`, `update`, `delete` - reading and writing of snippets. Matcher is the only one who writes them.
-- `projects` - is every md file of every project (json files of `AGENTS_MD_PROJECTS_DIR`, kept in memory too) in
+- `projects` - is every md file of every project (json files of `AGENTS_MD_MATCHER_DIR/projects`, kept in memory too) in
   sync with its `"snippets"` list, see "Projects"
 - `snippets` - is every snippet exactly the same in every md file which lists it, see "Snippets in sync"
 
@@ -24,7 +24,7 @@ Algorithm of matching: **Sellers run on lines, with a fuzzy cost per line** - de
 
 - **md file** - the target file we point the tool at
 - **snippet** - one file from the library: metadata section + body. The body is the string we look for in the md file
-- **library** - all `*.md` files of `AGENTS_MD_SNIPPETS_DIR`, any depth. Subdirectories are just groups.
+- **library** - all `*.md` files of `AGENTS_MD_MATCHER_DIR/snippets`, any depth. Subdirectories are just groups.
 - **match** - the range of lines in the md file which is the most similar to the snippet
 - **state** - all snippets of the library parsed and kept in memory of the process (see "State in memory")
 
@@ -63,22 +63,20 @@ or wrong one the process doesn't start and prints all the problems (`../CONTEXT.
 
 | env var                            | meaning                                                                                 |
 | ---------------------------------- | --------------------------------------------------------------------------------------- |
-| `AGENTS_MD_SNIPPETS_DIR`           | Existing directory with snippets                                                        |
+| `AGENTS_MD_MATCHER_DIR`            | Existing data directory, relative to `AGENTS_MD_WORKDIR`. Fixed layout: `config.json` (config of agents_md), `snippets/` (existing, snippets), `projects/` (json files of projects, see "Projects", created when missing), `reports/` (reports of changed snippets and `journal.json`, see "update_from_snippet", "update", created when missing) |
 | `AGENTS_MD_MATCHER_SOCKET`         | Path of the unix socket                                                                 |
 | `AGENTS_MD_MATCHER_LOCK`           | Lock file, taken before the socket is bound                                             |
 | `AGENTS_MD_MATCHER_LOG`            | Log file, lines are appended                                                            |
 | `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` | Number > 0. The process stops that many seconds after the last incoming message         |
-| `AGENTS_MD_MATCHER_CONFIG`         | `config.json` of agents_md, relative to the working directory of the process            |
-| `AGENTS_MD_WORKDIR`                | Absolute, existing directory. Base of relative `AGENTS_MD_PROJECTS_DIR`, `AGENTS_MD_REPORTS_DIR` and `project_dir` |
-| `AGENTS_MD_PROJECTS_DIR`           | Directory with json files of projects (see "Projects"), relative to `AGENTS_MD_WORKDIR`, created when missing |
-| `AGENTS_MD_REPORTS_DIR`            | Directory of reports of changed snippets and of `journal.json` (see "update_from_snippet", "update"), relative to `AGENTS_MD_WORKDIR`, created when missing |
+| `AGENTS_MD_WORKDIR`                | Absolute, existing directory. Base of relative `AGENTS_MD_MATCHER_DIR` and `project_dir` |
 
 **The same `AGENTS_MD_*` variables are read by everybody**: the matcher binary, `request.sh` and the express
 endpoints (`../express/lib/matcherClient.ts`). Defined once (`.env` of the project) they make all three talk
 through the same socket, to the same process:
 
 ```bash
-AGENTS_MD_SNIPPETS_DIR="/abs/path/pages/ai/xx/agents_md/snippets"
+AGENTS_MD_WORKDIR="/Users/me/Workspace"
+AGENTS_MD_MATCHER_DIR="STOPSOPA__agents_md/STOPSOPA__agents_md"
 AGENTS_MD_MATCHER_SOCKET="var/matcher/matcher.sock"
 AGENTS_MD_MATCHER_LOCK="var/matcher/matcher.lock"
 AGENTS_MD_MATCHER_LOG="var/matcher/matcher.log"
@@ -92,7 +90,7 @@ AGENTS_MD_MATCHER_KEEP_ALIVE_SEC="300"
 - wrong env var (or any argument): message on stderr (and in the log file when it could be opened), exit `1`,
   nothing is started
 
-**One socket = one process = one `AGENTS_MD_SNIPPETS_DIR`.** The directory is read from env only when the process
+**One socket = one process = one `AGENTS_MD_MATCHER_DIR/snippets`.** The directory is read from env only when the process
 starts. Different library -> different socket (and lock).
 
 ### Log
@@ -120,7 +118,8 @@ needed, through the generic bridge `bash/socket/socket_on_demand/onDemandSocket.
 
 ```bash
 # the same variables as in .env of the project (see "Process"), from the root of the project
-export AGENTS_MD_SNIPPETS_DIR=pages/ai/xx/agents_md/snippets
+export AGENTS_MD_WORKDIR=/Users/me/Workspace
+export AGENTS_MD_MATCHER_DIR=STOPSOPA__agents_md/STOPSOPA__agents_md
 export AGENTS_MD_MATCHER_SOCKET=var/matcher/matcher.sock
 export AGENTS_MD_MATCHER_LOCK=var/matcher/matcher.lock
 export AGENTS_MD_MATCHER_LOG=var/matcher/matcher.log
@@ -142,7 +141,7 @@ cat request.json | /bin/bash pages/ai/xx/agents_md/matcher/request.sh
 echo '{"cmd":"stop"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh
 ```
 
-Env vars of `request.sh`: `AGENTS_MD_MATCHER_SOCKET` and `AGENTS_MD_SNIPPETS_DIR` (required),
+Env vars of `request.sh`: `AGENTS_MD_MATCHER_SOCKET` and `AGENTS_MD_MATCHER_DIR/snippets` (required),
 `AGENTS_MD_MATCHER_LOCK`, `AGENTS_MD_MATCHER_LOG`, `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` (all three only passed to the process when it has
 to be started), `TIMEOUT_SEC` (default `10`, total time for the request), `MATCHER` (path to the binary, default
 from `path.sh`). Exit code `0` when the line has `"ok":true`, `1` otherwise.
@@ -253,7 +252,7 @@ Unknown `cmd`, no `cmd`, `data` which is not an object: `400`.
   an absolute one.
 - `min_similarity` (integer `0`-`100`, default `50`) - how similar the match has to be to the snippet to say that
   the snippet was found, see "Not found"
-- `snippets` (optional): paths relative to `AGENTS_MD_SNIPPETS_DIR`, spaces around are trimmed.
+- `snippets` (optional): paths relative to `AGENTS_MD_MATCHER_DIR/snippets`, spaces around are trimmed.
   - not given: all valid snippets of the library, sorted by path
   - given: only these, in the given order (the same path twice is reported twice). `[]` gives `"list": []`.
   - path which is not in the library: `400` (`snippet doesn't exist: path`)
@@ -293,7 +292,7 @@ Answer (formatted only for readability):
 | ------------------------ | -------------------------------------------------------------------------- |
 | `md_file`                | path to the md file, exactly as given in the request                       |
 | `list`                   | one element per snippet                                                    |
-| `snippet`                | path to the snippet relative to `AGENTS_MD_SNIPPETS_DIR`                   |
+| `snippet`                | path to the snippet relative to `AGENTS_MD_MATCHER_DIR/snippets`                   |
 | `similarity`             | integer `0`-`100`, percent. `100` only for the exact substring (see below) |
 | `similarity_start`       | first line of the match in the md file                                     |
 | `similarity_end`         | last line of the match in the md file                                      |
@@ -393,14 +392,14 @@ Answer: only `tags` and `errors`. See "Tags".
 { "cmd": "get", "file": "typescript/tsconfig.md" }
 ```
 
-`file` - path relative to `AGENTS_MD_SNIPPETS_DIR`, in all four commands below:
+`file` - path relative to `AGENTS_MD_MATCHER_DIR/snippets`, in all four commands below:
 
 - required, has to end with `.md`
 - only characters `A-Z a-z 0-9 _ - . /` (no `\`, `%`, spaces, ...)
 - not absolute, no empty, `.` or `..` segments (`a//b.md`, `./a.md`, `a/../b.md` are refused)
-- its real path (symlinks resolved) has to stay inside of `AGENTS_MD_SNIPPETS_DIR`
+- its real path (symlinks resolved) has to stay inside of `AGENTS_MD_MATCHER_DIR/snippets`
 
-So nothing outside of `AGENTS_MD_SNIPPETS_DIR` can be read / written / deleted.
+So nothing outside of `AGENTS_MD_MATCHER_DIR/snippets` can be read / written / deleted.
 
 Answer - the form `create` and `update` answer with too:
 
@@ -490,7 +489,7 @@ So snippets written by matcher always have valid yaml.
   The answer of a move has one more key, projects which listed the snippet:
   `"projects": [{ "name": "github.com:a__b.git", "error": null }]`. `error`: the json file couldn't be written
   (the snippet is moved anyway, that project still lists the old path - reported as `missing` by cmd `projects`).
-  `AGENTS_MD_PROJECTS_DIR` not set: `[]`. Md files of the projects are not touched (the text of the snippet is the same).
+  `AGENTS_MD_MATCHER_DIR/projects` not set: `[]`. Md files of the projects are not touched (the text of the snippet is the same).
 
 - `propagate` (optional) - **a changed body goes also to md files** of projects which list the snippet. The whole
   design: `../CHANGE_SNIPPET_CONTENT.md`, code: `src/propagate.rs`, `src/journal.rs`, tests: `tests/012`.
@@ -512,11 +511,11 @@ So snippets written by matcher always have valid yaml.
   `errors`: general problems (journal / `update.sh` can't be written). The directory of the report which can't be
   created is `500` before anything is saved - no md file is replaced without the trace of it.
 
-  Order of the real run: journal entry -> `[AGENTS_MD_REPORTS_DIR]/[yyyy-mm-dd_hh-mm-ss]_[snippet]/old.md`, `new.md`
+  Order of the real run: journal entry -> `[AGENTS_MD_MATCHER_DIR]/reports/[yyyy-mm-dd_hh-mm-ss]_[snippet]/old.md`, `new.md`
   -> snippet saved (+ move, + rename in projects) -> every md file (`diffs/[project]__[md_file].diff` for each
   replaced one) -> `update.sh` -> journal entry done.
 
-  **Journal** (`[AGENTS_MD_REPORTS_DIR]/journal.json`, `src/journal.rs`): the same real run delivered twice (see
+  **Journal** (`[AGENTS_MD_MATCHER_DIR]/reports/journal.json`, `src/journal.rs`): the same real run delivered twice (see
   WARNING in "Protocol") is executed once. Key: md5 of `file`, `new_file`, `meta.description`, `meta.tags`, `body`
   of the request. The newest entry of the snippet has that key and is done: the stored answer is returned, nothing
   is executed. Not done (the process died in the middle): executed again into the same directory of the report.
@@ -612,7 +611,7 @@ Checks, in this order - the first which fails decides about `result`:
 Report of a save, written by cmd `update` with `"propagate": true`:
 
 ```
-[AGENTS_MD_REPORTS_DIR]/
+[AGENTS_MD_MATCHER_DIR]/reports/
   journal.json
   2026-12-13_10-15-02_css__nesting/
     update.sh     /bin/bash update.sh: dry run of every md file, /bin/bash update.sh --force: updates them
@@ -641,7 +640,7 @@ with `.` with everything inside.
 { "cmd": "delete", "file": "directory/another/file.md" }
 ```
 
-Removes the file. Parent directories left empty are removed too (never `AGENTS_MD_SNIPPETS_DIR` itself).
+Removes the file. Parent directories left empty are removed too (never `AGENTS_MD_MATCHER_DIR/snippets` itself).
 Answer: `{"deleted":"directory/another/file.md","tags":[...],"errors":[...]}`. No such file: `404`.
 
 - `propagate` (optional) - **the deleted snippet is also removed from projects which list it**. Design:
@@ -665,7 +664,7 @@ Answer: `{"deleted":"directory/another/file.md","tags":[...],"errors":[...]}`. N
   not in the md file, the rest (`not_in_sync`, `error`) = not touched, left for `update.sh` of the report.
   Nothing lists the snippet (or the snippet is invalid - no body to look for): no md file is touched, no report.
 
-  Order of the real run: journal entry -> `[AGENTS_MD_REPORTS_DIR]/[yyyy-mm-dd_hh-mm-ss]_[snippet]__deleted/old.md`
+  Order of the real run: journal entry -> `[AGENTS_MD_MATCHER_DIR]/reports/[yyyy-mm-dd_hh-mm-ss]_[snippet]__deleted/old.md`
   -> every md file (`diffs/...diff` for each cleaned one) -> `update.sh` (calls `update_from_snippet` with
   `--remove`) -> snippet taken off `snippets` of every project -> file removed -> journal entry done.
   Journal: key = md5 of `"delete"` + `file`. The newest entry of the snippet has that key, is done and the snippet
@@ -693,7 +692,7 @@ The next request starts a new process - with the current binary.
 
 ## State in memory
 
-On start the process walks `AGENTS_MD_SNIPPETS_DIR` and reads every `*.md` file (any depth, symlinks are followed).
+On start the process walks `AGENTS_MD_MATCHER_DIR/snippets` and reads every `*.md` file (any depth, symlinks are followed).
 One entry per file, key = path relative to the directory (separator `/`), sorted by path:
 
 | entry   | content                                                                                         |
@@ -744,7 +743,7 @@ of `create` / `update` / `delete` already has the new list of tags.
 
 ## Projects
 
-A project = one json file `${AGENTS_MD_PROJECTS_DIR}/${name}.json` (written by express,
+A project = one json file `${AGENTS_MD_MATCHER_DIR}/projects/${name}.json` (written by express,
 `../express/lib/projectFile.ts`. Matcher writes it in one case only: a snippet was moved / renamed - cmd `update`
 with `new_file` - and its path is replaced in `snippets`, `rename_snippet()` of `src/projects.rs`. Each such file is
 read again from the disk just before, and written in the form express writes: 2 spaces, new line at the end).
@@ -764,7 +763,7 @@ snippet"), without reading every file again.
 - the state follows the disk: on start, cmd `sync`, and the watcher (every save / delete of a json file by express,
   editor, git). Changes of projects don't change `tags` / `errors`, so no event `changed` for them
 - invalid json file: the project is reported with `error`, logged once
-- `AGENTS_MD_PROJECTS_DIR` not set: nothing tracked, cmd `projects` answers `500`.
+- `AGENTS_MD_MATCHER_DIR/projects` not set: nothing tracked, cmd `projects` answers `500`.
   **The process reads it only on start**: express passes it (resolved, absolute) together with `AGENTS_MD_WORKDIR`,
   `request.sh` exports both when set. A process started without them has to be stopped to get them.
 
@@ -867,7 +866,7 @@ echo '{"cmd":"snippets"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh |
 - skipped: projects with an invalid json file (reported by cmd `projects`), listed paths which are not valid
   snippets of the library (`missing` of cmd `projects`)
 - md files are read from the disk on every request, only the ones which list something
-- `AGENTS_MD_PROJECTS_DIR` not set on start: `500`
+- `AGENTS_MD_MATCHER_DIR/projects` not set on start: `500`
 
 ```json
 {
@@ -896,7 +895,7 @@ echo '{"cmd":"snippets"}' | /bin/bash pages/ai/xx/agents_md/matcher/request.sh |
 
 ## Watcher
 
-The process watches `AGENTS_MD_SNIPPETS_DIR` recursively (crate `notify`: FSEvents on macOS, inotify on Linux),
+The process watches `AGENTS_MD_MATCHER_DIR/snippets` recursively (crate `notify`: FSEvents on macOS, inotify on Linux),
 so changes made outside of matcher (editor, `git checkout`, `mv`, `rm -rf`) land in the state without any request.
 
 - events of the system are used only as "look at this path": what exactly an event means differs between systems
@@ -909,7 +908,7 @@ so changes made outside of matcher (editor, `git checkout`, `mv`, `rm -rf`) land
 - when the watcher can't be started the process still works (the reason is in the log), changes made outside of
   matcher need `sync` then
 - only `*.md` files are snippets, other files are ignored
-- `AGENTS_MD_PROJECTS_DIR` (when set) is watched too, not recursively: its events go to `projects.sync_path()`
+- `AGENTS_MD_MATCHER_DIR/projects` (when set) is watched too, not recursively: its events go to `projects.sync_path()`
 
 ## Errors
 
@@ -923,7 +922,7 @@ it is skipped by `match` / `search` / `tags`, and reported
 { "tags": ["css"], "errors": ["snippet has no body after the metadata section: css/new.md"] }
 ```
 
-Messages (path relative to `AGENTS_MD_SNIPPETS_DIR`):
+Messages (path relative to `AGENTS_MD_MATCHER_DIR/snippets`):
 
 | snippet                                                            | message                                                                                                             |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
@@ -1038,7 +1037,7 @@ Example, query `typscript nestin`: description `Use native css nesting` -> `nest
 
 - elements are compared whole, lowercase, trimmed. Repeated element counts once.
 - `tags`: against tags of the snippet. `["node", "typescript"]`: snippet with both -> `100`, with one -> `50`
-- `dir`: against directories of the snippet's path relative to `AGENTS_MD_SNIPPETS_DIR`, **without the file name**.
+- `dir`: against directories of the snippet's path relative to `AGENTS_MD_MATCHER_DIR/snippets`, **without the file name**.
   Position and order of directories don't matter. An element with `/` is split: `"node_js/typescript"` = two elements.
 
   `"dir": ["node_js", "typescript"]`:
@@ -1096,7 +1095,7 @@ With `"priority": ["dir"]` weights swap and the order of the result is reversed 
 | field                    | meaning                                                                      |
 | ------------------------ | ---------------------------------------------------------------------------- |
 | `list`                   | **all** snippets, the best first. The same `score`: by `snippet`             |
-| `snippet`                | path relative to `AGENTS_MD_SNIPPETS_DIR`                                    |
+| `snippet`                | path relative to `AGENTS_MD_MATCHER_DIR/snippets`                                    |
 | `score`                  | integer `0`-`100`, rounded. `null` when the query has no criteria            |
 | `scores`                 | score of every criterion, rounded. `null` = criterion not given in the query |
 | `description`, `created` | from the metadata, `null` when missing                                       |
@@ -1152,7 +1151,7 @@ Every key is optional. Four criteria, **all fuzzy** (strings), each gives every 
   (`""`, only whitespace, `null`, key not present = not given)
 - wrong query (not an object, unknown key, value which is not a string, unknown or repeated element of `priority`):
   `400`, all problems in one message (each starts with `projects search query:`, joined with `; `)
-- `500` when `AGENTS_MD_PROJECTS_DIR` was not set when the process started
+- `500` when `AGENTS_MD_MATCHER_DIR/projects` was not set when the process started
 
 Answer:
 
@@ -1363,7 +1362,7 @@ Start:
 main.rs: env vars ok?
   -> server.rs: flock(AGENTS_MD_MATCHER_LOCK) taken -> exit 0
               remove stale socket, bind       (clients which connect now wait in the backlog)
-              state.sync_all()                walk AGENTS_MD_SNIPPETS_DIR, snippet::load() every *.md
+              state.sync_all()                walk AGENTS_MD_MATCHER_DIR/snippets, snippet::load() every *.md
               watcher::start()
               timer thread, accept loop
 ```

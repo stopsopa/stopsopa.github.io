@@ -89,14 +89,18 @@ printf 'line one\nline two\nline three\nline four\nline five\n' > "${B}/five.md"
 printf 'line one\nline two\n' > "${B}/two.md"
 printf 'something\ncompletely different\nwhich is not there\n' > "${B}/other.md"
 
-export AGENTS_MD_SNIPPETS_DIR="${_DIR}/out.snippets"
-export AGENTS_MD_PROJECTS_DIR="${_DIR}/out.projects"
-export AGENTS_MD_REPORTS_DIR="${_DIR}/out.reports"
+_SNIPPETS="${_DIR}/out.snippets"
+_PROJECTS="${_DIR}/out.projects"
+_REPORTS="${_DIR}/out.reports"
 export AGENTS_MD_WORKDIR="${_DIR}"
 export AGENTS_MD_MATCHER_SOCKET="${_DIR}/out.sock"
 export AGENTS_MD_MATCHER_LOCK="${_DIR}/out.sock.lock"
 export AGENTS_MD_MATCHER_LOG="${_DIR}/out.sock.log"
-export AGENTS_MD_MATCHER_CONFIG="${_DIR}/config.json"
+_CONFIG="${_DIR}/config.json"
+
+# AGENTS_MD_MATCHER_DIR: one data directory with a fixed layout, built from the paths above (../matcher_dir.sh)
+source "${_DIR}/../matcher_dir.sh"
+export AGENTS_MD_MATCHER_DIR="$(matcher_dir "${_DIR}/out.matcher_dir" "${_CONFIG}" "${_SNIPPETS}" "${_PROJECTS}" "${_REPORTS}")"
 export AGENTS_MD_MATCHER_KEEP_ALIVE_SEC="3"
 
 source "${_ROOT}/bash/test.sh" "${0}"
@@ -246,7 +250,7 @@ EXPECTED_CODE="0"
 test "project whose directory doesn't exist (not cloned): error"
 
 COMMAND="req '{\"cmd\":\"update_from_snippet\",\"project\":\"github.com:t__nope.git\",\"md_file\":\"AGENTS.md\",\"snippet\":\"css/a.md\",\"old\":\"${B}/four.md\",\"new\":\"${B}/five.md\"}' | jq -c '.data | {result, error}'"
-EXPECTED_STDOUT='{"result":"error","error":"project >github.com:t__nope.git< doesn'"'"'t exist: no github.com:t__nope.git.json in AGENTS_MD_PROJECTS_DIR"}'
+EXPECTED_STDOUT='{"result":"error","error":"project >github.com:t__nope.git< doesn'"'"'t exist: no github.com:t__nope.git.json in AGENTS_MD_MATCHER_DIR/projects"}'
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "project which is not registered: error"

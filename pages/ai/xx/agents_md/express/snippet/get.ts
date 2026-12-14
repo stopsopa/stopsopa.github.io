@@ -1,5 +1,5 @@
 /**
- * GET /agents_md/snippet - returns one snippet from AGENTS_MD_SNIPPETS_DIR parsed into metadata and body
+ * GET /agents_md/snippet - returns one snippet from AGENTS_MD_MATCHER_DIR/snippets parsed into metadata and body
  *
  *   GET /agents_md/snippet?file=typescript/tsconfig.md
  *   GET /agents_md/snippet?path=typescript/tsconfig.md   (old name of the parameter, still accepted)

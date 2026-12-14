@@ -1,5 +1,5 @@
 /**
- * GET /agents_md/snippet/dirs - directories of AGENTS_MD_SNIPPETS_DIR matching a typed phrase, the best first
+ * GET /agents_md/snippet/dirs - directories of AGENTS_MD_MATCHER_DIR/snippets matching a typed phrase, the best first
  *
  *   GET /agents_md/snippet/dirs?q=no
  *     -> { "list": ["fild/no/directory/", "node_js/", "node_js/test/", "abc/banano/"], "tags": [...], "errors": [] }

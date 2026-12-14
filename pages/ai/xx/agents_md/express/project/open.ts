@@ -19,7 +19,7 @@
  *     -> {"opened": false, "command": [...], "command_text": "..."}
  *
  * Instead of "name" + "md_file": "file" - absolute path of a file of a report (update.sh, old.md ... of
- * ../../CHANGE_SNIPPET_CONTENT.md). It has to exist and to be inside of AGENTS_MD_REPORTS_DIR (real paths, so no
+ * ../../CHANGE_SNIPPET_CONTENT.md). It has to exist and to be inside of AGENTS_MD_MATCHER_DIR/reports (real paths, so no
  * ".." and no symlink leads out of it). No project is involved: the default command of config.json is used, with
  * the directory of that file as the directory of the "project" ($AGENTS_MD_WORKDIR/$project_dir).
  *
@@ -29,7 +29,7 @@
  *   - the command is never taken from the request: only from the json file of the project / config.json
  *   - "md_file" has to be one of "md_files" of the project (../lib/projectFile.ts resolveMdFile()) and the file
  *     has to exist - so $ABSOLUTE_PATH_TO_FILE is always a path of an existing md file of that project
- *     ("file": an existing file inside of AGENTS_MD_REPORTS_DIR). Nothing else on the disk can be opened
+ *     ("file": an existing file inside of AGENTS_MD_MATCHER_DIR/reports). Nothing else on the disk can be opened
  *   - "line" and "column" have to match /^\d+$/ (number or string), not sent: 1
  *   - no shell: the command is split into arguments and the program is started directly
  *     (../lib/openCommand.ts openArgs())
@@ -68,11 +68,11 @@ function position(value: unknown, name: string): string {
 
 /**
  * "file" of the request: a file of a report. Returns the command to use and the values of its placeholders.
- * HttpError 400 when it is not an absolute path inside of AGENTS_MD_REPORTS_DIR, 404 when it doesn't exist.
+ * HttpError 400 when it is not an absolute path inside of AGENTS_MD_MATCHER_DIR/reports, 404 when it doesn't exist.
  */
 function reportFile(file: unknown, line: string, column: string): { command: string; values: OpenValues } {
   if (typeof file !== "string" || !path.isAbsolute(file)) {
-    throw new HttpError(400, "'file' has to be an absolute path of a file inside of AGENTS_MD_REPORTS_DIR");
+    throw new HttpError(400, "'file' has to be an absolute path of a file inside of AGENTS_MD_MATCHER_DIR/reports");
   }
 
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
@@ -85,7 +85,7 @@ function reportFile(file: unknown, line: string, column: string): { command: str
   const reports = fs.realpathSync(getReportsDir());
 
   if (!real.startsWith(reports + path.sep)) {
-    throw new HttpError(400, `'file' >${file}< is not inside of AGENTS_MD_REPORTS_DIR (${reports})`);
+    throw new HttpError(400, `'file' >${file}< is not inside of AGENTS_MD_MATCHER_DIR/reports (${reports})`);
   }
 
   const workdir = getWorkdir();

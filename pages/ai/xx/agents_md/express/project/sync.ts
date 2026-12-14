@@ -6,7 +6,7 @@
  *   { "threshold": 77, "project": { name, in_sync, error, md_files: [{ md_file, md_file_abs, exists, in_sync,
  *     missing, extra, conflicts, error }] }, "tags": [...], "errors": [...], "left_sec": 60 }
  *
- * 400 no / wrong name, 404 no such project, 500 matcher not configured (AGENTS_MD_PROJECTS_DIR ...).
+ * 400 no / wrong name, 404 no such project, 500 matcher not configured (AGENTS_MD_MATCHER_DIR/projects ...).
  *
  * Documented in ../ENDPOINTS.md
  */

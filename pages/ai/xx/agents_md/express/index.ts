@@ -3,7 +3,7 @@
  *
  *   app.use("/agents_md", agentsMdRouter);
  *
- * All endpoints work on snippets from env var AGENTS_MD_SNIPPETS_DIR (see lib/snippetsDir.ts).
+ * All endpoints work on snippets from env var AGENTS_MD_MATCHER_DIR/snippets (see lib/snippetsDir.ts).
  *
  * Endpoints are documented in ENDPOINTS.md
  *
@@ -72,14 +72,14 @@ router.post("/matcher/stop", matcherStop);
 // how much a text changed (old vs new), scored by the algorithm of matcher, see matcherCompare.ts
 router.post("/matcher/compare", matcherCompare);
 
-// config.json of agents_md (the file of AGENTS_MD_MATCHER_CONFIG) for the browser, see config.ts
+// config.json of agents_md (the file of AGENTS_MD_MATCHER_DIR/config.json) for the browser, see config.ts
 router.get("/config", config);
 
-// CRUD of snippets from AGENTS_MD_SNIPPETS_DIR (no way out of that directory): GET, POST, PUT, DELETE /snippet,
+// CRUD of snippets from AGENTS_MD_MATCHER_DIR/snippets (no way out of that directory): GET, POST, PUT, DELETE /snippet,
 // see snippet/index.ts
 router.use(snippet);
 
-// CRUD of projects (json files in AGENTS_MD_PROJECTS_DIR): GET /project/list, GET, POST, PUT, DELETE /project,
+// CRUD of projects (json files in AGENTS_MD_MATCHER_DIR/projects): GET /project/list, GET, POST, PUT, DELETE /project,
 // and their fuzzy search: POST /project/search, see project/index.ts
 router.use(project);
 
