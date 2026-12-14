@@ -1,6 +1,6 @@
 # matcher - see MATCHER.md. As few dependencies as possible: the standard library + yaml parser
 # (metadata section of a snippet is yaml, see MATCHER.md "Metadata section of a snippet")
-# + filesystem watcher (see MATCHER.md "Watcher") + json (src/json.rs).
+# + filesystem watcher (see MATCHER.md "Watcher") + json (src/json.rs) + template engine (src/render.rs).
 [package]
 name = "matcher"
 version = "0.2.0"
@@ -17,6 +17,10 @@ notify = "8"
 serde_json = { version = "1", features = ["preserve_order"] }
 # md5 of the content of a save: key of the journal (src/journal.rs)
 md5 = "0.7"
+# template engine (src/render.rs, "matcher --template <path>"): templates are read at runtime, so a generated
+# script (e.g. update.sh of a report) can be changed without recompilation. "serde": json data -> values of
+# templates, "preserve_order": keys of objects are iterated in the order of the json
+minijinja = { version = "3", features = ["serde", "preserve_order"] }
 
 [profile.release]
 opt-level = 3

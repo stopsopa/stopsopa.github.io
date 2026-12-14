@@ -86,6 +86,13 @@
 #   echo '{"cmd":"snippets"}' | /bin/bash pages/ai/xx/agents_md/cli/matcher.sh
 #   cat request.json | /bin/bash pages/ai/xx/agents_md/cli/matcher.sh
 #
+#   # 3b. template engine of the binary (../matcher/src/render.rs): json data on stdin -> rendered text on stdout.
+#   #     Not a request: the binary is called directly (no process, no socket, no .env), relative path of the
+#   #     template is relative to pwd. Examples of templates: templates/*.tpl + *.md next to them
+#   echo '{"word":"abcdefg"}' | /bin/bash pages/ai/xx/agents_md/cli/matcher.sh --template pages/ai/xx/agents_md/cli/templates/letters.tpl
+#   cat data.json | /bin/bash pages/ai/xx/agents_md/cli/matcher.sh --template /abs/update_sh.tpl > update.sh
+#   #     error of the template (syntax, undefined variable ...) with its line: stderr, exit 1
+#
 #   # 4. messages of the protocol which are not requests - sent straight to the socket, they never start the process
 #   /bin/bash pages/ai/xx/agents_md/cli/matcher.sh status
 #       # {"ok":true,"data":{"pid":4242,"idle_ms":12000,"keep_alive_ms":30000,"left_ms":18000}}
@@ -141,6 +148,17 @@ case ${_SHELL} in
     ;;
 esac
 _PWD="$(pwd)"
+
+# --template: template engine of the binary (3b above), it needs nothing from .env - straight to the binary
+if [[ "${1}" == "--template" ]]; then
+
+  if [[ -t 0 ]]; then
+    echo "${0} error: --template expects json data on stdin: echo '{...}' | ${0} --template <path>" >&2
+    exit 1
+  fi
+
+  exec "${_DIR}/../matcher/target/release/matcher" "${@}"
+fi
 
 # root of the repository of this file (pages/ai/xx/agents_md/cli -> 5 up): its .env and bash/ helpers
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"

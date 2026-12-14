@@ -609,6 +609,9 @@ Where the code differs from / adds to the points above:
   text "similar enough" to its `old.md` and put its own, older body back - every replayed report rewrote a file
   which was fine all the time (it ended right only because the last report ran last).
   Reports generated before this change still have `update` for those md files.
+- **`update.sh` is rendered from a template**: `templates/update_sh.tpl` ([TEMPLATE_ENGINE.md](TEMPLATE_ENGINE.md)),
+  not built in Rust anymore. `write_update_sh()` of `matcher/src/propagate.rs` only gives the data (path of
+  `cli/matcher.sh`, snippet, time, `deleted`, md files left to update). Changing the script = editing that file.
 - **verdict of `update.sh`**: every `update` call is made no matter how the previous ones ended (directory of
   a project missing, any error of matcher - `cli/matcher.sh` exits `1` for all of them, in update and in remove
   mode - never stop the script). At the end: nothing left to do -> green "This script succeeded / [path of

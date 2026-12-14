@@ -40,7 +40,12 @@
  * Relative paths are resolved against the current working directory. Missing directories of the three files
  * are created.
  *
- * The only argument: --flag <label>. The value is ignored by the process - it is a label visible in the list of
+ * Template mode (src/render.rs), no env vars, no socket - renders and exits:
+ *
+ *   echo '{"name":"x"}' | target/release/matcher --template /abs/templates/basics.tpl
+ *     -> rendered text on stdout, exit 0. Error of the template (with the line) on stderr, exit 1
+ *
+ * Otherwise the only argument: --flag <label>. The value is ignored by the process - it is a label visible in the list of
  * processes, to find matcher with ps no matter where the binary is. Express and request.sh always start it with
  * "--flag matcher85884" (the UI shows a command which watches the process by that label, ../ui/MatcherStatus.tsx):
  *
@@ -57,6 +62,7 @@
  *   propagate.rs changed body of a snippet -> md files of projects which list it, report (update.sh), cmd "update_from_snippet"
  *   journal.rs   journal.json: a save with "propagate" delivered twice is executed once
  *   search.rs    cmd "search"
+ *   render.rs    template engine (minijinja, <% %> syntax): "matcher --template <path>" + json on stdin -> text
  *   dirs.rs      cmd "dirs"
  *   crud.rs      cmd "get" / "create" / "update" / "delete": writes files, then refreshes the state
  *   state.rs     all snippets in memory + methods which bring it in sync with the disk
@@ -77,6 +83,7 @@ mod matching;
 mod projects;
 mod projects_search;
 mod propagate;
+mod render;
 mod search;
 mod server;
 mod snippet;
@@ -235,12 +242,17 @@ fn main() {
 
     let args: Vec<String> = env::args().skip(1).collect();
 
+    // "--template <path>": json data on stdin -> rendered text on stdout, then exit (src/render.rs)
+    if args.first().map(|a| a.as_str()) == Some("--template") {
+        process::exit(render::cli(&args[1..]));
+    }
+
     // "--flag <label>" is allowed and ignored: only a label to find the process with ps (see the top comment)
     let only_flag = args.len() == 2 && args[0] == "--flag";
 
     if !args.is_empty() && !only_flag {
         problems.push(format!(
-            "matcher takes no arguments except '--flag <label>' (it is configured with env vars {}, {}, {}, {}, {}, {}, {}, {}, {}), got: {}",
+            "matcher takes no arguments except '--flag <label>' or '--template <path>' (it is configured with env vars {}, {}, {}, {}, {}, {}, {}, {}, {}), got: {}",
             SNIPPETS_DIR_ENV,
             SOCKET_ENV,
             LOCK_ENV,

@@ -3,6 +3,7 @@ Read files:
 - [express/ENDPOINTS.md](express/ENDPOINTS.md)
 - [matcher/MATCHER.md](matcher/MATCHER.md)
 - [ui/UI.md](ui/UI.md)
+- [TEMPLATE_ENGINE.md](TEMPLATE_ENGINE.md) - template engine of matcher (`matcher --template`), scripts generated from template files
 
 # General design
 
