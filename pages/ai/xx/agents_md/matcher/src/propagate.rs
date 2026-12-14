@@ -922,8 +922,13 @@ const UPDATE_SH: &str = r#"@@HEADER@@
 # A project whose repository is not cloned on this machine (its directory doesn't exist): the script says which
 # repository is expected where. Run it again when the repository is there - it updates the file then.
 #
-# exit code: 0 - every md file has the new body (or will have it: dry run), 1 - at least one is not updated:
-#                not cloned here / another repository in its directory / not found / not in sync / error
+# Every md file is tried, always: one which can't be done now (repository not cloned here, another repository in
+# its directory, not found, not in sync, any error of matcher) doesn't stop the script, the next ones are still
+# checked / updated.
+#
+# exit code: 0 - nothing is left to do, every md file is done: "This script succeeded ... can be removed"
+#            1 - something is left, this report has to stay: an md file failed / waits for its repository, or
+#                (dry run) some md file would be updated only with --force
 #
 
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
@@ -942,6 +947,7 @@ esac
 
 GRAY=$'\033[38;5;244m'
 GREEN=$'\033[32m'
+RED=$'\033[31m'
 RESET=$'\033[0m'
 
 # always the absolute path: written when the report was generated
@@ -1025,11 +1031,38 @@ ${UPDATED} updated, ${ALREADY} already updated, ${WAITING} waiting for a reposit
 EEE
 fi
 
-if [[ "${FAILED}" != "0" || "${WAITING}" != "0" ]]; then
-  echo "${0} error: not everything is updated: WAITING=>${WAITING}< md file(s) of repositories not cloned here, FAILED=>${FAILED}< with another problem - see above, fix it and run this script again" >&2
+# Verdict. Every call of "update" above was made no matter how the previous ones ended (a missing directory of
+# a project or any error of matcher never stops the script). Now:
+#   exit 0 - nothing is left to do: every md file is done. This report can be removed
+#   exit 1 - something is left: an md file failed / waits for its repository, or (dry run) would be updated only
+#            with --force. This report has to stay
+LEFT="$((FAILED + WAITING))"
 
-  exit 1
+if [[ -n "${DRYRUN}" ]]; then
+  LEFT="$((LEFT + TO_UPDATE))"
 fi
+
+if [[ "${LEFT}" == "0" ]]; then
+  cat <<EEE
+${GREEN}
+This script succeeded
+${_DIR}/update.sh
+can be removed (with its whole directory)
+${RESET}
+EEE
+
+  exit 0
+fi
+
+cat <<EEE >&2
+${RED}
+This script did NOT finish its job
+${_DIR}/update.sh
+has to stay: TO_UPDATE=>${TO_UPDATE}< (dry run only, run it with --force), WAITING=>${WAITING}< md file(s) of repositories not cloned here, FAILED=>${FAILED}< with another problem - see above, fix it and run this script again
+${RESET}
+EEE
+
+exit 1
 "#;
 
 /**

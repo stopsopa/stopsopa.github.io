@@ -609,6 +609,13 @@ Where the code differs from / adds to the points above:
   text "similar enough" to its `old.md` and put its own, older body back - every replayed report rewrote a file
   which was fine all the time (it ended right only because the last report ran last).
   Reports generated before this change still have `update` for those md files.
+- **verdict of `update.sh`**: every `update` call is made no matter how the previous ones ended (directory of
+  a project missing, any error of matcher - `cli/matcher.sh` exits `1` for all of them, in update and in remove
+  mode - never stop the script). At the end: nothing left to do -> green "This script succeeded / [path of
+  update.sh] / can be removed", exit `0`. Anything left (failed, waiting for a repository, or a dry run which
+  would update something with `--force`) -> red "This script did NOT finish its job / [path] / has to stay",
+  exit `1`. So exit `0` always means "this report can be removed" - also for the dry run (differs from point 6,
+  where a dry run with work to do ended with `0`).
 - **no report when everything was updated**: every md file which lists the snippet got the new body at the save
   (`replaced` / `already` - all projects were here and in sync): the directory of the report is removed at the end
   of the run (`update.sh` is not written at all) and the answer has `"report": null`. A report exists only when
