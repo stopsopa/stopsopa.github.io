@@ -440,3 +440,15 @@ body.layout :is(h1, h2, h3, h4, h5, h6) {
 .agents_md_bottom_room {
   height: 2000px;
 }
+
+/* header of index.html with the buttons of config.json right next to it (ConfigOpen.tsx) */
+.agents_md_header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  .agents_md_config_open_error {
+    color: #c62828;
+    font-size: 13px;
+  }
+}

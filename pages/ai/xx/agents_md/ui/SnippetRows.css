@@ -458,8 +458,7 @@
 
     /* middle rows: straight tick + the trunk through the whole height */
     &.snippets_mid {
-      background:
-        linear-gradient(currentColor, currentColor) no-repeat left center / 100% 2px,
+      background: linear-gradient(currentColor, currentColor) no-repeat left center / 100% 2px,
         linear-gradient(currentColor, currentColor) no-repeat right top / 2px 100%;
     }
 
@@ -506,4 +505,31 @@
   /* text with new lines: list of md files of the "X" (.snippets_elsewhere) */
   white-space: pre-line;
   --popover-offset: 6px;
+}
+
+/* popconfirm of "edit" of a row (SnippetRows.tsx, "popover-react-popconfirm" skill) */
+.snippets_edit_confirm {
+  padding: 12px 16px;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.15);
+  font-size: 13px;
+
+  p {
+    margin: 0 0 8px;
+  }
+
+  /* "yes": a plain link, looks like a button next to "No" */
+  a {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 0 8px;
+    border: 1px solid #1a73e8;
+    border-radius: 4px;
+    background: #1a73e8;
+    color: white;
+    font-size: 11px;
+    line-height: 18px;
+    text-decoration: none;
+  }
 }

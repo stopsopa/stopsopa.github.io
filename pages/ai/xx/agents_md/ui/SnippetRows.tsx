@@ -58,6 +58,7 @@
  * State of a row is derived (stateOf()), nothing about overlapping is given from outside. Buttons follow the state,
  * each reported with onAction(action, row):
  *   listed      on the list, found in the md file                                   diff, remove
+ *   every row also has "edit": asks (popconfirm), then goes to the form "edit" of the snippet in the tab "Snippets"
  *   not_listed  found, not on the list, no listed snippet overlaps it               add (alone) / pick (in a group),
  *                                                                                   diff, remove
  *   excluded    found, not on the list, a listed snippet overlaps it: ignored       swap, diff, remove
@@ -180,7 +181,9 @@ export function stateOf(row: SnippetRow, rows: SnippetRow[]): RowState {
  *   a: 1-7, b: 5-11, c: 9-16, d: 30-40, e: not found   ->   [[a, b, c], [d], [e]]
  */
 export function groupsOf(rows: SnippetRow[]): SnippetRow[][] {
-  const sorted = rows.filter(found).sort((a, b) => (a.start as number) - (b.start as number) || a.snippet.localeCompare(b.snippet));
+  const sorted = rows
+    .filter(found)
+    .sort((a, b) => (a.start as number) - (b.start as number) || a.snippet.localeCompare(b.snippet));
 
   const groups: SnippetRow[][] = [];
 
@@ -346,6 +349,12 @@ export default function SnippetRows({
   // text of the tooltip of the hovered button
   const [hint, setHint] = useState("");
 
+  // "edit" of a row: one popconfirm for all rows ("popover-react-popconfirm" skill), opened next to the pressed
+  // button. Leaving the page can lose not saved changes, so it asks first. editing: snippet of the pressed row
+  const editConfirmId = `${id}-edit-confirm`;
+  const editConfirm = useRef<HTMLDivElement | null>(null);
+  const [editing, setEditing] = useState("");
+
   // the whole component: its left edge is where the body tooltip stands
   const root = useRef<HTMLDivElement | null>(null);
 
@@ -494,22 +503,34 @@ export default function SnippetRows({
       {legend && (
         <div className="snippets_legend" data-testid="agents-md-rows-legend">
           {/* sample + a few words, the explanation in the dark tooltip (tipOf()) */}
-          <span {...tipOf(`column "list": is the snippet on "snippets": [] of this md file. Full light: yes, empty: no`)}>
+          <span
+            {...tipOf(`column "list": is the snippet on "snippets": [] of this md file. Full light: yes, empty: no`)}
+          >
             <i className="snippets_light snippets_on" />
             <i className="snippets_light" /> list: in "snippets": []
           </span>
-          <span {...tipOf(`column "*.md": was the text of the snippet found in the md file. Full light: yes, empty: no`)}>
+          <span
+            {...tipOf(`column "*.md": was the text of the snippet found in the md file. Full light: yes, empty: no`)}
+          >
             <i className="snippets_light snippets_on" />
             <i className="snippets_light" /> *.md: text in md file
           </span>
-          <span {...tipOf(`both lights full, joined with a short line: on "snippets": [] and found in the md file - the two agree`)}>
+          <span
+            {...tipOf(
+              `both lights full, joined with a short line: on "snippets": [] and found in the md file - the two agree`
+            )}
+          >
             <b className="snippets_pair">
               <i className="snippets_light snippets_on snippets_linked" />
               <i className="snippets_light snippets_on" />
             </b>{" "}
             listed + in md file
           </span>
-          <span {...tipOf(`column "save": is the place of the snippet on the list saved to the json of the project. Green: saved. Red: changed, press Save`)}>
+          <span
+            {...tipOf(
+              `column "save": is the place of the snippet on the list saved to the json of the project. Green: saved. Red: changed, press Save`
+            )}
+          >
             <b className="snippets_disk snippets_saved">
               <Disk />
             </b>
@@ -558,201 +579,243 @@ export default function SnippetRows({
       )}
 
       <div className="snippets_main">
-      {/*
+        {/*
         Map: lines of the md file top to bottom, one bar per found snippet in the colour of its state.
         Bars sharing lines stand side by side, so what overlaps what is visible without reading numbers.
       */}
-      <div className="snippets_map" style={{ width: laneCount * LANE + 5 }} data-testid="agents-md-rows-map">
-        {rows.filter(found).map((row) => (
-          <i
-            key={row.snippet}
-            className={`snippets_${VERDICT[stateOf(row, rows)]}${mark(row)}`}
-            style={{
-              top: `${(((row.start as number) - 1) / total) * 100}%`,
-              height: `${(((row.end as number) - (row.start as number) + 1) / total) * 100}%`,
-              left: 3 + (lanes.get(row.snippet) ?? 0) * LANE,
-            }}
-            {...tipOf(`${row.snippet} · lines ${row.start}-${row.end}`)}
-            tabIndex={undefined}
-            onMouseEnter={() => {
-              enter(row);
+        <div className="snippets_map" style={{ width: laneCount * LANE + 5 }} data-testid="agents-md-rows-map">
+          {rows.filter(found).map((row) => (
+            <i
+              key={row.snippet}
+              className={`snippets_${VERDICT[stateOf(row, rows)]}${mark(row)}`}
+              style={{
+                top: `${(((row.start as number) - 1) / total) * 100}%`,
+                height: `${(((row.end as number) - (row.start as number) + 1) / total) * 100}%`,
+                left: 3 + (lanes.get(row.snippet) ?? 0) * LANE,
+              }}
+              {...tipOf(`${row.snippet} · lines ${row.start}-${row.end}`)}
+              tabIndex={undefined}
+              onMouseEnter={() => {
+                enter(row);
 
-              setHint(`${row.snippet} · lines ${row.start}-${row.end}`);
-            }}
-            onMouseLeave={leave}
-            data-testid={`agents-md-rows-bar-${row.snippet}`}
-          />
-        ))}
-      </div>
+                setHint(`${row.snippet} · lines ${row.start}-${row.end}`);
+              }}
+              onMouseLeave={leave}
+              data-testid={`agents-md-rows-bar-${row.snippet}`}
+            />
+          ))}
+        </div>
 
-      <ul>
-        {rows.length === 0 && <li className="snippets_empty">no snippets</li>}
+        <ul>
+          {rows.length === 0 && <li className="snippets_empty">no snippets</li>}
 
-        {/* names of the fixed columns on the left of every row */}
-        {rows.length > 0 && (
-          <li className="snippets_head">
-            <span />
-            <span>list</span>
-            <span>*.md</span>
-            <span>save</span>
-            <span>snippet</span>
-          </li>
-        )}
+          {/* names of the fixed columns on the left of every row */}
+          {rows.length > 0 && (
+            <li className="snippets_head">
+              <span />
+              <span>list</span>
+              <span>*.md</span>
+              <span>save</span>
+              <span>snippet</span>
+            </li>
+          )}
 
-        {groups.map((group) =>
-          group.map((row, index) => {
-            const state = stateOf(row, rows);
+          {groups.map((group) =>
+            group.map((row, index) => {
+              const state = stateOf(row, rows);
 
-            const grouped = group.length > 1;
+              const grouped = group.length > 1;
 
-            // listed snippets sharing lines with this one, for the tooltips of "swap" / "keep"
-            const over = listedOver(row, rows)
-              .map((other) => base(other.snippet))
-              .join(", ");
+              // listed snippets sharing lines with this one, for the tooltips of "swap" / "keep"
+              const over = listedOver(row, rows)
+                .map((other) => base(other.snippet))
+                .join(", ");
 
-            const cut = row.snippet.lastIndexOf("/") + 1;
+              const cut = row.snippet.lastIndexOf("/") + 1;
 
-            // one button: short label = the action, the explanation in the shared tooltip
-            const button = (action: RowAction, text: string) => (
-              <button
-                key={action}
-                type="button"
-                disabled={busy}
-                onClick={(e) => onAction(action, row, e.currentTarget)}
-                onMouseEnter={() => setHint(text)}
-                onFocus={() => setHint(text)}
-                aria-describedby={hintId}
-                data-testid={`agents-md-rows-${action}-${row.snippet}`}
-                {...{ popovertarget: hintId, popovertargetaction: "show", "data-popover-hover": "" }}
-              >
-                {action}
-              </button>
-            );
+              // one button: short label = the action, the explanation in the shared tooltip
+              const button = (action: RowAction, text: string) => (
+                <button
+                  key={action}
+                  type="button"
+                  disabled={busy}
+                  onClick={(e) => onAction(action, row, e.currentTarget)}
+                  onMouseEnter={() => setHint(text)}
+                  onFocus={() => setHint(text)}
+                  aria-describedby={hintId}
+                  data-testid={`agents-md-rows-${action}-${row.snippet}`}
+                  {...{ popovertarget: hintId, popovertargetaction: "show", "data-popover-hover": "" }}
+                >
+                  {action}
+                </button>
+              );
 
-            return (
-              <li
-                key={row.snippet}
-                className={`snippets_${VERDICT[state]}${mark(row)}`}
-                data-state={state}
-                data-sync={row.sync ?? undefined}
-                // hover anywhere over the row: body of the snippet in the tooltip on the left of the component
-                // popovertargetaction "show": a click in the row (also on its buttons) never hides the tooltip by toggling
-                {...(getBody
-                  ? { popovertarget: bodyTipId, popovertargetaction: "show", "data-popover-hover": "", "aria-describedby": bodyTipId }
-                  : {})}
-                onMouseEnter={(e) => {
-                  enter(row);
+              return (
+                <li
+                  key={row.snippet}
+                  className={`snippets_${VERDICT[state]}${mark(row)}`}
+                  data-state={state}
+                  data-sync={row.sync ?? undefined}
+                  // hover anywhere over the row: body of the snippet in the tooltip on the left of the component
+                  // popovertargetaction "show": a click in the row (also on its buttons) never hides the tooltip by toggling
+                  {...(getBody
+                    ? {
+                        popovertarget: bodyTipId,
+                        popovertargetaction: "show",
+                        "data-popover-hover": "",
+                        "aria-describedby": bodyTipId,
+                      }
+                    : {})}
+                  onMouseEnter={(e) => {
+                    enter(row);
 
-                  showBody(row.snippet, e.currentTarget);
-                }}
-                onMouseLeave={leave}
-                data-testid={`agents-md-rows-row-${row.snippet}`}
-              >
-                {/*
+                    showBody(row.snippet, e.currentTarget);
+                  }}
+                  onMouseLeave={leave}
+                  data-testid={`agents-md-rows-row-${row.snippet}`}
+                >
+                  {/*
                   First column: ≠ / ✓ - text in the md file against the body of the snippet, only for rows on the
                   list (text of a not listed / excluded snippet doesn't matter).
                   "Needs a decision" has no mark of its own: the red left edge of the row already says it.
                 */}
-                <span className="snippets_sync">
-                  {(state === "listed" || state === "conflict") && row.sync === false && (
-                    <em
-                      className="snippets_differs"
-                      {...tipOf("text in the md file is not the same as the body of the snippet: open diff and review")}
-                      tabIndex={undefined}
+                  <span className="snippets_sync">
+                    {(state === "listed" || state === "conflict") && row.sync === false && (
+                      <em
+                        className="snippets_differs"
+                        {...tipOf(
+                          "text in the md file is not the same as the body of the snippet: open diff and review"
+                        )}
+                        tabIndex={undefined}
+                      >
+                        ≠
+                      </em>
+                    )}
+                    {(state === "listed" || state === "conflict") && row.sync === true && (
+                      <em
+                        className="snippets_same"
+                        {...tipOf("text in the md file is exactly the body of the snippet")}
+                        tabIndex={undefined}
+                      >
+                        ✓
+                      </em>
+                    )}
+                    {/* about all projects: not the same in some md file which lists this snippet */}
+                    {row.not_in_sync && (
+                      <em
+                        className="snippets_elsewhere"
+                        {...tipOf(row.not_in_sync)}
+                        tabIndex={undefined}
+                        data-testid={`agents-md-rows-not-in-sync-${row.snippet}`}
+                      >
+                        <SyncX />
+                      </em>
+                    )}
+                  </span>
+
+                  {/* the two facts, each in its own column: on "snippets": []? text found in the md file? */}
+                  <i
+                    // "linked": on the list AND found in the md file - a short line joins the two lights (css)
+                    className={`snippets_light${row.listed ? " snippets_on" : ""}${
+                      row.listed && found(row) ? " snippets_linked" : ""
+                    }`}
+                    {...tipOf(row.listed ? `on "snippets": [] of the md file` : `not on "snippets": [] of the md file`)}
+                    tabIndex={undefined}
+                    data-listed={row.listed}
+                  />
+                  <i
+                    className={`snippets_light${found(row) ? " snippets_on" : ""}`}
+                    {...tipOf(
+                      found(row) ? "its text was found in the md file" : "its text was not found in the md file"
+                    )}
+                    tabIndex={undefined}
+                    data-found={found(row)}
+                  />
+
+                  {/* is the place of this row on the list saved to the json */}
+                  <span
+                    className={`snippets_disk ${row.unsaved ? "snippets_unsaved" : "snippets_saved"}`}
+                    {...tipOf(row.unsaved ? NOT_SAVED : "saved: the same as in the json of the project")}
+                    tabIndex={undefined}
+                    data-saved={!row.unsaved}
+                  >
+                    <Disk />
+                  </span>
+
+                  <span className="snippets_name" data-testid={`agents-md-rows-name-${row.snippet}`}>
+                    <small>{row.snippet.slice(0, cut)}</small>
+                    <b>{row.snippet.slice(cut)}</b>
+                  </span>
+
+                  {/* the only state with a word: rare, and the lights alone don't say it */}
+                  <span className={state === "conflict" ? "snippets_chip" : ""}>
+                    {state === "conflict" && "conflict"}
+                  </span>
+
+                  <span className="snippets_meta">
+                    {found(row) && (
+                      <>
+                        {row.similarity}% · {row.start}-{row.end}
+                      </>
+                    )}
+                  </span>
+
+                  <span className="snippets_actions">
+                    {state === "not_listed" &&
+                      !grouped &&
+                      button("add", `Adds it to "snippets": [] of the md file (saved with "Save").`)}
+                    {state === "not_listed" &&
+                      grouped &&
+                      button(
+                        "pick",
+                        `Adds it to "snippets": []. Snippets overlapping it become excluded: shown, ignored.`
+                      )}
+                    {state === "excluded" &&
+                      button(
+                        "swap",
+                        `Use this one instead of: ${over}. They go off "snippets": [], this one goes on it.`
+                      )}
+                    {state === "conflict" &&
+                      button(
+                        "keep",
+                        `Listed together with: ${over} - the same lines. Keeps this one, takes the other(s) off the list.`
+                      )}
+                    {found(row) &&
+                      button("diff", "Opens the diff: text in the md file against the body of the snippet.")}
+                    {state === "missing" &&
+                      button("insert", "Puts the body of the snippet into the md file, above the line of the cursor.")}
+                    {state === "removed" && button("undo", "Back on the list as it was.")}
+                    {state !== "removed" &&
+                      button("remove", "Takes it off the list and cuts its text out of the md file.")}
+                    {/* the form "edit" of this snippet in the tab "Snippets": asks first (popconfirm below), then goes there */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        setEditing(row.snippet);
+                        (editConfirm.current as any)?.showPopover({ source: e.currentTarget });
+                      }}
+                      data-testid={`agents-md-rows-edit-${row.snippet}`}
                     >
-                      ≠
-                    </em>
-                  )}
-                  {(state === "listed" || state === "conflict") && row.sync === true && (
-                    <em className="snippets_same" {...tipOf("text in the md file is exactly the body of the snippet")} tabIndex={undefined}>
-                      ✓
-                    </em>
-                  )}
-                  {/* about all projects: not the same in some md file which lists this snippet */}
-                  {row.not_in_sync && (
-                    <em
-                      className="snippets_elsewhere"
-                      {...tipOf(row.not_in_sync)}
-                      tabIndex={undefined}
-                      data-testid={`agents-md-rows-not-in-sync-${row.snippet}`}
-                    >
-                      <SyncX />
-                    </em>
-                  )}
-                </span>
+                      edit
+                    </button>
+                  </span>
 
-                {/* the two facts, each in its own column: on "snippets": []? text found in the md file? */}
-                <i
-                  // "linked": on the list AND found in the md file - a short line joins the two lights (css)
-                  className={`snippets_light${row.listed ? " snippets_on" : ""}${row.listed && found(row) ? " snippets_linked" : ""}`}
-                  {...tipOf(row.listed ? `on "snippets": [] of the md file` : `not on "snippets": [] of the md file`)}
-                  tabIndex={undefined}
-                  data-listed={row.listed}
-                />
-                <i
-                  className={`snippets_light${found(row) ? " snippets_on" : ""}`}
-                  {...tipOf(found(row) ? "its text was found in the md file" : "its text was not found in the md file")}
-                  tabIndex={undefined}
-                  data-found={found(row)}
-                />
-
-                {/* is the place of this row on the list saved to the json */}
-                <span
-                  className={`snippets_disk ${row.unsaved ? "snippets_unsaved" : "snippets_saved"}`}
-                  {...tipOf(row.unsaved ? NOT_SAVED : "saved: the same as in the json of the project")}
-                  tabIndex={undefined}
-                  data-saved={!row.unsaved}
-                >
-                  <Disk />
-                </span>
-
-                <span className="snippets_name" data-testid={`agents-md-rows-name-${row.snippet}`}>
-                  <small>{row.snippet.slice(0, cut)}</small>
-                  <b>{row.snippet.slice(cut)}</b>
-                </span>
-
-                {/* the only state with a word: rare, and the lights alone don't say it */}
-                <span className={state === "conflict" ? "snippets_chip" : ""}>{state === "conflict" && "conflict"}</span>
-
-                <span className="snippets_meta">
-                  {found(row) && (
-                    <>
-                      {row.similarity}% · {row.start}-{row.end}
-                    </>
-                  )}
-                </span>
-
-                <span className="snippets_actions">
-                  {state === "not_listed" &&
-                    !grouped &&
-                    button("add", `Adds it to "snippets": [] of the md file (saved with "Save").`)}
-                  {state === "not_listed" &&
-                    grouped &&
-                    button("pick", `Adds it to "snippets": []. Snippets overlapping it become excluded: shown, ignored.`)}
-                  {state === "excluded" &&
-                    button("swap", `Use this one instead of: ${over}. They go off "snippets": [], this one goes on it.`)}
-                  {state === "conflict" &&
-                    button("keep", `Listed together with: ${over} - the same lines. Keeps this one, takes the other(s) off the list.`)}
-                  {found(row) && button("diff", "Opens the diff: text in the md file against the body of the snippet.")}
-                  {state === "missing" && button("insert", "Puts the body of the snippet into the md file, above the line of the cursor.")}
-                  {state === "removed" && button("undo", "Back on the list as it was.")}
-                  {state !== "removed" && button("remove", "Takes it off the list and cuts its text out of the md file.")}
-                </span>
-
-                {/* 3. groups: bracket in the right margin joining the rows of one overlap group */}
-                <span
-                  className={
-                    grouped
-                      ? `snippets_bracket snippets_${groupState(group, rows)} snippets_${index === 0 ? "first" : index === group.length - 1 ? "last" : "mid"}`
-                      : "snippets_bracket"
-                  }
-                  {...(grouped ? { ...tipOf(GROUP_TITLE[groupState(group, rows)]), tabIndex: undefined } : {})}
-                />
-              </li>
-            );
-          })
-        )}
-      </ul>
+                  {/* 3. groups: bracket in the right margin joining the rows of one overlap group */}
+                  <span
+                    className={
+                      grouped
+                        ? `snippets_bracket snippets_${groupState(group, rows)} snippets_${
+                            index === 0 ? "first" : index === group.length - 1 ? "last" : "mid"
+                          }`
+                        : "snippets_bracket"
+                    }
+                    {...(grouped ? { ...tipOf(GROUP_TITLE[groupState(group, rows)]), tabIndex: undefined } : {})}
+                  />
+                </li>
+              );
+            })
+          )}
+        </ul>
       </div>
 
       {/*
@@ -764,16 +827,18 @@ export default function SnippetRows({
         <div className="snippets_add">
           {addStart}
           {onAdd && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onAdd}
-            data-testid="agents-md-rows-add-snippet"
-            {...tipOf(`Choose a snippet from the library and put it on "snippets": [] of the md file. It is not in the md file yet: "insert" puts it there.`)}
-            tabIndex={undefined}
-          >
-            + add snippet
-          </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onAdd}
+              data-testid="agents-md-rows-add-snippet"
+              {...tipOf(
+                `Choose a snippet from the library and put it on "snippets": [] of the md file. It is not in the md file yet: "insert" puts it there.`
+              )}
+              tabIndex={undefined}
+            >
+              + add snippet
+            </button>
           )}
         </div>
       )}
@@ -789,6 +854,35 @@ export default function SnippetRows({
         {...{ popover: "hint" }}
       >
         <pre>{tip?.text == null ? "loading..." : tip.text}</pre>
+      </div>
+
+      {/* popconfirm of "edit" of a row: "yes" is a plain link (same browser tab) to the form "edit" of the snippet */}
+      <div
+        ref={editConfirm}
+        id={editConfirmId}
+        popover="auto"
+        data-popover
+        className="bottom-right snippets_edit_confirm"
+        data-testid="agents-md-rows-edit-confirm"
+      >
+        <p>
+          Leave this page and edit <b>{editing}</b>?<br />
+          Changes which are not saved will be lost.
+        </p>
+        <button
+          type="button"
+          autoFocus
+          {...{ popovertarget: editConfirmId, popovertargetaction: "hide" }}
+          data-testid="agents-md-rows-edit-confirm-no"
+        >
+          No
+        </button>
+        <a
+          href={`${location.pathname}?${new URLSearchParams({ t: "snippets", e: editing })}`}
+          data-testid="agents-md-rows-edit-confirm-yes"
+        >
+          Yes, edit
+        </a>
       </div>
 
       {/* shared tooltip of the buttons */}

@@ -1012,7 +1012,10 @@ written as in a terminal - quotes, `\` + new line to continue:
 - instead of `name` + `md_file`: `"file": "/abs/reports/2026-12-13_10-15-02_css__nesting/update.sh"` - a file of
   a report. It has to exist and to be inside of `AGENTS_MD_STORAGE/reports` (real paths: no `..`, no symlink out of
   it), otherwise `400` / `404`. The default command of `config.json` is used, the directory of the file is the
-  "directory of the project" of the command. Nothing else on the disk can be opened by this endpoint.
+  "directory of the project" of the command.
+- instead of both: `"config": true` - `config.json` of agents_md (`${AGENTS_MD_STORAGE}/config.json`), `404` when
+  missing. The default command of `config.json` is used, `AGENTS_MD_STORAGE` is the "directory of the project".
+  Button next to the header of the UI (`ui/ConfigOpen.tsx`). Nothing else on the disk can be opened by this endpoint.
 - the command is never taken from the request - only from the json file of the project / `config.json`
 - `md_file` has to be one of `md_files` of the project and the file has to exist: `$ABSOLUTE_PATH_TO_FILE` is
   always an existing md file of that project

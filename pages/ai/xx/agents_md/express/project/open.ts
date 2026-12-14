@@ -25,11 +25,18 @@
  *
  *   {"file": "/abs/reports/2026-12-13_10-15-02_css__nesting/update.sh"}
  *
+ * Instead of all of the above: "config": true - opens config.json of agents_md (${AGENTS_MD_STORAGE}/config.json,
+ * ../lib/configFile.ts) with the default command of config.json. The directory AGENTS_MD_STORAGE plays the role of
+ * the directory of the "project". Button next to the header of the UI (../../ui/ConfigOpen.tsx).
+ *
+ *   {"config": true}
+ *
  * What can be executed is limited by what is validated:
  *   - the command is never taken from the request: only from the json file of the project / config.json
  *   - "md_file" has to be one of "md_files" of the project (../lib/projectFile.ts resolveMdFile()) and the file
  *     has to exist - so $ABSOLUTE_PATH_TO_FILE is always a path of an existing md file of that project
- *     ("file": an existing file inside of AGENTS_MD_STORAGE/reports). Nothing else on the disk can be opened
+ *     ("file": an existing file inside of AGENTS_MD_STORAGE/reports, "config": the existing config.json).
+ *     Nothing else on the disk can be opened
  *   - "line" and "column" have to match /^\d+$/ (number or string), not sent: 1
  *   - no shell: the command is split into arguments and the program is started directly
  *     (../lib/openCommand.ts openArgs())
@@ -47,7 +54,15 @@ import { spawn } from "node:child_process";
 
 import type { Request, Response } from "express";
 
-import { getProjectsDir, getReportsDir, getWorkdir, loadProject, resolveMdFile } from "../lib/projectFile.ts";
+import {
+  getMatcherDir,
+  getProjectsDir,
+  getReportsDir,
+  getWorkdir,
+  loadProject,
+  resolveMdFile,
+} from "../lib/projectFile.ts";
+import { configFile } from "../lib/configFile.ts";
 import { defaultOpenCommand, openArgs, shellLine, type OpenValues } from "../lib/openCommand.ts";
 import { HttpError, sendError } from "../lib/snippetFile.ts";
 
@@ -99,6 +114,28 @@ function reportFile(file: unknown, line: string, column: string): { command: str
   };
 }
 
+/**
+ * "config": true of the request: config.json of agents_md. Returns the command to use and the values of its
+ * placeholders. HttpError 404 when the file doesn't exist.
+ */
+function configTarget(line: string, column: string): { command: string; values: OpenValues } {
+  const file = configFile();
+
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    throw new HttpError(404, `config file doesn't exist: ${file}`);
+  }
+
+  const workdir = getWorkdir();
+
+  // AGENTS_MD_STORAGE plays the role of the directory of the project
+  const dir = getMatcherDir();
+
+  return {
+    command: defaultOpenCommand(),
+    values: { file, line, column, workdir, project_dir: path.relative(workdir, dir), project_dir_abs: dir },
+  };
+}
+
 // "name" + "md_file" of the request: an md file of a project. HttpError 400 / 404, see the top comment
 async function projectMdFile(
   name: unknown,
@@ -134,16 +171,23 @@ async function projectMdFile(
 
 export default async function open(req: Request, res: Response) {
   try {
-    const { name, md_file, file } = req.body ?? {};
+    const { name, md_file, file, config } = req.body ?? {};
 
     const line = position(req.body?.line, "line");
     const column = position(req.body?.column, "column");
 
-    // "file": a file of a report, otherwise an md file of a project
-    const { command, values } =
-      file !== undefined && file !== null
-        ? reportFile(file, line, column)
-        : await projectMdFile(name, md_file, line, column, req.body?.dryrun === true);
+    // "config": config.json of agents_md, "file": a file of a report, otherwise an md file of a project
+    let target: { command: string; values: OpenValues };
+
+    if (config === true) {
+      target = configTarget(line, column);
+    } else if (file !== undefined && file !== null) {
+      target = reportFile(file, line, column);
+    } else {
+      target = await projectMdFile(name, md_file, line, column, req.body?.dryrun === true);
+    }
+
+    const { command, values } = target;
 
     const [program, ...args] = openArgs(command, values);
 

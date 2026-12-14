@@ -20,7 +20,11 @@
   <body class="layout bg" wide no-anchor-links>
     <div class="body">
       <div class="inside">
-        <h2>agents_md matcher</h2>
+        <!-- header + on its right: [copy] [open in IDE] of config.json (ConfigOpen.tsx, rendered by agents_md.entry.tsx) -->
+        <div class="agents_md_header">
+          <h2>agents_md matcher</h2>
+          <span id="agents_md_header_config"></span>
+        </div>
         <!-- works only with local dev server (server.ts), endpoints: ../express/endpoints.md -->
         <div id="app"></div>
       </div>

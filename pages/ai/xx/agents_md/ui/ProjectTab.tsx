@@ -310,6 +310,7 @@ export default function ProjectTab() {
               <tr>
                 <th title="md file in sync with its snippets"></th>
                 <th>md file</th>
+                <th>open</th>
                 <th>snippets</th>
               </tr>
             </thead>
@@ -394,6 +395,16 @@ export default function ProjectTab() {
                         ● not saved
                       </span>
                     )}
+                  </td>
+                  <td>
+                    {/* [copy] [open in IDE]: the IDE opens the directory of the project with this md file in front */}
+                    <FileLine
+                      value={`${project.project_dir_abs}/${row.md_file}`}
+                      label={`${row.md_file} of ${project.name}`}
+                      testid={`agents-md-project-open-${row.md_file}`}
+                      open={{ name: project.name, md_file: row.md_file }}
+                      input={false}
+                    />
                   </td>
                   <td className="agents_md_items">
                     {row.snippets.map((snippet) => (

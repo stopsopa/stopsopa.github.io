@@ -43,6 +43,8 @@ import ProjectTab from "./ProjectTab.tsx";
 
 import SnippetRowsLab from "./SnippetRowsLab.tsx";
 
+import ConfigOpen from "./ConfigOpen.tsx";
+
 import { useTabParams, type Tab } from "./urlState.ts";
 
 // main tabs: "vanilla-tabs" skill, React mode (the copy of the project: pages/tabs/)
@@ -149,3 +151,6 @@ function App() {
 }
 
 createRoot(document.getElementById("app")!).render(<App />);
+
+// next to the header of index.html: buttons of config.json
+createRoot(document.getElementById("agents_md_header_config")!).render(<ConfigOpen />);

@@ -65,8 +65,9 @@ import "../../../../../skills_search_other_too/textarea-resize/textareaResize.ts
 
 import "./FileLine.css";
 
-// what the server opens: an md file of a project, or a file of a report. Body of POST /agents_md/project/open
-export type OpenTarget = ({ name: string; md_file: string } | { file: string }) & {
+// what the server opens: an md file of a project, a file of a report, or config.json of agents_md.
+// Body of POST /agents_md/project/open
+export type OpenTarget = ({ name: string; md_file: string } | { file: string } | { config: true }) & {
   // 1-based, default 1
   line?: number;
   column?: number;
