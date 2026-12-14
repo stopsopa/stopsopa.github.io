@@ -59,6 +59,7 @@
  * each reported with onAction(action, row):
  *   listed      on the list, found in the md file                                   diff, remove
  *   every row also has "edit": asks (popconfirm), then goes to the form "edit" of the snippet in the tab "Snippets"
+ *   every row found in the md file also has "highlight": the parent marks its lines in the editor (again: unmarks)
  *   not_listed  found, not on the list, no listed snippet overlaps it               add (alone) / pick (in a group),
  *                                                                                   diff, remove
  *   excluded    found, not on the list, a listed snippet overlaps it: ignored       swap, diff, remove
@@ -112,7 +113,7 @@ export type SnippetRow = {
 
 export type RowState = "listed" | "not_listed" | "excluded" | "conflict" | "missing" | "removed";
 
-export type RowAction = "add" | "pick" | "swap" | "keep" | "diff" | "insert" | "remove" | "undo";
+export type RowAction = "add" | "pick" | "swap" | "keep" | "diff" | "insert" | "remove" | "undo" | "highlight";
 
 type Props = {
   rows: SnippetRow[];
@@ -136,9 +137,6 @@ type Props = {
 
 // found in the md file
 const found = (row: SnippetRow) => row.start !== null && row.end !== null;
-
-// file name of a path: "node_js/ts/big.md" -> "big.md"
-const base = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
 /**
  * Two rows overlap: both found in the md file and their lines share at least one line.
@@ -626,25 +624,16 @@ export default function SnippetRows({
 
               const grouped = group.length > 1;
 
-              // listed snippets sharing lines with this one, for the tooltips of "swap" / "keep"
-              const over = listedOver(row, rows)
-                .map((other) => base(other.snippet))
-                .join(", ");
-
               const cut = row.snippet.lastIndexOf("/") + 1;
 
-              // one button: short label = the action, the explanation in the shared tooltip
-              const button = (action: RowAction, text: string) => (
+              // one button: short label = the action. No tooltip on purpose (it got in the way of the next button)
+              const button = (action: RowAction) => (
                 <button
                   key={action}
                   type="button"
                   disabled={busy}
                   onClick={(e) => onAction(action, row, e.currentTarget)}
-                  onMouseEnter={() => setHint(text)}
-                  onFocus={() => setHint(text)}
-                  aria-describedby={hintId}
                   data-testid={`agents-md-rows-${action}-${row.snippet}`}
-                  {...{ popovertarget: hintId, popovertargetaction: "show", "data-popover-hover": "" }}
                 >
                   {action}
                 </button>
@@ -761,32 +750,14 @@ export default function SnippetRows({
                   </span>
 
                   <span className="snippets_actions">
-                    {state === "not_listed" &&
-                      !grouped &&
-                      button("add", `Adds it to "snippets": [] of the md file (saved with "Save").`)}
-                    {state === "not_listed" &&
-                      grouped &&
-                      button(
-                        "pick",
-                        `Adds it to "snippets": []. Snippets overlapping it become excluded: shown, ignored.`
-                      )}
-                    {state === "excluded" &&
-                      button(
-                        "swap",
-                        `Use this one instead of: ${over}. They go off "snippets": [], this one goes on it.`
-                      )}
-                    {state === "conflict" &&
-                      button(
-                        "keep",
-                        `Listed together with: ${over} - the same lines. Keeps this one, takes the other(s) off the list.`
-                      )}
-                    {found(row) &&
-                      button("diff", "Opens the diff: text in the md file against the body of the snippet.")}
-                    {state === "missing" &&
-                      button("insert", "Puts the body of the snippet into the md file, above the line of the cursor.")}
-                    {state === "removed" && button("undo", "Back on the list as it was.")}
-                    {state !== "removed" &&
-                      button("remove", "Takes it off the list and cuts its text out of the md file.")}
+                    {state === "not_listed" && !grouped && button("add")}
+                    {state === "not_listed" && grouped && button("pick")}
+                    {state === "excluded" && button("swap")}
+                    {state === "conflict" && button("keep")}
+                    {found(row) && button("diff")}
+                    {state === "missing" && button("insert")}
+                    {state === "removed" && button("undo")}
+                    {state !== "removed" && button("remove")}
                     {/* the form "edit" of this snippet in the tab "Snippets": asks first (popconfirm below), then goes there */}
                     <button
                       type="button"
@@ -798,6 +769,7 @@ export default function SnippetRows({
                     >
                       edit
                     </button>
+                    {found(row) && button("highlight")}
                   </span>
 
                   {/* 3. groups: bracket in the right margin joining the rows of one overlap group */}

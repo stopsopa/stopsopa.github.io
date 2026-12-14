@@ -527,7 +527,8 @@
     border: 1px solid #1a73e8;
     border-radius: 4px;
     background: #1a73e8;
-    color: white;
+    /* !important: link colors of the page (gcp-css, main.css) are more specific */
+    color: white !important;
     font-size: 11px;
     line-height: 18px;
     text-decoration: none;

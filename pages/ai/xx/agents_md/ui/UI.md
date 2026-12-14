@@ -476,10 +476,13 @@ Every row has a state (`data-state`, row `agents-md-md-file-snippets-row-${snipp
   diff modal as "diff": left = 5 lines above the cursor line + 5 from it down, right = the same with the body of
   the snippet between (empty lines added around). "Apply" as always: editor only, changed body saves the snippet.
   Cursor: `getEditor().getCursorPosition()` of `<ace-editor>` (prop `getLine` of `MdFileSnippets.tsx`).
-- two gcp-css checkboxes in the line of "+ add snippet", on the left (prop `addStart` of `<SnippetRows>`), both off
-  by default, remembered in `localStorage` (one choice for all projects), each explained by a dark tooltip:
-  - "highlight" (`agents-md-md-file-snippets-highlight`): only when ticked hover over a row marks the lines of its
-    match in the editor (`onShow`)
+- button "highlight" of a row found in the md file (`agents-md-rows-highlight-<snippet>`, next to "edit"): marks
+  the lines of its match in the editor (`onShow`), pressed again: unmarks. Replaces the old checkbox "highlight"
+  (hover over a row marked the lines - impractical, the marks followed the pointer)
+- button "edit" of every row (`agents-md-rows-edit-<snippet>`): popconfirm, "Yes, edit" goes (same browser tab) to
+  the form "edit" of the snippet in the tab "Snippets"
+- gcp-css checkbox in the line of "+ add snippet", on the left (prop `addStart` of `<SnippetRows>`), off by
+  default, remembered in `localStorage` (one choice for all projects), explained by a dark tooltip:
   - "insert now" (`agents-md-md-file-snippets-insert-now`): "insert" puts the snippet above the line of the cursor
     at once (the same text the right side of the diff would have), without the diff modal. Editor only, as "Apply".
 - after every "insert" (with the diff or "insert now") the cursor of the editor is moved under the inserted snippet:

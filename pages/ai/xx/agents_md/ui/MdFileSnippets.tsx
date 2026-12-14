@@ -15,7 +15,7 @@
  *     onReveal={() => { ... }}                    // optional: scroll the page to that cursor ("insert" with the
  *                                                 // checkbox "insert now" calls it, waits 0.2 sec and only then
  *                                                 // puts the snippet there. Not used with the diff modal)
- *     onShow={(range) => { ... }}                 // hover over a row: [first, last] line of its match, null on leave
+ *     onShow={(range) => { ... }}                 // "highlight" of a row: [first, last] line of its match, null: unmark
  *   />
  *
  * How it works:
@@ -60,8 +60,8 @@
  *        - "insert" in a row "not in md file": the user puts the cursor in the editor where the snippet should go
  *          (getLine), the diff modal of point 3 opens with the body of the snippet put above that line (insert()).
  *          Checkbox "insert now" (under the rows, off by default, remembered in localStorage): no diff modal, the body goes to the editor at once
- *        - checkbox "highlight" (under the rows, off by default, remembered in localStorage): only when ticked hover over a row marks the lines
- *          of its match in the editor (onShow)
+ *        - button "highlight" of a row: marks the lines of its match in the editor (onShow), pressed again: unmarks.
+ *          (It used to be a checkbox + hover over a row - impractical: the marks followed the pointer)
  *        - rows "not in md file" also: snippets from the json which matcher doesn't find in the md file anymore
  *      New "stored" (file loaded / saved): added and removed are forgotten.
  *   7. overlapping snippets (two versions of the same text, or a bigger and a smaller one over the same lines):
@@ -104,9 +104,7 @@ import { cutMd, splitLines, trimEmptyLines, type Cut } from "./cutMd.ts";
 
 import "./MdFileSnippets.css";
 
-// localStorage: state of the checkboxes "highlight" / "insert now", shared by all projects ("1" / "0")
-const STORAGE_HIGHLIGHT = "agents_md_md_file_snippets_highlight";
-
+// localStorage: state of the checkbox "insert now", shared by all projects ("1" / "0")
 const STORAGE_INSERT_NOW = "agents_md_md_file_snippets_insert_now";
 
 // one element of "list" of POST /agents_md/matcher
@@ -262,20 +260,18 @@ export default function MdFileSnippets({
 
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  // checkbox "highlight": hover over a row marks the lines of its match in the editor (onShow)
-  const [highlight, setHighlight] = useState(() => localStorage.getItem(STORAGE_HIGHLIGHT) === "1");
+  // button "highlight" of a row: snippet whose lines are marked in the editor now, "" = nothing marked
+  const [highlighted, setHighlighted] = useState("");
 
   // checkbox "insert now": "insert" of a row puts the snippet at the cursor of the editor without the diff modal
   const [insertNow, setInsertNow] = useState(() => localStorage.getItem(STORAGE_INSERT_NOW) === "1");
 
-  // both checkboxes are remembered: the same choice in every project / md file, also after reload
+  // the checkbox is remembered: the same choice in every project / md file, also after reload
   useEffect(() => {
-    localStorage.setItem(STORAGE_HIGHLIGHT, highlight ? "1" : "0");
-
     localStorage.setItem(STORAGE_INSERT_NOW, insertNow ? "1" : "0");
-  }, [highlight, insertNow]);
+  }, [insertNow]);
 
-  // ids of the two checkboxes and of their tooltips
+  // id of the checkbox "insert now" and of its tooltip
   const optionsId = useId();
 
   // one popconfirm for "remove" of all rows: the snippet it asks about
@@ -476,7 +472,10 @@ export default function MdFileSnippets({
   }
 
   // the state of one snippet on the list as <SnippetRows> needs it: listed? differs from the json?
-  const listState = (snippet: string) => ({ listed: onList(snippet), unsaved: onList(snippet) !== stored.includes(snippet) });
+  const listState = (snippet: string) => ({
+    listed: onList(snippet),
+    unsaved: onList(snippet) !== stored.includes(snippet),
+  });
 
   /**
    * Rows of <SnippetRows>: everything it draws (states, overlap groups, map, status bar) is derived from them there.
@@ -530,6 +529,25 @@ export default function MdFileSnippets({
       askRemove(row.snippet, button);
     } else if (name === "undo") {
       undo(row.snippet);
+    } else if (name === "highlight") {
+      toggleHighlight(row);
+    }
+  }
+
+  /**
+   * "highlight" of a row: marks the lines of its match in the editor (onShow). The same row again: unmarks.
+   * Only while the lines still index the content of the editor (it was not edited since the match) - otherwise
+   * nothing is marked: wrong lines would be worse than none.
+   */
+  function toggleHighlight(row: SnippetRow) {
+    if (highlighted === row.snippet || row.start === null || row.end === null || matched?.content !== getContent()) {
+      setHighlighted("");
+
+      onShow(null);
+    } else {
+      setHighlighted(row.snippet);
+
+      onShow([row.start, row.end]);
     }
   }
 
@@ -905,7 +923,6 @@ export default function MdFileSnippets({
           </pre>
         )}
 
-
         {/*
           Threshold of "matching" (config.json), on the right. Hover: popup "Copy | Open link" with the url of
           config.json (showConfigLink()). The legend is a part of <SnippetRows> below.
@@ -971,9 +988,7 @@ export default function MdFileSnippets({
             onAction - button of a row (action()): add / pick / swap / keep change the list, diff / insert open the
                        diff modal, remove asks in the popconfirm, undo puts a removed one back
             onAdd    - "+ add snippet": popup with the search of the library (SnippetPicker.tsx)
-            onHover  - lines of the match of the hovered row marked in the editor (onShow), only while they still
-                       index its content and only with the checkbox "highlight" ticked
-            addStart - checkboxes "highlight" / "insert now" in the line of "+ add snippet", on the left
+            addStart - checkbox "insert now" in the line of "+ add snippet", on the left
             getBody  - body of a snippet for the tooltip of its row
         */}
         {matched && (
@@ -983,13 +998,6 @@ export default function MdFileSnippets({
             busy={busy}
             onAction={action}
             onAdd={() => setPickerOpen(true)}
-            onHover={(row) =>
-              onShow(
-                highlight && row && row.start !== null && row.end !== null && matched.content === getContent()
-                  ? [row.start, row.end]
-                  : null
-              )
-            }
             getBody={getBody}
             /*
               gcp-css checkboxes: flat .checkbox-wrapper, input first, label directly after it, one wrapper per
@@ -998,40 +1006,6 @@ export default function MdFileSnippets({
             */
             addStart={
               <>
-                <div
-                  className="gcp-css checkbox-wrapper agents_md_snippets_option"
-                  aria-describedby={`${optionsId}-highlight-tip`}
-                  {...{
-                    popovertarget: `${optionsId}-highlight-tip`,
-                    popovertargetaction: "show",
-                    "data-popover-hover": "",
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    id={`${optionsId}-highlight`}
-                    checked={highlight}
-                    onChange={(e) => {
-                      setHighlight(e.target.checked);
-
-                      // unticked: nothing stays marked in the editor
-                      if (!e.target.checked) {
-                        onShow(null);
-                      }
-                    }}
-                    data-testid="agents-md-md-file-snippets-highlight"
-                  />
-                  <label htmlFor={`${optionsId}-highlight`}>highlight</label>
-                </div>
-                <span
-                  id={`${optionsId}-highlight-tip`}
-                  data-popover
-                  className="top agents_md_snippets_option_tip"
-                  {...{ popover: "hint" }}
-                >
-                  Ticked: pointer over a row marks the lines of that snippet in the editor of the md file. Not ticked:
-                  nothing is marked.
-                </span>
                 <div
                   className="gcp-css checkbox-wrapper agents_md_snippets_option"
                   aria-describedby={`${optionsId}-insert-now-tip`}
@@ -1102,7 +1076,9 @@ export default function MdFileSnippets({
               >
                 {busy
                   ? "Saving..."
-                  : `Proceed: save snippet and update ${plan?.md_files.filter((row) => row.result === "replaced").length ?? 0} md file(s)`}
+                  : `Proceed: save snippet and update ${
+                      plan?.md_files.filter((row) => row.result === "replaced").length ?? 0
+                    } md file(s)`}
               </button>
             </>
           ) : (
