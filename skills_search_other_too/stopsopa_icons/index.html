@@ -15,7 +15,10 @@
     5. Load pictures only for collections scrolled into view, many icons of one collection
        per request. One request per icon doesn't work: Iconify answers 429 after a burst
 
-  No build and no dependencies. Works from file:// and from any static hosting.
+  No build. Works from file:// and from any static hosting.
+  The only dependency is gcp-css (look of the name field and of the "Copied" tooltip). It is loaded from its
+  demo site and not from a local copy, because the skill copies this single file to a temporary directory.
+  Without it the page still works, only looks plainer.
 -->
 <html lang="en">
   <head>
@@ -23,6 +26,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="icon-query" content="" />
     <title>Pick an icon</title>
+    <link rel="stylesheet" href="https://stopsopa.github.io/gcp-css/gcp-css/gcp-css.css" />
     <style>
       body {
         margin: 0;
@@ -69,7 +73,7 @@
 
       #grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
         gap: 8px;
         padding: 16px;
 
@@ -77,23 +81,22 @@
           display: flex;
           flex-direction: column;
           align-items: center;
-          gap: 6px;
-          padding: 12px 8px;
-          font: inherit;
-          color: inherit;
+          gap: 10px;
+          padding: 12px;
           background: #fff;
           border: 1px solid #ddd;
           border-radius: 6px;
           cursor: pointer;
           content-visibility: auto;
-          contain-intrinsic-size: auto 150px;
+          contain-intrinsic-size: auto 170px;
 
           &:hover,
-          &:focus-visible {
+          &:focus-within {
             border-color: #0b62d6;
           }
 
           &.picked {
+            --gcp-css-bg: #e3efff;
             background: #e3efff;
             border-color: #0b62d6;
           }
@@ -104,9 +107,41 @@
             gap: 16px;
           }
 
+          .field {
+            --gcp-css-field-gap: 0px;
+            position: relative;
+            width: 100%;
+          }
+
           .name {
-            overflow-wrap: anywhere;
-            user-select: text;
+            padding-right: 40px;
+            text-overflow: ellipsis;
+          }
+
+          .copy {
+            position: absolute;
+            top: 0;
+            right: 4px;
+            bottom: 0;
+            display: grid;
+            place-items: center;
+            width: 32px;
+            padding: 0;
+            color: #5f6368;
+            background: none;
+            border: 0;
+            border-radius: 4px;
+            cursor: pointer;
+
+            &:hover,
+            &:focus-visible {
+              color: #0b62d6;
+            }
+
+            svg {
+              width: 20px;
+              height: 20px;
+            }
           }
 
           .license {
@@ -114,6 +149,17 @@
             color: #666;
           }
         }
+      }
+
+      /* Above the copy button, below it when there is no room. JS moves the anchor name to the clicked button. */
+      #copied {
+        position-anchor: --copied;
+        inset: auto;
+        bottom: calc(anchor(top) + 6px);
+        justify-self: anchor-center;
+        margin: 0;
+        position-try-fallbacks: flip-block;
+        pointer-events: none;
       }
     </style>
   </head>
@@ -131,6 +177,28 @@
       <p id="status" data-testid="icon-status" role="status"></p>
     </header>
     <main id="grid" data-testid="icon-grid"></main>
+    <div id="copied" popover="manual" class="gcp-tooltip" data-testid="icon-copied-tooltip">Copied</div>
+
+    <!-- bx:copy, the only copy of this icon: every card points to it with <use> -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="icon-copy" viewBox="0 0 24 24"><path fill="currentColor" d="M20 2H10c-1.103 0-2 .897-2 2v4H4c-1.103 0-2 .897-2 2v10c0 1.103.897 2 2 2h10c1.103 0 2-.897 2-2v-4h4c1.103 0 2-.897 2-2V4c0-1.103-.897-2-2-2M4 20V10h10l.002 10zm16-6h-4v-4c0-1.103-.897-2-2-2h-4V4h10z"/></symbol>
+    </svg>
+
+    <template id="card">
+      <div class="icon">
+        <span class="sizes"></span>
+        <div class="field">
+          <div class="gcp-css input-wrapper">
+            <input class="name" type="text" placeholder=" " readonly tabindex="-1" />
+            <label>Icon name</label>
+          </div>
+          <button type="button" class="copy">
+            <svg aria-hidden="true"><use href="#icon-copy" /></svg>
+          </button>
+        </div>
+        <span class="license"></span>
+      </div>
+    </template>
 
     <script>
       const API = "https://api.iconify.design";
@@ -300,15 +368,11 @@
         }
 
         function createCard(id) {
-          const card = document.createElement("button");
-          card.type = "button";
-          card.className = "icon";
+          const card = $("card").content.firstElementChild.cloneNode(true);
           card.dataset.id = id;
           card.dataset.testid = `icon-${id}`;
-          card.title = `Copy ${id}`;
 
-          const sizes = document.createElement("span");
-          sizes.className = "sizes";
+          const sizes = card.querySelector(".sizes");
           for (const size of [64, 24]) {
             const img = document.createElement("img");
             img.alt = "";
@@ -317,16 +381,32 @@
             sizes.append(img);
           }
 
-          const name = document.createElement("span");
-          name.className = "name";
-          name.textContent = id;
+          const name = card.querySelector(".name");
+          name.id = `name-${id}`;
+          name.value = id;
+          name.dataset.testid = `icon-name-${id}`;
+          card.querySelector("label").htmlFor = name.id;
 
-          const license = document.createElement("span");
-          license.className = "license";
-          license.textContent = licenseOf(id);
+          const copy = card.querySelector(".copy");
+          copy.ariaLabel = `Copy ${id}`;
+          copy.dataset.testid = `icon-copy-${id}`;
 
-          card.append(sizes, name, license);
+          card.querySelector(".license").textContent = licenseOf(id);
           return card;
+        }
+
+        let copiedAnchor = null;
+        let copiedTimer = null;
+
+        function showCopied(button) {
+          const tooltip = $("copied");
+          clearTimeout(copiedTimer);
+          tooltip.hidePopover();
+          copiedAnchor?.style.removeProperty("anchor-name");
+          copiedAnchor = button;
+          button.style.setProperty("anchor-name", "--copied");
+          tooltip.showPopover();
+          copiedTimer = setTimeout(() => tooltip.hidePopover(), 1500);
         }
 
         const cards = new Map();
@@ -470,6 +550,7 @@
             card.classList.add("picked");
             try {
               await navigator.clipboard.writeText(card.dataset.id);
+              showCopied(card.querySelector(".copy"));
               $("status").textContent = `Copied ${card.dataset.id}. Paste it to the AI.`;
             } catch {
               $("status").textContent = `Picked ${card.dataset.id}. Copying was blocked, so type this name to the AI.`;
