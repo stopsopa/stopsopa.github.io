@@ -1,7 +1,44 @@
-/* part of a text which gave the score in the search (Highlight.tsx). Top level: used also in the tooltip (popover) */
+/*
+  part of a text which gave the score in the search (Highlight.tsx). Top level: used also in the tooltip (popover).
+  Every criterion has its own look, they can be combined (path + dir on the same letters)
+*/
 .agents_md_hit {
-  background: #ffe066;
+  background: none;
   color: inherit;
   padding: 0 1px;
   border-radius: 2px;
+
+  /* yellow background: description, tags (different columns, the same look is not confusing) */
+  &.agents_md_hit_description,
+  &.agents_md_hit_tags {
+    background: #ffe066;
+  }
+
+  /* blue border: body (tooltip with the body) */
+  &.agents_md_hit_body {
+    background: #e3efff;
+    outline: 1px solid #2f7de1;
+    outline-offset: -1px;
+  }
+
+  /* bold + violet underline: path (fuzzy, whole path with the file name) */
+  &.agents_md_hit_path {
+    font-weight: 700;
+    text-decoration: underline 2px #8a3ffc;
+    text-underline-offset: 2px;
+  }
+
+  /* green background: dir (counting, directories) */
+  &.agents_md_hit_dir {
+    background: #b9ecb3;
+  }
+}
+
+/* sample of the look next to an input of the filters (HitSample) */
+.agents_md_hit_sample {
+  flex: 0 0 auto;
+  align-self: center;
+  font-size: 12px;
+  color: #333;
+  user-select: none;
 }

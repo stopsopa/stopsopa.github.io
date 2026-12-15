@@ -179,6 +179,12 @@ EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "path: directory + part of the file name ('nest' in 'nesting': 91) -> (100 + 91) / 2 = 96"
 
+COMMAND="search '{\"path\":\"t\"}'"
+EXPECTED_STDOUT="$(ok "$(strip 100 null null null null 100),$(tsconfig 97 null null null null 97),$(nesting 83 null null null null 83),$(bash_md 0 null null null null 0)")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "path: every occurrence counts - 't' in project, typescript, strip (100) is above 't' in typescript, tsconfig (97) and in nesting only (83)"
+
 # ---- priority
 
 COMMAND="search '{\"tags\":[\"css\"],\"dir\":[\"typescript\"]}'"

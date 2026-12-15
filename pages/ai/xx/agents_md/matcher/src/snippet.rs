@@ -27,7 +27,7 @@ use std::path::Path;
 use yaml_rust2::{Yaml, YamlLoader};
 
 use crate::json;
-use crate::search::words;
+use crate::search::{all_words, words};
 
 // what is read from the metadata section of a snippet, see parse_meta()
 #[derive(Clone, Debug, PartialEq)]
@@ -52,7 +52,8 @@ pub struct Snippet {
     // lowercase distinct words of the description and of the body, for fuzzy search (search.rs)
     pub description_words: Vec<Vec<char>>,
     pub body_words: Vec<Vec<char>>,
-    // lowercase distinct words of the path ("style/web-general-coding-style.md" -> style, web, general, coding, md)
+    // lowercase words of the path, repeated ones kept: every occurrence counts in the score (search.rs path_score)
+    // "style/web-general-coding-style.md" -> style, web, general, coding, style, md
     pub path_words: Vec<Vec<char>>,
 }
 
@@ -250,7 +251,7 @@ pub fn parse(path: &str, content: &str) -> Result<Snippet, String> {
         path: path.to_string(),
         description_words: words(meta.description.as_deref().unwrap_or("")),
         body_words: words(&body.join("\n")),
-        path_words: words(path),
+        path_words: all_words(path),
         meta,
         body,
     })

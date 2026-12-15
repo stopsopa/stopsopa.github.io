@@ -29,6 +29,8 @@ import type { Field } from "./api.ts";
 
 import DirSelect from "./DirSelect.tsx";
 
+import { HitSample } from "./Highlight.tsx";
+
 import TagsField from "./TagsField.tsx";
 
 import { DEFAULT_PRIORITY } from "./urlState.ts";
@@ -175,6 +177,8 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
             />
             <label htmlFor={`${id}-path`}>Path (fuzzy)</label>
           </div>
+          {/* look of the matches of this filter in the table (Highlight.tsx) */}
+          <HitSample kind="path" testid={`${testid}-path-sample`} />
           <button
             type="button"
             className="secondary"
@@ -199,6 +203,8 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
             />
             <label htmlFor={`${id}-body`}>Body (fuzzy)</label>
           </div>
+          {/* look of the matches of this filter in the table (Highlight.tsx) */}
+          <HitSample kind="body" testid={`${testid}-body-sample`} />
           <button
             type="button"
             className="secondary"
@@ -223,6 +229,8 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
             />
             <label htmlFor={`${id}-description`}>Description (fuzzy)</label>
           </div>
+          {/* look of the matches of this filter in the table (Highlight.tsx) */}
+          <HitSample kind="description" testid={`${testid}-description-sample`} />
           <button
             type="button"
             className="secondary"
@@ -253,6 +261,7 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
 
         {/* suggestions of directories from the server, own clear button: DirSelect.tsx */}
         <div className="field field_dir">
+          <HitSample kind="dir" testid={`${testid}-dir-sample`} />
           <DirSelect value={dir} onChange={(value) => onChange("dir", value)} />
         </div>
       </div>

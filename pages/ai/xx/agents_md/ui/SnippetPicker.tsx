@@ -25,13 +25,15 @@ import React, { useEffect, useId, useRef, useState } from "react";
 
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
-import { api, type SearchResponse, type Snippet } from "./api.ts";
+import { api, type SearchItem, type SearchResponse, type Snippet } from "./api.ts";
 
-import { Fuzzy } from "./Highlight.tsx";
+import { Fuzzy, SnippetPath } from "./Highlight.tsx";
 
 import SnippetSyncFlag from "./SnippetSync.tsx";
 
-import SnippetFilters, { EMPTY_QUERY, searchBody, type Query } from "./SnippetFilters.tsx";
+import ScoreTip from "./ScoreTip.tsx";
+
+import SnippetFilters, { EMPTY_QUERY, searchBody, segments, type Query } from "./SnippetFilters.tsx";
 
 // layout of the filters and of the table: classes nested under .agents_md_search
 import "./SearchTab.css";
@@ -56,6 +58,11 @@ export default function SnippetPicker({ open, onClose, listed, onAdd }: Props) {
 
   // id of the one tooltip shared by all cells of the column "snippet"
   const tipId = `${useId()}-tip`;
+
+  // tooltip of the column "score": breakdown of the score of the hovered row (ScoreTip.tsx)
+  const scoreTipId = `${tipId}-score`;
+
+  const [scoreItem, setScoreItem] = useState<SearchItem | null>(null);
 
   // bodies fetched for the tooltip: file -> body. Emptied with every search (CRUD might have changed them)
   const bodies = useRef(new Map<string, string>());
@@ -193,13 +200,23 @@ export default function SnippetPicker({ open, onClose, listed, onAdd }: Props) {
                       onMouseEnter={() => showBody(item.snippet)}
                       data-testid={`agents-md-picker-snippet-${item.snippet}`}
                     >
-                      {item.snippet}
+                      {/* what matched is marked the same way as in the tab "Snippets" (Highlight.tsx) */}
+                      <SnippetPath path={item.snippet} segments={segments(query.dir)} query={query.path} />
                     </td>
-                    <td>{item.score ?? "-"}</td>
+                    <td
+                      {...{ popovertarget: scoreTipId, "data-popover-hover": "" }}
+                      aria-describedby={scoreTipId}
+                      onMouseEnter={() => setScoreItem(item)}
+                      data-testid={`agents-md-picker-score-${item.snippet}`}
+                    >
+                      {item.score ?? "-"}
+                    </td>
                     {priority.map((field) => (
                       <td key={field}>{item.scores[field] ?? "-"}</td>
                     ))}
-                    <td>{item.description ?? ""}</td>
+                    <td>
+                      <Fuzzy text={item.description ?? ""} query={query.description} kind="description" />
+                    </td>
                     <td>{item.tags.join(", ")}</td>
                     <td>{item.created ?? ""}</td>
                     <td className="actions">
@@ -225,6 +242,9 @@ export default function SnippetPicker({ open, onClose, listed, onAdd }: Props) {
           </table>
         )}
 
+        {/* one tooltip for all cells of the column "score": how the score of the hovered row was built */}
+        <ScoreTip id={scoreTipId} item={scoreItem} priority={priority} testid="agents-md-picker-score-tip" />
+
         {/* one tooltip for all cells of the column "snippet": placed next to the hovered one (as SearchTab.tsx) */}
         <div
           id={tipId}
@@ -235,7 +255,7 @@ export default function SnippetPicker({ open, onClose, listed, onAdd }: Props) {
           {...{ popover: "hint" }}
         >
           {/* words of the body matching the filter "Body (fuzzy)" are marked */}
-          <pre>{tip?.text == null ? "loading..." : <Fuzzy text={tip.text} query={query.body} />}</pre>
+          <pre>{tip?.text == null ? "loading..." : <Fuzzy text={tip.text} query={query.body} kind="body" />}</pre>
         </div>
       </div>
     </Modal>

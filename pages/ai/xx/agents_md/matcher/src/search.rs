@@ -81,6 +81,16 @@ pub fn words(text: &str) -> Vec<Vec<char>> {
     list
 }
 
+// text -> lowercase words, repeated ones kept: path "style/coding-style.md" -> style, coding, style, md
+// (for path_score: every occurrence counts)
+pub fn all_words(text: &str) -> Vec<Vec<char>> {
+    text.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric() && c != '_')
+        .filter(|word| !word.is_empty())
+        .map(|word| word.chars().collect())
+        .collect()
+}
+
 // trimmed, lowercase, distinct, without empty ones
 fn normalise(list: Vec<String>) -> Vec<String> {
     let mut result: Vec<String> = Vec::new();
@@ -268,6 +278,30 @@ pub fn text_score(query: &[Vec<char>], text: &[Vec<char>]) -> f64 {
     sum / query.len() as f64 * 100.0
 }
 
+/**
+ * Fuzzy score of the path 0-100: like text_score, but every occurrence of a word of the query counts, so the path
+ * which has it more times is higher. For every word of the query its similarities to all words of the path are
+ * joined as "at least one of them matches": 1 - (1 - s1) * (1 - s2) * ... - never above 1, one exact match
+ * already gives 1, each next partial match brings it closer to 1.
+ *
+ *   query "tyle", "style" is 0.96:  style/react.md -> 96,  style/general-coding-style.md -> 1 - 0.04 * 0.04 -> 100
+ */
+fn path_score(query: &[Vec<char>], path: &[Vec<char>]) -> f64 {
+    let mut sum = 0.0;
+
+    for q in query {
+        let mut miss = 1.0;
+
+        for w in path {
+            miss *= 1.0 - word_similarity(q, w);
+        }
+
+        sum += 1.0 - miss;
+    }
+
+    sum / query.len() as f64 * 100.0
+}
+
 // counting score 0-100: how many of the wanted elements the snippet has
 fn count_score(wanted: &[String], has: &[String]) -> f64 {
     let found = wanted.iter().filter(|w| has.contains(w)).count();
@@ -315,7 +349,7 @@ pub fn run(snippets: &[&Snippet], query: &Query) -> String {
                 Field::Description => text_score(&query.description, &snippet.description_words),
                 Field::Body => text_score(&query.body, &snippet.body_words),
                 // whole path relative to the snippets dir, file name included: "style/web-general-coding-style.md"
-                Field::Path => text_score(&query.path, &snippet.path_words),
+                Field::Path => path_score(&query.path, &snippet.path_words),
                 Field::Tags => count_score(&query.tags, &snippet.meta.tags),
                 Field::Dir => {
                     // directories of the path relative to the snippets dir, without the file name

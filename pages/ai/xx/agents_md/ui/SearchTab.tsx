@@ -11,8 +11,9 @@
  *    (how the score is built: ../matcher/MATCHER.md "Score")
  * 3. table of results with score of every criterion, the best first. The filters never limit the table:
  *    always all snippets, matching ones (any score above 0) on the top and green, the rest below them.
- *    What gave the score is marked (Highlight.tsx): selected dir segments in the column "snippet", words of the
- *    description, selected tags, and words of the body in the tooltip of point 5
+ *    What gave the score is marked (Highlight.tsx), every criterion with its own look (sample next to its input):
+ *    path (fuzzy) and selected dir segments in the column "snippet", words of the description, selected tags,
+ *    and words of the body in the tooltip of point 5
  * 4. CRUD: "New snippet", "edit" / "clone" / "delete" in every row (SnippetEditor.tsx - modal,
  *    "edit" is a link: the edited snippet is in the url (&e=path), so it can be opened in a new browser tab,
  *    shared and reloaded with the form opened. Closing the form removes the param.
@@ -49,13 +50,15 @@
  */
 import React, { useEffect, useId, useRef, useState } from "react";
 
-import { api, type SearchResponse, type Snippet } from "./api.ts";
+import { api, type SearchItem, type SearchResponse, type Snippet } from "./api.ts";
 
 import SnippetFilters, { searchBody, segments } from "./SnippetFilters.tsx";
 
-import { Fuzzy, PathSegments, TagList } from "./Highlight.tsx";
+import { Fuzzy, SnippetPath, TagList } from "./Highlight.tsx";
 
 import SnippetSyncFlag from "./SnippetSync.tsx";
+
+import ScoreTip from "./ScoreTip.tsx";
 
 import SnippetEditor, { type EditorMode } from "./SnippetEditor.tsx";
 
@@ -157,6 +160,11 @@ export default function SearchTab({ allTags, onTags }: Props) {
   // id of the one tooltip shared by all cells of the column "snippet"
   const tipId = `${id}-tip`;
 
+  // tooltip of the column "score": breakdown of the score of the hovered row (ScoreTip.tsx)
+  const scoreTipId = `${id}-score-tip`;
+
+  const [scoreItem, setScoreItem] = useState<SearchItem | null>(null);
+
   // bodies fetched for the tooltip: file -> body. Emptied with every search (CRUD might have changed them)
   const bodies = useRef(new Map<string, string>());
 
@@ -242,6 +250,8 @@ export default function SearchTab({ allTags, onTags }: Props) {
   const hitDescription = listMode ? "" : description;
 
   const hitBody = listMode ? "" : body;
+
+  const hitPath = listMode ? "" : path;
 
   const hitDir = listMode ? [] : segments(dir);
 
@@ -354,6 +364,9 @@ export default function SearchTab({ allTags, onTags }: Props) {
         onCancel={() => setEditing(undefined)}
       />
 
+      {/* one tooltip for all cells of the column "score": how the score of the hovered row was built */}
+      <ScoreTip id={scoreTipId} item={scoreItem} priority={priority} testid="agents-md-search-score-tip" />
+
       {/* one tooltip for all cells of the column "snippet": placed next to the hovered one */}
       <div
         id={tipId}
@@ -365,7 +378,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
         data-testid="agents-md-search-snippet-tip"
       >
         {/* words of the body matching the filter "Body (fuzzy)" are marked */}
-        <pre>{tip?.text == null ? "loading..." : <Fuzzy text={tip.text} query={hitBody} />}</pre>
+        <pre>{tip?.text == null ? "loading..." : <Fuzzy text={tip.text} query={hitBody} kind="body" />}</pre>
       </div>
 
       {/*
@@ -426,7 +439,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
                   onMouseEnter={() => showBody(item.snippet)}
                   data-testid={`agents-md-search-snippet-${item.snippet}`}
                 >
-                  <PathSegments path={item.snippet} segments={hitDir} />
+                  <SnippetPath path={item.snippet} segments={hitDir} query={hitPath} />
                   {/*
                     on the right of the path: buttons only (<FileLine input={false}>, ../CONTEXT.md "Presenting
                     files") - copy the path of the snippet, open it in the IDE (AGENTS_MD_STORAGE as the directory)
@@ -441,12 +454,20 @@ export default function SearchTab({ allTags, onTags }: Props) {
                     />
                   </span>
                 </td>
-                <td>{item.score ?? "-"}</td>
+                <td
+                  popoverTarget={scoreTipId}
+                  data-popover-hover
+                  aria-describedby={scoreTipId}
+                  onMouseEnter={() => setScoreItem(item)}
+                  data-testid={`agents-md-search-score-${item.snippet}`}
+                >
+                  {item.score ?? "-"}
+                </td>
                 {priority.map((field) => (
                   <td key={field}>{item.scores[field] ?? "-"}</td>
                 ))}
                 <td>
-                  <Fuzzy text={item.description ?? ""} query={hitDescription} />
+                  <Fuzzy text={item.description ?? ""} query={hitDescription} kind="description" />
                 </td>
                 <td>
                   <TagList tags={item.tags} selected={hitTags} />

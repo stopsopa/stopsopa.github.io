@@ -1,0 +1,42 @@
+/* tooltip with the breakdown of the score (ScoreTip.tsx). Top level: the popover is in the top layer */
+.agents_md_score_tip {
+  --popover-offset: 6px;
+
+  border: 0;
+  border-radius: 4px;
+  padding: 8px 10px;
+  background: #3c4043;
+  color: #fff;
+  font-family: monospace;
+  font-size: 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+
+  table {
+    border-collapse: collapse;
+  }
+
+  /* slots of the formula as columns: every number under its slot */
+  td {
+    padding: 1px 4px;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  td.weight {
+    text-align: right;
+  }
+
+  td.result {
+    text-align: left;
+  }
+
+  /* looks of Highlight.css are made for a light background: dark text on them */
+  .agents_md_hit {
+    color: #222;
+  }
+
+  /* bold + underline only: no background, stays light on the dark tooltip */
+  .agents_md_hit_path:not(.agents_md_hit_dir) {
+    color: inherit;
+  }
+}

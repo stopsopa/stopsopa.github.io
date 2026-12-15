@@ -1083,6 +1083,12 @@ included: `style/web-general-coding-style.md` -> `style`, `web`, `general`, `cod
 gives `100`, `css nest` finds `css/nesting.md`. Unlike `dir` (whole directory names, counting) it is fuzzy and sees
 the file name.
 
+`path` differs in step 2: **every occurrence counts**. Words of the path are not made distinct, and the
+similarities of a query word to all words of the path are joined as "at least one matches":
+`1 - (1 - s1) * (1 - s2) * ...`. Never above `1`, one exact match already gives `1`, each next partial match brings
+it closer to `1`. Query `tyle` (`0.96` against `style`): `style/react.md` -> `96`,
+`style/general-coding-style.md` -> `1 - 0.04 * 0.04` -> `100`.
+
 Example, query `typscript nestin`: description `Use native css nesting` -> `nestin` is part of `nesting`
 (`0.8 + 0.2 * 6/7 = 0.97`), `typscript` matches nothing (`0`) -> `(0.97 + 0) / 2` -> `49`.
 
