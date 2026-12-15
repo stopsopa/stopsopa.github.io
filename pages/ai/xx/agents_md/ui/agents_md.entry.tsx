@@ -25,7 +25,7 @@
  *
  * Main tabs: <Tabs> of pages/tabs/Tabs.tsx ("vanilla-tabs" skill), labels are links to the url of the tab.
  */
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 import { createRoot } from "react-dom/client";
 
@@ -45,7 +45,7 @@ import SnippetRowsLab from "./SnippetRowsLab.tsx";
 
 import ConfigOpen from "./ConfigOpen.tsx";
 
-import GitChanges from "./GitChanges.tsx";
+import GitChanges, { refreshGitStatus } from "./GitChanges.tsx";
 
 import { useTabParams, type Tab } from "./urlState.ts";
 
@@ -85,6 +85,13 @@ function App() {
   const { params, setParams } = useTabParams();
 
   const tab = params.tab;
+
+  // entering "Projects" / "Snippets" (where the AGENTS_MD_STORAGE repository is changed): fresh count + bell of "git"
+  useEffect(() => {
+    if (tab === "projects" || tab === "snippets") {
+      refreshGitStatus();
+    }
+  }, [tab]);
 
   // click on a tab: url as in the href of the tab - project and md file of the tab "Project" are dropped (null = default)
   function open(id: Tab) {

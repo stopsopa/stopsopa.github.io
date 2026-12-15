@@ -111,6 +111,40 @@ function codeOf(f: GitFile, side: Side): string {
   return side === "staged" ? f.index : f.worktree;
 }
 
+// how often the status is asked in the background (count + bell on the button)
+const POLL_MS = 5000;
+
+const REFRESH_EVENT = "agents_md:git-refresh";
+
+/**
+ * Ask the button for a fresh status now (quietly, like the poll). Called by agents_md.entry.tsx when the main tab
+ * "Projects" or "Snippets" is entered - places where changes of the repository are made.
+ *
+ *   import { refreshGitStatus } from "./GitChanges.tsx";
+ *   refreshGitStatus();
+ */
+export function refreshGitStatus() {
+  window.dispatchEvent(new Event(REFRESH_EVENT));
+}
+
+// bell next to "git" when the repository has changes: 1em (size of the text of the button), shakes periodically
+// (animation in GitChanges.css)
+function BellIcon() {
+  return (
+    <svg
+      className="agents_md_git_bell"
+      viewBox="0 0 24 24"
+      width="1em"
+      height="1em"
+      fill="currentColor"
+      aria-hidden="true"
+      data-testid="agents-md-git-bell"
+    >
+      <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" />
+    </svg>
+  );
+}
+
 // bin icon of the discard button of a row (Material "delete" outline), color of the button text
 function BinIcon() {
   return (
@@ -177,9 +211,27 @@ export default function GitChanges() {
 
   const refresh = () => call(() => api<GitStatus>("GET", "/git/status"));
 
-  // count on the button: loaded once with the page, then on every opening of the modal
+  // count + bell on the button: loaded with the page, on every opening of the modal, and quietly (no busy, no
+  // error shown) every POLL_MS, when the window gets focus and on refreshGitStatus() - changes come from the UI and from outside
   useEffect(() => {
     refresh();
+
+    const poll = () =>
+      api<GitStatus>("GET", "/git/status")
+        .then((json) => setStatus({ dir: json.dir, branch: json.branch, files: json.files }))
+        .catch(() => {});
+
+    const timer = setInterval(poll, POLL_MS);
+
+    window.addEventListener("focus", poll);
+
+    window.addEventListener(REFRESH_EVENT, poll);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", poll);
+      window.removeEventListener(REFRESH_EVENT, poll);
+    };
   }, []);
 
   // diff of the selected file, again after every change of the status (staging changes both sides)
@@ -422,6 +474,7 @@ export default function GitChanges() {
         data-testid="agents-md-git-open"
       >
         git{count > 0 ? ` (${count})` : ""}
+        {count > 0 && <BellIcon />}
       </button>
 
       <Modal

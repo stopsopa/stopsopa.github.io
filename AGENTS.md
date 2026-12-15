@@ -72,7 +72,7 @@ When working with code and you encounter existing comments avoid removing it. On
 
 
 
-# Commands allowed to run
+## Commands allowed to run
 
 - There are only certain classes of commands allowed to run:
   - copying asset files from skills to the project

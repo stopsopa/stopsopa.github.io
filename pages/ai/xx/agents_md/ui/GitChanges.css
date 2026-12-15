@@ -4,6 +4,52 @@
 */
 .agents_md_git_open {
   font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  /* bell (repository has changes): rings for ~0.8s every 4s, pivot at the top like a real bell */
+  .agents_md_git_bell {
+    display: block;
+    flex: 0 0 auto;
+    width: 1.3em;
+    height: 1.3em;
+    color: #d93025;
+    transform-origin: 50% 10%;
+    animation: agents_md_git_bell_ring 4s ease-in-out infinite;
+  }
+}
+
+@keyframes agents_md_git_bell_ring {
+  0%,
+  20%,
+  100% {
+    transform: rotate(0);
+  }
+  2% {
+    transform: rotate(18deg);
+  }
+  5% {
+    transform: rotate(-16deg);
+  }
+  8% {
+    transform: rotate(12deg);
+  }
+  11% {
+    transform: rotate(-8deg);
+  }
+  14% {
+    transform: rotate(4deg);
+  }
+  17% {
+    transform: rotate(-2deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agents_md_git_open .agents_md_git_bell {
+    animation: none;
+  }
 }
 
 .agents_md_git {
@@ -16,7 +62,8 @@
   }
 
   /* gcp-css .input-wrapper: no bottom margin of a form field, it sits in the footer next to the button */
-  .agents_md_git_message {
+  /* 3 classes: has to beat margin-bottom of gcp-css .input-wrapper (@scope wins at equal specificity) */
+  .agents_md_git_commit > .agents_md_git_message {
     flex: 1;
     min-width: 0;
     margin-bottom: 0;
@@ -88,12 +135,20 @@
     }
   }
 
-  /* gcp-css checkbox without a label: no field gap, not pushed down */
-  .agents_md_git_check {
-    margin-bottom: 0;
+  /*
+    gcp-css checkbox without a label: no field gap, not pushed down.
+    Selectors with 3 classes on purpose: gcp-css rules are inside @scope (.gcp-css) - at equal specificity a scoped
+    rule wins over a not scoped one (scope proximity is checked before the order of rules), so (0,2,0) here
+    would lose to its .checkbox-wrapper rules (margin-bottom: field gap pushed the checkbox up, input top: 2px).
+  */
+  :is(.agents_md_git_bar, .agents_md_git_row) > .agents_md_git_check {
+    display: flex;
+    align-items: center;
+    margin: 0;
 
     input {
       top: 0;
+      margin: 0;
     }
   }
 
@@ -108,10 +163,15 @@
   }
 
   /* bulk "Discard selected": the same red button + white bin as in a row */
-  .agents_md_git_bulk_discard {
+  /* 3 classes + tag: has to beat gcp-css button rules (@scope wins at equal specificity, see .agents_md_git_check) */
+  .agents_md_git_bar > button.agents_md_git_bulk_discard {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 4px;
+    height: 24px;
+    min-width: 28px;
+    padding: 0 6px;
     background-color: #d93025;
     border-color: #d93025;
     color: white;
@@ -205,11 +265,6 @@
       min-height: 18px;
     }
 
-    > .agents_md_git_check input {
-      top: 0;
-      margin: 0;
-    }
-
     /* +/− and bin side by side, no gap, one rounded group */
     > .agents_md_git_buttons {
       gap: 0;
@@ -242,10 +297,10 @@
   }
 
 
+  /* display of a row item (inline-flex, centered) comes from .agents_md_git_row > * */
   .agents_md_git_code {
-    display: inline-block;
     width: 18px;
-    text-align: center;
+    justify-content: center;
     font-weight: bold;
     color: #5f6368;
   }
