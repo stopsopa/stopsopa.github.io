@@ -30,7 +30,7 @@ Directory where to copy icon svg files in this project is `relative/directory/he
 
 `[]` holds all phrases used to find that icon, `()` the SVG path relative to the project root, and after the link is the original Iconify ID the icon came from. An icon from elsewhere has no ID: leave it out, don't guess.
 
-- File, section or directory sentence missing: ask the user (while building UI, only at the end of the job) where to store SVG files in this project, then create only what is missing. Leave the rest of `ai.md` untouched.
+- File, section or directory sentence missing: the SVG directory is **not set**. Only the user decides where it is: ask, and wait for the answer (while building UI, ask at the end of the job). You may suggest a path in the question, but never pick one yourself, even if the project has an obvious place like `icons/` or `assets/`. Until the user answers, don't save any SVG, don't create the directory, and don't write the directory sentence to `ai.md`. After the answer create only what is missing, and leave the rest of `ai.md` untouched.
 - An entry fits the needed icon by phrase or meaning (delete button = `trash`): use that SVG, add the new phrase to its `[]`, tell the user, and stop here.
 - The entry's file doesn't exist: tell the user and ask whether to restore it from its ID or pick a new icon.
 - No entry fits, or the user wants a different icon: continue.
@@ -71,7 +71,11 @@ When the user asks to build or change something ("build a list with a delete but
 
    > Let me know if you decided what icon to use: `trash`
 
-5. The user's next message may contain an icon name, a new task, or both:
+   SVG directory not set yet: always add this second question, with a path that suits the project:
+
+   > Where should I store SVG icon files in this project? For example `relative/directory/here`
+
+5. The user's next message may contain an icon name, a new task, or both. If it has an icon name but the SVG directory is still not set, do the task if there is one, keep the placeholder, and end by asking only for the directory. Save and swap the icon once the user answers. Otherwise:
    - **Icon name:** save it (step 3), swap the placeholder, confirm in one short line.
    - **Icon name and a task:** swap the icon first, then carry on with the task in the same turn, without waiting for another message.
    - **Only a task:** do the task, keep the placeholder, and repeat the question at the end. Don't open the same page again unless asked.
@@ -90,13 +94,14 @@ Placeholder:
 
 The user answers with a name, e.g. `ic:baseline-10mp`. If the collection prefix is missing, ask for the full name. The page shows each icon's license: if the picked one is not MIT, ISC, Apache, BSD or CC0, tell the user what it requires before saving.
 
-1. Save it to the directory from `ai.md` as `<prefix>-<name>.svg`. Don't overwrite an existing file:
+1. Directory not set in `ai.md` and not given by the user: stop and ask for it (step 1). An icon name alone is not a permission to choose the directory.
+2. Save the icon to that directory as `<prefix>-<name>.svg`. Don't overwrite an existing file:
 
    ```bash
    NODE_OPTIONS= npx --yes better-icons get ic:baseline-10mp --color currentColor --size 24 > relative/directory/here/ic-baseline-10mp.svg
    ```
 
-2. Check that the file contains an `<svg`, then add it to the list in `ai.md` with the phrases from the search that fit the icon, and its ID after the link. If the new icon replaces an old one, update the old entry instead (path and ID), and delete the old file only if the user agrees.
-3. Use it where the user asked, as the project does it. Keep `viewBox` and `currentColor`: inline, the icon takes the surrounding text color; in `<img>` it doesn't.
+3. Check that the file contains an `<svg`, then add it to the list in `ai.md` with the phrases from the search that fit the icon, and its ID after the link. If the new icon replaces an old one, update the old entry instead (path and ID), and delete the old file only if the user agrees.
+4. Use it where the user asked, as the project does it. Keep `viewBox` and `currentColor`: inline, the icon takes the surrounding text color; in `<img>` it doesn't.
 
 More icons wanted: open the page again with other phrases.
