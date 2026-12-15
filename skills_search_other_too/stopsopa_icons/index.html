@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<!--
+  Icon picker page of the stopsopa_icons skill.
+
+  Why it exists: the Iconify search returns at most 128 icons per request, and a table
+  stored in a URL fits about 40. This page searches Iconify by itself, in the browser,
+  so the AI passes only the phrases and the user sees every match that can be reached.
+
+  How it works:
+    1. Take phrases from <meta name="icon-query"> (filled in by the skill) or from ?q=trash,delete
+    2. For each phrase search all collections at once, to show something quickly
+    3. Search again in small groups of collections. A group that hits the 128 limit is
+       split in half and searched again, down to a single collection
+    4. Merge, sort, render. A click on an icon copies its name, to paste to the AI
+    5. Load pictures only for collections scrolled into view, many icons of one collection
+       per request. One request per icon doesn't work: Iconify answers 429 after a burst
+
+  No build and no dependencies. Works from file:// and from any static hosting.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="icon-query" content="" />
+    <title>Pick an icon</title>
+    <style>
+      body {
+        margin: 0;
+        font: 14px/1.4 system-ui, sans-serif;
+        color: #1c1c1c;
+        background: #fff;
+      }
+
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding: 12px 16px;
+        background: #fff;
+        border-bottom: 1px solid #ddd;
+
+        form,
+        .filters {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+
+        .filters {
+          margin-top: 8px;
+        }
+
+        input,
+        select,
+        button {
+          font: inherit;
+          padding: 6px 8px;
+        }
+
+        #query {
+          flex: 1;
+          min-width: 200px;
+        }
+
+        #status {
+          margin: 8px 0 0;
+        }
+      }
+
+      #grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        gap: 8px;
+        padding: 16px;
+
+        .icon {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 6px;
+          padding: 12px 8px;
+          font: inherit;
+          color: inherit;
+          background: #fff;
+          border: 1px solid #ddd;
+          border-radius: 6px;
+          cursor: pointer;
+          content-visibility: auto;
+          contain-intrinsic-size: auto 150px;
+
+          &:hover,
+          &:focus-visible {
+            border-color: #0b62d6;
+          }
+
+          &.picked {
+            background: #e3efff;
+            border-color: #0b62d6;
+          }
+
+          .sizes {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+          }
+
+          .name {
+            overflow-wrap: anywhere;
+            user-select: text;
+          }
+
+          .license {
+            font-size: 12px;
+            color: #666;
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <form id="form" data-testid="icon-search-form">
+        <input id="query" data-testid="icon-search-query" aria-label="Phrases, separated by commas" placeholder="trash, delete, bin" />
+        <button data-testid="icon-search-submit">Search</button>
+      </form>
+      <div class="filters">
+        <input id="name" data-testid="icon-filter-name" aria-label="Filter by name" placeholder="Filter by name, e.g. outline" />
+        <select id="collection" data-testid="icon-filter-collection" aria-label="Collection"></select>
+        <select id="license" data-testid="icon-filter-license" aria-label="License"></select>
+      </div>
+      <p id="status" data-testid="icon-status" role="status"></p>
+    </header>
+    <main id="grid" data-testid="icon-grid"></main>
+
+    <script>
+      const API = "https://api.iconify.design";
+      const API_LIMIT = 128; // the most icons Iconify returns for one search, whatever limit is asked for
+      const GROUP_SIZE = 10; // collections searched by one request
+      const PARALLEL = 6;
+      const ICONS_PER_REQUEST = 60; // pictures of one collection loaded by one request, keeps the URL short
+      // Iconify blocks for up to about a minute when it gets too many requests. Its 429 response has no
+      // CORS headers, so in the browser it looks like a network error: fetch throws, the status is unknown.
+      const RETRY_DELAYS = [2000, 5000, 15000, 40000];
+
+      function parsePhrases(text) {
+        const phrases = text.split(",").map((phrase) => phrase.trim().toLowerCase());
+        return [...new Set(phrases.filter(Boolean))];
+      }
+
+      async function getJson(path) {
+        for (const delay of [...RETRY_DELAYS, null]) {
+          let response = null;
+          try {
+            response = await fetch(API + path);
+          } catch (error) {
+            if (delay === null || navigator.onLine === false) {
+              throw error;
+            }
+          }
+          if (response?.ok) {
+            return response.json();
+          }
+          if (response && (response.status !== 429 || delay === null)) {
+            throw new Error(`${response.status} ${path}`);
+          }
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+      }
+
+      // Builds a standalone SVG from an Iconify collection response. An alias points to another icon
+      // and may rotate or flip it. Returns null when the response doesn't have the icon.
+      function buildSvg(data, name) {
+        const chain = [];
+        let current = name;
+        while (data.aliases?.[current] && chain.length < 10) {
+          chain.push(data.aliases[current]);
+          current = data.aliases[current].parent;
+        }
+        const icon = data.icons[current];
+        if (icon === undefined) {
+          return null;
+        }
+        chain.push(icon);
+
+        const pick = (key, fallback) => chain.find((item) => item[key] !== undefined)?.[key] ?? data[key] ?? fallback;
+        const isFlipped = (key) => chain.filter((item) => item[key]).length % 2 === 1;
+        const rotate = chain.reduce((sum, item) => sum + (item.rotate ?? 0), 0) % 4;
+        let left = pick("left", 0);
+        let top = pick("top", 0);
+        let width = pick("width", 16);
+        let height = pick("height", 16);
+        const x = left + width / 2;
+        const y = top + height / 2;
+
+        const transforms = [];
+        if (rotate) transforms.push(`rotate(${rotate * 90} ${x} ${y})`);
+        if (isFlipped("hFlip")) transforms.push(`translate(${2 * x} 0) scale(-1 1)`);
+        if (isFlipped("vFlip")) transforms.push(`translate(0 ${2 * y}) scale(1 -1)`);
+        if (rotate % 2) {
+          [width, height] = [height, width];
+          left = x - width / 2;
+          top = y - height / 2;
+        }
+
+        const body = transforms.length ? `<g transform="${transforms.join(" ")}">${icon.body}</g>` : icon.body;
+        return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="${left} ${top} ${width} ${height}">${body}</svg>`;
+      }
+
+      // Loads pictures of one collection, calls onSvg(id, svg) for each icon found.
+      async function loadSvgs(prefix, names, onSvg) {
+        const data = await getJson(`/${prefix}.json?icons=${names.join(",")}`);
+        for (const name of names) {
+          const svg = buildSvg(data, name);
+          if (svg) {
+            onSvg(`${prefix}:${name}`, svg);
+          }
+        }
+      }
+
+      async function search(phrase, prefixes) {
+        const params = new URLSearchParams({ query: phrase, limit: "999" });
+        if (prefixes) {
+          params.set("prefixes", prefixes.join(","));
+        }
+        return (await getJson(`/search?${params}`)).icons;
+      }
+
+      // Lower is better: exact name, then name starting with the phrase, then phrase as a word, then the rest.
+      function score(id, phrases) {
+        const name = id.slice(id.indexOf(":") + 1);
+        const scores = phrases.map((phrase) => {
+          const slug = phrase.replace(/\s+/g, "-");
+          if (name === slug) return 0;
+          if (name.startsWith(`${slug}-`)) return 1;
+          if (`-${name}-`.includes(`-${slug}-`)) return 2;
+          return 3;
+        });
+        return Math.min(...scores) * 1000 + name.length;
+      }
+
+      // Calls onIcons(ids) with each batch. Returns what could not be fetched completely.
+      async function searchAll(phrases, prefixes, onIcons, isCurrent = () => true) {
+        const queue = phrases.map((phrase) => ({ phrase, prefixes: null }));
+        for (const phrase of phrases) {
+          for (let i = 0; i < prefixes.length; i += GROUP_SIZE) {
+            queue.push({ phrase, prefixes: prefixes.slice(i, i + GROUP_SIZE) });
+          }
+        }
+
+        const result = { capped: [], failed: 0 };
+
+        async function run(job) {
+          try {
+            const icons = await search(job.phrase, job.prefixes);
+            if (isCurrent()) {
+              onIcons(icons);
+            }
+            if (job.prefixes && icons.length >= API_LIMIT) {
+              if (job.prefixes.length > 1) {
+                const half = Math.ceil(job.prefixes.length / 2);
+                await run({ phrase: job.phrase, prefixes: job.prefixes.slice(0, half) });
+                await run({ phrase: job.phrase, prefixes: job.prefixes.slice(half) });
+              } else {
+                result.capped.push(`${job.prefixes[0]} (${job.phrase})`);
+              }
+            }
+          } catch (error) {
+            console.error(error);
+            result.failed += 1;
+          }
+        }
+
+        async function worker() {
+          while (queue.length && isCurrent()) {
+            await run(queue.shift());
+          }
+        }
+
+        await Promise.all(Array.from({ length: PARALLEL }, worker));
+        return result;
+      }
+
+      function init() {
+        const $ = (id) => document.getElementById(id);
+        let collections = null;
+        let icons = new Set();
+        let phrases = [];
+        let message = "";
+        let searchId = 0;
+        let renderTimer = null;
+
+        const prefixOf = (id) => id.slice(0, id.indexOf(":"));
+        const licenseOf = (id) => collections[prefixOf(id)]?.license?.title ?? "unknown license";
+
+        function fillSelect(select, allLabel, entries) {
+          const current = select.value;
+          const options = [...entries].sort((a, b) => a[1].localeCompare(b[1]));
+          select.replaceChildren(new Option(allLabel, ""), ...options.map(([value, label]) => new Option(label, value)));
+          select.value = entries.has(current) ? current : "";
+        }
+
+        function createCard(id) {
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "icon";
+          card.dataset.id = id;
+          card.dataset.testid = `icon-${id}`;
+          card.title = `Copy ${id}`;
+
+          const sizes = document.createElement("span");
+          sizes.className = "sizes";
+          for (const size of [64, 24]) {
+            const img = document.createElement("img");
+            img.alt = "";
+            img.height = size;
+            img.style.maxWidth = `${size * 1.5}px`;
+            sizes.append(img);
+          }
+
+          const name = document.createElement("span");
+          name.className = "name";
+          name.textContent = id;
+
+          const license = document.createElement("span");
+          license.className = "license";
+          license.textContent = licenseOf(id);
+
+          card.append(sizes, name, license);
+          return card;
+        }
+
+        const cards = new Map();
+
+        // Pictures: a card close to the viewport requests all missing pictures of its collection.
+        const requested = new Set();
+        let pictureQueue = [];
+        let pictureWorkers = 0;
+
+        function showSvg(id, svg) {
+          // As <img> with a data URL, an icon can't run scripts or clash with ids of other icons.
+          const src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+          cards.get(id)?.querySelectorAll("img").forEach((img) => (img.src = src));
+        }
+
+        async function pictureWorker() {
+          pictureWorkers += 1;
+          while (pictureQueue.length) {
+            const { prefix, names } = pictureQueue.shift();
+            try {
+              await loadSvgs(prefix, names, showSvg);
+            } catch (error) {
+              console.error(error);
+              // Allows another try on the next render, e.g. after a new search or a filter change.
+              names.forEach((name) => requested.delete(`${prefix}:${name}`));
+            }
+          }
+          pictureWorkers -= 1;
+        }
+
+        function requestCollection(prefix) {
+          const names = [...cards.keys()]
+            .filter((id) => icons.has(id) && prefixOf(id) === prefix && requested.has(id) === false)
+            .map((id) => id.slice(prefix.length + 1));
+          for (let i = 0; i < names.length; i += ICONS_PER_REQUEST) {
+            pictureQueue.push({ prefix, names: names.slice(i, i + ICONS_PER_REQUEST) });
+          }
+          names.forEach((name) => requested.add(`${prefix}:${name}`));
+          while (pictureWorkers < PARALLEL && pictureQueue.length > 0) {
+            pictureWorker();
+          }
+        }
+
+        const observer = new IntersectionObserver(
+          (entries) => {
+            const prefixes = entries.filter((entry) => entry.isIntersecting).map((entry) => prefixOf(entry.target.dataset.id));
+            new Set(prefixes).forEach(requestCollection);
+          },
+          { rootMargin: "400px" },
+        );
+
+        function render() {
+          const all = [...icons].sort((a, b) => score(a, phrases) - score(b, phrases) || a.localeCompare(b));
+          fillSelect($("collection"), "All collections", new Map(all.map((id) => [prefixOf(id), collections[prefixOf(id)]?.name ?? prefixOf(id)])));
+          fillSelect($("license"), "All licenses", new Map(all.map((id) => [licenseOf(id), licenseOf(id)])));
+
+          const text = $("name").value.trim().toLowerCase();
+          const prefix = $("collection").value;
+          const license = $("license").value;
+          const visible = all.filter(
+            (id) => id.includes(text) && (prefix === "" || prefixOf(id) === prefix) && (license === "" || licenseOf(id) === license),
+          );
+
+          observer.disconnect();
+          $("grid").replaceChildren(
+            ...visible.map((id) => {
+              if (cards.has(id) === false) {
+                cards.set(id, createCard(id));
+              }
+              return cards.get(id);
+            }),
+          );
+          visible.filter((id) => requested.has(id) === false).forEach((id) => observer.observe(cards.get(id)));
+          $("status").textContent = `${visible.length} of ${all.length} icons. ${message}`;
+        }
+
+        // Batches arrive many times per second, so rendering is grouped.
+        function scheduleRender() {
+          renderTimer ??= setTimeout(() => {
+            renderTimer = null;
+            render();
+          }, 400);
+        }
+
+        async function start() {
+          const id = ++searchId;
+          phrases = parsePhrases($("query").value);
+          icons = new Set();
+          pictureQueue.forEach(({ prefix, names }) => names.forEach((name) => requested.delete(`${prefix}:${name}`)));
+          pictureQueue = [];
+          if (phrases.length === 0) {
+            $("grid").replaceChildren();
+            $("status").textContent = "Type a phrase to search.";
+            return;
+          }
+          document.title = `Icons: ${phrases.join(", ")}`;
+          $("status").textContent = "Searching…";
+          message = "Searching…";
+
+          try {
+            collections ??= await getJson("/collections");
+          } catch (error) {
+            console.error(error);
+            $("status").textContent = "Can't reach Iconify. Check the connection and search again.";
+            return;
+          }
+
+          const result = await searchAll(
+            phrases,
+            Object.keys(collections),
+            (ids) => {
+              ids.forEach((icon) => icons.add(icon));
+              scheduleRender();
+            },
+            () => id === searchId,
+          );
+          if (id === searchId) {
+            message = "Click an icon to copy its name.";
+            if (result.capped.length) {
+              message += ` Only the first ${API_LIMIT} shown from: ${result.capped.join(", ")}.`;
+            }
+            if (result.failed) {
+              message += ` ${result.failed} requests failed, so some icons may be missing. Search again to retry.`;
+            }
+            render();
+          }
+        }
+
+        $("form").addEventListener("submit", (event) => {
+          event.preventDefault();
+          start();
+        });
+        $("name").addEventListener("input", scheduleRender);
+        $("collection").addEventListener("change", render);
+        $("license").addEventListener("change", render);
+
+        $("grid").addEventListener("click", async (event) => {
+          const card = event.target.closest(".icon");
+          if (card) {
+            document.querySelector(".icon.picked")?.classList.remove("picked");
+            card.classList.add("picked");
+            try {
+              await navigator.clipboard.writeText(card.dataset.id);
+              $("status").textContent = `Copied ${card.dataset.id}. Paste it to the AI.`;
+            } catch {
+              $("status").textContent = `Picked ${card.dataset.id}. Copying was blocked, so type this name to the AI.`;
+            }
+          }
+        });
+
+        $("query").value =
+          new URLSearchParams(location.search).get("q") ?? document.querySelector('meta[name="icon-query"]').content;
+        start();
+      }
+
+      if (typeof document === "object") {
+        init();
+      }
+    </script>
+  </body>
+</html>

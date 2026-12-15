@@ -1,10 +1,10 @@
 ---
 name: stopsopa_icons
-description: Search for icons by phrase and show them to the user as pictures, in one table opened in the default browser, so the user can pick one by its name. Saves the picked icon as SVG and tracks it in ai.md, so the project reuses icons it already has. Use when the user wants to find, see, compare or choose an icon, or when UI being built needs one.
+description: "Search for icons by phrase and show hundreds of matches to the user as pictures, on one page opened in the default browser, so the user can pick one by its name. Saves the picked icon as SVG and tracks it in ai.md, so the project reuses icons it already has. Use when the user wants to find, see, compare or choose an icon, or asks to build or change UI that needs one: a placeholder icon is used meanwhile, so the main work is not interrupted."
 license: GPL-2.0-only
 metadata:
   author: stopsopa
-  version: "1.0.0"
+  version: "1.3.1"
   website: https://github.com/stopsopa/stopsopa.github.io
   created: "2026-12-15 21:55:09"
 ---
@@ -24,65 +24,71 @@ Always use **SVG**, in the preview and in the project. No PNG, icon fonts or emo
 
 Directory where to copy icon svg files in this project is `relative/directory/here`
 
-- [trash, delete, bin](relative/directory/here/lucide-trash-2.svg)
-- [copy, duplicate](other/place/icon.svg)
+- [trash, delete, bin](relative/directory/here/lucide-trash-2.svg) `lucide:trash-2`
+- [copy, duplicate](other/place/icon.svg) `ic:baseline-content-copy`
 ```
 
-`[]` holds all phrases used to find that icon, `()` the SVG path relative to the project root.
+`[]` holds all phrases used to find that icon, `()` the SVG path relative to the project root, and after the link is the original Iconify ID the icon came from. An icon from elsewhere has no ID: leave it out, don't guess.
 
-- File, section or directory sentence missing: ask the user where to store SVG files in this project, then create only what is missing. Leave the rest of `ai.md` untouched.
+- File, section or directory sentence missing: ask the user (while building UI, only at the end of the job) where to store SVG files in this project, then create only what is missing. Leave the rest of `ai.md` untouched.
 - An entry fits the needed icon by phrase or meaning (delete button = `trash`): use that SVG, add the new phrase to its `[]`, tell the user, and stop here.
-- The entry's file doesn't exist: tell the user and ask whether to restore it or pick a new icon.
+- The entry's file doesn't exist: tell the user and ask whether to restore it from its ID or pick a new icon.
 - No entry fits, or the user wants a different icon: continue.
 
-## 2. Search
+## 2. Search and show
 
-Use the `better-icons` skill: MCP tool `search_icons`, or without MCP:
+`index.html`, next to this file, does the search in the browser. It goes through all Iconify collections, so it shows hundreds of icons, where one `better-icons` search stops at 128. Don't search or list icons yourself.
 
-```bash
-NODE_OPTIONS= npx --yes better-icons search "trash" --limit 40
-```
-
-- Search the phrase plus 1-3 useful synonyms (`trash`, `delete`, `bin`). Use only IDs the search returned.
-- Keep about 20 icons, 40 at most (the table is stored in the URL), best first. Prefer different collections and styles (outline, filled, duotone) over variants of one icon.
-- Nothing found: say so, suggest other phrases, don't open a page.
-
-## 3. Show
-
-Replace the IDs between the `EEE` lines, one per line, and run the whole block. It prints the link and opens one page with a table, 3 icons per row to limit scrolling. Each icon has 3 columns: 64 px (details), 24 px (button size), and its name linked to Iconify. `&split=10` narrows the editor panel, to leave more space for the icons.
+Set `SKILL_DIR` to the directory of this file and `PHRASES` to the phrase plus 1-3 useful synonyms, separated by commas (English letters, digits, spaces and `-` only). Run the whole block:
 
 ```bash
-URL="$({
-  echo "| 64 px | 24 px | Icon | 64 px | 24 px | Icon | 64 px | 24 px | Icon |"
-  echo "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"
-  N=0
-  while read -r ID; do
-    SVG="https://api.iconify.design/${ID/://}.svg"
-    printf '%s' "| ![${ID}](${SVG}?height=64) | ![${ID}](${SVG}?height=24) | [${ID}](https://icon-sets.iconify.design/${ID/://}/) "
-    N=$((N + 1))
-    if [ $((N % 3)) -eq 0 ]; then echo "|"; fi
-  done <<'EEE'
-lucide:trash-2
-tabler:trash-filled
-iconamoon:trash-duotone
-EEE
-} | /bin/bash "${REPO_DIR%/}/pages/services/markdown/generate.sh")"
+SKILL_DIR="/absolute/path/to/stopsopa_icons"
+PHRASES="trash, delete, bin"
 
-if [ -n "${URL}" ]; then
-  URL="${URL}&split=10"
-  echo "${URL}"
-  if command -v open > /dev/null; then open "${URL}"; else xdg-open "${URL}"; fi
+PHRASES="$(printf '%s' "${PHRASES}" | tr -cd 'A-Za-z0-9 ,-')"
+PAGE="$(mktemp -d)/icons.html"
+if sed "s/name=\"icon-query\" content=\"\"/name=\"icon-query\" content=\"${PHRASES}\"/" "${SKILL_DIR}/index.html" > "${PAGE}"; then
+  echo "${PAGE}"
+  if command -v open > /dev/null; then open "${PAGE}"; else xdg-open "${PAGE}"; fi
 fi
 ```
 
-- Opening the page needs no permission. Don't open the icons separately. Link only requested: skip opening.
-- Link generation failed: show the error and list the icons as links to `https://icon-sets.iconify.design/<prefix>/<name>/`.
+The phrases go into a copy of the page, because `open` on macOS can drop `?q=` from a file path. When the page is served over http, `?q=trash,delete` works too.
 
-Then say the page is open, give the complete link as a fallback, and ask which icon the user likes. Don't repeat the list.
+- Opening the page needs no permission. Path only requested: skip opening.
+- Page can't be opened (e.g. remote machine): say so, and give links to `https://icon-sets.iconify.design/?query=<phrase>`.
 
-## 4. Save and use the picked icon
+Then say the page is open and give the full path as a fallback. If the user only wanted to find an icon, ask which one they like. If the icon is part of UI being built, follow "Building UI: icons on the side" below. Mention that a click copies the icon's name, and that the page can filter by name, collection and license, and search other phrases.
 
-The user answers with a name, e.g. `ic:baseline-10mp`. If it fits more than one icon from the table, ask which one.
+### Building UI: icons on the side
+
+When the user asks to build or change something ("build a list with a delete button") and it needs an icon, the build is the main topic and the icon is a side topic. Never stop the work to wait for an icon:
+
+1. Check `ai.md` (step 1). An entry fits: use that icon, no placeholder and no question. SVG directory not set yet: don't ask now, ask together with the question in point 4.
+2. Open the picker page (step 2), one page per missing icon. Say in one short line that it is open, and don't ask anything yet.
+3. Put the placeholder below where the icon goes, with `data-icon-placeholder` set to the main searched phrase, and finish the whole job.
+4. End the final message with this question, naming the icons still missing:
+
+   > Let me know if you decided what icon to use: `trash`
+
+5. The user's next message may contain an icon name, a new task, or both:
+   - **Icon name:** save it (step 3), swap the placeholder, confirm in one short line.
+   - **Icon name and a task:** swap the icon first, then carry on with the task in the same turn, without waiting for another message.
+   - **Only a task:** do the task, keep the placeholder, and repeat the question at the end. Don't open the same page again unless asked.
+
+Placeholder:
+
+```html
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon-placeholder="trash"><rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3 3"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.2M12 16.5h.01"/></svg>
+```
+
+- Don't save the placeholder as a file or add it to `ai.md`.
+- In JSX write the attributes in camelCase (`strokeWidth`). `data-icon-placeholder` stays as it is.
+- To swap, find it with `grep -rn 'data-icon-placeholder="trash"'` (skip `node_modules` and `.git`), replace every match with the picked icon, and keep the size and classes.
+
+## 3. Save and use the picked icon
+
+The user answers with a name, e.g. `ic:baseline-10mp`. If the collection prefix is missing, ask for the full name. The page shows each icon's license: if the picked one is not MIT, ISC, Apache, BSD or CC0, tell the user what it requires before saving.
 
 1. Save it to the directory from `ai.md` as `<prefix>-<name>.svg`. Don't overwrite an existing file:
 
@@ -90,7 +96,7 @@ The user answers with a name, e.g. `ic:baseline-10mp`. If it fits more than one 
    NODE_OPTIONS= npx --yes better-icons get ic:baseline-10mp --color currentColor --size 24 > relative/directory/here/ic-baseline-10mp.svg
    ```
 
-2. Check that the file contains an `<svg`, then add it to the list in `ai.md` with all phrases used in the search. If the new icon replaces an old one, update the old entry instead, and delete the old file only if the user agrees.
+2. Check that the file contains an `<svg`, then add it to the list in `ai.md` with the phrases from the search that fit the icon, and its ID after the link. If the new icon replaces an old one, update the old entry instead (path and ID), and delete the old file only if the user agrees.
 3. Use it where the user asked, as the project does it. Keep `viewBox` and `currentColor`: inline, the icon takes the surrounding text color; in `<img>` it doesn't.
 
-More icons wanted: search again and open a new page with icons not shown yet.
+More icons wanted: open the page again with other phrases.
