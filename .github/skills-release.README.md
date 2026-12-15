@@ -26,7 +26,8 @@ Details and usage: `/bin/bash .github/skills-release.sh --help`
    - `bash/hardlink/SKILL.md` -> `_bash/hardlink/SKILL.md`
 4. generate `skills.json` in the root of stopsopa/skills - data for the github page (see below)
 5. **last step of building the content**: copy everything from `.github/skills-release/` (hidden files too)
-   to the root of stopsopa/skills
+   to the root of stopsopa/skills, `RELEASE_COMMIT_SHA` in `<title>` of `index.html` is replaced with sha of the
+   source commit (change of that sha alone doesn't count as a change in step 7)
 6. generate `ls.txt` (report of all released files)
 7. commit + push to `main` (no commit when nothing changed)
 

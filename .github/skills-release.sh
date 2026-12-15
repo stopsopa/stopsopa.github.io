@@ -173,6 +173,8 @@ Steps:
   7. (after 6) copy whole content of .github/skills-release/ (hidden files too) to the root of ${TARGET_NAME}:
      README.md, index.html (github page), .github/workflows/* (github actions of the target repository).
      That directory is the only way to control what is in the root of the target repository.
+     RELEASE_COMMIT_SHA in index.html is replaced with sha of the commit of THIS repository the release is made from
+     (<title> of the github page). Change of that sha alone doesn't trigger a commit in the target repository.
      Spec of the whole system: .github/skills-release.README.md
   8. (after 7) generate ls.txt in ${TARGET_NAME}: list of all released files (without .git and ls.txt itself,
      sorted) in format: permissions, human readable size, path. Committed together with the files.
@@ -628,6 +630,15 @@ EEE
 # Done after all generated files except ls.txt, so ls.txt lists these files too.
 cp -R "${RELEASE_DIR}/." "${TARGET}/"
 
+# commit of THIS (source) repository injected into index.html, to see in <title> of the github page what it was released from.
+# Has to be done before ls.txt (size of index.html), sha has constant length so it doesn't change ls.txt on every run.
+SOURCE_SHA="${GITHUB_SHA:-$(git -C "${_ROOT}" rev-parse HEAD)}"
+if ! grep -q "RELEASE_COMMIT_SHA" "${RELEASE_DIR}/index.html"; then
+  echo "${0} error: placeholder RELEASE_COMMIT_SHA not found in ${RELEASE_DIR}/index.html"
+  exit 1
+fi
+sed "s/RELEASE_COMMIT_SHA/${SOURCE_SHA}/g" "${RELEASE_DIR}/index.html" > "${TARGET}/index.html"
+
 cat <<EEE
 
 ${0}: content of RELEASE_DIR=>${RELEASE_DIR}< copied to the root of ${TARGET_NAME}:
@@ -680,7 +691,11 @@ EEE
 
 git -C "${TARGET}" add -A
 
-if git -C "${TARGET}" diff --cached --quiet; then
+# index.html is checked separately: lines where only the injected SOURCE_SHA differs are ignored (-I),
+# otherwise there would be a commit on every run
+INDEX_DIFF="$(git -C "${TARGET}" diff --cached -I '<title>[0-9a-f]{40}</title>' -- index.html)"
+
+if [[ -z "${INDEX_DIFF}" ]] && git -C "${TARGET}" diff --cached --quiet -- . ':(exclude)index.html'; then
   echo "${0}: nothing changed in skills - no commit, no push"
   if [[ "${DRY_RUN}" == "1" ]]; then
     pause_for_inspection "nothing changed, nothing committed, nothing pushed."
@@ -689,8 +704,6 @@ if git -C "${TARGET}" diff --cached --quiet; then
   ci_summary "nothing changed - no commit, no push"
   exit 0
 fi
-
-SOURCE_SHA="${GITHUB_SHA:-$(git -C "${_ROOT}" rev-parse HEAD)}"
 
 git -C "${TARGET}" \
   -c user.name="stopsopa.github.io pipeline" \
