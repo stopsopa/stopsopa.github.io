@@ -34,6 +34,7 @@ export default async function buildHeader() {
 
         var a = document.createElement("a");
         a.setAttribute("href", "/index.html");
+        a.setAttribute('data-no-link-popup', '')
 
         var img = document.createElement("img");
         img.setAttribute("src", `${getThrow("GITHUB_SOURCES_PREFIX")}/actions/workflows/pipeline.yml/badge.svg`);
