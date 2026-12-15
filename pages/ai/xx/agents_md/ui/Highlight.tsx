@@ -14,9 +14,15 @@
  *   dir           green background              column "snippet" (directories only)
  *   tags          yellow background             column "tags"
  *
+ *   tab "Projects" (ProjectsTab.tsx, SnippetAddToProjects.tsx), the same looks for its own criteria:
+ *   name          yellow background             column "project"
+ *   project_dir   bold, violet underline        column "directory"
+ *   md_files      blue border                   column "md files"
+ *   (snippets: not shown in the table, nothing to mark)
+ *
  *   path and dir can mark the same letters: both looks are applied together (bold + underline on green).
  *
- * Fuzzy criteria (description, body, path) have two strengths of a match, the second one with a weaker look
+ * Fuzzy criteria (description, body, path, name, project_dir, md_files) have two strengths of a match, the second one with a weaker look
  * (class agents_md_hit_KIND_weak: pale and dashed / dotted, Highlight.css), both shown as samples by the inputs:
  *
  *   strong     the same word, or the word of the query is a part of the word ("codi" in "coding")
@@ -41,7 +47,7 @@
  *
  * Empty query / no segments / nothing selected: plain text, nothing marked.
  */
-import React from "react";
+import React, { useId } from "react";
 
 import "./Highlight.css";
 
@@ -72,38 +78,54 @@ function levenshtein(a: string, b: string): number {
 type Hit = { start: number; end: number; weak: boolean };
 
 /**
- * Which part of the word (lowercase) to mark for the given words of the query, null: nothing.
- * The strongest of the matches of all words of the query wins: the same > part of it > similar.
+ * Which parts of the word (lowercase) to mark for the given words of the query, [] = nothing.
+ * The strongest kind of match wins: the same > part of it > similar.
+ * Parts: every occurrence of every word of the query - one word of the text can hold several of them
+ * ("_" joins words: "stopsopa__telazekah" is one word, query "sopa ka" marks both "sopa" and "ka").
  *
- *   hit("typescript", ["typescript"]) -> 0, 10           the same
- *   hit("typescript", ["script"])     -> 4, 10           part of it
- *   hit("typescript", ["typscript"])  -> 0, 10, weak     similar (typo)
- *   hit("typescript", ["bash"])       -> null
+ *   hit("typescript", ["typescript"])          -> [0, 10]                the same
+ *   hit("typescript", ["script"])              -> [4, 10]                part of it
+ *   hit("stopsopa__telazekah", ["sopa", "ka"]) -> [4, 8], [16, 18]       parts of it, all of them
+ *   hit("typescript", ["typscript"])           -> [0, 10, weak]          similar (typo)
+ *   hit("typescript", ["bash"])                -> []
  */
-function hit(word: string, query: string[]): Hit | null {
-  let part: Hit | null = null;
+function hit(word: string, query: string[]): Hit[] {
+  const parts: Hit[] = [];
 
-  let similar: Hit | null = null;
+  let similar = false;
 
   for (const q of query) {
     if (word === q) {
-      return { start: 0, end: word.length, weak: false };
+      return [{ start: 0, end: word.length, weak: false }];
     }
 
-    const index = word.indexOf(q);
+    for (let index = word.indexOf(q); index !== -1; index = word.indexOf(q, index + 1)) {
+      parts.push({ start: index, end: index + q.length, weak: false });
+    }
 
-    if (index !== -1) {
-      part = part ?? { start: index, end: index + q.length, weak: false };
-    } else if (levenshtein(word, q) / Math.max(word.length, q.length) < MAX_DISTANCE) {
-      similar = similar ?? { start: 0, end: word.length, weak: true };
+    if (!word.includes(q) && levenshtein(word, q) / Math.max(word.length, q.length) < MAX_DISTANCE) {
+      similar = true;
     }
   }
 
-  return part ?? similar;
+  if (parts.length > 0) {
+    return parts;
+  }
+
+  return similar ? [{ start: 0, end: word.length, weak: true }] : [];
 }
 
+// fuzzy criteria: strong and possible (weak) look
+const FUZZY = ["description", "body", "path", "name", "project_dir", "md_files"] as const;
+
+type FuzzyKind = (typeof FUZZY)[number];
+
 // criterion which marked the text - decides the look (Highlight.css)
-export type HitKind = "description" | "body" | "path" | "dir" | "tags";
+export type HitKind = FuzzyKind | "dir" | "tags";
+
+// name of a criterion which has a look (criteria of the score tooltip, ScoreTip.tsx)
+export const isHitKind = (field: string): field is HitKind =>
+  (FUZZY as readonly string[]).includes(field) || field === "dir" || field === "tags";
 
 // look of a mark: the criterion, "_weak" - possible match of a fuzzy criterion (typo only)
 type Look = HitKind | `${HitKind}_weak`;
@@ -114,7 +136,7 @@ const mark = (text: string, key: number | string, looks: readonly Look[]) => (
   </mark>
 );
 
-// parts of the text matching the fuzzy query, in order, not overlapping
+// parts of the text matching the fuzzy query (can overlap: render() joins them)
 function fuzzyRanges(text: string, query: string): Hit[] {
   const wanted = query.toLowerCase().match(WORD) ?? [];
 
@@ -125,9 +147,7 @@ function fuzzyRanges(text: string, query: string): Hit[] {
   }
 
   for (const match of text.matchAll(WORD)) {
-    const found = hit(match[0].toLowerCase(), wanted);
-
-    if (found) {
+    for (const found of hit(match[0].toLowerCase(), wanted)) {
       ranges.push({ start: match.index + found.start, end: match.index + found.end, weak: found.weak });
     }
   }
@@ -144,8 +164,13 @@ function render(text: string, ranges: [HitKind, Hit[]][]) {
 
   for (const [kind, list] of ranges) {
     for (const { start, end, weak } of list) {
+      const look: Look = weak ? `${kind}_weak` : kind;
+
       for (let i = start; i < end; i += 1) {
-        kinds[i].push(weak ? `${kind}_weak` : kind);
+        // overlapping parts ("sop" and "opa" in "sopa"): the same look once
+        if (!kinds[i].includes(look)) {
+          kinds[i].push(look);
+        }
       }
     }
   }
@@ -175,7 +200,7 @@ export function Fuzzy({
 }: {
   text: string;
   query: string;
-  kind?: "description" | "body";
+  kind?: FuzzyKind;
 }) {
   return render(text, [[kind, fuzzyRanges(text, query)]]);
 }
@@ -213,25 +238,74 @@ export function HitText({ kind, children }: { kind: HitKind; children: string })
   return mark(children, 0, [kind]);
 }
 
+// where the matches of the criterion are marked: for the explanations of the samples
+const WHERE: Record<HitKind, string> = {
+  description: 'in the column "description"',
+  body: 'in the body - tooltip of the column "snippet"',
+  path: 'in the column "snippet" (whole path, file name too)',
+  dir: 'in the column "snippet"',
+  tags: 'in the column "tags"',
+  name: 'in the column "project"',
+  project_dir: 'in the column "directory"',
+  md_files: 'in the column "md files"',
+};
+
 /**
- * Sample of the look of the given criterion, shown next to its input in the filters (SnippetFilters.tsx).
- * Fuzzy criteria: two samples - strong match and possible (typo) match.
+ * Sample of the look of the given criterion, shown next to its input in the filters (SnippetFilters.tsx,
+ * ProjectFilters.tsx). Fuzzy criteria: two samples - strong match and possible (typo) match.
+ * Every sample has a tooltip above it ("popover-react-tooltip" skill, no "title") explaining what it means.
  */
 export function HitSample({ kind, testid }: { kind: HitKind; testid?: string }) {
-  const fuzzy = kind === "description" || kind === "body" || kind === "path";
+  const fuzzy = (FUZZY as readonly string[]).includes(kind);
+
+  // ids of the tooltips: the component is rendered many times
+  const id = useId();
+
+  const samples: { look: Look; text: string; key: string }[] = fuzzy
+    ? [
+        {
+          key: "strong",
+          look: kind,
+          text: `Strong match ${WHERE[kind]}: the same word, or what you typed is a part of the word ("codi" in "coding").`,
+        },
+        {
+          key: "weak",
+          look: `${kind}_weak`,
+          text: `Possible match ${WHERE[kind]}: only a similar word (typo) - less than half of the letters differ ("codinode" vs "coding"). It still adds to the score, but it may be a coincidence.`,
+        },
+      ]
+    : [
+        {
+          key: "strong",
+          look: kind,
+          text: `Match ${WHERE[kind]}: ${kind === "dir" ? "directory equal to one of the selected segments" : "one of the selected values"}.`,
+        },
+      ];
 
   return (
-    <span
-      className="agents_md_hit_sample"
-      aria-label={
-        fuzzy
-          ? `strong matches of ${kind} are marked like the first sample, possible (typo) matches like the second`
-          : `matches of ${kind} are marked like this`
-      }
-      data-testid={testid}
-    >
-      {mark("Aa", 0, [kind])}
-      {fuzzy && mark("Aa", 1, [`${kind}_weak`])}
+    <span className="agents_md_hit_sample" data-testid={testid}>
+      {samples.map(({ look, text, key }) => (
+        <React.Fragment key={key}>
+          <span
+            className="agents_md_hit_sample_item"
+            tabIndex={0}
+            aria-describedby={`${id}-${key}`}
+            {...{ popovertarget: `${id}-${key}`, "data-popover-hover": "" }}
+            data-testid={testid && `${testid}-${key}`}
+          >
+            {mark("Aa", key, [look])}
+          </span>
+          <span
+            id={`${id}-${key}`}
+            data-popover
+            className="top agents_md_hit_sample_tip"
+            data-testid={testid && `${testid}-${key}-tip`}
+            {...{ popover: "hint" }}
+          >
+            {text}
+          </span>
+        </React.Fragment>
+      ))}
     </span>
   );
 }

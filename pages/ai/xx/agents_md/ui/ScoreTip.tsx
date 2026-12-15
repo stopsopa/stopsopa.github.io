@@ -1,5 +1,7 @@
 /**
- * Tooltip of the column "score" of the tables of snippets (SearchTab.tsx, SnippetPicker.tsx): how the score of
+ * Tooltip of the column "score" of the tables of snippets (SearchTab.tsx, SnippetPicker.tsx) and of projects
+ * (ProjectsTab.tsx - criteria name, project_dir, md_files, snippets, ../matcher/MATCHER.md "Search of projects",
+ * the same way of building the score): how the score of
  * the hovered row was built. The matcher returns only numbers (../matcher/MATCHER.md "Score"), so the formula is
  * rebuilt here from the current priority and the scores of the criteria of that row - the same as formula() of
  * SnippetFilters.tsx, so it follows every change of the priority.
@@ -22,30 +24,34 @@
  */
 import React from "react";
 
-import type { Field, SearchItem } from "./api.ts";
-
-import { HitText } from "./Highlight.tsx";
+import { HitText, isHitKind } from "./Highlight.tsx";
 
 import "./ScoreTip.css";
+
+// row of the search: of snippets (SearchItem) or of projects (ProjectSearchItem)
+type Scored = { score: number | null; scores: Partial<Record<string, number | null>> };
 
 type Props = {
   id: string;
   // hovered row, null: nothing hovered yet
-  item: SearchItem | null;
+  item: Scored | null;
   // current order of the criteria
-  priority: readonly Field[];
+  priority: readonly string[];
   testid?: string;
 };
 
-function Breakdown({ item, priority }: { item: SearchItem; priority: readonly Field[] }) {
+// name of a criterion in its look of the table (Highlight.tsx), plain when it has none (snippets of projects)
+const Name = ({ field }: { field: string }) => (isHitKind(field) ? <HitText kind={field}>{field}</HitText> : <>{field}</>);
+
+function Breakdown({ item, priority }: { item: Scored; priority: readonly string[] }) {
   // criteria given in the query: the matcher returns null for the ones which were not
-  const active = priority.filter((field) => item.scores[field] !== null);
+  const active = priority.filter((field) => item.scores[field] != null);
 
   if (active.length === 0) {
     return <div>nothing to search for: no score</div>;
   }
 
-  const value = (field: Field) => Number(item.scores[field]);
+  const value = (field: string) => Number(item.scores[field]);
 
   if (active.length === 1) {
     return (
@@ -55,7 +61,7 @@ function Breakdown({ item, priority }: { item: SearchItem; priority: readonly Fi
             <td>score</td>
             <td>=</td>
             <td>
-              <HitText kind={active[0]}>{active[0]}</HitText>
+              <Name field={active[0]} />
             </td>
           </tr>
           <tr>
@@ -75,7 +81,7 @@ function Breakdown({ item, priority }: { item: SearchItem; priority: readonly Fi
   const exact = active.reduce((total, field, index) => total + value(field) * weights[index], 0) / sum;
 
   // one row of the table: cells of the terms between "(" and ")", the rest around them is the same in every row
-  const row = (first: React.ReactNode, term: (field: Field, index: number) => [React.ReactNode, React.ReactNode]) => (
+  const row = (first: React.ReactNode, term: (field: string, index: number) => [React.ReactNode, React.ReactNode]) => (
     <tr>
       <td>{first}</td>
       <td>=</td>
@@ -100,7 +106,7 @@ function Breakdown({ item, priority }: { item: SearchItem; priority: readonly Fi
   return (
     <table>
       <tbody>
-        {row("score", (field, index) => [`${weights[index]} ×`, <HitText kind={field}>{field}</HitText>])}
+        {row("score", (field, index) => [`${weights[index]} ×`, <Name field={field} />])}
         {row(item.score ?? "-", (field, index) => [`${weights[index]} ×`, value(field)])}
         {row("", (field, index) => ["", value(field) * weights[index]])}
         <tr>

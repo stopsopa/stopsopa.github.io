@@ -36,7 +36,8 @@
   }
 
   /* bold + underline only: no background, stays light on the dark tooltip */
-  .agents_md_hit_path:not(.agents_md_hit_dir) {
+  .agents_md_hit_path:not(.agents_md_hit_dir),
+  .agents_md_hit_project_dir {
     color: inherit;
   }
 }

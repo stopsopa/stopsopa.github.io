@@ -33,6 +33,8 @@ import { formula } from "./SnippetFilters.tsx";
 
 import TagsField from "./TagsField.tsx";
 
+import { HitSample, isHitKind } from "./Highlight.tsx";
+
 import "./SearchTab.css";
 
 export type ProjectQuery = {
@@ -60,8 +62,8 @@ type Props = {
 // the four text inputs, in the order they are rendered
 const INPUTS: { field: ProjectField; label: string; placeholder: string }[] = [
   { field: "name", label: "Project (fuzzy)", placeholder: "e.g. stopsopa play app" },
-  { field: "project_dir", label: "Directory (fuzzy)", placeholder: "e.g. SPECIAL_web" },
   { field: "md_files", label: "Md files (fuzzy)", placeholder: "e.g. claude" },
+  { field: "project_dir", label: "Directory (fuzzy)", placeholder: "e.g. SPECIAL_web" },
   { field: "snippets", label: "Snippets (fuzzy)", placeholder: "e.g. context grug" },
 ];
 
@@ -127,6 +129,8 @@ export default function ProjectFilters({
               />
               <label htmlFor={`${id}-${field}`}>{label}</label>
             </div>
+            {/* look of the matches of this filter in the table (Highlight.tsx). snippets: no column, no look */}
+            {isHitKind(field) && <HitSample kind={field} testid={`${testid}-${field}-sample`} />}
             <button
               type="button"
               className="secondary"

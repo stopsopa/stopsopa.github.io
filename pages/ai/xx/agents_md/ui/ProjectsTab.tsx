@@ -46,6 +46,8 @@ import ProjectFilters, { givenFields } from "./ProjectFilters.tsx";
 
 import { Fuzzy } from "./Highlight.tsx";
 
+import ScoreTip from "./ScoreTip.tsx";
+
 import FileLine from "./FileLine.tsx";
 
 import SyncX from "./SyncX.tsx";
@@ -355,6 +357,11 @@ export default function ProjectsTab() {
   // prefix of ids of the tooltips of the flags in the first column (one tooltip per project)
   const syncTipId = useId();
 
+  // tooltip of the column "score": breakdown of the score of the hovered row (ScoreTip.tsx)
+  const scoreTipId = `${syncTipId}-score`;
+
+  const [scoreItem, setScoreItem] = useState<ProjectSearchItem | null>(null);
+
   // answer of the search: order of the projects + their scores. null: not asked yet (the table is sorted by name)
   const [ranking, setRanking] = useState<ProjectSearchItem[] | null>(null);
 
@@ -637,7 +644,7 @@ export default function ProjectsTab() {
                   data-no-link-popup=""
                 >
                   {/* words matching the filter "Project (fuzzy)" are marked, the same below for the other filters */}
-                  <Fuzzy text={project.name} query={name} />
+                  <Fuzzy text={project.name} query={name} kind="name" />
                 </a>
                 {/*
                   on the right of the name: the directory of the project as buttons only (<FileLine input={false}>,
@@ -658,17 +665,26 @@ export default function ProjectsTab() {
                   />
                 </span>
               </td>
-              <td data-testid={`agents-md-projects-score-${project.name}`}>{found?.score ?? "-"}</td>
+              {/* hover: breakdown of the score (only rows the search returned) */}
+              <td
+                {...(found
+                  ? { popovertarget: scoreTipId, "data-popover-hover": "", "aria-describedby": scoreTipId }
+                  : {})}
+                onMouseEnter={() => found && setScoreItem(found)}
+                data-testid={`agents-md-projects-score-${project.name}`}
+              >
+                {found?.score ?? "-"}
+              </td>
               {priority.map((field) => (
                 <td key={field}>{found?.scores[field] ?? "-"}</td>
               ))}
               <td className="agents_md_path">
-                <Fuzzy text={project.project_dir} query={project_dir} />
+                <Fuzzy text={project.project_dir} query={project_dir} kind="project_dir" />
               </td>
               <td className="agents_md_items">
                 {project.md_files.map((row) => (
                   <div key={row.md_file}>
-                    <Fuzzy text={row.md_file} query={md_files} />
+                    <Fuzzy text={row.md_file} query={md_files} kind="md_files" />
                   </div>
                 ))}
               </td>
@@ -715,6 +731,9 @@ export default function ProjectsTab() {
           ))}
         </tbody>
       </table>
+
+      {/* one tooltip for all cells of the column "score": how the score of the hovered row was built */}
+      <ScoreTip id={scoreTipId} item={scoreItem} priority={priority} testid="agents-md-projects-score-tip" />
 
       {/*
         One popconfirm for "Delete" of all rows ("popover-react-popconfirm" skill, popover.css is imported in

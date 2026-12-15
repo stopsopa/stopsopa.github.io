@@ -276,7 +276,7 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
                 .map((project) => (
                   <tr key={project.name}>
                     <td>
-                      <Fuzzy text={project.name} query={query.name} />
+                      <Fuzzy text={project.name} query={query.name} kind="name" />
                     </td>
                     <td>
                       {project.md_files.map(({ md_file, snippets }) => {
@@ -304,7 +304,7 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
                               aria-label={`add to ${md_file} of ${project.name}`}
                               data-testid={`${testid}-check`}
                             />
-                            <Fuzzy text={md_file} query={query.md_files} />
+                            <Fuzzy text={md_file} query={query.md_files} kind="md_files" />
                             {listed && <span className="agents_md_add_to_projects_listed">listed</span>}
                           </label>
                         );
