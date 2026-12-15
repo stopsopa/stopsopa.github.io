@@ -1070,7 +1070,7 @@ Text is compared word by word, so order of words and everything around them does
    | ---------------------------------------------------------- | -------------------------------------------------------- |
    | the same                                                   | `1`                                                      |
    | part of it (`script` in `typescript`, `nest` in `nesting`) | `0.8 + 0.2 * length of query word / length of text word` |
-   | similar (typo): levenshtein / longer length `<= 0.5`       | `1 - levenshtein / longer length`                        |
+   | similar (typo): levenshtein / longer length `< 0.5`        | `1 - levenshtein / longer length`                        |
    | anything else                                              | `0`                                                      |
 
 3. score = average over words of the query, `* 100`

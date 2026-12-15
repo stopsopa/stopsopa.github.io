@@ -16,11 +16,19 @@
  *
  *   path and dir can mark the same letters: both looks are applied together (bold + underline on green).
  *
+ * Fuzzy criteria (description, body, path) have two strengths of a match, the second one with a weaker look
+ * (class agents_md_hit_KIND_weak: pale and dashed / dotted, Highlight.css), both shown as samples by the inputs:
+ *
+ *   strong     the same word, or the word of the query is a part of the word ("codi" in "coding")
+ *   possible   only similar (typo, levenshtein < 0.5 of the longer word): "codinode" vs "coding" - 3 edits of 8,
+ *              the matcher still gives it a score (1 - 3/8 = 62), but it may be a coincidence
+ *
  *   // fuzzy (description, body): words of the text matching any word of the query
  *   <Fuzzy text="Use native css nesting" query="nestin csss" kind="description" />
  *       Use native <mark>css</mark> <mark>nestin</mark>g
- *         - the same word, or similar (typo): the whole word is marked
- *         - word of the query is a part of the word of the text: only that part is marked
+ *         - the same word: the whole word is marked (strong)
+ *         - word of the query is a part of the word of the text: only that part is marked (strong)
+ *         - similar (typo): the whole word is marked (possible - weak look)
  *
  *   // path of the snippet: dir (counting) - directories which are among the selected segments, the file name is
  *   // never marked; path (fuzzy) - words of the whole path (file name included) matching the query
@@ -40,7 +48,7 @@ import "./Highlight.css";
 // word = letters, digits and "_", everything else separates words (the same as in the matcher)
 const WORD = /[\p{L}\p{N}_]+/gu;
 
-// the same limit as in the matcher: words which differ more than this are different words
+// the same limit as in the matcher: words which differ this much or more are different words ("codi" vs "node")
 const MAX_DISTANCE = 0.5;
 
 // number of edits (insert, delete, replace of one character) changing a into b
@@ -60,62 +68,67 @@ function levenshtein(a: string, b: string): number {
   return previous[b.length];
 }
 
+// [start, end) of the part to mark, weak: only similar (typo), not the same and not a part
+type Hit = { start: number; end: number; weak: boolean };
+
 /**
- * Which part of the word (lowercase) to mark for the given words of the query: [start, end) or null.
+ * Which part of the word (lowercase) to mark for the given words of the query, null: nothing.
+ * The strongest of the matches of all words of the query wins: the same > part of it > similar.
  *
- *   hit("typescript", ["typescript"]) -> [0, 10]   the same
- *   hit("typescript", ["script"])     -> [4, 10]   part of it
- *   hit("typescript", ["typscript"])  -> [0, 10]   similar (typo)
+ *   hit("typescript", ["typescript"]) -> 0, 10           the same
+ *   hit("typescript", ["script"])     -> 4, 10           part of it
+ *   hit("typescript", ["typscript"])  -> 0, 10, weak     similar (typo)
  *   hit("typescript", ["bash"])       -> null
  */
-function hit(word: string, query: string[]): [number, number] | null {
-  let part: [number, number] | null = null;
+function hit(word: string, query: string[]): Hit | null {
+  let part: Hit | null = null;
+
+  let similar: Hit | null = null;
 
   for (const q of query) {
     if (word === q) {
-      return [0, word.length];
+      return { start: 0, end: word.length, weak: false };
     }
 
     const index = word.indexOf(q);
 
     if (index !== -1) {
-      part = part ?? [index, index + q.length];
-
-      continue;
-    }
-
-    if (levenshtein(word, q) / Math.max(word.length, q.length) <= MAX_DISTANCE) {
-      return [0, word.length];
+      part = part ?? { start: index, end: index + q.length, weak: false };
+    } else if (levenshtein(word, q) / Math.max(word.length, q.length) < MAX_DISTANCE) {
+      similar = similar ?? { start: 0, end: word.length, weak: true };
     }
   }
 
-  return part;
+  return part ?? similar;
 }
 
 // criterion which marked the text - decides the look (Highlight.css)
 export type HitKind = "description" | "body" | "path" | "dir" | "tags";
 
-const mark = (text: string, key: number | string, kinds: readonly HitKind[]) => (
-  <mark className={["agents_md_hit", ...kinds.map((kind) => `agents_md_hit_${kind}`)].join(" ")} key={key}>
+// look of a mark: the criterion, "_weak" - possible match of a fuzzy criterion (typo only)
+type Look = HitKind | `${HitKind}_weak`;
+
+const mark = (text: string, key: number | string, looks: readonly Look[]) => (
+  <mark className={["agents_md_hit", ...looks.map((look) => `agents_md_hit_${look}`)].join(" ")} key={key}>
     {text}
   </mark>
 );
 
-// [start, end) of parts of the text matching the fuzzy query, in order, not overlapping
-function fuzzyRanges(text: string, query: string): [number, number][] {
+// parts of the text matching the fuzzy query, in order, not overlapping
+function fuzzyRanges(text: string, query: string): Hit[] {
   const wanted = query.toLowerCase().match(WORD) ?? [];
 
-  const ranges: [number, number][] = [];
+  const ranges: Hit[] = [];
 
   if (wanted.length === 0) {
     return ranges;
   }
 
   for (const match of text.matchAll(WORD)) {
-    const range = hit(match[0].toLowerCase(), wanted);
+    const found = hit(match[0].toLowerCase(), wanted);
 
-    if (range) {
-      ranges.push([match.index + range[0], match.index + range[1]]);
+    if (found) {
+      ranges.push({ start: match.index + found.start, end: match.index + found.end, weak: found.weak });
     }
   }
 
@@ -123,16 +136,16 @@ function fuzzyRanges(text: string, query: string): [number, number][] {
 }
 
 /**
- * Text cut into pieces by the kinds marking each character: consecutive characters with the same kinds are one
- * piece, a piece without any kind is plain text.
+ * Text cut into pieces by the looks marking each character: consecutive characters with the same looks are one
+ * piece, a piece without any look is plain text.
  */
-function render(text: string, ranges: [HitKind, [number, number][]][]) {
-  const kinds: HitKind[][] = Array.from({ length: text.length }, () => []);
+function render(text: string, ranges: [HitKind, Hit[]][]) {
+  const kinds: Look[][] = Array.from({ length: text.length }, () => []);
 
   for (const [kind, list] of ranges) {
-    for (const [start, end] of list) {
+    for (const { start, end, weak } of list) {
       for (let i = start; i < end; i += 1) {
-        kinds[i].push(kind);
+        kinds[i].push(weak ? `${kind}_weak` : kind);
       }
     }
   }
@@ -175,7 +188,7 @@ export function Fuzzy({
 export function SnippetPath({ path, segments, query }: { path: string; segments: readonly string[]; query: string }) {
   const wanted = segments.map((segment) => segment.trim().toLowerCase());
 
-  const dirs: [number, number][] = [];
+  const dirs: Hit[] = [];
 
   const parts = path.split("/");
 
@@ -183,7 +196,7 @@ export function SnippetPath({ path, segments, query }: { path: string; segments:
 
   parts.forEach((part, index) => {
     if (index < parts.length - 1 && wanted.includes(part.toLowerCase())) {
-      dirs.push([offset, offset + part.length]);
+      dirs.push({ start: offset, end: offset + part.length, weak: false });
     }
 
     offset += part.length + 1;
@@ -200,11 +213,25 @@ export function HitText({ kind, children }: { kind: HitKind; children: string })
   return mark(children, 0, [kind]);
 }
 
-// sample of the look of the given criterion, shown next to its input in the filters (SnippetFilters.tsx)
+/**
+ * Sample of the look of the given criterion, shown next to its input in the filters (SnippetFilters.tsx).
+ * Fuzzy criteria: two samples - strong match and possible (typo) match.
+ */
 export function HitSample({ kind, testid }: { kind: HitKind; testid?: string }) {
+  const fuzzy = kind === "description" || kind === "body" || kind === "path";
+
   return (
-    <span className="agents_md_hit_sample" aria-label={`matches of ${kind} are marked like this`} data-testid={testid}>
+    <span
+      className="agents_md_hit_sample"
+      aria-label={
+        fuzzy
+          ? `strong matches of ${kind} are marked like the first sample, possible (typo) matches like the second`
+          : `matches of ${kind} are marked like this`
+      }
+      data-testid={testid}
+    >
       {mark("Aa", 0, [kind])}
+      {fuzzy && mark("Aa", 1, [`${kind}_weak`])}
     </span>
   );
 }

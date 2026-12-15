@@ -49,8 +49,9 @@ const FIELDS: [(Field, &str); 5] = [
 ];
 
 /**
- * Two words which differ more than this (levenshtein / length of the longer word) are different words: score 0.
+ * Two words which differ this much or more (levenshtein / length of the longer word) are different words: score 0.
  * Without it every word "matches" every other word a little and unrelated snippets get into the result.
+ * Reaching the limit is already "different": "codi" vs "node" (2 of 4 letters changed, 0.5) are not a typo.
  */
 const WORD_SAME_LIMIT: f64 = 0.5;
 
@@ -227,7 +228,7 @@ pub fn parse_query(value: &Json, problems: &mut Vec<String>) -> Option<Query> {
  *   1           - the same word
  *   0.8 .. 1    - `w` contains `q` ("script" in "typescript", also what was typed so far: "types"),
  *                 the bigger part of `w` is covered the better
- *   0.5 .. 1    - similar words (typo): 1 - levenshtein / length of the longer one
+ *   0.5 .. 1    - similar words (typo): 1 - levenshtein / length of the longer one, above 0.5 only
  *   0           - different words (see WORD_SAME_LIMIT)
  */
 fn word_similarity(q: &[char], w: &[char]) -> f64 {
@@ -243,13 +244,13 @@ fn word_similarity(q: &[char], w: &[char]) -> f64 {
     let shorter = q.len().min(w.len());
 
     // cheap exit: difference of lengths alone is already over the limit, no need to run levenshtein
-    if (longer - shorter) as f64 / longer as f64 > WORD_SAME_LIMIT {
+    if (longer - shorter) as f64 / longer as f64 >= WORD_SAME_LIMIT {
         return 0.0;
     }
 
     let ratio = levenshtein(q, w) as f64 / longer as f64;
 
-    if ratio > WORD_SAME_LIMIT {
+    if ratio >= WORD_SAME_LIMIT {
         0.0
     } else {
         1.0 - ratio

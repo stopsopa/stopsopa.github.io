@@ -159,6 +159,12 @@ EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "description: case doesn't matter, 'descripton' key in the snippet is read as description"
 
+COMMAND="search '{\"description\":\"noxx\"}'"
+EXPECTED_STDOUT="$(ok "$(bash_md 0 0 null null null),$(nesting 0 0 null null null),$(strip 0 0 null null null),$(tsconfig 0 0 null null null)")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "description: 'noxx' vs 'node' - 2 of 4 letters differ (0.5) reaches the limit: different words, not a typo"
+
 COMMAND="search '{\"body\":\"strict\"}'"
 EXPECTED_STDOUT="$(ok "$(tsconfig 100 null 100 null null),$(bash_md 0 null 0 null null),$(nesting 0 null 0 null null),$(strip 0 null 0 null null)")"
 EXPECTED_STDERR=""

@@ -32,11 +32,34 @@
   &.agents_md_hit_dir {
     background: #b9ecb3;
   }
+
+  /*
+    possible matches of fuzzy criteria (typo only, Highlight.tsx "strong" vs "possible"):
+    the same color as the strong one, but pale and dashed / dotted - visibly "maybe"
+  */
+  &.agents_md_hit_description_weak {
+    background: #fff6cc;
+    outline: 1px dashed #d4a800;
+    outline-offset: -1px;
+  }
+
+  &.agents_md_hit_body_weak {
+    background: none;
+    outline: 1px dashed #2f7de1;
+    outline-offset: -1px;
+  }
+
+  &.agents_md_hit_path_weak {
+    text-decoration: underline dotted 2px #8a3ffc;
+    text-underline-offset: 2px;
+  }
 }
 
 /* sample of the look next to an input of the filters (HitSample) */
 .agents_md_hit_sample {
   flex: 0 0 auto;
+  display: inline-flex;
+  gap: 3px;
   align-self: center;
   font-size: 12px;
   color: #333;
