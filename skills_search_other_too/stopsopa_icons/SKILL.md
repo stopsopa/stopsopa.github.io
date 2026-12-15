@@ -31,6 +31,7 @@ Directory where to copy icon svg files in this project is `relative/directory/he
 `[]` holds all phrases used to find that icon, `()` the SVG path relative to the project root, and after the link is the original Iconify ID the icon came from. An icon from elsewhere has no ID: leave it out, don't guess.
 
 - File, section or directory sentence missing: the SVG directory is **not set**. Only the user decides where it is: ask, and wait for the answer (while building UI, ask at the end of the job). You may suggest a path in the question, but never pick one yourself, even if the project has an obvious place like `icons/` or `assets/`. Until the user answers, don't save any SVG, don't create the directory, and don't write the directory sentence to `ai.md`. After the answer create only what is missing, and leave the rest of `ai.md` untouched.
+- Treat the user's answer as a path from the project root (the directory of `ai.md`), not from the current directory or the file being edited: `icons`, `./icons` and `/icons` all mean `<project root>/icons`. A full path inside the project (`/Users/me/project/icons`) means the same directory. Write it to `ai.md` relative to the root, without a leading `/` or `./`: `icons`.
 - An entry fits the needed icon by phrase or meaning (delete button = `trash`): use that SVG, add the new phrase to its `[]`, tell the user, and stop here.
 - The entry's file doesn't exist: tell the user and ask whether to restore it from its ID or pick a new icon.
 - No entry fits, or the user wants a different icon: continue.
@@ -73,7 +74,7 @@ When the user asks to build or change something ("build a list with a delete but
 
    SVG directory not set yet: always add this second question, with a path that suits the project:
 
-   > Where should I store SVG icon files in this project? For example `relative/directory/here`
+   > Where should I store SVG icon files in this project? Give a path from the project root, for example `relative/directory/here`
 
 5. The user's next message may contain an icon name, a new task, or both. If it has an icon name but the SVG directory is still not set, do the task if there is one, keep the placeholder, and end by asking only for the directory. Save and swap the icon once the user answers. Otherwise:
    - **Icon name:** save it (step 3), swap the placeholder, confirm in one short line.
@@ -95,7 +96,7 @@ Placeholder:
 The user answers with a name, e.g. `ic:baseline-10mp`. If the collection prefix is missing, ask for the full name. The page shows each icon's license: if the picked one is not MIT, ISC, Apache, BSD or CC0, tell the user what it requires before saving.
 
 1. Directory not set in `ai.md` and not given by the user: stop and ask for it (step 1). An icon name alone is not a permission to choose the directory.
-2. Save the icon to that directory as `<prefix>-<name>.svg`. Don't overwrite an existing file:
+2. Save the icon to that directory (path from the project root, so run the command there) as `<prefix>-<name>.svg`. Don't overwrite an existing file:
 
    ```bash
    NODE_OPTIONS= npx --yes better-icons get ic:baseline-10mp --color currentColor --size 24 > relative/directory/here/ic-baseline-10mp.svg
