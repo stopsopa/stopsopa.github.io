@@ -16,7 +16,7 @@
        per request. One request per icon doesn't work: Iconify answers 429 after a burst
 
   No build. Works from file:// and from any static hosting.
-  The only dependency is gcp-css (look of the name field and of the "Copied" tooltip). It is loaded from its
+  The only dependency is gcp-css (look of all fields, buttons and of the "Copied" tooltip). It is loaded from its
   demo site and not from a local copy, because the skill copies this single file to a temporary directory.
   Without it the page still works, only looks plainer.
 -->
@@ -36,6 +36,7 @@
       }
 
       header {
+        --gcp-css-field-gap: 0px;
         position: sticky;
         top: 0;
         z-index: 1;
@@ -47,21 +48,15 @@
         .filters {
           display: flex;
           flex-wrap: wrap;
-          gap: 8px;
+          align-items: center;
+          gap: 12px;
         }
 
         .filters {
-          margin-top: 8px;
+          margin-top: 12px;
         }
 
-        input,
-        select,
-        button {
-          font: inherit;
-          padding: 6px 8px;
-        }
-
-        #query {
+        .input-wrapper {
           flex: 1;
           min-width: 200px;
         }
@@ -164,15 +159,28 @@
     </style>
   </head>
   <body>
-    <header>
+    <header class="gcp-css">
       <form id="form" data-testid="icon-search-form">
-        <input id="query" data-testid="icon-search-query" aria-label="Phrases, separated by commas" placeholder="trash, delete, bin" />
-        <button data-testid="icon-search-submit">Search</button>
+        <div class="input-wrapper">
+          <input type="text" id="query" data-testid="icon-search-query" placeholder="trash, delete, bin" />
+          <label for="query">Phrases, separated by commas</label>
+        </div>
+        <button type="submit" data-testid="icon-search-submit">Search</button>
       </form>
       <div class="filters">
-        <input id="name" data-testid="icon-filter-name" aria-label="Filter by name" placeholder="Filter by name, e.g. outline" />
-        <select id="collection" data-testid="icon-filter-collection" aria-label="Collection"></select>
-        <select id="license" data-testid="icon-filter-license" aria-label="License"></select>
+        <div class="input-wrapper">
+          <input type="text" id="name" data-testid="icon-filter-name" placeholder="e.g. outline" />
+          <label for="name">Filter by name</label>
+        </div>
+        <!-- The empty first option means "all": gcp-css then shows the label inside the field. -->
+        <div class="input-wrapper">
+          <select id="collection" data-testid="icon-filter-collection"><option value=""></option></select>
+          <label for="collection">Collection</label>
+        </div>
+        <div class="input-wrapper">
+          <select id="license" data-testid="icon-filter-license"><option value=""></option></select>
+          <label for="license">License</label>
+        </div>
       </div>
       <p id="status" data-testid="icon-status" role="status"></p>
     </header>
@@ -360,10 +368,10 @@
         const prefixOf = (id) => id.slice(0, id.indexOf(":"));
         const licenseOf = (id) => collections[prefixOf(id)]?.license?.title ?? "unknown license";
 
-        function fillSelect(select, allLabel, entries) {
+        function fillSelect(select, entries) {
           const current = select.value;
           const options = [...entries].sort((a, b) => a[1].localeCompare(b[1]));
-          select.replaceChildren(new Option(allLabel, ""), ...options.map(([value, label]) => new Option(label, value)));
+          select.replaceChildren(new Option("", ""), ...options.map(([value, label]) => new Option(label, value)));
           select.value = entries.has(current) ? current : "";
         }
 
@@ -460,8 +468,8 @@
 
         function render() {
           const all = [...icons].sort((a, b) => score(a, phrases) - score(b, phrases) || a.localeCompare(b));
-          fillSelect($("collection"), "All collections", new Map(all.map((id) => [prefixOf(id), collections[prefixOf(id)]?.name ?? prefixOf(id)])));
-          fillSelect($("license"), "All licenses", new Map(all.map((id) => [licenseOf(id), licenseOf(id)])));
+          fillSelect($("collection"), new Map(all.map((id) => [prefixOf(id), collections[prefixOf(id)]?.name ?? prefixOf(id)])));
+          fillSelect($("license"), new Map(all.map((id) => [licenseOf(id), licenseOf(id)])));
 
           const text = $("name").value.trim().toLowerCase();
           const prefix = $("collection").value;
