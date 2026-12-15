@@ -312,6 +312,18 @@
       }
     }
 
+    /*
+      Lines of the md file which are in no snippet: inert, no verdict, only "highlight" - under the same button of
+      the rows (they end with the column of the bracket: 12px + 4px gap)
+    */
+    &.snippets_gap {
+      display: flex;
+      justify-content: flex-end;
+      padding-right: 16px;
+      border-left-color: transparent;
+      background: none;
+    }
+
     &.snippets_ok {
       border-left-color: var(--snippets-ok);
     }

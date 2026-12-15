@@ -100,7 +100,7 @@ import { CONFIG_URL, loadConfig } from "./config.ts";
 
 import { snippetsListUrl, useSearchParams, useTabParams } from "./urlState.ts";
 
-import { cutMd, splitLines, trimEmptyLines, type Cut } from "./cutMd.ts";
+import { cutMd, splitLines, trimEmptyLines, uncovered, type Cut } from "./cutMd.ts";
 
 import "./MdFileSnippets.css";
 
@@ -260,7 +260,8 @@ export default function MdFileSnippets({
 
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  // button "highlight" of a row: snippet whose lines are marked in the editor now, "" = nothing marked
+  // button "highlight": what is marked in the editor now - path of the snippet, or "start-end" of lines which are
+  // in no snippet. "" = nothing marked
   const [highlighted, setHighlighted] = useState("");
 
   // checkbox "insert now": "insert" of a row puts the snippet at the cursor of the editor without the diff modal
@@ -530,24 +531,25 @@ export default function MdFileSnippets({
     } else if (name === "undo") {
       undo(row.snippet);
     } else if (name === "highlight") {
-      toggleHighlight(row);
+      toggleHighlight(row.snippet, row.start, row.end);
     }
   }
 
   /**
    * "highlight" of a row: marks the lines of its match in the editor (onShow). The same row again: unmarks.
+   * Also of the inert lines between the rows (lines which are in no snippet). "key": what is marked, see highlighted.
    * Only while the lines still index the content of the editor (it was not edited since the match) - otherwise
    * nothing is marked: wrong lines would be worse than none.
    */
-  function toggleHighlight(row: SnippetRow) {
-    if (highlighted === row.snippet || row.start === null || row.end === null || matched?.content !== getContent()) {
+  function toggleHighlight(key: string, start: number | null, end: number | null) {
+    if (highlighted === key || start === null || end === null || matched?.content !== getContent()) {
       setHighlighted("");
 
       onShow(null);
     } else {
-      setHighlighted(row.snippet);
+      setHighlighted(key);
 
-      onShow([row.start, row.end]);
+      onShow([start, end]);
     }
   }
 
@@ -999,6 +1001,16 @@ export default function MdFileSnippets({
             onAction={action}
             onAdd={() => setPickerOpen(true)}
             getBody={getBody}
+            // every matching snippet covers its lines, also a not listed / excluded one
+            gaps={uncovered(
+              matched.content,
+              matched.list.map((item) => {
+                const [start, end] = range(item);
+
+                return { start, end };
+              })
+            )}
+            onGap={({ start, end }) => toggleHighlight(`${start}-${end}`, start, end)}
             /*
               gcp-css checkboxes: flat .checkbox-wrapper, input first, label directly after it, one wrapper per
               checkbox (they stand side by side). Explanations: dark tooltips of the wrappers

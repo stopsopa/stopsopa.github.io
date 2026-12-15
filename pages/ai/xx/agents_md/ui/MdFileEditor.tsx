@@ -186,7 +186,9 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }
 
       style.setAttribute("data-agents-md-match", "");
 
-      style.textContent = `.ace_marker-layer .agents_md_md_file_match { position: absolute; background: rgb(249 171 0 / 0.35); }`;
+      // z-index: above the background of the line with the cursor (.ace_active-line: 2, not transparent in this theme,
+      // it hid the mark of that line - the whole mark when it has one line), below selected text (4, 5)
+      style.textContent = `.ace_marker-layer .agents_md_md_file_match { position: absolute; z-index: 3; background: rgb(249 171 0 / 0.35); }`;
 
       parent.appendChild(style);
     }

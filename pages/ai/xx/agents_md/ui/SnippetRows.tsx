@@ -51,6 +51,10 @@
  *     addStart={<>...</>}                           // rendered in the line of "+ add snippet", on the left
  *     onHover={(row) => { ... }}                    // pointer over a row / bar (row.start - row.end: lines to mark
  *                                                   // in the editor), null: left
+ *     gaps={[{ start: 8, end: 9 }]}                 // lines of the md file which are in no snippet (uncovered() of
+ *                                                   // cutMd.ts): one inert line each, between the rows, with nothing
+ *                                                   // but the button "highlight". Not counted by the status bar
+ *     onGap={(gap) => { ... }}                      // "highlight" of such a line pressed
  *     getBody={async (snippet) => "text"}           // body of a snippet for the tooltip shown while the pointer is
  *                                                   // over its row. Not given: no such tooltip
  *   />
@@ -87,6 +91,8 @@
 import React, { useId, useRef, useState } from "react";
 
 import SyncX from "./SyncX.tsx";
+
+import type { LineRange } from "./cutMd.ts";
 
 import "./SnippetRows.css";
 
@@ -132,6 +138,10 @@ type Props = {
   // rendered in the line of "+ add snippet", on the left (the button stays on the right)
   addStart?: React.ReactNode;
   onHover?: (row: SnippetRow | null) => void;
+  // lines of the md file which belong to no snippet, sorted: inert lines between the rows
+  gaps?: LineRange[];
+  // "highlight" of such a line pressed
+  onGap?: (gap: LineRange) => void;
   getBody?: (snippet: string) => Promise<string>;
 };
 
@@ -329,6 +339,8 @@ export default function SnippetRows({
   onAdd,
   addStart,
   onHover,
+  gaps = [],
+  onGap,
   getBody,
 }: Props) {
   const id = useId();
@@ -360,6 +372,34 @@ export default function SnippetRows({
   const [offset, setOffset] = useState(6);
 
   const groups = groupsOf(rows);
+
+  // first line of a group in the md file, Infinity: not found there (those groups are drawn after all the gaps)
+  const firstLine = (group?: SnippetRow[]) => group?.[0].start ?? Infinity;
+
+  // inert lines standing directly above the group of the given index. Index after the last group: the rest
+  const gapsAbove = (index: number) =>
+    gaps
+      .filter(
+        (gap) =>
+          gap.start < firstLine(groups[index]) && (index === 0 || gap.start >= firstLine(groups[index - 1]))
+      )
+      .map((gap) => (
+        <li
+          key={`gap-${gap.start}`}
+          className="snippets_gap"
+          data-testid={`agents-md-rows-gap-${gap.start}-${gap.end}`}
+        >
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onGap?.(gap)}
+            aria-label={`highlight lines ${gap.start}-${gap.end}, not in any snippet`}
+            data-testid={`agents-md-rows-gap-highlight-${gap.start}-${gap.end}`}
+          >
+            highlight
+          </button>
+        </li>
+      ));
 
   /**
    * What still needs attention, [] = in sync. Always derived from the rows - there is no way to set the verdict
@@ -618,8 +658,9 @@ export default function SnippetRows({
             </li>
           )}
 
-          {groups.map((group) =>
-            group.map((row, index) => {
+          {groups.map((group, groupIndex) => [
+            ...gapsAbove(groupIndex),
+            ...group.map((row, index) => {
               const state = stateOf(row, rows);
 
               const grouped = group.length > 1;
@@ -785,8 +826,10 @@ export default function SnippetRows({
                   />
                 </li>
               );
-            })
-          )}
+            }),
+          ])}
+
+          {gapsAbove(groups.length)}
         </ul>
       </div>
 

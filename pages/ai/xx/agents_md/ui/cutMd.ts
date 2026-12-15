@@ -61,3 +61,49 @@ export function cutMd(content: string, start: number, end: number, context = 5):
     after: join(to, lines.length),
   };
 }
+
+// lines of an md file, 1-based, inclusive
+export type LineRange = { start: number; end: number };
+
+/**
+ * Lines of an md file which are not covered by any of the given ranges (matches of snippets): what is left in the
+ * file outside of the library. Ranges can overlap and can be in any order.
+ * Empty lines at the edges are cut off, so empty lines separating two snippets are not reported at all.
+ *
+ *   uncovered("a\n\nown text\n\nb\n", [{ start: 1, end: 1 }, { start: 5, end: 5 }])   ->   [{ start: 3, end: 3 }]
+ */
+export function uncovered(content: string, covered: LineRange[]): LineRange[] {
+  const lines = splitLines(content);
+
+  const empty = (line: number) => lines[line - 1].trim() === "";
+
+  const gaps: LineRange[] = [];
+
+  // first line not covered by the ranges visited so far
+  let next = 1;
+
+  // the last one is artificial: closes the gap under the last range
+  const stops = [...covered].sort((a, b) => a.start - b.start);
+
+  for (const range of [...stops, { start: lines.length + 1, end: lines.length + 1 }]) {
+    let start = next;
+
+    let end = Math.min(range.start - 1, lines.length);
+
+    while (start <= end && empty(start)) {
+      start += 1;
+    }
+
+    while (end >= start && empty(end)) {
+      end -= 1;
+    }
+
+    if (start <= end) {
+      gaps.push({ start, end });
+    }
+
+    next = Math.max(next, range.end + 1);
+  }
+
+  return gaps;
+}

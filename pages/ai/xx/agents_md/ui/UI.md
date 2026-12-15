@@ -482,6 +482,10 @@ Every row has a state (`data-state`, row `agents-md-md-file-snippets-row-${snipp
 - button "highlight" of a row found in the md file (`agents-md-rows-highlight-<snippet>`, next to "edit"): marks
   the lines of its match in the editor (`onShow`), pressed again: unmarks. Replaces the old checkbox "highlight"
   (hover over a row marked the lines - impractical, the marks followed the pointer)
+- lines of the md file which are in no matching snippet (`uncovered()` of `cutMd.ts`, empty lines at the edges
+  skipped): one inert line each, between the rows in the order of the file (`agents-md-rows-gap-<first>-<last>`),
+  with nothing but "highlight" (`agents-md-rows-gap-highlight-<first>-<last>`). Not counted by the status bar.
+  Props `gaps` / `onGap` of `<SnippetRows>`
 - button "edit" of every row (`agents-md-rows-edit-<snippet>`): popconfirm, "Yes, edit" goes (same browser tab) to
   the form "edit" of the snippet in the tab "Snippets"
 - gcp-css checkbox in the line of "+ add snippet", on the left (prop `addStart` of `<SnippetRows>`), off by

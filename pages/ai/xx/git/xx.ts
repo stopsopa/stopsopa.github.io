@@ -166,6 +166,13 @@ ${run(`/bin/bash "${dir}/config_table.sh" "\${@}"`)}
       description: `read only: remotes + report of git settings, for each setting: default / global / local, plain text or json  [args: [--json] [filters of names: part (gpg), exact (tag.sort), quoted pattern ('user.*') ...]]`,
     },
 
+    [`gitignore source`]: {
+      command: `
+${run(`/bin/bash "${dir}/gitignore_source.sh"`)}
+`,
+      description: `switch this repository between private .git/.gitignore_local (created as a copy of global gitignore when missing, reused when exists) and global gitignore (core.excludesFile), current one is preselected`,
+    },
+
     [`gc prune`]: {
       command: `
 ${run(`/bin/bash "${dir}/gc_prune.sh" "\${@}"`)}
