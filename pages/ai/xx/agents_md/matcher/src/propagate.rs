@@ -208,6 +208,7 @@ fn variant(path: &str, body: &[String]) -> Snippet {
         body: body.to_vec(),
         description_words: Vec::new(),
         body_words: Vec::new(),
+        path_words: Vec::new(),
     }
 }
 

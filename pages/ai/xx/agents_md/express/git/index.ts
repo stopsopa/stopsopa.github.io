@@ -1,0 +1,318 @@
+/**
+ * Git of the AGENTS_MD_STORAGE repository (snippets, projects, config.json of agents_md live there) for the UI:
+ * which files changed, what changed in each of them, stage / unstage whole files, commit.
+ * Used by ../index.ts: router.use(gitRouter), so paths here are relative to /agents_md.
+ *
+ * Why: every change made through the UI lands in another repository (AGENTS_MD_STORAGE). Without this it has to be
+ * reviewed and committed in a terminal there. The UI side: ../../ui/GitChanges.tsx (button next to the header).
+ *
+ *   GET  /agents_md/git/status
+ *     -> {"dir": "/abs/repo", "branch": "master", "files": [
+ *          {"file": "snippets/a.md", "orig": null, "index": "M", "worktree": " ", "staged": true, "unstaged": false,
+ *           "untracked": false}, ...]}
+ *   GET  /agents_md/git/diff?file=snippets/a.md&side=staged|unstaged
+ *     -> {"file": "...", "side": "staged", "original": "...", "modified": "...", "binary": false}
+ *   POST /agents_md/git/stage    {"files": ["snippets/a.md"]}   -> status (as GET /git/status)
+ *   POST /agents_md/git/unstage  {"files": ["snippets/a.md"]}   -> status
+ *   POST /agents_md/git/commit   {"message": "..."}             -> {"output": "...", ...status}
+ *
+ * Design decisions:
+ *   1. List of files: `git status --porcelain=v1 -z --untracked-files=all`, not `git diff --name-only`. git diff
+ *      doesn't list untracked files at all and `git status` without --untracked-files=all shows only the directory
+ *      of new files - here every single file is listed.
+ *   2. "Diff" is not output of `git diff` (it skips untracked files, binary files, sometimes whole new files).
+ *      Both full texts are returned instead and the browser compares them (MonacoDiff):
+ *        staged:   original = HEAD:file,  modified = index (:file)
+ *        unstaged: original = index (:file) (HEAD when not in index), modified = the file on disk
+ *      A side which doesn't exist (new / deleted file) is "".
+ *   3. Only whole files: stage = `git add -A -- files` (deletions too), unstage = `git reset -q -- files`
+ *      (`git rm --cached` in a repository without any commit yet).
+ *   4. Safety: every file of a request has to be one of the files of the current `git status` - nothing else of the
+ *      repository can be touched or read through these endpoints. Git runs with execFile (no shell) and `--`.
+ *
+ * Details: ../ENDPOINTS.md "Git of AGENTS_MD_STORAGE"
+ */
+import fs from "node:fs";
+
+import path from "node:path";
+
+import { execFile } from "node:child_process";
+
+import express from "express";
+
+import type { Request, Response } from "express";
+
+import { getMatcherDir } from "../lib/projectFile.ts";
+
+import { HttpError, sendError } from "../lib/snippetFile.ts";
+
+// bigger text is not sent to the browser (diff of it would be useless anyway)
+const MAX_BYTES = 2 * 1024 * 1024;
+
+export type GitFile = {
+  // path relative to the root of the repository
+  file: string;
+  // previous path of a renamed / copied file, otherwise null
+  orig: string | null;
+  // X and Y of `git status --porcelain`: index and worktree status
+  index: string;
+  worktree: string;
+  staged: boolean;
+  unstaged: boolean;
+  untracked: boolean;
+};
+
+function git(cwd: string, args: string[], { buffer = false } = {}): Promise<{ stdout: string | Buffer; code: number; stderr: string }> {
+  return new Promise((resolve) => {
+    execFile(
+      "git",
+      ["-c", "core.quotepath=off", ...args],
+      { cwd, maxBuffer: 64 * 1024 * 1024, encoding: buffer ? "buffer" : "utf8" },
+      (error, stdout, stderr) => {
+        resolve({ stdout, code: error ? Number((error as any).code ?? 1) || 1 : 0, stderr: String(stderr) });
+      },
+    );
+  });
+}
+
+async function gitOk(cwd: string, args: string[]): Promise<string> {
+  const { stdout, code, stderr } = await git(cwd, args);
+
+  if (code !== 0) {
+    throw new HttpError(500, `git ${args.join(" ")} failed (${code}): ${stderr.trim() || String(stdout).trim()}`);
+  }
+
+  return String(stdout);
+}
+
+// root of the repository which holds AGENTS_MD_STORAGE (the directory itself might be a subdirectory of it)
+async function repoDir(): Promise<string> {
+  const storage = getMatcherDir();
+
+  const { stdout, code, stderr } = await git(storage, ["rev-parse", "--show-toplevel"]);
+
+  if (code !== 0) {
+    throw new HttpError(500, `AGENTS_MD_STORAGE (${storage}) is not inside of a git repository: ${stderr.trim()}`);
+  }
+
+  return String(stdout).trim();
+}
+
+async function readStatus(dir: string) {
+  const out = await gitOk(dir, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]);
+
+  const parts = out.split("\0");
+
+  const files: GitFile[] = [];
+
+  for (let i = 0; i < parts.length; i += 1) {
+    const entry = parts[i];
+
+    if (entry.length < 4) {
+      continue;
+    }
+
+    const index = entry[0];
+
+    const worktree = entry[1];
+
+    const file = entry.slice(3);
+
+    let orig: string | null = null;
+
+    // rename / copy: the next element is the old path
+    if (index === "R" || index === "C") {
+      orig = parts[i + 1] ?? null;
+      i += 1;
+    }
+
+    const untracked = index === "?";
+
+    files.push({
+      file,
+      orig,
+      index,
+      worktree,
+      untracked,
+      staged: !untracked && index !== " " && index !== "!",
+      unstaged: untracked || (worktree !== " " && worktree !== "!"),
+    });
+  }
+
+  files.sort((a, b) => a.file.localeCompare(b.file));
+
+  const { stdout: branch } = await git(dir, ["rev-parse", "--abbrev-ref", "HEAD"]);
+
+  return { dir, branch: String(branch).trim(), files };
+}
+
+// files of the request: array of strings, each one of the current `git status`
+function pickFiles(body: any, known: GitFile[]): string[] {
+  const files = body?.files;
+
+  if (!Array.isArray(files) || files.length === 0 || files.some((f) => typeof f !== "string")) {
+    throw new HttpError(400, `"files" has to be a non empty array of strings`);
+  }
+
+  const allowed = new Set<string>();
+
+  for (const f of known) {
+    allowed.add(f.file);
+
+    if (f.orig) {
+      allowed.add(f.orig);
+    }
+  }
+
+  const wrong = files.filter((f: string) => !allowed.has(f));
+
+  if (wrong.length > 0) {
+    throw new HttpError(400, `not changed files (not in git status): ${wrong.join(", ")}`);
+  }
+
+  return files;
+}
+
+function toText(buf: Buffer, what: string): { text: string; binary: boolean } {
+  if (buf.length > MAX_BYTES) {
+    return { text: `(${what}: ${buf.length} bytes - too big to show)`, binary: true };
+  }
+
+  if (buf.includes(0)) {
+    return { text: `(${what}: binary file, ${buf.length} bytes)`, binary: true };
+  }
+
+  return { text: buf.toString("utf8"), binary: false };
+}
+
+// content of "<rev>:file" ("" when it doesn't exist there)
+async function show(dir: string, rev: string, file: string): Promise<Buffer | null> {
+  const { stdout, code } = await git(dir, ["show", `${rev}:${file}`], { buffer: true });
+
+  return code === 0 ? (stdout as Buffer) : null;
+}
+
+async function status(req: Request, res: Response) {
+  try {
+    res.set("Cache-Control", "no-store").json(await readStatus(await repoDir()));
+  } catch (e) {
+    sendError(res, e);
+  }
+}
+
+async function diff(req: Request, res: Response) {
+  try {
+    const dir = await repoDir();
+
+    const { files } = await readStatus(dir);
+
+    const file = String(req.query.file ?? "");
+
+    const side = String(req.query.side ?? "");
+
+    if (side !== "staged" && side !== "unstaged") {
+      throw new HttpError(400, `"side" has to be "staged" or "unstaged"`);
+    }
+
+    const entry = files.find((f) => f.file === file);
+
+    if (!entry) {
+      throw new HttpError(404, `not changed file (not in git status): ${file}`);
+    }
+
+    let original: Buffer | null;
+
+    let modified: Buffer | null;
+
+    if (side === "staged") {
+      // renamed: compare with the old path in HEAD
+      original = await show(dir, "HEAD", entry.orig ?? file);
+      modified = await show(dir, "", file);
+    } else {
+      original = entry.untracked ? null : ((await show(dir, "", file)) ?? (await show(dir, "HEAD", file)));
+
+      const abs = path.join(dir, file);
+
+      modified = fs.existsSync(abs) && fs.statSync(abs).isFile() ? fs.readFileSync(abs) : null;
+    }
+
+    const o = toText(original ?? Buffer.alloc(0), "original");
+
+    const m = toText(modified ?? Buffer.alloc(0), "modified");
+
+    res.set("Cache-Control", "no-store").json({
+      file,
+      side,
+      original: o.text,
+      modified: m.text,
+      original_exists: original !== null,
+      modified_exists: modified !== null,
+      binary: o.binary || m.binary,
+    });
+  } catch (e) {
+    sendError(res, e);
+  }
+}
+
+async function stage(req: Request, res: Response) {
+  try {
+    const dir = await repoDir();
+
+    const files = pickFiles(req.body, (await readStatus(dir)).files);
+
+    await gitOk(dir, ["add", "-A", "--", ...files]);
+
+    res.json(await readStatus(dir));
+  } catch (e) {
+    sendError(res, e);
+  }
+}
+
+async function unstage(req: Request, res: Response) {
+  try {
+    const dir = await repoDir();
+
+    const files = pickFiles(req.body, (await readStatus(dir)).files);
+
+    const { code } = await git(dir, ["rev-parse", "--verify", "-q", "HEAD"]);
+
+    if (code === 0) {
+      await gitOk(dir, ["reset", "-q", "--", ...files]);
+    } else {
+      // no commit yet: nothing to reset to
+      await gitOk(dir, ["rm", "-q", "-r", "--cached", "--", ...files]);
+    }
+
+    res.json(await readStatus(dir));
+  } catch (e) {
+    sendError(res, e);
+  }
+}
+
+async function commit(req: Request, res: Response) {
+  try {
+    const dir = await repoDir();
+
+    const message = req.body?.message;
+
+    if (typeof message !== "string" || message.trim() === "") {
+      throw new HttpError(400, `"message" has to be a non empty string`);
+    }
+
+    const output = await gitOk(dir, ["commit", "-m", message]);
+
+    res.json({ output, ...(await readStatus(dir)) });
+  } catch (e) {
+    sendError(res, e);
+  }
+}
+
+const router = express.Router({ caseSensitive: true, strict: true });
+
+router.get("/git/status", status);
+router.get("/git/diff", diff);
+router.post("/git/stage", stage);
+router.post("/git/unstage", unstage);
+router.post("/git/commit", commit);
+
+export default router;

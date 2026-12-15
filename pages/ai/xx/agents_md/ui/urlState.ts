@@ -2,7 +2,7 @@
  * State of the UI kept in the url query string ("queryparams-react" skill, the copy of the project:
  * pages/queryparams/), so reload, a shared link and the back button restore it:
  *
- *   ?t=snippets&d=type+stripping&b=strict&r=node_js+typescript&g=node,css&p=gdrb
+ *   ?t=snippets&d=type+stripping&b=strict&f=style/web&r=node_js+typescript&g=node,css&p=gdfrb
  *
  *   t  opened tab                (useTabParams)     back button returns to the previous tab
  *   project  name of the project shown in the tab "Project" (useTabParams): ?t=project&project=github.com:owner__repo.git
@@ -14,10 +14,11 @@
  *   syntax  highlighting of that editor (useEditorParams): &syntax=python. Default (markdown): not in the url
  *   d  search: description       (useSearchParams)
  *   b  search: body
+ *   f  search: path (fuzzy, whole path of the snippet with file name)
  *   r  search: dir, as typed
  *   g  search: selected tags
  *   p  search: priority - order of the criteria, one letter each, the same letters as the keys above:
- *      d description, b body, r dir, g tags. "gdrb" = tags, description, dir, body
+ *      d description, b body, f path, r dir, g tags. "gdfrb" = tags, description, path, dir, body
  *   ns search: checkbox "Not in sync" (1) - only snippets which differ in an md file listing them
  *   e  tab "Snippets": path of the snippet opened in the form "edit" (modal): &e=style/react.md. Not there: closed
  *   s  sub tab of the tab "Snippets": "filters" (default, the search above) or "list"
@@ -44,10 +45,10 @@ import { createUseQueryParams } from "../../../../queryparams/react/useQueryPara
 import type { Field, ProjectField } from "./api.ts";
 
 // default order of the matcher binary (../matcher/MATCHER.md "Score")
-export const DEFAULT_PRIORITY: Field[] = ["description", "tags", "dir", "body"];
+export const DEFAULT_PRIORITY: Field[] = ["description", "path", "tags", "dir", "body"];
 
 // letter of a criterion in the "p" param - the same as its own key in the url
-const LETTERS: Record<Field, string> = { description: "d", body: "b", dir: "r", tags: "g" };
+const LETTERS: Record<Field, string> = { description: "d", body: "b", path: "f", dir: "r", tags: "g" };
 
 export type Tab = "matcher" | "snippets" | "tags" | "projects" | "project" | "lab";
 
@@ -344,6 +345,7 @@ export const { useQueryParams: useSearchParams } = createUseQueryParams({
   // text inputs: fastChanging - can change many times a second (Safari limits number of url changes)
   description: { default: "", key: "d", fastChanging: true, encode: (value) => value, decode: (value) => value },
   body: { default: "", key: "b", fastChanging: true, encode: (value) => value, decode: (value) => value },
+  path: { default: "", key: "f", fastChanging: true, encode: (value) => value, decode: (value) => value },
   // kept as typed ("node_js typescript"), split into segments only for the request
   dir: { default: "", key: "r", fastChanging: true, encode: (value) => value, decode: (value) => value },
   // checkbox "Not in sync" of the sub tab "filters": only snippets with "in_sync": false are in the table (&ns=1)
@@ -364,11 +366,11 @@ export const { useQueryParams: useSearchParams } = createUseQueryParams({
     default: DEFAULT_PRIORITY,
     key: "p",
     encode: (value) => value.map((field) => LETTERS[field]).join(""),
-    // url is user input: has to be all four criteria, each once. Anything else throws -> default is used
+    // url is user input: has to be all five criteria, each once. Anything else throws -> default is used
     decode: (value) => {
       const fields = (Object.keys(LETTERS) as Field[]).filter((field) => value.includes(LETTERS[field]));
 
-      if (value.length !== 4 || fields.length !== 4) {
+      if (value.length !== 5 || fields.length !== 5) {
         throw new Error(`priority: >${value}< is not a permutation of ${Object.values(LETTERS).join("")}`);
       }
 

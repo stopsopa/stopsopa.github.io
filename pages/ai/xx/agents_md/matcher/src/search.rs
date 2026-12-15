@@ -6,6 +6,7 @@
  * Query (every key optional):
  *
  *   {
+ *     "path": "style/web coding",               fuzzy, against the whole path of the snippet (directories + file name)
  *     "description": "type stripping",          fuzzy, against "description" of the metadata
  *     "body": "tsconfig strict",                fuzzy, against the body
  *     "tags": ["node", "typescript"],           counting, against "tags" of the metadata
@@ -32,14 +33,16 @@ pub enum Field {
     Body,
     Tags,
     Dir,
+    Path,
 }
 
 /**
  * Names of criteria. The order here is the default priority (used for criteria not listed in "priority"):
  * what user describes directly first, the long fuzzy text of the body last.
  */
-const FIELDS: [(Field, &str); 4] = [
+const FIELDS: [(Field, &str); 5] = [
     (Field::Description, "description"),
+    (Field::Path, "path"),
     (Field::Tags, "tags"),
     (Field::Dir, "dir"),
     (Field::Body, "body"),
@@ -52,13 +55,14 @@ const FIELDS: [(Field, &str); 4] = [
 const WORD_SAME_LIMIT: f64 = 0.5;
 
 pub struct Query {
-    // words of "description" and "body" of the query (lowercase, distinct)
+    // words of "description", "body" and "path" of the query (lowercase, distinct)
     description: Vec<Vec<char>>,
     body: Vec<Vec<char>>,
+    path: Vec<Vec<char>>,
     // lowercase, distinct
     tags: Vec<String>,
     dir: Vec<String>,
-    // all four criteria: the ones from "priority" first, then the rest in the default order
+    // all five criteria: the ones from "priority" first, then the rest in the default order
     order: Vec<Field>,
 }
 
@@ -150,6 +154,7 @@ pub fn parse_query(value: &Json, problems: &mut Vec<String>) -> Option<Query> {
     let mut query = Query {
         description: Vec::new(),
         body: Vec::new(),
+        path: Vec::new(),
         tags: Vec::new(),
         dir: Vec::new(),
         order: Vec::new(),
@@ -159,6 +164,7 @@ pub fn parse_query(value: &Json, problems: &mut Vec<String>) -> Option<Query> {
         match key.as_str() {
             "description" => query.description = words(&string_value(key, value, problems)),
             "body" => query.body = words(&string_value(key, value, problems)),
+            "path" => query.path = words(&string_value(key, value, problems)),
             "tags" => query.tags = normalise(list_value(key, value, problems)),
             "dir" => {
                 // "node_js/typescript" is the same as two segments
@@ -180,14 +186,14 @@ pub fn parse_query(value: &Json, problems: &mut Vec<String>) -> Option<Query> {
                             }
                         }
                         None => problems.push(format!(
-                            "search query: 'priority' has unknown element '{}' (allowed: description, body, tags, dir)",
+                            "search query: 'priority' has unknown element '{}' (allowed: description, body, tags, dir, path)",
                             name
                         )),
                     }
                 }
             }
             other => problems.push(format!(
-                "search query: unknown key '{}' (allowed: description, body, tags, dir, priority)",
+                "search query: unknown key '{}' (allowed: description, body, tags, dir, path, priority)",
                 other
             )),
         }
@@ -291,6 +297,7 @@ pub fn run(snippets: &[&Snippet], query: &Query) -> String {
             Field::Body => !query.body.is_empty(),
             Field::Tags => !query.tags.is_empty(),
             Field::Dir => !query.dir.is_empty(),
+            Field::Path => !query.path.is_empty(),
         })
         .collect();
 
@@ -298,7 +305,7 @@ pub fn run(snippets: &[&Snippet], query: &Query) -> String {
     let mut rows: Vec<(f64, String, String)> = Vec::new();
 
     for snippet in snippets {
-        let mut scores: [Option<f64>; 4] = [None; 4];
+        let mut scores: [Option<f64>; 5] = [None; 5];
 
         let mut sum = 0.0;
         let mut weights = 0.0;
@@ -307,6 +314,8 @@ pub fn run(snippets: &[&Snippet], query: &Query) -> String {
             let score = match field {
                 Field::Description => text_score(&query.description, &snippet.description_words),
                 Field::Body => text_score(&query.body, &snippet.body_words),
+                // whole path relative to the snippets dir, file name included: "style/web-general-coding-style.md"
+                Field::Path => text_score(&query.path, &snippet.path_words),
                 Field::Tags => count_score(&query.tags, &snippet.meta.tags),
                 Field::Dir => {
                     // directories of the path relative to the snippets dir, without the file name
@@ -334,13 +343,14 @@ pub fn run(snippets: &[&Snippet], query: &Query) -> String {
             total.unwrap_or(0.0),
             snippet.path.clone(),
             format!(
-                "{{\"snippet\":{},\"score\":{},\"scores\":{{\"description\":{},\"body\":{},\"tags\":{},\"dir\":{}}},\"description\":{},\"created\":{},\"tags\":{}}}",
+                "{{\"snippet\":{},\"score\":{},\"scores\":{{\"description\":{},\"body\":{},\"tags\":{},\"dir\":{},\"path\":{}}},\"description\":{},\"created\":{},\"tags\":{}}}",
                 json::string(&snippet.path),
                 json_score(total),
                 json_score(scores[Field::Description as usize]),
                 json_score(scores[Field::Body as usize]),
                 json_score(scores[Field::Tags as usize]),
                 json_score(scores[Field::Dir as usize]),
+                json_score(scores[Field::Path as usize]),
                 json::optional_string(&snippet.meta.description),
                 json::optional_string(&snippet.meta.created),
                 json::string_list(&snippet.meta.tags),

@@ -3,7 +3,7 @@
  *
  * Points 1 and 2 (the controls + formula) are SnippetFilters.tsx, reused by the popup "add snippet" (SnippetPicker.tsx).
  *
- * 1. query: description, body (fuzzy), tags (click to select), dir (segments of the path).
+ * 1. query: path, description, body (fuzzy), tags (click to select), dir (segments of the path).
  *    dir: segments of directories picked from suggestions (DirSelect.tsx), one tag per segment.
  *    Every change runs POST /agents_md/snippet/search (debounced). Empty query lists all snippets.
  * 2. priority: order of the four criteria, changed with arrows - the first one matters the most.
@@ -102,7 +102,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
   // the query: values straight from the url, setParam writes them there
   const { params, setParam } = useSearchParams();
 
-  const { description, body, dir, tags, priority, mode, list, not_in_sync } = params;
+  const { description, body, path, dir, tags, priority, mode, list, not_in_sync } = params;
 
   // path of the snippet opened in the form "edit" - from the url (&e=...), "" = not opened
   const edited = params.edit;
@@ -205,7 +205,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
         const json = await api<SearchResponse>(
           "POST",
           "/snippet/search?sync=1",
-          listMode ? {} : searchBody({ description, body, dir, tags, priority })
+          listMode ? {} : searchBody({ description, body, path, dir, tags, priority })
         );
 
         if (request === lastRequest.current) {
@@ -227,7 +227,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [description, body, dir, tags, priority, reload, listMode]);
+  }, [description, body, path, dir, tags, priority, reload, listMode]);
 
   // rows of the table. List mode: only snippets from the textarea, in its order
   // checkbox "Not in sync" (both sub tabs): only snippets reported as "in_sync": false (?sync=1 of the search)
@@ -313,7 +313,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
         <Tab label="filters" data-testid="agents-md-search-tab-filters">
           {/* description, body, dir, tags, priority + formula: shared with the popup "add snippet" (SnippetPicker.tsx) */}
           <SnippetFilters
-            value={{ description, body, dir, tags, priority }}
+            value={{ description, body, path, dir, tags, priority }}
             onChange={(key, value) => setParam(key, value)}
             allTags={allTags}
           />

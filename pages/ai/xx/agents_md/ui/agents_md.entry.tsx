@@ -45,6 +45,8 @@ import SnippetRowsLab from "./SnippetRowsLab.tsx";
 
 import ConfigOpen from "./ConfigOpen.tsx";
 
+import GitChanges from "./GitChanges.tsx";
+
 import { useTabParams, type Tab } from "./urlState.ts";
 
 // main tabs: "vanilla-tabs" skill, React mode (the copy of the project: pages/tabs/)
@@ -154,3 +156,6 @@ createRoot(document.getElementById("app")!).render(<App />);
 
 // next to the header of index.html: buttons of config.json
 createRoot(document.getElementById("agents_md_header_config")!).render(<ConfigOpen />);
+
+// next to the header of index.html, after config.json: changes of the AGENTS_MD_STORAGE repository
+createRoot(document.getElementById("agents_md_header_git")!).render(<GitChanges />);

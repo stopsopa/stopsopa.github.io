@@ -52,6 +52,8 @@ pub struct Snippet {
     // lowercase distinct words of the description and of the body, for fuzzy search (search.rs)
     pub description_words: Vec<Vec<char>>,
     pub body_words: Vec<Vec<char>>,
+    // lowercase distinct words of the path ("style/web-general-coding-style.md" -> style, web, general, coding, md)
+    pub path_words: Vec<Vec<char>>,
 }
 
 // separator of the metadata section: line with only 3 or more dashes (whitespace around is ignored)
@@ -248,6 +250,7 @@ pub fn parse(path: &str, content: &str) -> Result<Snippet, String> {
         path: path.to_string(),
         description_words: words(meta.description.as_deref().unwrap_or("")),
         body_words: words(&body.join("\n")),
+        path_words: words(path),
         meta,
         body,
     })

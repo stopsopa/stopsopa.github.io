@@ -34,6 +34,11 @@
       .agents_md_tags_field {
         margin-bottom: 16px;
       }
+
+      /* second row: tags 2/3 of the width, dir 1/3 (flex: 1 of .field) */
+      &.field_tags {
+        flex: 2;
+      }
     }
   }
 

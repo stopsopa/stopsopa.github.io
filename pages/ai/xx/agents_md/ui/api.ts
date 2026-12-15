@@ -30,7 +30,7 @@ export function onLeftSec(listener: LeftSecListener): () => void {
 }
 
 // criteria of the search, also elements of "priority"
-export type Field = "description" | "body" | "tags" | "dir";
+export type Field = "description" | "body" | "tags" | "dir" | "path";
 
 // one md file of a project which lists the snippet in its "snippets" (cmd "snippets" of matcher)
 export type SnippetSyncRow = {

@@ -871,3 +871,28 @@ Use only sections which provide value, add specialised ones when the subject req
 - If filesystem access is unavailable, explain the limitation rather than pretending the files were created.
 
 </context-logger>
+
+For this project use native builtin node.js testing libraries like
+
+```js
+import { describe, after } from "node:test
+import assert from "node:assert";
+
+describe(`describe_test: ${relativeFilename} query`, () => {
+  it("simple", async () => {
+  
+  ...
+  
+    assert.strictEqual(result, "<abc>test</abc>\n");
+    
+  }); 
+}); 
+```
+
+use:
+- assert.strictEqual(actual, expected) - Exact equality and identity.
+- assert.deepStrictEqual(actual, expected) - Deep equality by value and structure.
+- assert.ok(value) - Verify that a value is truthy.
+- assert.throws() - Test synchronous exceptions.
+- assert.rejects() - Test asynchronous exceptions.
+- assert.match() - Test string patterns.

@@ -1034,18 +1034,20 @@ Ranks all valid snippets of the library against a query.
 {
   "description": "type stripping",
   "body": "tsconfig strict",
+  "path": "style/web coding",
   "tags": ["node", "typescript"],
   "dir": ["node_js", "typescript"],
   "priority": ["tags", "description"]
 }
 ```
 
-Every key is optional. Four **criteria**, each gives every snippet its own score `0`-`100`:
+Every key is optional. Five **criteria**, each gives every snippet its own score `0`-`100`:
 
 | key           | type     | compared with                                           | how      |
 | ------------- | -------- | ------------------------------------------------------- | -------- |
 | `description` | string   | `description` of the metadata (`descripton` typo works) | fuzzy    |
 | `body`        | string   | body of the snippet                                     | fuzzy    |
+| `path`        | string   | whole path relative to the snippets dir, with file name | fuzzy    |
 | `tags`        | string[] | `tags` of the metadata (see "Tags")                     | counting |
 | `dir`         | string[] | directories of the path relative to the snippets dir    | counting |
 
@@ -1056,7 +1058,7 @@ Every key is optional. Four **criteria**, each gives every snippet its own score
   all problems in one message (each starts with `search query:`, joined with `; `).
   Unknown keys are errors on purpose: a typo (`descripton`) would silently search for nothing.
 
-### Fuzzy: `description`, `body`
+### Fuzzy: `description`, `body`, `path`
 
 Text is compared word by word, so order of words and everything around them doesn't matter.
 
@@ -1075,6 +1077,11 @@ Text is compared word by word, so order of words and everything around them does
 
 "Part of it" is there for searching while typing: `types` already finds `typescript`. The limit `0.5` is the same idea
 as in matching of lines: without it every word matches every other word a little.
+
+`path`: the path relative to `AGENTS_MD_STORAGE/snippets` split into words the same way, file name and extension
+included: `style/web-general-coding-style.md` -> `style`, `web`, `general`, `coding`, `md`. So `style web coding`
+gives `100`, `css nest` finds `css/nesting.md`. Unlike `dir` (whole directory names, counting) it is fuzzy and sees
+the file name.
 
 Example, query `typscript nestin`: description `Use native css nesting` -> `nestin` is part of `nesting`
 (`0.8 + 0.2 * 6/7 = 0.97`), `typscript` matches nothing (`0`) -> `(0.97 + 0) / 2` -> `49`.
@@ -1102,7 +1109,7 @@ Scores of the given criteria are joined into one `score` `0`-`100`: **weighted a
 position**.
 
 1. order of criteria: the ones listed in `priority` first (in that order), then the rest in the default order
-   `description`, `tags`, `dir`, `body`
+   `description`, `path`, `tags`, `dir`, `body`
 2. from that order only the given criteria are taken. With `n` of them weights are `2^(n-1)`, ..., `4`, `2`, `1`
 3. `score = sum(score of criterion * weight) / sum(weights)`
 
@@ -1129,7 +1136,7 @@ With `"priority": ["dir"]` weights swap and the order of the result is reversed 
     {
       "snippet": "project/node_js/typescript/strip.md",
       "score": 100,
-      "scores": { "description": null, "body": null, "tags": 100, "dir": 100 },
+      "scores": { "description": null, "body": null, "tags": 100, "dir": 100, "path": null },
       "description": "Node type stripping for typescript",
       "created": "2025-06-10 12:50:40",
       "tags": ["node", "typescript"]

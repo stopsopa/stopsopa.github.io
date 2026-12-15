@@ -113,7 +113,7 @@ function req_until {
 
 # ---- builders of the expected json
 
-NO_SCORE='"score":null,"scores":{"description":null,"body":null,"tags":null,"dir":null}'
+NO_SCORE='"score":null,"scores":{"description":null,"body":null,"tags":null,"dir":null,"path":null}'
 
 # ---- watcher
 

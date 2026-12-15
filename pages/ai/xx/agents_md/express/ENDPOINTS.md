@@ -633,8 +633,8 @@ curl -X DELETE "http://localhost:${NODE_API_PORT}/agents_md/snippet?file=css/nes
 
 ## POST /agents_md/snippet/search
 
-Ranks snippets from `AGENTS_MD_STORAGE/snippets` against a query: fuzzy by `description` and `body`, counting by `tags`
-and `dir`, with `priority` deciding which of them matters more.
+Ranks snippets from `AGENTS_MD_STORAGE/snippets` against a query: fuzzy by `description`, `body` and `path`, counting by
+`tags` and `dir`, with `priority` deciding which of them matters more.
 
 ```bash
 curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/snippet/search" \
@@ -656,6 +656,7 @@ Json body, every key optional:
 | ------------- | -------- | ------------------------------------------------------------- | -------- |
 | `description` | string   | `description` of the metadata                                 | fuzzy    |
 | `body`        | string   | body of the snippet                                           | fuzzy    |
+| `path`        | string   | whole path of the snippet: directories + file name            | fuzzy    |
 | `tags`        | string[] | tags of the snippet                                           | counting |
 | `dir`         | string[] | directories of the snippet path (`["node_js", "typescript"]`) | counting |
 | `priority`    | string[] | names of the keys above: the first is the most important      | -        |
@@ -667,7 +668,7 @@ In short (details in MATCHER.md):
 - counting: how many of the given elements the snippet has. `dir: ["node_js", "typescript"]` gives
   `project/node_js/typescript/file.md` `100` and `typescript/file.md` `50`
 - final `score`: weighted average, weight halves with every position. Order: `priority` first, then the rest in the
-  default order `description`, `tags`, `dir`, `body`. So the first key of `priority` weighs more than all the others
+  default order `description`, `path`, `tags`, `dir`, `body`. So the first key of `priority` weighs more than all the others
   together, the rest orders what is close. To change what matters send a different `priority` - no need to list
   all keys, and keys not given in the query are skipped.
 - the search only orders, it never limits: always **all** snippets are returned, matching ones on the top, snippets
@@ -684,7 +685,7 @@ Answer of matcher as it is (+ top level `errors`, see "`tags` and `errors` in ev
     {
       "snippet": "project/node_js/typescript/strip.md",
       "score": 100,
-      "scores": { "description": null, "body": null, "tags": 100, "dir": 100 },
+      "scores": { "description": null, "body": null, "tags": 100, "dir": 100, "path": null },
       "description": "Node type stripping for typescript",
       "created": "2025-06-10 12:50:40",
       "tags": ["node", "typescript"]

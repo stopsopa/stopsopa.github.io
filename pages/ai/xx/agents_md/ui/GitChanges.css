@@ -1,0 +1,164 @@
+/*
+  GitChanges.tsx: button "git (n)" next to the header + the big modal with changes of the AGENTS_MD_STORAGE
+  repository: list of files in tabs on the left, MonacoDiff of the selected file on the right, commit in the footer.
+*/
+.agents_md_git_open {
+  font-size: 13px;
+}
+
+.agents_md_git {
+  /* the commit message takes all the room of the footer, the button stays on the right */
+  &::part(footer) {
+    gap: 8px;
+  }
+
+  .agents_md_git_message {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .agents_md_git_top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  .agents_md_git_repo {
+    font-size: 12px;
+    color: #5f6368;
+    word-break: break-all;
+  }
+
+  .agents_md_git_error,
+  .agents_md_git_output {
+    white-space: pre-wrap;
+    font-size: 12px;
+    margin: 0 0 8px;
+    padding: 6px 8px;
+    max-height: 120px;
+    overflow: auto;
+  }
+
+  .agents_md_git_error {
+    color: #c62828;
+    background: #fdecea;
+  }
+
+  .agents_md_git_output {
+    background: #e8f5e9;
+  }
+
+  .agents_md_git_layout {
+    display: grid;
+    grid-template-columns: minmax(260px, 30%) 1fr;
+    gap: 12px;
+    height: calc(100vh - 230px);
+    min-height: 300px;
+  }
+
+  .agents_md_git_side {
+    overflow: auto;
+    min-width: 0;
+  }
+
+  .agents_md_git_bar {
+    padding: 6px 0;
+  }
+
+  .agents_md_git_list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .agents_md_git_row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 4px;
+    cursor: pointer;
+    font-size: 12px;
+    font-family: monospace;
+
+    &:hover {
+      background: #f1f3f4;
+    }
+  }
+
+  .agents_md_git_row_active {
+    background: #e8f0fe;
+
+    &:hover {
+      background: #e8f0fe;
+    }
+  }
+
+  .agents_md_git_action {
+    min-width: 24px;
+    height: 22px;
+    padding: 0 4px;
+    line-height: 20px;
+  }
+
+  .agents_md_git_code {
+    display: inline-block;
+    width: 18px;
+    text-align: center;
+    font-weight: bold;
+    color: #5f6368;
+  }
+
+  .agents_md_git_code_M {
+    color: #b06000;
+  }
+
+  .agents_md_git_code_A,
+  .agents_md_git_code_new {
+    color: #188038;
+  }
+
+  .agents_md_git_code_D {
+    color: #c62828;
+  }
+
+  .agents_md_git_code_R {
+    color: #1967d2;
+  }
+
+  .agents_md_git_file {
+    word-break: break-all;
+  }
+
+  .agents_md_git_empty {
+    color: #80868b;
+    font-size: 13px;
+    padding: 8px 0;
+  }
+
+  .agents_md_git_diff_box {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  /* labels of both sides of the diff: two halves, like the diff below them */
+  .agents_md_git_diff_sides {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 6px;
+    font-size: 12px;
+
+    span {
+      flex: 1;
+      word-break: break-all;
+    }
+  }
+
+  .agents_md_git_diff {
+    flex: 1;
+    min-height: 0;
+    border: 1px solid #dadce0;
+  }
+}

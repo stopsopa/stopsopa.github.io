@@ -70,10 +70,10 @@ function search {
   req "{\"cmd\":\"search\",\"query\":${1}}"
 }
 
-# ---- builders of the expected json, arguments: score, then scores of: description body tags dir
+# ---- builders of the expected json, arguments: score, then scores of: description body tags dir [path, default null]
 
 function scores {
-  printf '"score":%s,"scores":{"description":%s,"body":%s,"tags":%s,"dir":%s}' "${1}" "${2}" "${3}" "${4}" "${5}"
+  printf '"score":%s,"scores":{"description":%s,"body":%s,"tags":%s,"dir":%s,"path":%s}' "${1}" "${2}" "${3}" "${4}" "${5}" "${6:-null}"
 }
 
 function strip {
@@ -165,6 +165,20 @@ EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "body: word present only in the body of one snippet - that one first, the rest with score 0"
 
+# ---- path: fuzzy, against the whole path (directories + file name)
+
+COMMAND="search '{\"path\":\"nesting.md\"}'"
+EXPECTED_STDOUT="$(ok "$(nesting 100 null null null null 100),$(bash_md 50 null null null null 50),$(strip 50 null null null null 50),$(tsconfig 50 null null null null 50)")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "path: file name is part of the path - 'nesting' and 'md' -> 100, only 'md' -> 50"
+
+COMMAND="search '{\"path\":\"css/nest\"}'"
+EXPECTED_STDOUT="$(ok "$(nesting 96 null null null null 96),$(bash_md 0 null null null null 0),$(strip 0 null null null null 0),$(tsconfig 0 null null null null 0)")"
+EXPECTED_STDERR=""
+EXPECTED_CODE="0"
+test "path: directory + part of the file name ('nest' in 'nesting': 91) -> (100 + 91) / 2 = 96"
+
 # ---- priority
 
 COMMAND="search '{\"tags\":[\"css\"],\"dir\":[\"typescript\"]}'"
@@ -204,7 +218,7 @@ test "no 'query' at all is the same as an empty query"
 # ---- errors
 
 COMMAND="search '{\"descriptoin\":\"x\",\"priority\":[\"tag\",\"dir\",\"dir\"],\"tags\":\"css\",\"dir\":[1]}'"
-EXPECTED_STDOUT="$(failure "search query: unknown key 'descriptoin' (allowed: description, body, tags, dir, priority); search query: 'priority' has unknown element 'tag' (allowed: description, body, tags, dir); search query: 'priority' has 'dir' more than once; search query: 'tags' has to be an array of strings, got string; search query: 'dir' has to be an array of strings, it has number inside")"
+EXPECTED_STDOUT="$(failure "search query: unknown key 'descriptoin' (allowed: description, body, tags, dir, path, priority); search query: 'priority' has unknown element 'tag' (allowed: description, body, tags, dir, path); search query: 'priority' has 'dir' more than once; search query: 'tags' has to be an array of strings, got string; search query: 'dir' has to be an array of strings, it has number inside")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "wrong query: all problems listed (typo in a key, wrong priority, wrong types)"

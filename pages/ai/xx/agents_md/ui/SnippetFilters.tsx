@@ -1,5 +1,5 @@
 /**
- * Filters of the search in the library of snippets: description, body, dir, tags, priority + formula of the score.
+ * Filters of the search in the library of snippets: path, body, description, tags, dir, priority + formula of the score.
  * Only the controls - the state and the request (POST /agents_md/snippet/search) belong to the parent, so the
  * same filters work with the url as the state (SearchTab.tsx, sub tab "filters") and with plain useState
  * (SnippetPicker.tsx - popup "add snippet" of MdFileSnippets.tsx).
@@ -36,6 +36,8 @@ import { DEFAULT_PRIORITY } from "./urlState.ts";
 export type Query = {
   description: string;
   body: string;
+  // fuzzy against the whole path of the snippet (directories + file name): "style/web coding"
+  path: string;
   // as typed: "node_js typescript"
   dir: string;
   // readonly: values coming from the url (useSearchParams) are readonly arrays
@@ -44,7 +46,14 @@ export type Query = {
 };
 
 // nothing to search for: all snippets are listed
-export const EMPTY_QUERY: Query = { description: "", body: "", dir: "", tags: [], priority: DEFAULT_PRIORITY };
+export const EMPTY_QUERY: Query = {
+  description: "",
+  body: "",
+  path: "",
+  dir: "",
+  tags: [],
+  priority: DEFAULT_PRIORITY,
+};
 
 type Props = {
   value: Query;
@@ -61,8 +70,8 @@ type Props = {
 export const segments = (dir: string) => dir.split(/[\s,/]+/).filter((segment) => segment !== "");
 
 // body of POST /agents_md/snippet/search for the given filters
-export function searchBody({ description, body, dir, tags, priority }: Query) {
-  return { description, body, tags, dir: segments(dir), priority };
+export function searchBody({ description, body, path, dir, tags, priority }: Query) {
+  return { description, body, path, tags, dir: segments(dir), priority };
 }
 
 /**
@@ -95,7 +104,7 @@ export function formula<T extends string>(priority: readonly T[], given: readonl
 }
 
 export default function SnippetFilters({ value, onChange, allTags, testid = "agents-md-search", rowStart }: Props) {
-  const { description, body, dir, tags, priority } = value;
+  const { description, body, path, dir, tags, priority } = value;
 
   // prefix of ids of the inputs (label "for")
   const id = useId();
@@ -109,6 +118,10 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
 
   if (/[\p{L}\p{N}_]/u.test(body)) {
     given.push("body");
+  }
+
+  if (/[\p{L}\p{N}_]/u.test(path)) {
+    given.push("path");
   }
 
   if (tags.length > 0) {
@@ -149,7 +162,31 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
       <div className="query">
         {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
         {/* .field: the input + button clearing it, on its right */}
-        {/* order of the inputs: body first, then description (the order of "priority" below is separate) */}
+        {/* order of the inputs: path, body, description (the order of "priority" below is separate) */}
+        <div className="field">
+          <div className="input-wrapper">
+            <input
+              type="text"
+              id={`${id}-path`}
+              value={path}
+              onChange={(e) => onChange("path", e.target.value)}
+              placeholder="e.g. style/web coding"
+              data-testid={`${testid}-path`}
+            />
+            <label htmlFor={`${id}-path`}>Path (fuzzy)</label>
+          </div>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => onChange("path", "")}
+            disabled={path === ""}
+            aria-label="clear"
+            data-testid={`${testid}-path-clear`}
+          >
+            ✕
+          </button>
+        </div>
+
         <div className="field">
           <div className="input-wrapper">
             <input
@@ -198,16 +235,12 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
           </button>
         </div>
 
-        {/* suggestions of directories from the server, own clear button: DirSelect.tsx */}
-        <div className="field">
-          <DirSelect value={dir} onChange={(value) => onChange("dir", value)} />
-        </div>
       </div>
 
-      {/* own row (second .query) below the three inputs above, full width */}
+      {/* own row (second .query) below the three inputs above: tags 2/3 of the width, dir 1/3 (SearchTab.css) */}
       <div className="query">
         {/* multi select of existing tags only (no creating here), own clear button: TagsField.tsx */}
-        <div className="field">
+        <div className="field field_tags">
           <TagsField
             value={tags}
             onChange={(value) => onChange("tags", value)}
@@ -216,6 +249,11 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
             label="Tags"
             testid={`${testid}-tags`}
           />
+        </div>
+
+        {/* suggestions of directories from the server, own clear button: DirSelect.tsx */}
+        <div className="field field_dir">
+          <DirSelect value={dir} onChange={(value) => onChange("dir", value)} />
         </div>
       </div>
 

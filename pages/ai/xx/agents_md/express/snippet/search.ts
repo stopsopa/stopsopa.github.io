@@ -5,6 +5,7 @@
  *   {
  *     "description": "type stripping",
  *     "body": "tsconfig strict",
+ *     "path": "style/web coding",
  *     "tags": ["node", "typescript"],
  *     "dir": ["node_js", "typescript"],
  *     "priority": ["tags", "description"]
