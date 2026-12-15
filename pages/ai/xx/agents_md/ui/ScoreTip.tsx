@@ -9,7 +9,12 @@
  *   score =  (  4 ×  tags  +  2 ×  description  +  1 ×  path  )  /  7      formula
  *      64 =  (  4 ×  100   +  2 ×  0            +  1 ×  50    )  /  7      substituted
  *         =  (      400    +       0            +       50    )  /  7      products
- *         =  64.29 → 64                                                    result, rounded as the matcher does
+ *         =  64.29 ≈ 64                                                    result + the score of the matcher
+ *
+ * The matcher sends every score rounded to an integer, but computes the total from the unrounded scores of the
+ * criteria. So the result computed here from the rounded ones can differ by 1 from the score of the matcher
+ * (name 59.6 is sent as 60): the last line always ends with the score of the matcher, and when they differ a note
+ * says why.
  *
  * Columns of the rows are aligned (a table): every number is under its slot of the formula.
  * Criteria are colored as their matches in the table (Highlight.tsx).
@@ -18,8 +23,8 @@
  * every cell points to it:
  *
  *   const [scoreItem, setScoreItem] = useState<SearchItem | null>(null);
- *   <td popoverTarget={scoreTipId} data-popover-hover aria-describedby={scoreTipId}
- *       onMouseEnter={() => setScoreItem(item)}>{item.score ?? "-"}</td>
+ *   <td><span className="agents_md_score_anchor" popoverTarget={scoreTipId} data-popover-hover
+ *       aria-describedby={scoreTipId} onMouseEnter={() => setScoreItem(item)}>{item.score ?? "-"}</span></td>
  *   <ScoreTip id={scoreTipId} item={scoreItem} priority={priority} testid="agents-md-search-score-tip" />
  */
 import React from "react";
@@ -78,7 +83,11 @@ function Breakdown({ item, priority }: { item: Scored; priority: readonly string
 
   const sum = weights.reduce((a, b) => a + b, 0);
 
+  // from the rounded scores of the criteria (the only ones the matcher sends)
   const exact = active.reduce((total, field, index) => total + value(field) * weights[index], 0) / sum;
+
+  // rounding of the scores of the criteria moved the result to another integer than the matcher's score
+  const differs = item.score !== null && Math.round(exact) !== item.score;
 
   // one row of the table: cells of the terms between "(" and ")", the rest around them is the same in every row
   const row = (first: React.ReactNode, term: (field: string, index: number) => [React.ReactNode, React.ReactNode]) => (
@@ -113,7 +122,13 @@ function Breakdown({ item, priority }: { item: Scored; priority: readonly string
           <td></td>
           <td>=</td>
           <td colSpan={active.length * 3 + 2} className="result">
-            {Math.round(exact * 100) / 100} → {Math.round(exact)}
+            {Math.round(exact * 100) / 100} ≈ {item.score ?? Math.round(exact)}
+            {differs && (
+              <div className="note">
+                not {Math.round(exact)}: scores of the criteria above are rounded, the matcher computes the score from
+                the unrounded ones
+              </div>
+            )}
           </td>
         </tr>
       </tbody>
@@ -123,6 +138,13 @@ function Breakdown({ item, priority }: { item: Scored; priority: readonly string
 
 export default function ScoreTip({ id, item, priority, testid }: Props) {
   return (
+    /*
+      bottom: dead center under the hovered number (.agents_md_score_anchor - a span around it, not the whole cell, which
+      can be tall), overlapping its bottom by 1px (ScoreTip.css) - the pointer goes from the
+      number straight into it, never over the score cells of other rows (they would switch it
+      to their row).
+      Under the pointer it stays open (popover.js), so its text can be selected and copied
+    */
     <div id={id} data-popover className="bottom agents_md_score_tip" data-testid={testid} {...{ popover: "hint" }}>
       {item && <Breakdown item={item} priority={priority} />}
     </div>

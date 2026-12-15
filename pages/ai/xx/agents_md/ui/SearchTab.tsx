@@ -454,14 +454,17 @@ export default function SearchTab({ allTags, onTags }: Props) {
                     />
                   </span>
                 </td>
-                <td
-                  popoverTarget={scoreTipId}
-                  data-popover-hover
-                  aria-describedby={scoreTipId}
-                  onMouseEnter={() => setScoreItem(item)}
-                  data-testid={`agents-md-search-score-${item.snippet}`}
-                >
-                  {item.score ?? "-"}
+                <td data-testid={`agents-md-search-score-${item.snippet}`}>
+                  {/* the number itself is the anchor: the tooltip opens right under it, not under the tall cell */}
+                  <span
+                    className="agents_md_score_anchor"
+                    popoverTarget={scoreTipId}
+                    data-popover-hover
+                    aria-describedby={scoreTipId}
+                    onMouseEnter={() => setScoreItem(item)}
+                  >
+                    {item.score ?? "-"}
+                  </span>
                 </td>
                 {priority.map((field) => (
                   <td key={field}>{item.scores[field] ?? "-"}</td>

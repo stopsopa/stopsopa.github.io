@@ -203,13 +203,16 @@ export default function SnippetPicker({ open, onClose, listed, onAdd }: Props) {
                       {/* what matched is marked the same way as in the tab "Snippets" (Highlight.tsx) */}
                       <SnippetPath path={item.snippet} segments={segments(query.dir)} query={query.path} />
                     </td>
-                    <td
-                      {...{ popovertarget: scoreTipId, "data-popover-hover": "" }}
-                      aria-describedby={scoreTipId}
-                      onMouseEnter={() => setScoreItem(item)}
-                      data-testid={`agents-md-picker-score-${item.snippet}`}
-                    >
-                      {item.score ?? "-"}
+                    <td data-testid={`agents-md-picker-score-${item.snippet}`}>
+                      {/* the number itself is the anchor: the tooltip opens right under it */}
+                      <span
+                        className="agents_md_score_anchor"
+                        {...{ popovertarget: scoreTipId, "data-popover-hover": "" }}
+                        aria-describedby={scoreTipId}
+                        onMouseEnter={() => setScoreItem(item)}
+                      >
+                        {item.score ?? "-"}
+                      </span>
                     </td>
                     {priority.map((field) => (
                       <td key={field}>{item.scores[field] ?? "-"}</td>

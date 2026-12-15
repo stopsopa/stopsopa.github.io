@@ -666,14 +666,17 @@ export default function ProjectsTab() {
                 </span>
               </td>
               {/* hover: breakdown of the score (only rows the search returned) */}
-              <td
-                {...(found
-                  ? { popovertarget: scoreTipId, "data-popover-hover": "", "aria-describedby": scoreTipId }
-                  : {})}
-                onMouseEnter={() => found && setScoreItem(found)}
-                data-testid={`agents-md-projects-score-${project.name}`}
-              >
-                {found?.score ?? "-"}
+              <td data-testid={`agents-md-projects-score-${project.name}`}>
+                {/* the number itself is the anchor: the tooltip opens right under it, not under the tall cell */}
+                <span
+                  className="agents_md_score_anchor"
+                  {...(found
+                    ? { popovertarget: scoreTipId, "data-popover-hover": "", "aria-describedby": scoreTipId }
+                    : {})}
+                  onMouseEnter={() => found && setScoreItem(found)}
+                >
+                  {found?.score ?? "-"}
+                </span>
               </td>
               {priority.map((field) => (
                 <td key={field}>{found?.scores[field] ?? "-"}</td>

@@ -1,6 +1,7 @@
 /* tooltip with the breakdown of the score (ScoreTip.tsx). Top level: the popover is in the top layer */
 .agents_md_score_tip {
-  --popover-offset: 6px;
+  /* overlaps the bottom of the cell by 1px: no gap with the next row between the cell and the tooltip */
+  --popover-offset: -1px;
 
   border: 0;
   border-radius: 4px;
@@ -27,6 +28,15 @@
   }
 
   td.result {
+    .note {
+      max-width: 320px;
+      margin-top: 2px;
+      white-space: normal;
+      color: #c8c8c8;
+      font-family: sans-serif;
+      font-size: 11px;
+    }
+
     text-align: left;
   }
 
@@ -40,4 +50,11 @@
   .agents_md_hit_project_dir {
     color: inherit;
   }
+}
+
+/* the number in the cell "score": anchor of the tooltip, a bit bigger target for the pointer */
+.agents_md_score_anchor {
+  display: inline-block;
+  padding: 0 4px;
+  cursor: help;
 }
