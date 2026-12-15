@@ -15,6 +15,13 @@
  *   POST /agents_md/git/stage    {"files": ["snippets/a.md"]}   -> status (as GET /git/status)
  *   POST /agents_md/git/unstage  {"files": ["snippets/a.md"]}   -> status
  *   POST /agents_md/git/commit   {"message": "..."}             -> {"output": "...", ...status}
+ *   POST /agents_md/git/discard  {"files": ["a.md"], "side": "unstaged"|"staged"} -> status
+ *     throws away changes of whole files - can't be undone (the UI asks with a popconfirm first):
+ *       unstaged: untracked file is deleted from disk, tracked one gets the content of the index back
+ *                 (`git restore --worktree`), what is staged stays
+ *       staged:   file goes back to HEAD in index and on disk (`git restore --source=HEAD --staged --worktree`),
+ *                 a file which is not in HEAD (added) is removed from index and from disk,
+ *                 renamed: old path comes back, new one is removed
  *
  * Design decisions:
  *   1. List of files: `git status --porcelain=v1 -z --untracked-files=all`, not `git diff --name-only`. git diff
@@ -44,7 +51,7 @@ import type { Request, Response } from "express";
 
 import { getMatcherDir } from "../lib/projectFile.ts";
 
-import { HttpError, sendError } from "../lib/snippetFile.ts";
+import { HttpError, isInside, sendError } from "../lib/snippetFile.ts";
 
 // bigger text is not sent to the browser (diff of it would be useless anyway)
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -307,6 +314,74 @@ async function commit(req: Request, res: Response) {
   }
 }
 
+// "path" exists in HEAD
+async function inHead(dir: string, file: string): Promise<boolean> {
+  const { code } = await git(dir, ["cat-file", "-e", `HEAD:${file}`]);
+
+  return code === 0;
+}
+
+function removeFromDisk(dir: string, file: string) {
+  const abs = path.join(dir, file);
+
+  if (!isInside(dir, abs)) {
+    throw new HttpError(400, `file outside of the repository: ${file}`);
+  }
+
+  if (fs.existsSync(abs)) {
+    fs.rmSync(abs, { force: true });
+  }
+}
+
+async function discard(req: Request, res: Response) {
+  try {
+    const dir = await repoDir();
+
+    const known = (await readStatus(dir)).files;
+
+    const files = pickFiles(req.body, known);
+
+    const side = req.body?.side;
+
+    if (side !== "staged" && side !== "unstaged") {
+      throw new HttpError(400, `"side" has to be "staged" or "unstaged"`);
+    }
+
+    for (const file of files) {
+      const entry = known.find((f) => f.file === file || f.orig === file);
+
+      if (!entry) {
+        continue;
+      }
+
+      if (side === "unstaged") {
+        if (entry.untracked) {
+          removeFromDisk(dir, entry.file);
+        } else {
+          await gitOk(dir, ["restore", "--worktree", "--", entry.file]);
+        }
+
+        continue;
+      }
+
+      // staged: back to HEAD (old path of a rename too), files not in HEAD are removed
+      for (const p of entry.orig ? [entry.orig, entry.file] : [entry.file]) {
+        if (await inHead(dir, p)) {
+          await gitOk(dir, ["restore", "--source=HEAD", "--staged", "--worktree", "--", p]);
+        } else {
+          await gitOk(dir, ["rm", "-q", "-f", "--cached", "--ignore-unmatch", "--", p]);
+
+          removeFromDisk(dir, p);
+        }
+      }
+    }
+
+    res.json(await readStatus(dir));
+  } catch (e) {
+    sendError(res, e);
+  }
+}
+
 const router = express.Router({ caseSensitive: true, strict: true });
 
 router.get("/git/status", status);
@@ -314,5 +389,6 @@ router.get("/git/diff", diff);
 router.post("/git/stage", stage);
 router.post("/git/unstage", unstage);
 router.post("/git/commit", commit);
+router.post("/git/discard", discard);
 
 export default router;

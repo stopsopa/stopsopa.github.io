@@ -24,14 +24,23 @@
  * "vanilla-tabs" React mode (pages/tabs/Tabs.tsx). MonacoDiff is outside of the tabs on purpose: Monaco in a hidden
  * panel has no size.
  *
+ * Discard (throw away changes of whole files, POST /git/discard): bin button of a row, or checkboxes of the rows + bulk
+ * "Discard selected" above the list. Both guarded by one shared popconfirm ("popover-react-popconfirm" skill),
+ * placed next to the button which opened it.
+ *   Not staged: untracked file deleted, tracked one back to the content of the index.
+ *   Staged:     file back to HEAD (index and disk), added file deleted.
+ *
  * Rendered by agents_md.entry.tsx into #agents_md_header_git of index.html.
  *
  * data-testid: agents-md-git-open, agents-md-git (modal), agents-md-git-refresh, agents-md-git-tabs,
  * agents-md-git-unstaged-list / -staged-list, agents-md-git-stage-all, agents-md-git-unstage-all,
  * agents-md-git-row-<side>-<file>, agents-md-git-stage-<file>, agents-md-git-unstage-<file>, agents-md-git-diff,
- * agents-md-git-message, agents-md-git-commit, agents-md-git-error, agents-md-git-output.
+ * agents-md-git-message, agents-md-git-commit, agents-md-git-error, agents-md-git-output,
+ * agents-md-git-check-<side>-<file>, agents-md-git-check-all-<side>, agents-md-git-<stage|unstage>-selected,
+ * agents-md-git-discard-<side>-<file>, agents-md-git-discard-selected-<side>, agents-md-git-confirm,
+ * agents-md-git-confirm-yes, agents-md-git-confirm-no.
  */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import { MonacoDiff } from "composite-monaco-diff/react";
 
@@ -102,6 +111,15 @@ function codeOf(f: GitFile, side: Side): string {
   return side === "staged" ? f.index : f.worktree;
 }
 
+// bin icon of the discard button of a row (Material "delete" outline), color of the button text
+function BinIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" style={{ display: "block" }}>
+      <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM8 9h8v10H8V9zm7.5-5l-1-1h-5l-1 1H5v2h14V4h-3.5z" />
+    </svg>
+  );
+}
+
 export default function GitChanges() {
   const [open, setOpen] = useState(false);
 
@@ -121,6 +139,14 @@ export default function GitChanges() {
   const [message, setMessage] = useState("");
 
   const [output, setOutput] = useState<string | null>(null);
+
+  // checked rows of both lists (bulk operations)
+  const [checked, setChecked] = useState<Record<Side, string[]>>({ unstaged: [], staged: [] });
+
+  // what "Yes" of the popconfirm discards
+  const [pending, setPending] = useState<{ files: string[]; side: Side } | null>(null);
+
+  const confirm = useRef<HTMLDivElement>(null);
 
   const unstagedFiles = status?.files.filter((f) => f.unstaged) ?? [];
 
@@ -192,6 +218,40 @@ export default function GitChanges() {
     };
   }, [selected, status]);
 
+  // checked files which are no longer in their list are dropped (after stage / unstage / discard / commit)
+  useEffect(() => {
+    setChecked((checked) => ({
+      unstaged: checked.unstaged.filter((file) => unstagedFiles.some((f) => f.file === file)),
+      staged: checked.staged.filter((file) => stagedFiles.some((f) => f.file === file)),
+    }));
+  }, [status]);
+
+  function toggle(side: Side, file: string) {
+    setChecked((checked) => ({
+      ...checked,
+      [side]: checked[side].includes(file) ? checked[side].filter((f) => f !== file) : [...checked[side], file],
+    }));
+  }
+
+  // popconfirm next to the button which was clicked
+  function askDiscard(e: React.MouseEvent<HTMLButtonElement>, files: string[], side: Side) {
+    e.stopPropagation();
+
+    setPending({ files, side });
+
+    (confirm.current as any).showPopover({ source: e.currentTarget });
+  }
+
+  async function discard() {
+    confirm.current?.hidePopover();
+
+    if (pending !== null) {
+      await call(() => api<GitStatus>("POST", "/git/discard", pending));
+
+      setPending(null);
+    }
+  }
+
   const stage = (files: string[]) => call(() => api<GitStatus>("POST", "/git/stage", { files }));
 
   const unstage = (files: string[]) => call(() => api<GitStatus>("POST", "/git/unstage", { files }));
@@ -202,6 +262,59 @@ export default function GitChanges() {
     if (json !== null) {
       setMessage("");
     }
+  }
+
+  // above a list: [x] all, stage / unstage all, stage / unstage selected, discard selected
+  function bar(files: GitFile[], side: Side) {
+    const selected = checked[side];
+
+    const all = files.length > 0 && selected.length === files.length;
+
+    const move = side === "unstaged" ? stage : unstage;
+
+    const verb = side === "unstaged" ? "Stage" : "Unstage";
+
+    return (
+      <div className="agents_md_git_bar">
+        <div className="checkbox-wrapper agents_md_git_check">
+          <input
+            type="checkbox"
+            checked={all}
+            disabled={files.length === 0}
+            onChange={() => setChecked((checked) => ({ ...checked, [side]: all ? [] : files.map((f) => f.file) }))}
+            aria-label="select all"
+            data-testid={`agents-md-git-check-all-${side}`}
+          />
+        </div>
+        <button
+          type="button"
+          className="secondary"
+          disabled={busy || files.length === 0}
+          onClick={() => move(files.map((f) => f.file))}
+          data-testid={side === "unstaged" ? "agents-md-git-stage-all" : "agents-md-git-unstage-all"}
+        >
+          {verb} all
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={busy || selected.length === 0}
+          onClick={() => move(selected)}
+          data-testid={`agents-md-git-${verb.toLowerCase()}-selected`}
+        >
+          {verb} selected ({selected.length})
+        </button>
+        <button
+          type="button"
+          className="secondary agents_md_git_discard"
+          disabled={busy || selected.length === 0}
+          onClick={(e) => askDiscard(e, selected, side)}
+          data-testid={`agents-md-git-discard-selected-${side}`}
+        >
+          Discard selected ({selected.length})
+        </button>
+      </div>
+    );
   }
 
   function list(files: GitFile[], side: Side) {
@@ -221,6 +334,15 @@ export default function GitChanges() {
               onClick={() => setSelected({ file: f.file, side })}
               data-testid={`agents-md-git-row-${side}-${f.file}`}
             >
+              <div className="checkbox-wrapper agents_md_git_check" onClick={(e) => e.stopPropagation()}>
+                <input
+                  type="checkbox"
+                  checked={checked[side].includes(f.file)}
+                  onChange={() => toggle(side, f.file)}
+                  aria-label={`select ${f.file}`}
+                  data-testid={`agents-md-git-check-${side}-${f.file}`}
+                />
+              </div>
               {side === "unstaged" ? (
                 <button
                   type="button"
@@ -248,7 +370,21 @@ export default function GitChanges() {
                   −
                 </button>
               )}
-              <span className={`agents_md_git_code agents_md_git_code_${codeOf(f, side) === "??" ? "new" : codeOf(f, side)}`}>
+              <button
+                type="button"
+                className="agents_md_git_action agents_md_git_discard"
+                disabled={busy}
+                onClick={(e) => askDiscard(e, [f.file], side)}
+                aria-label={`discard changes of ${f.file}`}
+                data-testid={`agents-md-git-discard-${side}-${f.file}`}
+              >
+                <BinIcon />
+              </button>
+              <span
+                className={`agents_md_git_code agents_md_git_code_${
+                  codeOf(f, side) === "??" ? "new" : codeOf(f, side)
+                }`}
+              >
                 {codeOf(f, side)}
               </span>
               <span className="agents_md_git_file">
@@ -289,20 +425,25 @@ export default function GitChanges() {
         style={{ "--modal-margin": "12px" } as React.CSSProperties}
         data-testid="agents-md-git"
         footer={
-          <>
-            <input
-              type="text"
-              className="agents_md_git_message"
-              placeholder="commit message"
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && message.trim() !== "" && stagedFiles.length > 0 && !busy) {
-                  commit();
-                }
-              }}
-              data-testid="agents-md-git-message"
-            />
+          // own flex row: message and button centered against each other (footer of the modal doesn't align them)
+          <div className="agents_md_git_commit">
+            {/* gcp-css field: control first, label directly after it, placeholder must not be empty */}
+            <div className="input-wrapper agents_md_git_message">
+              <input
+                type="text"
+                id="agents_md_git_message"
+                placeholder=" "
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && message.trim() !== "" && stagedFiles.length > 0 && !busy) {
+                    commit();
+                  }
+                }}
+                data-testid="agents-md-git-message"
+              />
+              <label htmlFor="agents_md_git_message">Commit message</label>
+            </div>
             <button
               type="button"
               disabled={busy || message.trim() === "" || stagedFiles.length === 0}
@@ -311,11 +452,17 @@ export default function GitChanges() {
             >
               Commit {stagedFiles.length} file{stagedFiles.length === 1 ? "" : "s"}
             </button>
-          </>
+          </div>
         }
       >
         <div className="agents_md_git_top">
-          <button type="button" className="secondary" disabled={busy} onClick={refresh} data-testid="agents-md-git-refresh">
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={refresh}
+            data-testid="agents-md-git-refresh"
+          >
             Refresh
           </button>
           {status !== null && (
@@ -337,35 +484,51 @@ export default function GitChanges() {
           </pre>
         )}
 
+        {/* one popconfirm for all discard buttons, placed next to the one which opened it (askDiscard) */}
+        <div
+          ref={confirm}
+          id="agents_md_git_confirm"
+          popover="auto"
+          data-popover
+          className="bottom agents_md_git_confirm"
+          data-testid="agents-md-git-confirm"
+        >
+          <p>
+            Discard changes of{" "}
+            {pending?.files.length === 1 ? <b>{pending.files[0]}</b> : `${pending?.files.length ?? 0} files`}?
+          </p>
+          <p className="agents_md_git_confirm_note">
+            {pending?.side === "staged"
+              ? "Back to HEAD (staged and on disk), added files are deleted."
+              : "Back to the staged version, untracked files are deleted."}{" "}
+            Can't be undone.
+          </p>
+          <div className="agents_md_git_confirm_buttons">
+            <button
+              type="button"
+              className="secondary"
+              autoFocus
+              popoverTarget="agents_md_git_confirm"
+              popoverTargetAction="hide"
+              data-testid="agents-md-git-confirm-no"
+            >
+              No
+            </button>
+            <button type="button" onClick={discard} data-testid="agents-md-git-confirm-yes">
+              Yes, discard
+            </button>
+          </div>
+        </div>
+
         <div className="agents_md_git_layout">
           <div className="agents_md_git_side">
             <Tabs index={tab} onChange={setTab} data-testid="agents-md-git-tabs">
               <Tab label={`Not staged (${unstagedFiles.length})`}>
-                <div className="agents_md_git_bar">
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={busy || unstagedFiles.length === 0}
-                    onClick={() => stage(unstagedFiles.map((f) => f.file))}
-                    data-testid="agents-md-git-stage-all"
-                  >
-                    Stage all
-                  </button>
-                </div>
+                {bar(unstagedFiles, "unstaged")}
                 {list(unstagedFiles, "unstaged")}
               </Tab>
               <Tab label={`Staged (${stagedFiles.length})`}>
-                <div className="agents_md_git_bar">
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={busy || stagedFiles.length === 0}
-                    onClick={() => unstage(stagedFiles.map((f) => f.file))}
-                    data-testid="agents-md-git-unstage-all"
-                  >
-                    Unstage all
-                  </button>
-                </div>
+                {bar(stagedFiles, "staged")}
                 {list(stagedFiles, "staged")}
               </Tab>
             </Tabs>

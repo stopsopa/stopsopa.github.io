@@ -674,7 +674,7 @@ When creating code for running in node.js in this project, then just use *.ts fi
 
 <context-logger>
 
-## 1. PURPOSE
+# 1. PURPOSE
 
 Maintain persistent memory of the current conversation in the context directory, so a future AI session can resume
 work without access to the original conversation.

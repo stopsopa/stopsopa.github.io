@@ -34,6 +34,7 @@ import matcherCompare from "./matcherCompare.ts";
 import config from "./config.ts";
 import snippet from "./snippet/index.ts";
 import project from "./project/index.ts";
+import git from "./git/index.ts";
 
 // pages/ai/xx/agents_md/express -> root of the repository: its .env, base of relative AGENTS_MD_MATCHER_* paths
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
@@ -82,5 +83,9 @@ router.use(snippet);
 // CRUD of projects (json files in AGENTS_MD_STORAGE/projects): GET /project/list, GET, POST, PUT, DELETE /project,
 // and their fuzzy search: POST /project/search, see project/index.ts
 router.use(project);
+
+// git of the AGENTS_MD_STORAGE repository: GET /git/status, GET /git/diff, POST /git/stage, /git/unstage,
+// /git/commit, see git/index.ts
+router.use(git);
 
 export default router;

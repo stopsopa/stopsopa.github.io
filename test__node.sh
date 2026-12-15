@@ -33,6 +33,7 @@ RESET=$'\033[0m'
 TESTS=(
   "lib/cli.test.ts"
   "pages/ai/xx/agents_md/lib/projectName.test.ts"
+  "js/jsdelivr/jsdelivr.test.ts"
 )
 
 if [[ "${1}" = "--help" ]]; then

@@ -42,44 +42,6 @@ body.layout :is(h1, h2, h3, h4, h5, h6) {
     margin: 10px 0;
   }
 
-  /**
-   * js/github.js loads /noprettier/vanilla-tabs.css (old version, for plain html pages) after the bundle with
-   * pages/tabs/vanilla-tabs.css (new version, used by <Tabs>). Both have the same selectors, the old one wins and
-   * breaks the look: line under the active button, border on the top of the panel, wrong paddings.
-   * Here (one class more = wins with both): values of the new version for every property the old one sets.
-   * Works for all <Tabs> of this UI (main tabs, sub tabs of "Snippets" ...).
-   */
-  [data-vanilla-tabs] {
-    > [data-buttons] > * {
-      margin: 0 -1px 0 0;
-      border: 0 solid var(--_vanilla-tabs-lines);
-      border-bottom-width: 1px;
-      padding: 11px 11px 10px 11px;
-    }
-
-    > [data-buttons] > :hover {
-      border-width: 1px;
-      padding: 10px;
-    }
-
-    > [data-buttons] > .active {
-      /* no bottom border = gap in the line */
-      border-width: 1px 1px 0 1px;
-      padding: 10px 10px 11px 10px;
-      position: static;
-
-      /* "pixelfix" of the old version */
-      &::before {
-        content: none;
-      }
-    }
-
-    > [data-tabs] > div {
-      border: 1px solid var(--_vanilla-tabs-lines);
-      border-top: 0;
-    }
-  }
-
   /* list of tags as buttons, used in all tabs. "active" = selected */
   .agents_md_chips {
     display: flex;
@@ -450,5 +412,44 @@ body.layout :is(h1, h2, h3, h4, h5, h6) {
   .agents_md_config_open_error {
     color: #c62828;
     font-size: 13px;
+  }
+}
+
+/**
+ * js/github.js loads /noprettier/vanilla-tabs.css (old version, for plain html pages) after the bundle with
+ * pages/tabs/vanilla-tabs.css (new version, used by <Tabs>). Both have the same selectors, the old one wins and
+ * breaks the look: line under the active button, border on the top of the panel, wrong paddings.
+ * Here (one class more = wins with both): values of the new version for every property the old one sets.
+ * Works for all <Tabs> of this UI (main tabs, sub tabs of "Snippets" ...) and of the git modal (.agents_md_git,
+ * GitChanges.tsx: rendered outside of .agents_md, next to the header).
+ */
+:is(.agents_md, .agents_md_git) [data-vanilla-tabs] {
+  > [data-buttons] > * {
+    margin: 0 -1px 0 0;
+    border: 0 solid var(--_vanilla-tabs-lines);
+    border-bottom-width: 1px;
+    padding: 11px 11px 10px 11px;
+  }
+
+  > [data-buttons] > :hover {
+    border-width: 1px;
+    padding: 10px;
+  }
+
+  > [data-buttons] > .active {
+    /* no bottom border = gap in the line */
+    border-width: 1px 1px 0 1px;
+    padding: 10px 10px 11px 10px;
+    position: static;
+
+    /* "pixelfix" of the old version */
+    &::before {
+      content: none;
+    }
+  }
+
+  > [data-tabs] > div {
+    border: 1px solid var(--_vanilla-tabs-lines);
+    border-top: 0;
   }
 }
