@@ -168,7 +168,7 @@ ${run(`/bin/bash "${dir}/config_table.sh" "\${@}"`)}
 
     [`gitignore source`]: {
       command: `
-${run(`/bin/bash "${dir}/gitignore_source.sh"`)}
+${run(`/bin/bash "${dir}/gitignore_source.sh" --select`)}
 `,
       description: `switch this repository between private .git/.gitignore_local (created as a copy of global gitignore when missing, reused when exists) and global gitignore (core.excludesFile), current one is preselected`,
     },

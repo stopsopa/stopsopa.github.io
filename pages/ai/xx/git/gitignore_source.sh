@@ -1,5 +1,8 @@
 #
-# Interactive switch: which "personal" gitignore file this repository uses (git setting core.excludesFile).
+# Which "personal" gitignore file this repository uses (git setting core.excludesFile):
+#   - without parameters: prints path of that file (for other scripts)
+#   - with --select: interactive switch between the files below
+#
 # Created because sometimes one repository needs private ignore rules, which shouldn't land in its
 # committed .gitignore nor in the global gitignore shared by all repositories.
 #
@@ -10,7 +13,7 @@
 #
 # Committed .gitignore files and .git/info/exclude work the same way in both cases.
 #
-# Steps:
+# Steps (2 and 3 only with --select):
 #   1. detect global gitignore file and what the repository uses now
 #   2. menu (bash/prompt/radio.sh) with the current state preselected, esc = nothing changed
 #   3. local:  create .git/.gitignore_local as a copy of the global gitignore (existing file is reused as is),
@@ -25,10 +28,15 @@
 #
 # Usage (run from inside of the git repository, any subdirectory):
 #
-#   /bin/bash pages/ai/xx/git/gitignore_source.sh
+#   FILE="$(/bin/bash pages/ai/xx/git/gitignore_source.sh)"
+#       only prints absolute path of the file used now, without new line at the end, nothing is changed.
+#       NOTICE: it is the path git is configured to use, the file itself might not exist.
+#       Errors go to stderr (exit code 1), so stdout is the path or nothing
+#
+#   /bin/bash pages/ai/xx/git/gitignore_source.sh --select
 #       menu, then reconfigures the repository. Enter straight away = keeps the current setting
 #
-#   /bin/bash pages/ai/xx/git/gitignore_source.sh < /dev/null
+#   /bin/bash pages/ai/xx/git/gitignore_source.sh --select < /dev/null
 #       nobody to ask: current setting is kept
 #
 
@@ -59,6 +67,16 @@ esac
 _PWD="$(pwd)"
 
 source "${_DIR}/lib.sh"
+
+# overrides the one from lib.sh: stdout is reserved for the path, error can't be taken for it
+function fail {
+  echo "${0} error: ${1}" >&2
+  exit 1
+}
+
+if [[ "${#}" -gt 1 || ( "${#}" == "1" && "${1}" != "--select" ) ]]; then
+  fail "unexpected arguments >${*}<, allowed: none (print path) or --select (menu)"
+fi
 
 # needed only to reach the menu: bash/prompt/radio.sh
 _ROOT="$(cd "${_DIR}/../../../.." && pwd)"
@@ -91,6 +109,17 @@ if [[ -z "${GLOBAL_FILE}" ]]; then
 fi
 if [[ -z "${GLOBAL_FILE}" ]]; then
   GLOBAL_FILE="${XDG_CONFIG_HOME:-${HOME}/.config}/git/ignore"
+fi
+
+if [[ "${#}" == "0" ]]; then
+  # value from any level of config, the same as git does it
+  USED="$(git config --type=path --get core.excludesFile 2>/dev/null)"
+  USED="${USED:-${GLOBAL_FILE}}"
+  if [[ "${USED}" != /* ]]; then
+    USED="${TOPLEVEL}/${USED}"
+  fi
+  printf '%s' "${USED}"
+  exit 0
 fi
 
 CONFIGURED="$(git config --local --type=path --get core.excludesFile 2>/dev/null)"
