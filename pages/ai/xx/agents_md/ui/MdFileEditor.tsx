@@ -503,6 +503,13 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }
 
       setSaved(true);
 
+      /*
+       * The save changed the disk (md file, maybe created just now, and "snippets" of the json): the flags of the box
+       * "Matching snippets" ("not the same in: ... md file doesn't exist" - /matcher?sync=1) were computed before
+       * it. Counted as an edit, so MdFileSnippets matches again (debounced there) and the flags follow the disk.
+       */
+      setEdits((edits) => edits + 1);
+
       ok = true;
     } catch (e) {
       const { status, json, message } = e as ApiError;

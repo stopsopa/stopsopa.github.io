@@ -12,6 +12,7 @@
  *   {"cmd":"projects_search","query":{"name":"app"}} -> {"list":[...],"tags":[...],"errors":[...]} (projects_search.rs)
  *   {"cmd":"search","query":{"tags":["css"]}}        -> {"list":[...],"tags":[...],"errors":[...]}
  *   {"cmd":"dirs","query":"no"}                     -> {"list":["fild/no/directory/",...],"tags":[...],"errors":[...]}
+ *   {"cmd":"add_snippet","snippet":"css/a.md","targets":[{"project","md_file"}]} -> {"md_files":[...],...} (add_snippet.rs)
  *   {"cmd":"get" | "create" | "update" | "delete"}   -> see crud.rs
  *   {"cmd":"sync"}                                   -> the whole directory is read again (+ json files of projects)
  *   {"cmd":"stop"}                                   -> the process stops after this response
@@ -26,6 +27,7 @@
 
 use std::fs;
 
+use crate::add_snippet;
 use crate::config;
 use crate::crud::{self, fail, Failure};
 use crate::dirs;
@@ -37,7 +39,7 @@ use crate::search;
 use crate::snippet::Snippet;
 use crate::state::State;
 
-const COMMANDS: &str = "match, compare, update_from_snippet, projects, project, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop";
+const COMMANDS: &str = "match, compare, update_from_snippet, add_snippet, projects, project, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop";
 
 // optional integer 0-100 of cmd "match", `default` when not given
 fn percent(data: &Json, key: &str, default: usize, problems: &mut Vec<String>) -> usize {
@@ -458,6 +460,7 @@ fn dispatch(state: &mut State, data: &Json) -> Result<String, Failure> {
         Some("match") => match_md(state, data),
         Some("compare") => compare_texts(data),
         Some("update_from_snippet") => update_from_snippet(state, data),
+        Some("add_snippet") => add_snippet::run(state, data),
         Some("projects") => projects_status(state, data),
         Some("project") => project_status(state, data),
         Some("projects_search") => search_projects(state, data),

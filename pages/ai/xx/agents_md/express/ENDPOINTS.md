@@ -832,6 +832,23 @@ Parameter `q` (query) - what the user typed so far, optional (missing / empty = 
 | `400`  | `q` has not allowed characters, is absolute, has `.` / `..` / empty segment |
 | `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception           |
 
+## POST /agents_md/snippet/add_to_projects
+
+One snippet added to many md files of projects at once (`snippet/addToProjects.ts`, button "add to projects" of the tab
+"Snippets"): its body is appended at the end of every md file and its path put on `snippets` of that md file in the
+json file of the project. Bridge only: forwarded to matcher as cmd `add_snippet` - rules of every md file and the
+answer: `../matcher/MATCHER.md` "add_snippet".
+
+```bash
+curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/snippet/add_to_projects" \
+  -H "Content-Type: application/json" \
+  -d '{"snippet":"css/nesting.md","targets":[{"project":"github.com:stopsopa__play-app.git","md_file":"AGENTS.md"}]}' | jq
+```
+
+Response: `{ snippet, threshold, md_files: [{ project, md_file, project_dir_abs, md_file_abs, result, start, end,
+listed, error }], tags, errors, left_sec }` - `result`: `"added"` | `"already"` | `"missing"` | `"error"`, one row per
+target in the order of the request. `400` wrong request (from matcher), `500` matcher not configured.
+
 ## Projects: /agents_md/project
 
 List of projects the tool works with. A project = one json file in `AGENTS_MD_STORAGE/projects`:

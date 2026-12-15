@@ -61,14 +61,14 @@ Everything else is configured with env vars. **All of them are required, there a
 or wrong one the process doesn't start and prints all the problems (`../CONTEXT.md` "Env vars"). `request.sh` and
 `../cli/matcher.sh` check the same list before they send anything.
 
-| env var                            | meaning                                                                                 |
-| ---------------------------------- | --------------------------------------------------------------------------------------- |
-| `AGENTS_MD_STORAGE`            | Existing data directory, relative to `AGENTS_MD_WORKDIR`. Fixed layout: `config.json` (config of agents_md), `snippets/` (existing, snippets), `projects/` (json files of projects, see "Projects", created when missing), `reports/` (reports of changed snippets and `journal.json`, see "update_from_snippet", "update", created when missing) |
-| `AGENTS_MD_MATCHER_SOCKET`         | Path of the unix socket                                                                 |
-| `AGENTS_MD_MATCHER_LOCK`           | Lock file, taken before the socket is bound                                             |
-| `AGENTS_MD_MATCHER_LOG`            | Log file, lines are appended                                                            |
-| `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` | Number > 0. The process stops that many seconds after the last incoming message         |
-| `AGENTS_MD_WORKDIR`                | Absolute, existing directory. Base of relative `AGENTS_MD_STORAGE` and `project_dir` |
+| env var                            | meaning                                                                                                                                                                                                                                                                                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AGENTS_MD_STORAGE`                | Existing data directory, relative to `AGENTS_MD_WORKDIR`. Fixed layout: `config.json` (config of agents_md), `snippets/` (existing, snippets), `projects/` (json files of projects, see "Projects", created when missing), `reports/` (reports of changed snippets and `journal.json`, see "update_from_snippet", "update", created when missing) |
+| `AGENTS_MD_MATCHER_SOCKET`         | Path of the unix socket                                                                                                                                                                                                                                                                                                                           |
+| `AGENTS_MD_MATCHER_LOCK`           | Lock file, taken before the socket is bound                                                                                                                                                                                                                                                                                                       |
+| `AGENTS_MD_MATCHER_LOG`            | Log file, lines are appended                                                                                                                                                                                                                                                                                                                      |
+| `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` | Number > 0. The process stops that many seconds after the last incoming message                                                                                                                                                                                                                                                                   |
+| `AGENTS_MD_WORKDIR`                | Absolute, existing directory. Base of relative `AGENTS_MD_STORAGE` and `project_dir`                                                                                                                                                                                                                                                              |
 
 **The same `AGENTS_MD_*` variables are read by everybody**: the matcher binary, `request.sh` and the express
 endpoints (`../express/lib/matcherClient.ts`). Defined once (`.env` of the project) they make all three talk
@@ -216,24 +216,24 @@ with `new_file`: the second delivery answers `409` / `404` although the first on
 
 ## Requests
 
-| `cmd`    | other fields                                                 | answer (+ `tags`, `errors`) |
-| -------- | ------------------------------------------------------------ | --------------------------- |
-| `match`  | `file`, `min_similarity`, `snippets`                         | `md_file`, `list`           |
-| `compare` | `old`, `new`                                                | `similarity`, `new_in_old`, `old_in_new` |
-| `update_from_snippet` | `snippet`, `project`, `md_file`, `old`, `new`, `dryrun` | `result`, `similarity`, `start`, `end`, `diff`, ... |
-| `projects` | -                                                          | `threshold`, `projects`     |
-| `project` | `name`                                                    | `threshold`, `project`      |
-| `projects_search` | `query`                                            | `list`                      |
-| `snippets` | -                                                         | `snippets`                  |
-| `search` | `query`                                                      | `list`                      |
-| `dirs`   | `query`                                                      | `list`                      |
-| `tags`   | -                                                            | -                           |
-| `get`    | `file`                                                       | `meta`, `body`              |
-| `create` | `file`, `meta`, `body`                                       | `meta`, `body`              |
-| `update` | `file`, `new_file`, `meta`, `body`, `propagate`              | `meta`, `body` (+ `report`, `md_files` with `propagate`) |
-| `delete` | `file`, `propagate`                                          | `deleted`, with `propagate`: `projects`, `md_files`, `report` |
-| `sync`   | -  (+ projects)                                              | -                           |
-| `stop`   | -                                                            | -                           |
+| `cmd`                 | other fields                                            | answer (+ `tags`, `errors`)                                   |
+| --------------------- | ------------------------------------------------------- | ------------------------------------------------------------- |
+| `match`               | `file`, `min_similarity`, `snippets`                    | `md_file`, `list`                                             |
+| `compare`             | `old`, `new`                                            | `similarity`, `new_in_old`, `old_in_new`                      |
+| `update_from_snippet` | `snippet`, `project`, `md_file`, `old`, `new`, `dryrun` | `result`, `similarity`, `start`, `end`, `diff`, ...           |
+| `projects`            | -                                                       | `threshold`, `projects`                                       |
+| `project`             | `name`                                                  | `threshold`, `project`                                        |
+| `projects_search`     | `query`                                                 | `list`                                                        |
+| `snippets`            | -                                                       | `snippets`                                                    |
+| `search`              | `query`                                                 | `list`                                                        |
+| `dirs`                | `query`                                                 | `list`                                                        |
+| `tags`                | -                                                       | -                                                             |
+| `get`                 | `file`                                                  | `meta`, `body`                                                |
+| `create`              | `file`, `meta`, `body`                                  | `meta`, `body`                                                |
+| `update`              | `file`, `new_file`, `meta`, `body`, `propagate`         | `meta`, `body` (+ `report`, `md_files` with `propagate`)      |
+| `delete`              | `file`, `propagate`                                     | `deleted`, with `propagate`: `projects`, `md_files`, `report` |
+| `sync`                | - (+ projects)                                          | -                                                             |
+| `stop`                | -                                                       | -                                                             |
 
 Unknown `cmd`, no `cmd`, `data` which is not an object: `400`.
 
@@ -292,7 +292,7 @@ Answer (formatted only for readability):
 | ------------------------ | -------------------------------------------------------------------------- |
 | `md_file`                | path to the md file, exactly as given in the request                       |
 | `list`                   | one element per snippet                                                    |
-| `snippet`                | path to the snippet relative to `AGENTS_MD_STORAGE/snippets`                   |
+| `snippet`                | path to the snippet relative to `AGENTS_MD_STORAGE/snippets`               |
 | `similarity`             | integer `0`-`100`, percent. `100` only for the exact substring (see below) |
 | `similarity_start`       | first line of the match in the md file                                     |
 | `similarity_end`         | last line of the match in the md file                                      |
@@ -494,11 +494,11 @@ So snippets written by matcher always have valid yaml.
 - `propagate` (optional) - **a changed body goes also to md files** of projects which list the snippet. The whole
   design: `../CHANGE_SNIPPET_CONTENT.md`, code: `src/propagate.rs`, `src/journal.rs`, tests: `tests/012`.
 
-  | `propagate`              | what happens                                                                          |
-  | ------------------------ | ------------------------------------------------------------------------------------- |
-  | not sent, `null`, `false` | as above: only the snippet is saved                                                  |
-  | `"dryrun"`               | **nothing is written** (snippet, md files, report, journal). The answer says what would happen |
-  | `true`                   | snippet saved (and moved), md files updated, report written                           |
+  | `propagate`               | what happens                                                                                   |
+  | ------------------------- | ---------------------------------------------------------------------------------------------- |
+  | not sent, `null`, `false` | as above: only the snippet is saved                                                            |
+  | `"dryrun"`                | **nothing is written** (snippet, md files, report, journal). The answer says what would happen |
+  | `true`                    | snippet saved (and moved), md files updated, report written                                    |
 
   Answer of `"dryrun"` (no `meta` / `body`):
   `"dryrun": true, "threshold": 77, "report": null, "body_changed": true, "rename": null | {"from", "to", "projects": [..]}, "md_files": [..], "errors": []`.
@@ -581,13 +581,13 @@ Design: `../CHANGE_SNIPPET_CONTENT.md`, code: `src/propagate.rs`.
 
 Checks, in this order - the first which fails decides about `result`:
 
-| `result`      | when                                                                                                     |
-| ------------- | -------------------------------------------------------------------------------------------------------- |
+| `result`      | when                                                                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `error`       | project not registered / invalid, md file not in its `md_files`, md file doesn't list the snippet, directory of the project or the md file doesn't exist, md file can't be read / written (`error` has the reason) |
-| `not_in_sync` | the project is not in sync - the rule of cmd `projects`, all md files of the project. `missing`, `extra`, `conflicts`: what is wrong |
-| `already`     | the new body is in the md file (`start` - `end`). Nothing is written, the file is not touched at all     |
-| `replaced`    | the old body was found with similarity >= `similarity_threshold_percentage` of `config.json` (`500` when it is not there): lines `start` - `end` are replaced with the new body. `dryrun`: would be replaced |
-| `not_found`   | it was not. `similarity`: the best one found                                                             |
+| `not_in_sync` | the project is not in sync - the rule of cmd `projects`, all md files of the project. `missing`, `extra`, `conflicts`: what is wrong                                                                               |
+| `already`     | the new body is in the md file (`start` - `end`). Nothing is written, the file is not touched at all                                                                                                               |
+| `replaced`    | the old body was found with similarity >= `similarity_threshold_percentage` of `config.json` (`500` when it is not there): lines `start` - `end` are replaced with the new body. `dryrun`: would be replaced       |
+| `not_found`   | it was not. `similarity`: the best one found                                                                                                                                                                       |
 
 - **in sync is measured with the library as it was before the change**: for `snippet` the old body is used in md
   files which still have it, the new body in the ones already updated. The snippet missing in the md file of the
@@ -620,6 +620,54 @@ Report of a save, written by cmd `update` with `"propagate": true`:
     diffs/        what was replaced in md files
 ```
 
+### add_snippet
+
+```json
+{
+  "cmd": "add_snippet",
+  "snippet": "css/nesting.md",
+  "targets": [{ "project": "github.com:stopsopa__play-app.git", "md_file": "AGENTS.md" }]
+}
+```
+
+**One snippet added to many md files of projects** (`src/add_snippet.rs`). Button "add to projects" of the tab
+"Snippets" of the UI, through `POST /agents_md/snippet/add_to_projects` of express. For every target, in order:
+
+1. project registered, md file in its `md_files`, directory of the project exists and is the git repository of the
+   project (remote `origin`, the same check as `update_from_snippet`) - otherwise `"error"`
+2. md file doesn't exist: `"missing"`, nothing is written (the file is not created)
+3. body of the snippet found in the md file (exact, or similarity >= `similarity_threshold_percentage` of
+   `config.json`): `"already"`, the md file is not written
+4. otherwise the body is appended at the end of the md file (one empty line before it, a new line after it; the file
+   is written whole: temporary file + rename): `"added"`
+
+`"already"` and `"added"`: the snippet is put on `snippets` of that md file in the json file of the project (when it is
+not there yet - `"listed": true`). A failed write of the json file: `"error"`.
+
+```json
+{
+  "snippet": "css/nesting.md",
+  "threshold": 77,
+  "md_files": [
+    {
+      "project": "github.com:stopsopa__play-app.git",
+      "md_file": "AGENTS.md",
+      "project_dir_abs": "/abs/play-app",
+      "md_file_abs": "/abs/play-app/AGENTS.md",
+      "result": "added",
+      "start": 41,
+      "end": 52,
+      "listed": true,
+      "error": null
+    }
+  ]
+}
+```
+
+`start` / `end`: lines of the body in the md file (1-based, inclusive), `null` for `"missing"` / `"error"`.
+`400`: no / not valid snippet, empty body, no / wrong `targets` - nothing is written. No report, no journal: nothing
+is replaced, only added.
+
 ### Empty directories
 
 No empty directory is left in the snippets dir (the dir itself always stays):
@@ -647,10 +695,10 @@ Answer: `{"deleted":"directory/another/file.md","tags":[...],"errors":[...]}`. N
   `../CHANGE_SNIPPET_CONTENT.md` "Delete of a snippet", code: `src/crud.rs` (`delete_dryrun()`,
   `delete_propagate()`), `src/propagate.rs` "Remove mode", tests: `tests/012`.
 
-  | `propagate`               | what happens                                                                                   |
-  | ------------------------- | ---------------------------------------------------------------------------------------------- |
-  | not sent, `null`, `false` | as above: only the file of the snippet is removed, projects are not touched                    |
-  | `"dryrun"`                | **nothing is written**. The answer: projects which list the snippet and what would happen      |
+  | `propagate`               | what happens                                                                                       |
+  | ------------------------- | -------------------------------------------------------------------------------------------------- |
+  | not sent, `null`, `false` | as above: only the file of the snippet is removed, projects are not touched                        |
+  | `"dryrun"`                | **nothing is written**. The answer: projects which list the snippet and what would happen          |
   | `true`                    | body removed from md files, report written, snippet taken off `snippets` of projects, file removed |
 
   Answer of `"dryrun"` (json files of projects are read again first, so it can be asked many times):
@@ -838,13 +886,13 @@ can be the one the md file is kept in sync with.
 
 Overlapping doesn't have to be complete. `a` lines 1-7, `b` lines 5-11, `c` lines 9-16 (`a` and `c` share nothing):
 
-| `snippets` | `extra`         | `conflicts` | `in_sync` |
-| ---------- | --------------- | ----------- | --------- |
-| `[]`       | `a`, `b`, `c`   |             | `false`   |
-| `[b]`      |                 |             | `true`    |
-| `[a]`      | `c`             |             | `false`   |
-| `[a, c]`   |                 |             | `true`    |
-| `[a, b]`   |                 | `a`, `b`    | `false`   |
+| `snippets` | `extra`       | `conflicts` | `in_sync` |
+| ---------- | ------------- | ----------- | --------- |
+| `[]`       | `a`, `b`, `c` |             | `false`   |
+| `[b]`      |               |             | `true`    |
+| `[a]`      | `c`           |             | `false`   |
+| `[a, c]`   |               |             | `true`    |
+| `[a, b]`   |               | `a`, `b`    | `false`   |
 
 ### Snippets in sync
 
@@ -1095,7 +1143,7 @@ With `"priority": ["dir"]` weights swap and the order of the result is reversed 
 | field                    | meaning                                                                      |
 | ------------------------ | ---------------------------------------------------------------------------- |
 | `list`                   | **all** snippets, the best first. The same `score`: by `snippet`             |
-| `snippet`                | path relative to `AGENTS_MD_STORAGE/snippets`                                    |
+| `snippet`                | path relative to `AGENTS_MD_STORAGE/snippets`                                |
 | `score`                  | integer `0`-`100`, rounded. `null` when the query has no criteria            |
 | `scores`                 | score of every criterion, rounded. `null` = criterion not given in the query |
 | `description`, `created` | from the metadata, `null` when missing                                       |
@@ -1130,12 +1178,12 @@ already here and already follows the disk.
 
 Every key is optional. Four criteria, **all fuzzy** (strings), each gives every project its own score `0`-`100`:
 
-| key           | compared with                                                             |
-| ------------- | ------------------------------------------------------------------------- |
-| `name`        | name of the project (json file without `.json`)                           |
-| `project_dir` | `project_dir` of the json file                                            |
-| `md_files`    | paths of all `md_files[].md_file` of the project                          |
-| `snippets`    | paths of all snippets listed in `md_files[].snippets` (of all md files)   |
+| key           | compared with                                                           |
+| ------------- | ----------------------------------------------------------------------- |
+| `name`        | name of the project (json file without `.json`)                         |
+| `project_dir` | `project_dir` of the json file                                          |
+| `md_files`    | paths of all `md_files[].md_file` of the project                        |
+| `snippets`    | paths of all snippets listed in `md_files[].snippets` (of all md files) |
 
 - `snippets_list` (optional, array of strings): **exact** paths of snippets, not fuzzy. Not a criterion of its own
   (not allowed in `priority`), it is the exact half of the criterion `snippets`: its score = percent of the given
@@ -1313,29 +1361,29 @@ json files of projects; feature `preserve_order` - keys of an object in the orde
 Responses are still one line built with `format!()` (fixed order of keys), only their values go through `serde_json`. A few functions of libc are called directly instead of
 adding crates for them: `flock`, `signal`, `localtime_r`. Unix only (macOS, Linux).
 
-| file              | what it is                                                                                          |
-| ----------------- | --------------------------------------------------------------------------------------------------- |
-| `src/main.rs`     | entry: env vars, `log()`                                                                            |
-| `src/server.rs`   | the process: lock, socket, one thread per connection, protocol, subscribers, idle stop, signals     |
-| `src/handler.rs`  | `cmd` of a request -> module which executes it. Adds `tags` + `errors` (or `error` + `status`)      |
-| `src/matching.rs` | `match`: exact check, Sellers on lines                                                              |
-| `src/projects.rs` | json files of projects in memory, cmd `projects` (md files in sync with their `snippets`)           |
-| `src/projects_search.rs` | `projects_search`: fuzzy ranking of projects kept in memory (scoring shared with `search.rs`) |
-| `src/search.rs`   | `search`: query, scores, ranking                                                                    |
-| `src/dirs.rs`     | `dirs`: directories of the library matching a phrase                                                |
-| `src/crud.rs`     | `get` / `create` / `update` / `delete`: validation of `file`, writes, refresh of the state          |
-| `src/state.rs`    | all snippets in memory + methods which bring it in sync with the disk (see "State in memory")       |
-| `src/snippet.rs`  | one file <-> `Snippet`: metadata section, yaml, tags, words for search; writing of a snippet file   |
-| `src/watcher.rs`  | filesystem events -> `state.sync_path()`                                                            |
-| `src/json.rs`     | json: `serde_json` + helpers (`Json` = `serde_json::Value`, `string()`, `pretty()`, `kind()`)       |
-| `src/clock.rs`    | local time (`created`, lines of the log)                                                            |
-| `request.sh`      | `xx request` - json on stdin -> matcher (started when needed) -> one line of json on stdout         |
-| `compile.sh`      | `xx compile` - cargo build, binary in `target/release/matcher` (gitignored)                         |
-| `path.sh`         | `xx path` - prints path to the binary relative to pwd (no new line), compiles silently when missing |
-| `test.sh`         | `xx test` - compiles and runs all tests from `tests/`                                               |
-| `tests/NNN/`      | `test.sh` + `EXPLANATION.md` + fixed files; `out.*` are generated and gitignored                    |
-| `bash/test.sh`    | testing library, copy from the `bash-tests` skill                                                   |
-| `xx.ts`           | commands above for `xx`                                                                             |
+| file                     | what it is                                                                                          |
+| ------------------------ | --------------------------------------------------------------------------------------------------- |
+| `src/main.rs`            | entry: env vars, `log()`                                                                            |
+| `src/server.rs`          | the process: lock, socket, one thread per connection, protocol, subscribers, idle stop, signals     |
+| `src/handler.rs`         | `cmd` of a request -> module which executes it. Adds `tags` + `errors` (or `error` + `status`)      |
+| `src/matching.rs`        | `match`: exact check, Sellers on lines                                                              |
+| `src/projects.rs`        | json files of projects in memory, cmd `projects` (md files in sync with their `snippets`)           |
+| `src/projects_search.rs` | `projects_search`: fuzzy ranking of projects kept in memory (scoring shared with `search.rs`)       |
+| `src/search.rs`          | `search`: query, scores, ranking                                                                    |
+| `src/dirs.rs`            | `dirs`: directories of the library matching a phrase                                                |
+| `src/crud.rs`            | `get` / `create` / `update` / `delete`: validation of `file`, writes, refresh of the state          |
+| `src/state.rs`           | all snippets in memory + methods which bring it in sync with the disk (see "State in memory")       |
+| `src/snippet.rs`         | one file <-> `Snippet`: metadata section, yaml, tags, words for search; writing of a snippet file   |
+| `src/watcher.rs`         | filesystem events -> `state.sync_path()`                                                            |
+| `src/json.rs`            | json: `serde_json` + helpers (`Json` = `serde_json::Value`, `string()`, `pretty()`, `kind()`)       |
+| `src/clock.rs`           | local time (`created`, lines of the log)                                                            |
+| `request.sh`             | `xx request` - json on stdin -> matcher (started when needed) -> one line of json on stdout         |
+| `compile.sh`             | `xx compile` - cargo build, binary in `target/release/matcher` (gitignored)                         |
+| `path.sh`                | `xx path` - prints path to the binary relative to pwd (no new line), compiles silently when missing |
+| `test.sh`                | `xx test` - compiles and runs all tests from `tests/`                                               |
+| `tests/NNN/`             | `test.sh` + `EXPLANATION.md` + fixed files; `out.*` are generated and gitignored                    |
+| `bash/test.sh`           | testing library, copy from the `bash-tests` skill                                                   |
+| `xx.ts`                  | commands above for `xx`                                                                             |
 
 Outside of this directory: `bash/socket/socket_on_demand/onDemandSocket.sh` (generic shell client, used by
 `request.sh`) and `onDemandSocket.ts` next to it (node client, used by express).

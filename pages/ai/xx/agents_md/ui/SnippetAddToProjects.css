@@ -1,0 +1,77 @@
+/*
+  SnippetAddToProjects.tsx: modal "add to projects" of the tab "Snippets" - table of md files of projects with
+  checkboxes (filters above it: ProjectFilters.tsx, SearchTab.css) and the modal with the report of the add.
+  Buttons and inputs are styled by gcp-css, tables by .agents_md_table_pretty (agents_md.entry.css).
+*/
+.agents_md_add_to_projects {
+  font-size: 13px;
+
+  table {
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  /* checkbox + name of one md file: the cell wraps between md files, never inside of one */
+  .agents_md_add_to_projects_md {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    margin: 2px 16px 2px 0;
+    padding: 1px 4px;
+    border-radius: 4px;
+    cursor: pointer;
+
+    &.listed {
+      color: #80868b;
+      cursor: default;
+    }
+
+    &.selected {
+      background: #e8f0fe;
+    }
+  }
+
+  .agents_md_add_to_projects_listed {
+    margin-left: 8px;
+    font-size: 11px;
+    color: #188038;
+  }
+}
+
+.agents_md_add_to_projects_report {
+  width: 100%;
+  font-size: 13px;
+
+  .lines {
+    color: #5f6368;
+  }
+
+  .result {
+    margin-left: 10px;
+    color: #5f6368;
+  }
+
+  tr.added .result {
+    color: #188038;
+  }
+
+  tr.missing .result,
+  tr.error .result,
+  .error {
+    color: #c5221f;
+  }
+
+  .error {
+    display: block;
+    word-break: break-word;
+  }
+}
+
+/* [copy] [open in IDE] of the snippet in the header of the modal (FileLine): right after the title, not pushed to the "x" */
+.agents_md_add_to_projects_open {
+  display: inline-block;
+  margin-left: 16px;
+  vertical-align: middle;
+  font-weight: normal;
+}

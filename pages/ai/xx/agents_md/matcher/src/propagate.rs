@@ -79,7 +79,7 @@ extern "C" {
 
 const W_OK: c_int = 2;
 
-fn can_write(path: &Path) -> bool {
+pub(crate) fn can_write(path: &Path) -> bool {
     match CString::new(path.as_os_str().as_bytes()) {
         Ok(path) => unsafe { access(path.as_ptr(), W_OK) == 0 },
         Err(_) => false,
@@ -217,7 +217,7 @@ fn same_line(a: &str, b: &str) -> bool {
 }
 
 // first place where all lines of `needle` are in `md` one after another: (first, last) line, 1-based, inclusive
-fn find_lines(md: &[&str], needle: &[String]) -> Option<(usize, usize)> {
+pub(crate) fn find_lines(md: &[&str], needle: &[String]) -> Option<(usize, usize)> {
     if needle.is_empty() || needle.len() > md.len() {
         return None;
     }
@@ -480,7 +480,7 @@ fn remove_lines(content: &str, start: usize, end: usize) -> String {
 }
 
 // the whole file at once: temporary file next to it + rename, permissions of the original kept
-fn write_whole(path: &Path, content: &str) -> Result<(), String> {
+pub(crate) fn write_whole(path: &Path, content: &str) -> Result<(), String> {
     // a symlink stays a symlink: what it points to is replaced
     let target = fs::canonicalize(path).map_err(|e| format!("md file can't be resolved: {} ({})", path.display(), e))?;
 
@@ -772,7 +772,7 @@ pub fn update_md_file(projects: &Projects, library: &[&Snippet], request: &Reque
  * None: git is not installed, `dir` is not a git repository, it has no remote "origin".
  * Read only - nothing of the repository is changed.
  */
-fn git_origin(dir: &Path) -> Option<String> {
+pub(crate) fn git_origin(dir: &Path) -> Option<String> {
     let output = process::Command::new("git")
         .arg("-C")
         .arg(dir)
@@ -806,7 +806,7 @@ fn git_origin(dir: &Path) -> Option<String> {
  *
  * Lowercase, no protocol, no user, no ".git", no "/" at the end, ":" after the host and "__" of a project name as "/".
  */
-fn repository_id(url: &str) -> String {
+pub(crate) fn repository_id(url: &str) -> String {
     let mut id = url.trim().to_lowercase();
 
     if let Some(index) = id.find("://") {

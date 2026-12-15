@@ -322,6 +322,77 @@ impl Projects {
         done
     }
 
+    /**
+     * Snippet put on "snippets" of one md file of one project (cmd "add_snippet", add_snippet.rs) - in memory AND
+     * in the json file, the same way as rename_snippet(): read again first, written whole, then the memory.
+     *
+     *   projects.list_snippet("github.com:a__b.git", "AGENTS.md", "css/a.md")
+     *     -> Ok(true)  added and written
+     *        Ok(false) it was on the list already: nothing written
+     *        Err(..)   no such (valid) project / md file, the json file can't be written
+     */
+    pub fn list_snippet(&mut self, name: &str, md_file: &str, snippet: &str) -> Result<bool, String> {
+        let dir = match &self.dir {
+            Some(dir) => dir.clone(),
+            None => return Err("env var AGENTS_MD_STORAGE was not set when the matcher process started".to_string()),
+        };
+
+        self.refresh(name);
+
+        let project = match self.entries.get(name) {
+            Some(Ok(project)) => project,
+            Some(Err(message)) => return Err(message.clone()),
+            None => return Err(format!("project >{}< doesn't exist", name)),
+        };
+
+        let row = match project.md_files.iter().find(|row| row.md_file == md_file) {
+            Some(row) => row,
+            None => return Err(format!("project >{}< has no md file >{}< in its md_files", name, md_file)),
+        };
+
+        if row.snippets.iter().any(|s| s == snippet) {
+            return Ok(false);
+        }
+
+        let updated = Project {
+            project_dir: project.project_dir.clone(),
+            md_files: project
+                .md_files
+                .iter()
+                .map(|row| {
+                    let mut snippets = row.snippets.clone();
+
+                    if row.md_file == md_file {
+                        snippets.push(snippet.to_string());
+                    }
+
+                    MdFile {
+                        md_file: row.md_file.clone(),
+                        snippets,
+                    }
+                })
+                .collect(),
+            open_command: project.open_command.clone(),
+        };
+
+        let content = encode(&updated);
+
+        fs::write(dir.join(format!("{}.json", name)), &content).map_err(|e| {
+            let message = format!("project >{}< - can't write json file ({})", name, e);
+
+            log(&format!("error: {}", message));
+
+            message
+        })?;
+
+        log(&format!("project >{}<: snippet {} added to the list of {}", name, snippet, md_file));
+
+        self.raw.insert(name.to_string(), content);
+        self.entries.insert(name.to_string(), Ok(updated));
+
+        Ok(true)
+    }
+
     pub fn new(dir: Option<PathBuf>, workdir: PathBuf) -> Projects {
         Projects {
             dir,

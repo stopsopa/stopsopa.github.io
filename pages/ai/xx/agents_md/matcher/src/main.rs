@@ -71,6 +71,7 @@
  *   clock.rs     local time
  */
 
+mod add_snippet;
 mod clock;
 mod config;
 mod crud;

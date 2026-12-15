@@ -668,6 +668,4 @@ Specified in files `.nvmrc` and `.tool-versions` - report when these two are not
 - Focus on implementation and code-level checks. Only investigate or perform browser-based testing when I explicitly request it.
 - You might aks if test but don't test without asking
 
-
-
-
+Never create git worktrees: no `git worktree add`, no EnterWorktree tool, no `isolation: "worktree"` for subagents. Work in the main checkout only.

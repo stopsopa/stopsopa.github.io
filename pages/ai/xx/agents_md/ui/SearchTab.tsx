@@ -19,6 +19,8 @@
  *    DELETE /agents_md/snippet). "clone" = new snippet filled with the data of that row.
  *    "delete" opens the modal SnippetDelete.tsx: projects which use the snippet, "Refresh", "Delete" (the snippet
  *    is also removed from md files and lists of those projects).
+ *    "add to projects" opens the modal SnippetAddToProjects.tsx: md files of projects to pick (checkboxes, search of
+ *    the tab "Projects"), the body of the snippet is appended to them and the snippet put on their lists.
  *    After every change the search is executed again.
  * 5. hover over a cell of the column "snippet": full body of that snippet in a tooltip on the right of the cell
  *    ("popover-react-tooltip" skill, files in /lib/popover, loaded in agents_md.entry.tsx).
@@ -58,6 +60,8 @@ import SnippetSyncFlag from "./SnippetSync.tsx";
 import SnippetEditor, { type EditorMode } from "./SnippetEditor.tsx";
 
 import SnippetDelete from "./SnippetDelete.tsx";
+
+import SnippetAddToProjects from "./SnippetAddToProjects.tsx";
 
 import FileLine from "./FileLine.tsx";
 
@@ -246,6 +250,9 @@ export default function SearchTab({ allTags, onTags }: Props) {
   // paths from the textarea which are not in the library
   const missing = listMode && data ? paths.filter((path) => !data.list.some((item) => item.snippet === path)) : [];
 
+  // "add to projects" of a row: the snippet of the modal SnippetAddToProjects.tsx, null: closed
+  const [adding, setAdding] = useState<string | null>(null);
+
   // "delete" of a row: the snippet the modal SnippetDelete.tsx asks about (it is also the confirmation), null: closed
   const [removing, setRemoving] = useState<string | null>(null);
 
@@ -367,6 +374,12 @@ export default function SearchTab({ allTags, onTags }: Props) {
       */}
       <SnippetDelete file={removing} onClose={() => setRemoving(null)} onDeleted={removed} />
 
+      {/*
+        "add to projects" of a row: md files of projects to pick (search of the tab "Projects"), the body of the
+        snippet is appended to them and the snippet listed there, report in a second modal (SnippetAddToProjects.tsx)
+      */}
+      <SnippetAddToProjects snippet={adding} onClose={() => setAdding(null)} onAdded={() => setReload(reload + 1)} />
+
       {error && (
         <pre className="agents_md_error" data-testid="agents-md-search-error">
           {error}
@@ -469,6 +482,14 @@ export default function SearchTab({ allTags, onTags }: Props) {
                     data-testid={`agents-md-search-clone-${item.snippet}`}
                   >
                     clone
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setAdding(item.snippet)}
+                    data-testid={`agents-md-search-add-to-projects-${item.snippet}`}
+                  >
+                    add to projects
                   </button>
                   <button
                     type="button"
