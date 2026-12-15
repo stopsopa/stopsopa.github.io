@@ -426,6 +426,9 @@ if [[ "${FAILED_CHECK}" == "directory" || "${FAILED_CHECK}" == "git" ]]; then
 
   GIT_PATH="${GIT_PATH//__//}"
 
+  # "~" -> "_" (step 4 of ../lib/projectName.ts)
+  GIT_PATH="${GIT_PATH//\~/_}"
+
   GIT_SSH="git@${GIT_HOST}:${GIT_PATH}"
 
   GIT_HTTPS="https://${GIT_HOST}/${GIT_PATH}"

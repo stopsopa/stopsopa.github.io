@@ -20,13 +20,19 @@
  *   1. "git@" or "http(s)://" is removed from the beginning
  *   2. host and path are separated with ":" (already the case in the ssh form)
  *   3. "/" at the end is removed, ".git" is added when missing (so both forms of one repository give one name)
- *   4. every "/" of the path is replaced with "__"
+ *   4. in every segment of the path each "_" which is NOT a single "_" between two other characters is replaced
+ *      with "~" ("~" can't be in a git url segment): after that no segment contains "__" or starts / ends with "_"
+ *        __claude -> ~~claude,   a__b -> a~~b,   a_ -> a~,   my_repo -> my_repo (unchanged)
+ *   5. segments are joined with "__" (instead of "/")
+ *
+ *   normaliseGitUrl("git@github.com:stopsopa/__claude.git")              -> "github.com:stopsopa__~~claude.git"
+ *
+ * Way back (denormaliseGitUrl()): split by "__" -> "/", then "~" -> "_". Unambiguous thanks to step 4.
+ * Urls without such "_" (the common case) give exactly the same name as before step 4 existed.
  *
  * normaliseGitUrl() has a copy in bash: agents_md_project_name() of ../cli/lib.sh (scripts of "ai agents_md").
- * KEEP BOTH IN SYNC.
- *
- * To keep the way back unambiguous a segment of the path can't contain "__" and can't start / end with "_"
- * (normaliseGitUrl() throws).
+ * The way back has copies too: ../cli/matcher.sh (GIT_PATH) and repository_id() of ../matcher/src/propagate.rs.
+ * KEEP ALL IN SYNC.
  */
 
 export type GitUrlForm = "ssh" | "https";
@@ -35,7 +41,7 @@ const HOST = /^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$/;
 
 const SEGMENT = /^[A-Za-z0-9._-]+$/;
 
-const NAME = /^[A-Za-z0-9.-]+:[A-Za-z0-9._-]+\.git$/;
+const NAME = /^[A-Za-z0-9.-]+:[A-Za-z0-9._~-]+\.git$/;
 
 export function normaliseGitUrl(url: string): string {
   const trimmed = String(url ?? "").trim();
@@ -67,13 +73,20 @@ export function normaliseGitUrl(url: string): string {
     if (!SEGMENT.test(segment) || segment === "." || segment === "..") {
       throw new Error(`git url >${trimmed}<: not allowed segment >${segment}< (allowed characters: A-Z a-z 0-9 . _ -)`);
     }
-
-    if (segment.includes("__") || segment.startsWith("_") || segment.endsWith("_")) {
-      throw new Error(`git url >${trimmed}<: segment >${segment}< can't contain "__" and can't start / end with "_"`);
-    }
   }
 
-  return `${host}:${segments.join("__")}`;
+  return `${host}:${segments.map(encodeSegment).join("__")}`;
+}
+
+// every "_" except a single one between two other characters -> "~" (step 4 above)
+function encodeSegment(segment: string): string {
+  return segment.replace(/_+/g, (run, offset: number) => {
+    if (run.length === 1 && offset > 0 && offset + 1 < segment.length) {
+      return run;
+    }
+
+    return "~".repeat(run.length);
+  });
 }
 
 // is it something normaliseGitUrl() returns - safe to be used as a file name (no "/", never "." or "..")
@@ -93,7 +106,8 @@ export function denormaliseGitUrl(name: string, form: GitUrlForm = "ssh"): strin
   const path = name
     .slice(cut + 1)
     .split("__")
-    .join("/");
+    .join("/")
+    .replace(/~/g, "_");
 
   if (form === "https") {
     return `https://${host}/${path}`;

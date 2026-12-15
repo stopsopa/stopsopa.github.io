@@ -114,7 +114,7 @@ function codeOf(f: GitFile, side: Side): string {
 // bin icon of the discard button of a row (Material "delete" outline), color of the button text
 function BinIcon() {
   return (
-    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" style={{ display: "block" }}>
+    <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true" style={{ display: "block" }}>
       <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM8 9h8v10H8V9zm7.5-5l-1-1h-5l-1 1H5v2h14V4h-3.5z" />
     </svg>
   );
@@ -295,24 +295,31 @@ export default function GitChanges() {
         >
           {verb} all
         </button>
-        <button
-          type="button"
-          className="secondary"
-          disabled={busy || selected.length === 0}
-          onClick={() => move(selected)}
-          data-testid={`agents-md-git-${verb.toLowerCase()}-selected`}
-        >
-          {verb} selected ({selected.length})
-        </button>
-        <button
-          type="button"
-          className="secondary agents_md_git_discard"
-          disabled={busy || selected.length === 0}
-          onClick={(e) => askDiscard(e, selected, side)}
-          data-testid={`agents-md-git-discard-selected-${side}`}
-        >
-          Discard selected ({selected.length})
-        </button>
+        {/* bulk operations of the checked rows: shown only when at least one row is checked */}
+        {selected.length > 0 && (
+          <>
+            <button
+              type="button"
+              className="secondary agents_md_git_bulk_icon"
+              disabled={busy}
+              onClick={() => move(selected)}
+              aria-label={`${verb.toLowerCase()} ${selected.length} selected files`}
+              data-testid={`agents-md-git-${verb.toLowerCase()}-selected`}
+            >
+              {side === "unstaged" ? "+" : "−"}
+            </button>
+            <button
+              type="button"
+              className="agents_md_git_bulk_discard"
+              disabled={busy}
+              onClick={(e) => askDiscard(e, selected, side)}
+              aria-label={`discard changes of ${selected.length} selected files`}
+              data-testid={`agents-md-git-discard-selected-${side}`}
+            >
+              <BinIcon />
+            </button>
+          </>
+        )}
       </div>
     );
   }
@@ -343,43 +350,46 @@ export default function GitChanges() {
                   data-testid={`agents-md-git-check-${side}-${f.file}`}
                 />
               </div>
-              {side === "unstaged" ? (
+              {/* +/− and bin joined into one small group */}
+              <span className="agents_md_git_buttons">
+                {side === "unstaged" ? (
+                  <button
+                    type="button"
+                    className="agents_md_git_action"
+                    disabled={busy}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      stage([f.file]);
+                    }}
+                    data-testid={`agents-md-git-stage-${f.file}`}
+                  >
+                    +
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="agents_md_git_action"
+                    disabled={busy}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      unstage([f.file]);
+                    }}
+                    data-testid={`agents-md-git-unstage-${f.file}`}
+                  >
+                    −
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="agents_md_git_action"
+                  className="agents_md_git_action agents_md_git_discard"
                   disabled={busy}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    stage([f.file]);
-                  }}
-                  data-testid={`agents-md-git-stage-${f.file}`}
+                  onClick={(e) => askDiscard(e, [f.file], side)}
+                  aria-label={`discard changes of ${f.file}`}
+                  data-testid={`agents-md-git-discard-${side}-${f.file}`}
                 >
-                  +
+                  <BinIcon />
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  className="agents_md_git_action"
-                  disabled={busy}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    unstage([f.file]);
-                  }}
-                  data-testid={`agents-md-git-unstage-${f.file}`}
-                >
-                  −
-                </button>
-              )}
-              <button
-                type="button"
-                className="agents_md_git_action agents_md_git_discard"
-                disabled={busy}
-                onClick={(e) => askDiscard(e, [f.file], side)}
-                aria-label={`discard changes of ${f.file}`}
-                data-testid={`agents-md-git-discard-${side}-${f.file}`}
-              >
-                <BinIcon />
-              </button>
+              </span>
               <span
                 className={`agents_md_git_code agents_md_git_code_${
                   codeOf(f, side) === "??" ? "new" : codeOf(f, side)

@@ -804,10 +804,16 @@ pub(crate) fn git_origin(dir: &Path) -> Option<String> {
  *   repository_id("https://github.com/stopsopa/play-app.git")   -> "github.com/stopsopa/play-app"
  *   repository_id("ssh://git@github.com/stopsopa/play-app")     -> "github.com/stopsopa/play-app"
  *   repository_id("github.com:stopsopa__play-app.git")          -> "github.com/stopsopa/play-app"   (name of a project)
+ *   repository_id("git@github.com:stopsopa/__claude.git")       -> "github.com/stopsopa/__claude"
+ *   repository_id("github.com:stopsopa__~~claude.git")          -> "github.com/stopsopa/__claude"   (name of a project)
  *
- * Lowercase, no protocol, no user, no ".git", no "/" at the end, ":" after the host and "__" of a project name as "/".
+ * Lowercase, no protocol, no user, no ".git", no "/" at the end, ":" after the host.
+ * Only a name of a project (recognised by having no "/" at all) is decoded: "__" -> "/", then "~" -> "_"
+ * (the way back of ../../lib/projectName.ts). A real url keeps its "__" - it is part of the name of the repository.
  */
 pub(crate) fn repository_id(url: &str) -> String {
+    let is_project_name = !url.contains('/');
+
     let mut id = url.trim().to_lowercase();
 
     if let Some(index) = id.find("://") {
@@ -825,7 +831,13 @@ pub(crate) fn repository_id(url: &str) -> String {
 
     let id = id.strip_suffix(".git").unwrap_or(id);
 
-    id.replacen(':', "/", 1).replace("__", "/")
+    let id = id.replacen(':', "/", 1);
+
+    if is_project_name {
+        id.replace("__", "/").replace('~', "_")
+    } else {
+        id
+    }
 }
 
 // (project, md file) of every md file of every valid project which lists one of the given paths of a snippet

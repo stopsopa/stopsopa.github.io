@@ -67,12 +67,25 @@
     min-width: 0;
   }
 
+  /* compact buttons above a list */
   .agents_md_git_bar {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 6px 4px;
+    /* one row: checkbox "all" and every bulk button side by side, never wrapped */
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 4px 2px;
+
+    > * {
+      flex: 0 0 auto;
+    }
+
+    button {
+      white-space: nowrap;
+      font-size: 12px;
+      line-height: 22px;
+      padding: 0 8px;
+    }
   }
 
   /* gcp-css checkbox without a label: no field gap, not pushed down */
@@ -88,11 +101,44 @@
     color: #c62828;
   }
 
-  /* bin icon in the middle of the small square button of a row */
+  /* bulk stage / unstage of the checked rows: only "+" / "−", a bit bigger than the text of other buttons */
+  button.agents_md_git_bulk_icon {
+    font-size: 16px;
+    min-width: 26px;
+  }
+
+  /* bulk "Discard selected": the same red button + white bin as in a row */
+  .agents_md_git_bulk_discard {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background-color: #d93025;
+    border-color: #d93025;
+    color: white;
+
+    &:hover:not(:disabled) {
+      background-color: #b3261e;
+      border-color: #b3261e;
+    }
+  }
+
+  /* bin button of a row: red button, white icon in the middle (gcp-css primary blue would clash with a red icon) */
   .agents_md_git_action.agents_md_git_discard {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    background-color: #d93025;
+    border-color: #d93025;
+    color: white;
+
+    &:hover:not(:disabled) {
+      background-color: #b3261e;
+      border-color: #b3261e;
+    }
+
+    &:disabled {
+      color: white;
+    }
   }
 
   /* popconfirm of discard (display only while open: a closed popover has to stay display: none) */
@@ -129,14 +175,61 @@
   .agents_md_git_row {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 2px 4px;
+    gap: 4px;
+    padding: 1px 2px;
     cursor: pointer;
     font-size: 12px;
     font-family: monospace;
 
     &:hover {
       background: #f1f3f4;
+    }
+
+    /*
+      everything of a row 22px tall and centered: gcp-css gives buttons line-height 30px and the checkbox
+      (grid wrapper) top: 2px - both push their content off the middle of the row
+    */
+    > * {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      height: 18px;
+      line-height: 1;
+      margin: 0;
+    }
+
+    > .agents_md_git_file {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: auto;
+      min-height: 18px;
+    }
+
+    > .agents_md_git_check input {
+      top: 0;
+      margin: 0;
+    }
+
+    /* +/− and bin side by side, no gap, one rounded group */
+    > .agents_md_git_buttons {
+      gap: 0;
+
+      button {
+        height: 18px;
+        min-width: 18px;
+        padding: 0 3px;
+        font-size: 12px;
+        line-height: 1;
+        border-radius: 0;
+
+        &:first-child {
+          border-radius: 3px 0 0 3px;
+        }
+
+        &:last-child {
+          border-radius: 0 3px 3px 0;
+        }
+      }
     }
   }
 
@@ -148,12 +241,6 @@
     }
   }
 
-  .agents_md_git_action {
-    min-width: 24px;
-    height: 22px;
-    padding: 0 4px;
-    line-height: 20px;
-  }
 
   .agents_md_git_code {
     display: inline-block;

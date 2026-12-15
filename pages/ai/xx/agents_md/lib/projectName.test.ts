@@ -53,9 +53,16 @@ describe("normaliseGitUrl", () => {
     assert.throws(() => normaliseGitUrl("git@github.com:a/../b.git"), /not allowed segment/);
     assert.throws(() => normaliseGitUrl("git@github.com:a//b.git"), /not allowed segment/);
     assert.throws(() => normaliseGitUrl("git@github.com:a/b c.git"), /not allowed segment/);
-    assert.throws(() => normaliseGitUrl("git@github.com:a/b__c.git"), /can't contain "__"/);
-    assert.throws(() => normaliseGitUrl("git@github.com:a_/b.git"), /can't contain "__"/);
-    assert.throws(() => normaliseGitUrl("git@github.com:a/_b.git"), /can't contain "__"/);
+    assert.throws(() => normaliseGitUrl("git@github.com:a/b~c.git"), /not allowed segment/);
+  });
+
+  it("underscores which would be ambiguous -> ~", () => {
+    assert.equal(normaliseGitUrl("git@github.com:stopsopa/__claude.git"), "github.com:stopsopa__~~claude.git");
+    assert.equal(normaliseGitUrl("git@github.com:a/b__c.git"), "github.com:a__b~~c.git");
+    assert.equal(normaliseGitUrl("git@github.com:a_/b.git"), "github.com:a~__b.git");
+    assert.equal(normaliseGitUrl("git@github.com:a/_b.git"), "github.com:a__~b.git");
+    assert.equal(normaliseGitUrl("git@github.com:a/b_.git"), "github.com:a__b_.git");
+    assert.equal(normaliseGitUrl("git@github.com:a/b_c_d.git"), "github.com:a__b_c_d.git");
   });
 });
 
@@ -90,6 +97,20 @@ describe("both ways", () => {
     assert.equal(denormaliseGitUrl(normaliseGitUrl(HTTPS), "https"), HTTPS);
     assert.equal(denormaliseGitUrl(normaliseGitUrl(SSH), "https"), HTTPS);
     assert.equal(denormaliseGitUrl(normaliseGitUrl(HTTPS), "ssh"), SSH);
+  });
+
+  it("underscores", () => {
+    for (const url of [
+      "git@github.com:stopsopa/__claude.git",
+      "git@github.com:_a_/b___c.git",
+      "git@github.com:a_b/c_.git",
+      "git@gitlab.com:x__/__y/z.git",
+    ]) {
+      const name = normaliseGitUrl(url);
+
+      assert.equal(isProjectName(name), true, name);
+      assert.equal(denormaliseGitUrl(name), url);
+    }
   });
 
   it("name -> url -> name", () => {

@@ -160,17 +160,62 @@ function agents_md_git_url {
   printf '%s' "${GIT_URL}"
 }
 
+# Step 4 of agents_md_project_name (encodeSegment() of ../lib/projectName.ts): every "_" except a single one
+# between two other characters -> "~"
+#   agents_md_encode_segment "__claude"  ->  ~~claude
+#   agents_md_encode_segment "a_b__c_"   ->  a_b~~c~
+function agents_md_encode_segment {
+  local SEGMENT="${1}"
+  local OUT=""
+  local RUN=""
+  local I=0
+  local C=""
+  local LEN="${#SEGMENT}"
+  # in a variable: bare ~ in the replacement of ${X//_/~} is expanded to $HOME
+  local TILDE="~"
+
+  while [[ "${I}" -lt "${LEN}" ]]; do
+    C="${SEGMENT:${I}:1}"
+
+    if [[ "${C}" == "_" ]]; then
+      RUN="${RUN}_"
+    else
+      if [[ -n "${RUN}" ]]; then
+        # single "_" which is not at the beginning stays, the rest -> "~"
+        if [[ "${RUN}" == "_" && -n "${OUT}" ]]; then
+          OUT="${OUT}_"
+        else
+          OUT="${OUT}${RUN//_/${TILDE}}"
+        fi
+
+        RUN=""
+      fi
+
+      OUT="${OUT}${C}"
+    fi
+
+    I=$((I + 1))
+  done
+
+  # "_" at the end
+  OUT="${OUT}${RUN//_/${TILDE}}"
+
+  printf '%s' "${OUT}"
+}
+
 # Name of a project of agents_md: git url normalised to a form which can be a file name.
 # The same logic as normaliseGitUrl() of ../lib/projectName.ts (express and the UI use that one) - KEEP BOTH IN SYNC:
 #   1. "git@" or "http(s)://" is removed from the beginning
 #   2. host and path are separated with ":"
 #   3. "/" at the end is removed, ".git" is added when missing
-#   4. every "/" of the path is replaced with "__"
-# A segment of the path can't contain "__" and can't start / end with "_" (the way back would be ambiguous).
+#   4. in every segment each "_" which is NOT a single "_" between two other characters -> "~"
+#      (keeps the way back unambiguous: __claude -> ~~claude, my_repo stays my_repo)
+#   5. segments joined with "__" (instead of "/")
 # Not a git url / not allowed characters: reason on stderr, return 1.
 #   agents_md_project_name "git@github.com:stopsopa/play-app.git"     ->  github.com:stopsopa__play-app.git
 #   agents_md_project_name "https://github.com/stopsopa/play-app.git" ->  github.com:stopsopa__play-app.git
 #   agents_md_project_name "https://github.com/stopsopa/play-app"     ->  github.com:stopsopa__play-app.git
+#   agents_md_project_name "git@github.com:stopsopa/__claude.git"     ->  github.com:stopsopa__~~claude.git
 #   NAME="$(agents_md_project_name "${GIT_URL}")" || exit 1
 function agents_md_project_name {
   local URL="${1}"
@@ -223,10 +268,7 @@ function agents_md_project_name {
       return 1
     fi
 
-    if [[ "${SEGMENT}" == *__* || "${SEGMENT}" == _* || "${SEGMENT}" == *_ ]]; then
-      echo "${0} error: git url >${URL}<: segment >${SEGMENT}< can't contain \"__\" and can't start / end with \"_\"" 1>&2
-      return 1
-    fi
+    SEGMENT="$(agents_md_encode_segment "${SEGMENT}")"
 
     if [[ -n "${NAME}" ]]; then
       NAME="${NAME}__"
