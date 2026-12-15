@@ -862,7 +862,7 @@ export default function MdFileSnippets({
         header={
           <span
             className="agents_md_snippets_handle"
-            title="drag to move"
+            aria-label="drag to move"
             data-testid="agents-md-md-file-snippets-handle"
             onPointerDown={(e) => {
               drag.current = { x: e.clientX, y: e.clientY, ...position };

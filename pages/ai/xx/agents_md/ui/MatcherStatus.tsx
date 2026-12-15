@@ -223,7 +223,7 @@ export default function MatcherStatus() {
         <button
           type="button"
           className={`agents_md_matcher_status ${state}`}
-          title={title}
+          aria-label={title}
           onClick={() => {
             setOpen(true);
 
@@ -240,7 +240,7 @@ export default function MatcherStatus() {
           <button
             type="button"
             className="stop"
-            title="stop the matcher process now (the next request starts it again)"
+            aria-label="stop the matcher process now (the next request starts it again)"
             onClick={stop}
             data-testid="agents-md-matcher-stop"
           >
@@ -288,7 +288,7 @@ export default function MatcherStatus() {
             <button
               type="button"
               className="no-gcp-css"
-              title="Copy to clipboard"
+              aria-label="Copy to clipboard"
               onClick={copy}
               disabled={command === ""}
               data-testid="agents-md-matcher-status-copy"

@@ -478,7 +478,6 @@ export default function SearchTab({ allTags, onTags }: Props) {
                     type="button"
                     className="secondary"
                     onClick={() => setEditing({ mode: "clone", file: item.snippet })}
-                    title="new snippet filled with the data of this one"
                     data-testid={`agents-md-search-clone-${item.snippet}`}
                   >
                     clone

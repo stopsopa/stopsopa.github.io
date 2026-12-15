@@ -536,7 +536,7 @@ export default function ProjectsTab() {
       <table className="agents_md_table agents_md_table_pretty" data-testid="agents-md-projects-list">
         <thead>
           <tr>
-            <th title="md files in sync with their snippets"></th>
+            <th aria-label="md files in sync with their snippets"></th>
             <th>project</th>
             {/* scores of the search: the total one, then one per criterion in the order of the priority */}
             <th>score</th>
@@ -619,7 +619,7 @@ export default function ProjectsTab() {
                   );
                 })()}
               </td>
-              <td title={`${project.ssh}\n${project.https}`}>
+              <td>
                 {/* link to the tab "Project" of this project (?t=project&project=...) */}
                 <a
                   href={`?t=project&project=${encodeURIComponent(project.name)}`}
@@ -662,7 +662,7 @@ export default function ProjectsTab() {
               {priority.map((field) => (
                 <td key={field}>{found?.scores[field] ?? "-"}</td>
               ))}
-              <td className="agents_md_path" title={project.project_dir_abs}>
+              <td className="agents_md_path">
                 <Fuzzy text={project.project_dir} query={project_dir} />
               </td>
               <td className="agents_md_items">
@@ -698,7 +698,6 @@ export default function ProjectsTab() {
                   type="button"
                   className="secondary"
                   onClick={() => open(project, true)}
-                  title="new project filled with the data of this one"
                   data-testid={`agents-md-projects-clone-${project.name}`}
                 >
                   Clone

@@ -257,7 +257,7 @@ export default function ProjectTab() {
 
       {project && (
         <>
-          <p title={project.project_dir_abs}>
+          <p>
             directory: {project.project_dir}{" "}
             {/* the same modal as "Edit" in the tab "Projects": directory + md files (add / remove) */}
             <button
@@ -308,7 +308,7 @@ export default function ProjectTab() {
           <table className="agents_md_table agents_md_table_pretty" data-testid="agents-md-project-md-files">
             <thead>
               <tr>
-                <th title="md file in sync with its snippets"></th>
+                <th aria-label="md file in sync with its snippets"></th>
                 <th>md file</th>
                 <th>open</th>
                 <th>snippets</th>

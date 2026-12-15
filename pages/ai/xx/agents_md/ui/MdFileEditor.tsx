@@ -716,7 +716,6 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }
           data-testid="agents-md-md-file-save"
           // padlock: navigation is locked until saved (see the effect with "beforeunload")
           data-locked={locked ? "true" : "false"}
-          title={locked ? "Not saved changes: leaving this page is locked until saved" : undefined}
         >
           {/* monochrome padlock, colour of the label of the button (currentColor) */}
           {locked && (

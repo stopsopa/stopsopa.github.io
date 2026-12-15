@@ -167,7 +167,7 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
             className="secondary"
             onClick={() => onChange("body", "")}
             disabled={body === ""}
-            title="clear"
+            aria-label="clear"
             data-testid={`${testid}-body-clear`}
           >
             ✕
@@ -191,7 +191,7 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
             className="secondary"
             onClick={() => onChange("description", "")}
             disabled={description === ""}
-            title="clear"
+            aria-label="clear"
             data-testid={`${testid}-description-clear`}
           >
             ✕
@@ -250,7 +250,7 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
               <span
                 className="handle"
                 draggable
-                title="drag to change the priority"
+                aria-label="drag to change the priority"
                 onDragStart={(e) => {
                   e.dataTransfer.effectAllowed = "move";
 
