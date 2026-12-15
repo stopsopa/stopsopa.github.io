@@ -1,6 +1,6 @@
 ---
 name: stopsopa_icons
-description: "Search for icons by phrase and show hundreds of matches to the user as pictures, on one page opened in the default browser, so the user can pick one by its name. Saves the picked icon as SVG and tracks it in ai.md, so the project reuses icons it already has. Use when the user wants to find, see, compare or choose an icon, or asks to build or change UI that needs one: a placeholder icon is used meanwhile, so the main work is not interrupted."
+description: Skill for finding icons
 license: GPL-2.0-only
 metadata:
   author: stopsopa
