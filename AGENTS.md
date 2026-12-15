@@ -656,7 +656,7 @@ When building interactive elements. Generally when building UI make sure to alwa
 
 </end to end testing>
 
-# Node version
+# Node.js
 
 Specified in files `.nvmrc` and `.tool-versions` - report when these two are not matching or are not defined at all.
 
@@ -669,3 +669,5 @@ Specified in files `.nvmrc` and `.tool-versions` - report when these two are not
 - You might aks if test but don't test without asking
 
 Never create git worktrees: no `git worktree add`, no EnterWorktree tool, no `isolation: "worktree"` for subagents. Work in the main checkout only.
+
+When creating code for running in node.js in this project, then just use *.ts files. I always use node version which have native --experimental-strip-types but stable.
