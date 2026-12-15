@@ -66,15 +66,22 @@
   flex: 0 0 auto;
   display: inline-flex;
   gap: 3px;
+  /*
+    vertically centered against the input, not against the whole .field: the field is taller by the space gcp-css
+    leaves under every input (--gcp-css-field-gap) - stretched to the height of the field minus that space,
+    the samples centered inside
+  */
+  align-self: stretch;
+  align-items: center;
+  margin-bottom: var(--gcp-css-field-gap, 19px);
+  font-size: 12px;
+  color: #333;
+  user-select: none;
 
   /* one sample: hover / focus shows its explanation (tooltip above) */
   .agents_md_hit_sample_item {
     cursor: help;
   }
-  align-self: center;
-  font-size: 12px;
-  color: #333;
-  user-select: none;
 }
 
 /* explanation of a sample, above it (HitSample, "popover-react-tooltip" skill). Top level: popover in the top layer */
