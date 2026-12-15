@@ -59,6 +59,8 @@ import SnippetEditor, { type EditorMode } from "./SnippetEditor.tsx";
 
 import SnippetDelete from "./SnippetDelete.tsx";
 
+import FileLine from "./FileLine.tsx";
+
 import { useSearchParams, listPaths } from "./urlState.ts";
 
 import { Tabs, Tab } from "../../../../tabs/Tabs.tsx";
@@ -301,36 +303,35 @@ export default function SearchTab({ allTags, onTags }: Props) {
 
       {/* two ways of picking snippets of the table below, the opened one is in the url (&s=) */}
       <Tabs index={listMode ? 1 : 0} onChange={(index) => setParam("mode", index === 1 ? "list" : "filters")}>
-      <Tab label="filters" data-testid="agents-md-search-tab-filters">
-      {/* description, body, dir, tags, priority + formula: shared with the popup "add snippet" (SnippetPicker.tsx) */}
-      <SnippetFilters
-        value={{ description, body, dir, tags, priority }}
-        onChange={(key, value) => setParam(key, value)}
-        allTags={allTags}
-      />
-
-      </Tab>
-      <Tab label="list of paths" data-testid="agents-md-search-tab-list">
-        {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
-        <div className="input-wrapper">
-          <textarea
-            id={`${id}-list`}
-            // height follows the content ("textarea-resize" skill), rows = minimal height
-            data-textareaautoresize="agents-md-search-list"
-            rows={2}
-            value={list}
-            onChange={(e) => setParam("list", e.target.value)}
-            placeholder="e.g. css/nesting.md, node_js/strip.md"
-            data-testid="agents-md-search-list"
+        <Tab label="filters" data-testid="agents-md-search-tab-filters">
+          {/* description, body, dir, tags, priority + formula: shared with the popup "add snippet" (SnippetPicker.tsx) */}
+          <SnippetFilters
+            value={{ description, body, dir, tags, priority }}
+            onChange={(key, value) => setParam(key, value)}
+            allTags={allTags}
           />
-          <label htmlFor={`${id}-list`}>Paths of snippets, separated with "," or new lines</label>
-        </div>
-        {missing.length > 0 && (
-          <pre className="agents_md_error" data-testid="agents-md-search-list-missing">
-            not in the library: {missing.join(", ")}
-          </pre>
-        )}
-      </Tab>
+        </Tab>
+        <Tab label="list of paths" data-testid="agents-md-search-tab-list">
+          {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
+          <div className="input-wrapper">
+            <textarea
+              id={`${id}-list`}
+              // height follows the content ("textarea-resize" skill), rows = minimal height
+              data-textareaautoresize="agents-md-search-list"
+              rows={2}
+              value={list}
+              onChange={(e) => setParam("list", e.target.value)}
+              placeholder="e.g. css/nesting.md, node_js/strip.md"
+              data-testid="agents-md-search-list"
+            />
+            <label htmlFor={`${id}-list`}>Paths of snippets, separated with "," or new lines</label>
+          </div>
+          {missing.length > 0 && (
+            <pre className="agents_md_error" data-testid="agents-md-search-list-missing">
+              not in the library: {missing.join(", ")}
+            </pre>
+          )}
+        </Tab>
       </Tabs>
 
       {/* modal: always mounted (closed = hidden by the browser), see SnippetEditor.tsx */}
@@ -413,6 +414,19 @@ export default function SearchTab({ allTags, onTags }: Props) {
                   data-testid={`agents-md-search-snippet-${item.snippet}`}
                 >
                   <PathSegments path={item.snippet} segments={hitDir} />
+                  {/*
+                    on the right of the path: buttons only (<FileLine input={false}>, ../CONTEXT.md "Presenting
+                    files") - copy the path of the snippet, open it in the IDE (AGENTS_MD_STORAGE as the directory)
+                  */}
+                  <span className="agents_md_search_snippet_buttons">
+                    <FileLine
+                      value={item.snippet}
+                      label={`snippet ${item.snippet}`}
+                      testid={`agents-md-search-snippet-file-${item.snippet}`}
+                      open={{ snippet: item.snippet }}
+                      input={false}
+                    />
+                  </span>
                 </td>
                 <td>{item.score ?? "-"}</td>
                 {priority.map((field) => (

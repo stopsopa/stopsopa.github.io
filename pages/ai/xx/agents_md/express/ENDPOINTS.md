@@ -65,12 +65,12 @@ and return its answer. Matcher keeps all snippets parsed in memory, in sync with
 - where the files of the process are - env vars (`.env`), read on every request like `AGENTS_MD_STORAGE/snippets`.
   The matcher binary and `../matcher/request.sh` read the very same ones, so everybody talks to the same process:
 
-  | env var                    |                                                                              |
-  | -------------------------- | ---------------------------------------------------------------------------- |
-  | `AGENTS_MD_MATCHER_SOCKET` | required. Unix socket                                                        |
-  | `AGENTS_MD_MATCHER_LOCK`   | required. Lock file of the process                                           |
-  | `AGENTS_MD_MATCHER_LOG`    | required. Log of the process: start / stop,                                  |
-  |                            | invalid snippets, changes seen by its watcher                                |
+  | env var                    |                                               |
+  | -------------------------- | --------------------------------------------- |
+  | `AGENTS_MD_MATCHER_SOCKET` | required. Unix socket                         |
+  | `AGENTS_MD_MATCHER_LOCK`   | required. Lock file of the process            |
+  | `AGENTS_MD_MATCHER_LOG`    | required. Log of the process: start / stop,   |
+  |                            | invalid snippets, changes seen by its watcher |
 
   and how long it lives:
 
@@ -96,16 +96,16 @@ and return its answer. Matcher keeps all snippets parsed in memory, in sync with
   and it watches the directory for changes made by hand
 - endpoint -> request sent to matcher (`cmd`, described in `../matcher/MATCHER.md` "Requests"):
 
-  | endpoint                         | `cmd`    |
-  | -------------------------------- | -------- |
-  | `GET/POST /agents_md/matcher`    | `match` (+ `snippets` with `?sync=1`) |
-  | `GET /agents_md/snippet`         | `get`    |
-  | `POST /agents_md/snippet`        | `create` |
-  | `PUT /agents_md/snippet`         | `update` |
-  | `DELETE /agents_md/snippet`      | `delete` |
+  | endpoint                         | `cmd`                                  |
+  | -------------------------------- | -------------------------------------- |
+  | `GET/POST /agents_md/matcher`    | `match` (+ `snippets` with `?sync=1`)  |
+  | `GET /agents_md/snippet`         | `get`                                  |
+  | `POST /agents_md/snippet`        | `create`                               |
+  | `PUT /agents_md/snippet`         | `update`                               |
+  | `DELETE /agents_md/snippet`      | `delete`                               |
   | `POST /agents_md/snippet/search` | `search` (+ `snippets` with `?sync=1`) |
-  | `GET /agents_md/snippet/tags`    | `tags`   |
-  | `GET /agents_md/snippet/dirs`    | `dirs`   |
+  | `GET /agents_md/snippet/tags`    | `tags`                                 |
+  | `GET /agents_md/snippet/dirs`    | `dirs`                                 |
 
 - answer of matcher with `error` + `status` becomes a response with that http status
 - after `xx compile` the running process is still the old binary. Stop it (or wait `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC`):
@@ -239,7 +239,7 @@ snippet, top level `tags` and `errors`) + `md_content`:
 | ------ | ----------------------------------------------------------------------------------- |
 | `400`  | `file` missing, not absolute, not `.md`, doesn't exist / not a file, is empty       |
 | `500`  | matcher binary not compiled, no answer from the matcher process - reason in `error` |
-| `500`  | `AGENTS_MD_STORAGE/snippets` not set, not absolute, not a directory                     |
+| `500`  | `AGENTS_MD_STORAGE/snippets` not set, not absolute, not a directory                 |
 
 ## GET /agents_md/matcher/status
 
@@ -324,11 +324,11 @@ curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/matcher/compare" \
 { "similarity": 50, "new_in_old": 100, "old_in_new": 50, "tags": [], "errors": [], "left_sec": 60 }
 ```
 
-| field        | meaning                                                                                              |
-| ------------ | ---------------------------------------------------------------------------------------------------- |
-| `similarity` | `0`-`100`, the lower of the two below. `100` only when nothing changed                               |
-| `new_in_old` | `new` as a snippet looked for in `old`: what an md file with the old text will get after the save    |
-| `old_in_new` | the other direction                                                                                  |
+| field        | meaning                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------- |
+| `similarity` | `0`-`100`, the lower of the two below. `100` only when nothing changed                            |
+| `new_in_old` | `new` as a snippet looked for in `old`: what an md file with the old text will get after the save |
+| `old_in_new` | the other direction                                                                               |
 
 Empty lines at the beginning and at the end of both texts don't count (like in the body of a snippet).
 
@@ -356,9 +356,9 @@ curl "http://localhost:${NODE_API_PORT}/agents_md/config" | jq
 }
 ```
 
-| status | when                                                                              |
-| ------ | --------------------------------------------------------------------------------- |
-| `500`  | `AGENTS_MD_STORAGE/config.json` not set, file can't be read, not a json object         |
+| status | when                                                                           |
+| ------ | ------------------------------------------------------------------------------ |
+| `500`  | `AGENTS_MD_STORAGE/config.json` not set, file can't be read, not a json object |
 
 ## Snippet CRUD: /agents_md/snippet
 
@@ -433,7 +433,7 @@ So nothing outside of `AGENTS_MD_STORAGE/snippets` can be read / written / delet
 | `400`  | `file` missing, not `.md`, not allowed characters/segments, points outside |
 | `404`  | file doesn't exist / not a file                                            |
 | `422`  | file is not a valid snippet (no metadata section, invalid yaml, no body)   |
-| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception              |
+| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception          |
 
 ## POST /agents_md/snippet
 
@@ -461,7 +461,7 @@ Response `201` - the same form as GET (also top level `tags` with tags of the ne
 | ------ | ------------------------------------------------------------------------------------------ |
 | `400`  | wrong `file`, `meta.description`, `meta.tags` or `body`, parent segment is not a directory |
 | `409`  | `file` already exists                                                                      |
-| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception                              |
+| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception                          |
 
 ## PUT /agents_md/snippet
 
@@ -554,12 +554,12 @@ Json body: `file` (has to exist), `meta.description`, `body` - all mandatory, th
 
 Response `200` - the same form as GET.
 
-| status | when                                                                |
-| ------ | ------------------------------------------------------------------- |
+| status | when                                                                             |
+| ------ | -------------------------------------------------------------------------------- |
 | `400`  | wrong `file`, `new_file`, `meta.description`, `meta.tags`, `body` or `propagate` |
-| `404`  | file doesn't exist / not a file                                     |
-| `409`  | `new_file` already exists                                           |
-| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception       |
+| `404`  | file doesn't exist / not a file                                                  |
+| `409`  | `new_file` already exists                                                        |
+| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception                |
 
 ## DELETE /agents_md/snippet
 
@@ -599,7 +599,17 @@ curl -X DELETE "http://localhost:${NODE_API_PORT}/agents_md/snippet?file=css/nes
   "threshold": 80,
   "report": null,
   "projects": [{ "name": "github.com:a__b.git", "project_dir_abs": "/abs/a/b", "md_files": ["AGENTS.md"] }],
-  "md_files": [{ "project": "github.com:a__b.git", "md_file": "AGENTS.md", "result": "replaced", "start": 12, "end": 18, "diff": "@@ ...", "...": "the same fields as md_files of PUT with propagate" }],
+  "md_files": [
+    {
+      "project": "github.com:a__b.git",
+      "md_file": "AGENTS.md",
+      "result": "replaced",
+      "start": 12,
+      "end": 18,
+      "diff": "@@ ...",
+      "...": "the same fields as md_files of PUT with propagate"
+    }
+  ],
   "errors": []
 }
 ```
@@ -615,10 +625,10 @@ curl -X DELETE "http://localhost:${NODE_API_PORT}/agents_md/snippet?file=css/nes
 - real run: also `"deleted": "css/nesting.md"` and `"report": "/abs/reports/..._css__nesting__deleted/update.sh"`
   (`null` when no md file was involved)
 
-| status | when                                                          |
-| ------ | ------------------------------------------------------------- |
-| `400`  | wrong `file`                                                  |
-| `404`  | file doesn't exist / not a file                               |
+| status | when                                                              |
+| ------ | ----------------------------------------------------------------- |
+| `400`  | wrong `file`                                                      |
+| `404`  | file doesn't exist / not a file                                   |
 | `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception |
 
 ## POST /agents_md/snippet/search
@@ -719,7 +729,7 @@ doesn't fail the search.
 | `400`  | body is not a json object, unknown key, wrong type of a value, unknown / repeated element of `priority` |
 |        | (all problems in one message, refused by matcher itself)                                                |
 | `500`  | matcher binary not compiled, no answer from the matcher process - reason in `error`                     |
-| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception                                           |
+| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception                                       |
 
 ## GET /agents_md/snippet/tags
 
@@ -741,7 +751,7 @@ The same `tags` (and `errors`) come with every response of the other endpoints w
 | status | when                                                                                |
 | ------ | ----------------------------------------------------------------------------------- |
 | `500`  | matcher binary not compiled, no answer from the matcher process - reason in `error` |
-| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception                       |
+| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception                   |
 
 ## GET /agents_md/snippet/dirs
 
@@ -775,7 +785,7 @@ directories) for the field "file" of a new snippet.
 | status | when                                                                                |
 | ------ | ----------------------------------------------------------------------------------- |
 | `500`  | matcher binary not compiled, no answer from the matcher process - reason in `error` |
-| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception                       |
+| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception                   |
 
 ## GET /agents_md/snippet/paths
 
@@ -820,7 +830,7 @@ Parameter `q` (query) - what the user typed so far, optional (missing / empty = 
 | status | when                                                                        |
 | ------ | --------------------------------------------------------------------------- |
 | `400`  | `q` has not allowed characters, is absolute, has `.` / `..` / empty segment |
-| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception               |
+| `500`  | `AGENTS_MD_STORAGE/snippets` not set / wrong, any other exception           |
 
 ## Projects: /agents_md/project
 
@@ -829,11 +839,11 @@ List of projects the tool works with. A project = one json file in `AGENTS_MD_ST
 
 Done in node only (`lib/projectFile.ts`), the matcher process is not involved: no `left_sec`, no `tags`.
 
-| env var                  |                                                                                 |
-| ------------------------ | ------------------------------------------------------------------------------- |
-| `AGENTS_MD_STORAGE`  | data directory, relative to `AGENTS_MD_WORKDIR` or absolute. Its `projects/`    |
-|                          | holds the json files, created when missing                                      |
-| `AGENTS_MD_WORKDIR`      | absolute path, base of relative `project_dir` and `AGENTS_MD_STORAGE`       |
+| env var             |                                                                              |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `AGENTS_MD_STORAGE` | data directory, relative to `AGENTS_MD_WORKDIR` or absolute. Its `projects/` |
+|                     | holds the json files, created when missing                                   |
+| `AGENTS_MD_WORKDIR` | absolute path, base of relative `project_dir` and `AGENTS_MD_STORAGE`        |
 
 Both read on every request: missing / wrong -> `500` with the reason in `error`.
 
@@ -876,15 +886,15 @@ A segment of the path with `__` or starting / ending with `_` is refused - the w
 
 ### Endpoints
 
-| verb     | path            | action | module              | success |
-| -------- | --------------- | ------ | ------------------- | ------- |
-| `GET`    | `/project/list` | all    | `project/list.ts`   | `200`   |
-| `GET`    | `/project/sync` | sync   | `project/sync.ts`   | `200`   |
-| `POST`   | `/project/search` | fuzzy search | `project/search.ts` | `200` |
-| `GET`    | `/project`      | read   | `project/get.ts`    | `200`   |
-| `POST`   | `/project`      | create | `project/post.ts`   | `201`   |
-| `PUT`    | `/project`      | update | `project/put.ts`    | `200`   |
-| `DELETE` | `/project`      | delete | `project/delete.ts` | `200`   |
+| verb     | path              | action       | module              | success |
+| -------- | ----------------- | ------------ | ------------------- | ------- |
+| `GET`    | `/project/list`   | all          | `project/list.ts`   | `200`   |
+| `GET`    | `/project/sync`   | sync         | `project/sync.ts`   | `200`   |
+| `POST`   | `/project/search` | fuzzy search | `project/search.ts` | `200`   |
+| `GET`    | `/project`        | read         | `project/get.ts`    | `200`   |
+| `POST`   | `/project`        | create       | `project/post.ts`   | `201`   |
+| `PUT`    | `/project`        | update       | `project/put.ts`    | `200`   |
+| `DELETE` | `/project`        | delete       | `project/delete.ts` | `200`   |
 
 ```bash
 curl "http://localhost:${NODE_API_PORT}/agents_md/project/list" | jq
@@ -933,7 +943,7 @@ Response of `GET`, `POST`, `PUT /project` (and every element of `list` of `/proj
 
 - `GET /project/sync?name=...`: the same for one project (cmd `project` of matcher, json of the project read again
   first, so current right after a save): `{ "threshold": 77, "project": { name, in_sync, error, md_files: [...] },
-  "tags", "errors", "left_sec" }`. `400` wrong `name`, `404` no such project, `500` matcher not configured.
+"tags", "errors", "left_sec" }`. `400` wrong `name`, `404` no such project, `500` matcher not configured.
 
   ```bash
   curl "http://localhost:${NODE_API_PORT}/agents_md/project/sync?name=github.com:stopsopa__stopsopa.github.io.git" | jq
@@ -947,7 +957,7 @@ Response of `GET`, `POST`, `PUT /project` (and every element of `list` of `/proj
   `../matcher/MATCHER.md` "Search of projects"): it already keeps all json files of projects in memory and in sync
   with the disk, so no file is read and express keeps no list of its own. The body is forwarded as `query`, the
   answer passed through: `{ "list": [{ name, score, scores: { name, project_dir, md_files, snippets }, project_dir,
-  md_files, error }], "tags", "errors", "left_sec" }`.
+md_files, error }], "tags", "errors", "left_sec" }`.
   Always **all** projects, the best first (score `0` after the found ones); no key given: `score: null`, sorted by
   `name`. `400` wrong query (unknown key, wrong type, wrong `priority` - refused by matcher), `500` matcher not
   configured / `AGENTS_MD_STORAGE/projects` not known to the matcher process.
@@ -960,12 +970,12 @@ Response of `GET`, `POST`, `PUT /project` (and every element of `list` of `/proj
 
 - `DELETE /project`: `{ "deleted": "github.com:stopsopa__select-component.git" }`
 
-| status | when                                                                                |
-| ------ | ----------------------------------------------------------------------------------- |
-| `400`  | wrong `url` (not a git url) / `name`, `project_dir`, `md_files`                     |
-| `404`  | project doesn't exist (`GET`, `PUT`, `DELETE`)                                      |
-| `409`  | `POST`: project already exists                                                      |
-| `422`  | `GET`: json file of the project is invalid                                          |
+| status | when                                                                                    |
+| ------ | --------------------------------------------------------------------------------------- |
+| `400`  | wrong `url` (not a git url) / `name`, `project_dir`, `md_files`                         |
+| `404`  | project doesn't exist (`GET`, `PUT`, `DELETE`)                                          |
+| `409`  | `POST`: project already exists                                                          |
+| `422`  | `GET`: json file of the project is invalid                                              |
 | `500`  | `AGENTS_MD_STORAGE/projects` / `AGENTS_MD_WORKDIR` not set / wrong, any other exception |
 
 ### Open in IDE: POST /agents_md/project/open
@@ -983,7 +993,13 @@ curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/project/open" \
 ```json
 {
   "opened": true,
-  "command": ["/Users/me/.../bin/code", "--folder-uri", "file:///abs/play-app", "--goto", "/abs/play-app/AGENTS.md:10:1"]
+  "command": [
+    "/Users/me/.../bin/code",
+    "--folder-uri",
+    "file:///abs/play-app",
+    "--goto",
+    "/abs/play-app/AGENTS.md:10:1"
+  ]
 }
 ```
 
@@ -996,12 +1012,12 @@ written as in a terminal - quotes, `\` + new line to continue:
       --goto "$ABSOLUTE_PATH_TO_FILE:$LINE:$COLUMN"
 ```
 
-| placeholder              |          | replaced with                                                              |
-| ------------------------ | -------- | -------------------------------------------------------------------------- |
-| `$ABSOLUTE_PATH_TO_FILE` | required | absolute path of the md file                                               |
-| `$LINE`                  | required | `line` of the request                                                      |
-| `$COLUMN`                | required | `column` of the request                                                    |
-| `$AGENTS_MD_WORKDIR`     | optional | value of that env var                                                      |
+| placeholder              |          | replaced with                                                                                                                                                                                   |
+| ------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `$ABSOLUTE_PATH_TO_FILE` | required | absolute path of the md file                                                                                                                                                                    |
+| `$LINE`                  | required | `line` of the request                                                                                                                                                                           |
+| `$COLUMN`                | required | `column` of the request                                                                                                                                                                         |
+| `$AGENTS_MD_WORKDIR`     | optional | value of that env var                                                                                                                                                                           |
 | `$project_dir`           | optional | `project_dir` of the json file. `$AGENTS_MD_WORKDIR/$project_dir` written together is replaced as a whole with the absolute directory of the project (right also for an absolute `project_dir`) |
 
 - `"dryrun": true` in the request: everything is validated the same way - except that an md file of a project
@@ -1015,7 +1031,11 @@ written as in a terminal - quotes, `\` + new line to continue:
   "directory of the project" of the command.
 - instead of both: `"config": true` - `config.json` of agents_md (`${AGENTS_MD_STORAGE}/config.json`), `404` when
   missing. The default command of `config.json` is used, `AGENTS_MD_STORAGE` is the "directory of the project".
-  Button next to the header of the UI (`ui/ConfigOpen.tsx`). Nothing else on the disk can be opened by this endpoint.
+  Button next to the header of the UI (`ui/ConfigOpen.tsx`).
+- instead of all of the above: `"snippet": "style/react.md"` - a snippet, path relative to `AGENTS_MD_STORAGE/snippets`.
+  It has to exist and its real path has to stay inside of that directory, otherwise `400` / `404`. The default command
+  of `config.json` is used, `AGENTS_MD_STORAGE` is the "directory of the project". Buttons in the column "snippet" of
+  the tab "Snippets" (`ui/SearchTab.tsx`). Nothing else on the disk can be opened by this endpoint.
 - the command is never taken from the request - only from the json file of the project / `config.json`
 - `md_file` has to be one of `md_files` of the project and the file has to exist: `$ABSOLUTE_PATH_TO_FILE` is
   always an existing md file of that project
@@ -1025,11 +1045,11 @@ written as in a terminal - quotes, `\` + new line to continue:
 - the program is started **detached** (own process group, no stdio of the server, not waited for): stopping the
   server doesn't stop the IDE
 
-| status | when                                                                                  |
-| ------ | ------------------------------------------------------------------------------------- |
+| status | when                                                                                                                                           |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `400`  | wrong `name`, `md_file` not in `md_files`, wrong `line` / `column`, command without a required placeholder or with a quote which is not closed |
-| `404`  | no such project, md file doesn't exist                                                |
-| `500`  | the program can't be started (not found, no permission), `config.json` without a valid `open_in_ide_command` |
+| `404`  | no such project, md file doesn't exist                                                                                                         |
+| `500`  | the program can't be started (not found, no permission), `config.json` without a valid `open_in_ide_command`                                   |
 
 ### Md file of a project: /agents_md/project/md_file
 
@@ -1088,6 +1108,7 @@ to save over a different one until the user approves it.
 2. `PUT` sends `content` + **that `md5`** (`null` = "the file doesn't exist", `"resolved"` - point 5).
    Missing `md5`: `400`.
 3. the server counts md5 of the file on the disk right now (`null` when it doesn't exist) and compares:
+
    - **the same**: nobody touched the file. It is written, `200` with `md5` of the new content -
      the client replaces the `md5` it keeps (needed for the next save).
    - **different**: the file has changed on the disk since the client loaded it. **Nothing is written**, `409`:
@@ -1106,6 +1127,7 @@ to save over a different one until the user approves it.
 
 4. on that `409` (`changed: true`) the client shows the user a diff to resolve: `content` of the `409` (file on the
    disk) against the content of the editor. The user makes both sides the same.
+
    - cancelled: nothing happens, the edited content stays in the editor (the user can "Pull" the new version instead)
    - resolved: `PUT` with the resolved text as `content` and **`"md5": "resolved"`**
 
@@ -1118,11 +1140,11 @@ to save over a different one until the user approves it.
 
 In the UI: `../ui/MdFileEditor.tsx` (`../ui/UI.md` "Save sequence").
 
-| status | when                                                                                |
-| ------ | ----------------------------------------------------------------------------------- |
-| `400`  | wrong `name`, `md_file` not listed in `md_files` of the project,                    |
-|        | `PUT`: no `content`, no `md5`, `snippets` not an array of strings                   |
-| `404`  | project doesn't exist, `GET`: md file doesn't exist on the disk                     |
-| `409`  | `PUT`: file on the disk is not the version of `md5` ("Save sequence"), not saved    |
-| `422`  | json file of the project is invalid                                                 |
+| status | when                                                                                    |
+| ------ | --------------------------------------------------------------------------------------- |
+| `400`  | wrong `name`, `md_file` not listed in `md_files` of the project,                        |
+|        | `PUT`: no `content`, no `md5`, `snippets` not an array of strings                       |
+| `404`  | project doesn't exist, `GET`: md file doesn't exist on the disk                         |
+| `409`  | `PUT`: file on the disk is not the version of `md5` ("Save sequence"), not saved        |
+| `422`  | json file of the project is invalid                                                     |
 | `500`  | `AGENTS_MD_STORAGE/projects` / `AGENTS_MD_WORKDIR` not set / wrong, any other exception |

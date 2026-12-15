@@ -327,3 +327,12 @@
     font-size: 11px;
   }
 }
+
+/*
+  Column "snippet" of the table: [copy] [open in IDE] of the snippet (<FileLine input={false}>, SearchTab.tsx) on the
+  right of its path. The same as the directory of a project in ProjectsTab.css.
+*/
+.agents_md_search_snippet_buttons {
+  float: right;
+  margin-left: 12px;
+}

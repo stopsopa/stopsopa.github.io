@@ -112,6 +112,9 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
   const [error, setError] = useState<string | null>(null);
   // "file" is a path of another existing snippet (reported by FileField)
   const [conflict, setConflict] = useState(false);
+  // save was attempted with an empty description: from then on the field shows the gcp-css error state while empty
+  // (checked here instead of letting the api answer "'meta.description' is required")
+  const [submitted, setSubmitted] = useState(false);
 
   // the form as it was opened / loaded (json of path, description, tags, body): to tell if something was edited
   const [initial, setInitial] = useState("");
@@ -139,6 +142,10 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
   const id = useId();
 
   const editing = mode === "edit" && file !== null;
+
+  // gcp-css error state of the description field: only after the first attempt to save
+  const descriptionMissing = description.trim() === "";
+  const descriptionError = submitted && descriptionMissing;
 
   // not saved edits in the opened form: leaving (closing the modal, reload, closing the page) has to be confirmed
   const dirty =
@@ -197,6 +204,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
     setTags([]);
     setBody("");
     setError(null);
+    setSubmitted(false);
     setSaving(false);
     setLoading(file !== null);
     setInitialBody(null);
@@ -421,6 +429,14 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
   }, [open, plan, result]);
 
   async function save() {
+    setSubmitted(true);
+
+    if (descriptionMissing) {
+      document.getElementById(`${id}-description`)?.focus();
+
+      return;
+    }
+
     setSaving(true);
     setError(null);
 
@@ -625,7 +641,8 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
         />
 
         {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
-        <div className="input-wrapper">
+        {/* data-error on the wrapper switches the error state on (red field, .error visible) */}
+        <div className="input-wrapper" data-error={descriptionError ? "" : undefined}>
           <input
             type="text"
             id={`${id}-description`}
@@ -633,9 +650,14 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
             onChange={(e) => setDescription(e.target.value)}
             placeholder=" "
             disabled={loading}
+            aria-invalid={descriptionError ? true : undefined}
+            aria-describedby={descriptionError ? `${id}-description-error` : undefined}
             data-testid="agents-md-editor-description"
           />
           <label htmlFor={`${id}-description`}>Description *</label>
+          <div className="error" id={`${id}-description-error`} data-testid="agents-md-editor-description-error">
+            Description is required
+          </div>
         </div>
 
         {/* existing tags to pick from the dropdown, typing a not existing one offers "+ create" */}

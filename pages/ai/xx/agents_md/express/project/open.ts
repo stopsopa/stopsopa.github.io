@@ -31,6 +31,14 @@
  *
  *   {"config": true}
  *
+ * Or "snippet": path of a snippet relative to AGENTS_MD_STORAGE/snippets (as the UI lists it) - opens that snippet
+ * with the default command of config.json, AGENTS_MD_STORAGE as the directory of the "project" (the IDE opens the
+ * whole storage with the snippet in front). The snippet has to exist, its real path has to stay inside of
+ * AGENTS_MD_STORAGE/snippets (../lib/snippetFile.ts resolveExisting()). Button in the column "snippet" of the
+ * tab "Snippets" (../../ui/SearchTab.tsx).
+ *
+ *   {"snippet": "style/react.md"}
+ *
  * What can be executed is limited by what is validated:
  *   - the command is never taken from the request: only from the json file of the project / config.json
  *   - "md_file" has to be one of "md_files" of the project (../lib/projectFile.ts resolveMdFile()) and the file
@@ -63,8 +71,9 @@ import {
   resolveMdFile,
 } from "../lib/projectFile.ts";
 import { configFile } from "../lib/configFile.ts";
+import { getSnippetsDir } from "../lib/snippetsDir.ts";
 import { defaultOpenCommand, openArgs, shellLine, type OpenValues } from "../lib/openCommand.ts";
-import { HttpError, sendError } from "../lib/snippetFile.ts";
+import { HttpError, resolveExisting, sendError } from "../lib/snippetFile.ts";
 
 // "line" / "column" of the request -> digits as a string. Not sent: "1"
 function position(value: unknown, name: string): string {
@@ -136,6 +145,28 @@ function configTarget(line: string, column: string): { command: string; values: 
   };
 }
 
+/**
+ * "snippet" of the request: path of a snippet relative to AGENTS_MD_STORAGE/snippets. Returns the command to use and
+ * the values of its placeholders. HttpError 400 when it leads out of the snippets directory, 404 when it doesn't exist.
+ */
+async function snippetTarget(
+  snippet: unknown,
+  line: string,
+  column: string
+): Promise<{ command: string; values: OpenValues }> {
+  const file = await resolveExisting(getSnippetsDir(), snippet);
+
+  const workdir = getWorkdir();
+
+  // AGENTS_MD_STORAGE plays the role of the directory of the project
+  const dir = getMatcherDir();
+
+  return {
+    command: defaultOpenCommand(),
+    values: { file, line, column, workdir, project_dir: path.relative(workdir, dir), project_dir_abs: dir },
+  };
+}
+
 // "name" + "md_file" of the request: an md file of a project. HttpError 400 / 404, see the top comment
 async function projectMdFile(
   name: unknown,
@@ -171,18 +202,21 @@ async function projectMdFile(
 
 export default async function open(req: Request, res: Response) {
   try {
-    const { name, md_file, file, config } = req.body ?? {};
+    const { name, md_file, file, config, snippet } = req.body ?? {};
 
     const line = position(req.body?.line, "line");
     const column = position(req.body?.column, "column");
 
-    // "config": config.json of agents_md, "file": a file of a report, otherwise an md file of a project
+    // "config": config.json of agents_md, "file": a file of a report, "snippet": a snippet,
+    // otherwise an md file of a project
     let target: { command: string; values: OpenValues };
 
     if (config === true) {
       target = configTarget(line, column);
     } else if (file !== undefined && file !== null) {
       target = reportFile(file, line, column);
+    } else if (snippet !== undefined && snippet !== null) {
+      target = await snippetTarget(snippet, line, column);
     } else {
       target = await projectMdFile(name, md_file, line, column, req.body?.dryrun === true);
     }

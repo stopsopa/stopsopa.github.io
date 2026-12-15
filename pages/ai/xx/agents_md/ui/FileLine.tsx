@@ -65,9 +65,15 @@ import "../../../../../skills_search_other_too/textarea-resize/textareaResize.ts
 
 import "./FileLine.css";
 
-// what the server opens: an md file of a project, a file of a report, or config.json of agents_md.
+// what the server opens: an md file of a project, a file of a report, config.json of agents_md or a snippet.
 // Body of POST /agents_md/project/open
-export type OpenTarget = ({ name: string; md_file: string } | { file: string } | { config: true }) & {
+export type OpenTarget = (
+  | { name: string; md_file: string }
+  | { file: string }
+  | { config: true }
+  // path of a snippet relative to AGENTS_MD_STORAGE/snippets
+  | { snippet: string }
+) & {
   // 1-based, default 1
   line?: number;
   column?: number;

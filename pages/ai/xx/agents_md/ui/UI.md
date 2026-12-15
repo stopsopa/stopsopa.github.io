@@ -114,6 +114,9 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   ("will be saved as: ...", `agents-md-editor-file-normalised`), with the characters the server would refuse
   (`agents-md-editor-file-refused`). Button "aA" on the right (`agents-md-editor-file-case`) flips the case of the
   typed text: everything lowercase -> file name uppercase (without `.md`) -> everything lowercase ...
+- form of a snippet, field "Description" (`agents-md-editor-description`): required. Empty on save -> nothing is sent,
+  gcp-css error state (`data-error` on the wrapper) with "Description is required"
+  (`agents-md-editor-description-error`), shown from the first attempt to save while the field is empty.
 - form of a snippet, field "Body": `<ace-editor>` (`ace-editor-web-component` skill, markdown syntax, as high as
   its content, `agents-md-editor-body`) instead of a textarea. Read only while the snippet is being loaded. A long body scrolls inside of the editor,
   not the modal: the box of the editor gets a css `max-height` = the room the modal has left in the window,
@@ -160,13 +163,13 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
 | `false`   | black and white "X" (`SyncX.tsx`), dark tooltip with the md files which differ (`syncText()`) |
 | `null`    | "?" - matcher didn't say (`sync_error` of the response)                                       |
 
-| list                                        | file                 | request                    | where                               |
-| ------------------------------------------- | -------------------- | -------------------------- | ----------------------------------- |
-| tab "Snippets"                              | `SearchTab.tsx`      | `/snippet/search?sync=1`   | first column, `<SnippetSyncFlag>`   |
-| popup "add snippet"                         | `SnippetPicker.tsx`  | `/snippet/search?sync=1`   | first column, `<SnippetSyncFlag>`   |
-| tab "Matcher"                               | `MatcherTab.tsx`     | `/matcher?sync=1`          | first column, `<SnippetSyncFlag>`   |
-| "Matching snippets" of an md file (project) | `MdFileSnippets.tsx` | `/matcher?sync=1`          | `not_in_sync` of a row of           |
-|                                             |                      |                            | `<SnippetRows>`: "X" next to ≠ / ✓ |
+| list                                        | file                 | request                  | where                              |
+| ------------------------------------------- | -------------------- | ------------------------ | ---------------------------------- |
+| tab "Snippets"                              | `SearchTab.tsx`      | `/snippet/search?sync=1` | first column, `<SnippetSyncFlag>`  |
+| popup "add snippet"                         | `SnippetPicker.tsx`  | `/snippet/search?sync=1` | first column, `<SnippetSyncFlag>`  |
+| tab "Matcher"                               | `MatcherTab.tsx`     | `/matcher?sync=1`        | first column, `<SnippetSyncFlag>`  |
+| "Matching snippets" of an md file (project) | `MdFileSnippets.tsx` | `/matcher?sync=1`        | `not_in_sync` of a row of          |
+|                                             |                      |                          | `<SnippetRows>`: "X" next to ≠ / ✓ |
 
 - `<SnippetSyncFlag>`, the tooltip: every md file which differs is one line ending with the link "open project"
   (`[testid of the flag]-project-[project]-[md file]`) - the tab "Project" with that project and that md file.
@@ -279,11 +282,11 @@ prints / opens the url of the project right away.
 ?t=projects&new_project_git=git@github.com:owner/repo.git&project_dir=dir/of/repo&md_files=AGENTS.md,CLAUDE.md
 ```
 
-| param             | field of the form "New project"                                                      |
-| ----------------- | ------------------------------------------------------------------------------------ |
-| `new_project_git` | git url (ssh or https). **Not empty = the form is opened** when the tab is opened    |
-| `project_dir`     | directory of the project (relative to `AGENTS_MD_WORKDIR` or absolute)               |
-| `md_files`        | md files separated with `,` - one row each. Missing: no md files (one empty row)     |
+| param             | field of the form "New project"                                                   |
+| ----------------- | --------------------------------------------------------------------------------- |
+| `new_project_git` | git url (ssh or https). **Not empty = the form is opened** when the tab is opened |
+| `project_dir`     | directory of the project (relative to `AGENTS_MD_WORKDIR` or absolute)            |
+| `md_files`        | md files separated with `,` - one row each. Missing: no md files (one empty row)  |
 
 - `useNewProjectParams()` of `urlState.ts`, read by an effect of `ProjectsTab.tsx`, given to `ProjectEditor.tsx`
   as `initial` (create mode, `editing={null}`)
@@ -512,21 +515,21 @@ is stored: the choice is only what is on the list.
 
 Header of the group + colour of its border (`data-state`):
 
-| state      | colour | header                                         |
-| ---------- | ------ | ---------------------------------------------- |
-| `resolved` | green  | `resolved: a.md + c.md listed, 1 excluded`     |
-| `open`     | amber  | `1 of 3 needs decision`                        |
-| `conflict` | red    | `conflict: 2 listed snippets overlap`          |
+| state      | colour | header                                     |
+| ---------- | ------ | ------------------------------------------ |
+| `resolved` | green  | `resolved: a.md + c.md listed, 1 excluded` |
+| `open`     | amber  | `1 of 3 needs decision`                    |
+| `conflict` | red    | `conflict: 2 listed snippets overlap`      |
 
 Rows of a group: the same rows as above (diff, remove ...), with a small bar showing the lines of the match on the
 scale of the lines of the group, and extra states:
 
-| state        | colour | meaning                                               | button |
-| ------------ | ------ | ----------------------------------------------------- | ------ |
-| `listed`     | green  | on the list                                           |        |
-| `not_listed` | amber  | "needs decision": no listed snippet covers its lines   | pick   |
-| `excluded`   | grey   | not on the list, "covered by" a listed one: ignored    | swap   |
-| `conflict`   | red    | on the list together with an overlapping listed one    | keep   |
+| state        | colour | meaning                                              | button |
+| ------------ | ------ | ---------------------------------------------------- | ------ |
+| `listed`     | green  | on the list                                          |        |
+| `not_listed` | amber  | "needs decision": no listed snippet covers its lines | pick   |
+| `excluded`   | grey   | not on the list, "covered by" a listed one: ignored  | swap   |
+| `conflict`   | red    | on the list together with an overlapping listed one  | keep   |
 
 - "pick" / "swap" / "keep" (`agents-md-md-file-snippets-use-${snippet}`, `data-action` = the label) do the same: the
   snippet goes on the list, **listed snippets overlapping it go off the list in the same click**. Snippets not
@@ -555,15 +558,15 @@ picker, threshold, "Refresh", link "open these in Snippets".
 
 One row = one line, one channel = one meaning:
 
-| channel                  | meaning                                                                              |
-| ------------------------ | ------------------------------------------------------------------------------------ |
-| background               | plain: the row counts. Grey hatched + faded: ignored (excluded / removed)            |
-| left edge                | verdict: green fine, red needs action, grey ignored                                  |
-| lights "list" / "\*.md"  | on `"snippets": []`? text found in the md file? Full = yes. Both full: joined by a line |
-| floppy disk "save"       | place on the list saved to the json: green yes, red no                               |
-| "≠" / "✓"                | text in the md file differs from / equals the snippet - only for rows on the list    |
-| bracket (right margin)   | rows of one overlap group. Green resolved, red needs decision / conflict             |
-| map (left)               | one bar per snippet on the scale of the lines of the md file, overlapping bars side by side |
+| channel                 | meaning                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| background              | plain: the row counts. Grey hatched + faded: ignored (excluded / removed)                   |
+| left edge               | verdict: green fine, red needs action, grey ignored                                         |
+| lights "list" / "\*.md" | on `"snippets": []`? text found in the md file? Full = yes. Both full: joined by a line     |
+| floppy disk "save"      | place on the list saved to the json: green yes, red no                                      |
+| "≠" / "✓"               | text in the md file differs from / equals the snippet - only for rows on the list           |
+| bracket (right margin)  | rows of one overlap group. Green resolved, red needs decision / conflict                    |
+| map (left)              | one bar per snippet on the scale of the lines of the md file, overlapping bars side by side |
 
 Above the rows: status bar (`agents-md-rows-status`, `data-in-sync`) - green "in sync" or red with a chip per
 reason (to decide, in conflict, not in md file, differ, not saved), always derived from the rows, hover over a chip
