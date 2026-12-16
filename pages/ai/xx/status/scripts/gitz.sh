@@ -7,7 +7,7 @@
 #
 # - repository without gitz.sh in its root = ERROR, the fix creates that file
 # - not everything is fixed by "gitz init" (key not in ssh-agent, file stored plain already): stays ERROR
-# - fix hooks_path.sh first: removing core.hooksPath changes the directory where hooks of gitz have to be
+# - fix git_0_hooks_path.sh first: removing core.hooksPath changes the directory where hooks of gitz have to be
 # - not to be confused with gitz.sh in root of repositories, that one is the list of files
 #
 # Called by ../status.sh, contract of scripts: ../DESING_STATUS.md

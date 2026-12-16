@@ -6,6 +6,8 @@ works together (menus `xx.ts`, leaves, config dir vs cwd, rules for scripts).
 
 - `status.sh` - the menu, knows nothing about particular checks. Works on cwd
 - `scripts/*.sh` - one file = one check + its fix. Presence of the file is the registration
+  Name of the file decides about the position in the menu (alphabetical order). `git_0_`, `git_1_` = checks which should
+  be fixed before other git ones: `core.hooksPath` decides where hooks of gitz and git auto commit have to be
 
 Callers of `status.sh`: command `status` in `pages/ai/xx.ts` (leaf of the root menu) and
 `pages/ai/xx/git/gitignore_source.sh --select` (last step, when `local` was selected).
@@ -38,7 +40,7 @@ Loop over scripts sorted alphabetically, executed with `/bin/bash` in cwd:
 - The check is a function inside the script, shared by both calls: prefix of the label, and "is there anything to fix".
 - `script.sh` is safe to run any time and repeatedly. Picked when `CORRECT`: changes nothing, prints the state.
 - Fix which can't be automatic (GitHub account, global config): `script.sh` only prints a report with commands
-  to run by hand and the label says "pick to see the fix" (`gpgsign.sh`, it automates only loading of the key to ssh-agent).
+  to run by hand and the label says "pick to see the fix" (`git_1_gpgsign.sh`, it automates only loading of the key to ssh-agent).
 - No questions: picking from the menu is the consent, so the `ERROR` label says what picking will do.
 - Pause (any key) ends the main logic, also after an error, otherwise the menu covers the output.
   Only under `[[ -t 0 ]]`, so calls without a terminal don't hang.
@@ -48,7 +50,7 @@ Loop over scripts sorted alphabetically, executed with `/bin/bash` in cwd:
 
 ## For AI agents
 
-- New check: copy `scripts/hooks_path.sh` as the pattern. `status.sh` and `xx.ts` stay untouched.
+- New check: copy `scripts/git_0_hooks_path.sh` as the pattern. `status.sh` and `xx.ts` stay untouched.
 - See the state: `/bin/bash status.sh < /dev/null` in the target directory.
 - Apply a fix without the menu: `/bin/bash scripts/<name>.sh < /dev/null` in the target directory,
   only when the user asked for it.

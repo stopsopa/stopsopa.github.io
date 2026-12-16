@@ -9,8 +9,8 @@
 #
 # Called by ../status.sh, contract of scripts: ../DESING_STATUS.md
 #   cd /any/git/repository
-#   /bin/bash /path/to/hooks_path.sh --label   # prints "ERROR ..." or "CORRECT ...", changes nothing
-#   /bin/bash /path/to/hooks_path.sh           # fix, safe to repeat. Exit code 0 = done, 1 = error
+#   /bin/bash /path/to/git_0_hooks_path.sh --label   # prints "ERROR ..." or "CORRECT ...", changes nothing
+#   /bin/bash /path/to/git_0_hooks_path.sh           # fix, safe to repeat. Exit code 0 = done, 1 = error
 #
 
 GRAY=$'\033[38;5;244m'

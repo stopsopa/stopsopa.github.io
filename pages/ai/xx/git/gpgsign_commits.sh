@@ -6,7 +6,7 @@
 # Leaf of the "ai" menu tree (see pages/ai/PROMPT.md): found through the config dir, works on cwd.
 #
 # Signing uses current git configuration (user.signingkey, gpg.format ...) - check it first with
-# pages/ai/xx/status/scripts/gpgsign.sh (ai status, position "git gpgsign").
+# pages/ai/xx/status/scripts/git_1_gpgsign.sh (ai status, position "git gpgsign").
 #
 # WARNING: it rewrites history - all rewritten commits get new hashes.
 #   Force pushing it overrides history on the remote: other clones and open PRs based on old commits

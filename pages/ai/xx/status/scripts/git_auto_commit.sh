@@ -3,12 +3,14 @@
 # as the message of the next commit: plain "git commit" = prefilled in the editor, message "." (any GUI) = replaced
 # with notes. After the commit the file is deleted. How it works exactly: comments in git_auto_commit/*
 #
-#   CHECK: 1. core.hooksPath is not set, otherwise git ignores .git/hooks. Not fixed here, hooks_path.sh does it
+#   CHECK: 1. core.hooksPath is not set, otherwise git ignores .git/hooks
 #          2. both hooks (HOOKS below) from git_auto_commit/ are in .git/hooks: the same content, regular file, readable and executable
 #          3. directory .git/__commits exists and is writable
 #          4. commit.template is not set: with it notes are not prefilled, and when it points to a missing file
 #             plain "git commit" fails
-#   FIX:   2. copies missing / different hooks, chmod 755
+#   FIX:   1. removes it from .git/config (the same fix as in git_0_hooks_path.sh) and prints which hooks stop working with it,
+#             e.g. the ones of gitz: pick "gitz" then. Value from global config is never changed, only reported
+#          2. copies missing / different hooks, chmod 755
 #          3. mkdir, chmod u+rwx
 #          4. removes the setting from every scope which has it, also global (affects all repositories).
 #             The template file itself is not touched, command restoring the setting is printed
@@ -109,10 +111,14 @@ function check {
   HOOKS_DIR="${NOTES_DIR}/hooks"
   NOTES_DIR="${NOTES_DIR}/__commits"
 
-  # any scope, also global: exit code decides, the value might be empty
-  if VALUE="$(git config --get core.hooksPath)"; then
+  # exit code decides, the value might be empty
+  if VALUE="$(git config --local --get-all core.hooksPath)"; then
 
-    REASON="core.hooksPath is set to >${VALUE}<, remove it first"
+    # more than one value is possible, label has to be one line
+    PROBLEMS="${PROBLEMS}, core.hooksPath is set to >${VALUE//$'\n'/, }<"
+  elif VALUE="$(git config --get core.hooksPath)"; then
+
+    REASON="core.hooksPath is set to >${VALUE}< outside of .git/config, remove it by hand"
 
     return 2
   fi
@@ -244,6 +250,49 @@ function install_hook {
   echo "${GREEN}${1}: installed${RESET}"
 }
 
+function remove_hooks_path {
+
+  local OLD
+  local FILE
+  local LIST=""
+
+  if ! git config --local --get-all core.hooksPath > /dev/null; then
+
+    return 0
+  fi
+
+  # has to be taken before the setting is removed
+  OLD="$(git rev-parse --git-path hooks)"
+
+  git config --local --unset-all core.hooksPath || fail "can't remove core.hooksPath from .git/config"
+
+  echo "${GREEN}core.hooksPath: removed from .git/config${RESET}"
+
+  for FILE in "${OLD}"/*; do
+
+    if [[ -f "${FILE}" && -x "${FILE}" && "${FILE}" != *.sample && ! "${OLD}" -ef "${HOOKS_DIR}" ]]; then
+
+      LIST="${LIST}  ${FILE}"$'\n'
+    fi
+  done
+
+  if [[ -n "${LIST}" ]]; then
+
+    cat <<EEE
+${YELLOW}
+warning: these hooks are not executed anymore, install them again:
+${LIST}
+EEE
+
+    if grep -qF "gitz-hook" "${OLD}"/* 2> /dev/null; then
+
+      echo "some of them belong to gitz: pick 'gitz' in this menu before the next commit"
+    fi
+
+    printf '%s' "${RESET}"
+  fi
+}
+
 # the same setting might be in more than one scope: removing one uncovers the next.
 # Every pass removes one or fails, so the loop always ends
 function remove_template {
@@ -288,6 +337,8 @@ case "${1}" in
     fi
 
     if [[ "${CODE}" = "1" ]]; then
+
+      remove_hooks_path
 
       mkdir -p "${HOOKS_DIR}" "${NOTES_DIR}" || fail "can't create HOOKS_DIR=>${HOOKS_DIR}< or NOTES_DIR=>${NOTES_DIR}<"
 

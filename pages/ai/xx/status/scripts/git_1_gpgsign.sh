@@ -34,8 +34,8 @@
 #
 # Called by ../status.sh, contract of scripts: ../DESING_STATUS.md
 #   cd /any/git/repository
-#   /bin/bash /path/to/gpgsign.sh --label   # prints "ERROR ..." or "CORRECT ...", changes nothing
-#   /bin/bash /path/to/gpgsign.sh           # all steps. Exit code 0 = passed (warnings possible), 1 = a step failed
+#   /bin/bash /path/to/git_1_gpgsign.sh --label   # prints "ERROR ..." or "CORRECT ...", changes nothing
+#   /bin/bash /path/to/git_1_gpgsign.sh           # all steps. Exit code 0 = passed (warnings possible), 1 = a step failed
 #
 
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
