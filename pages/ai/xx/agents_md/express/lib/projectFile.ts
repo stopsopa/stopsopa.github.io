@@ -12,7 +12,10 @@
  *     ],
  *     // optional: command which opens a file of the project in an IDE (./openCommand.ts).
  *     // Not in the file: "open_in_ide_command" of ../../config.json is used (loadProject() returns it)
- *     "open_command": "code --goto \"$ABSOLUTE_PATH_TO_FILE:$LINE:$COLUMN\""
+ *     "open_command": "code --goto \"$ABSOLUTE_PATH_TO_FILE:$LINE:$COLUMN\"",
+ *     // only in a deleted project: "delete" never removes the file (../project/delete.ts), so the lists of snippets
+ *     // survive and the project can be restored. For every endpoint such a project doesn't exist (404)
+ *     "deleted": true
  *   }
  *
  * Env vars, read on every call (missing / wrong value fails only requests with 500, not the server on start):
@@ -195,6 +198,15 @@ export function validateProject(payload: any): ProjectData {
   return data;
 }
 
+// is it the json file of a deleted project ("deleted": true). No file / invalid json: false
+export async function isDeleted(file: string): Promise<boolean> {
+  try {
+    return JSON.parse(await fs.readFile(file, "utf8"))?.deleted === true;
+  } catch {
+    return false;
+  }
+}
+
 export async function writeProject(file: string, data: ProjectData) {
   await fs.writeFile(file, `${JSON.stringify(data, null, 2)}\n`);
 }
@@ -202,8 +214,11 @@ export async function writeProject(file: string, data: ProjectData) {
 /**
  * Reads a project from the disk and returns it in the form all project endpoints respond with:
  * content of the json + name, both forms of the git url and project_dir resolved against AGENTS_MD_WORKDIR.
+ *
+ * Deleted project: 404 with "deleted": true in the response, unless withDeleted - used only to show its data
+ * before it is restored (../project/get.ts ?deleted=true).
  */
-export async function loadProject(projectsDir: string, name: unknown) {
+export async function loadProject(projectsDir: string, name: unknown, withDeleted = false) {
   const file = projectFile(projectsDir, name);
 
   let content: string;
@@ -214,10 +229,19 @@ export async function loadProject(projectsDir: string, name: unknown) {
   }
 
   let data: ProjectData;
+  let deleted: boolean;
   try {
-    data = validateProject(JSON.parse(content));
+    const json = JSON.parse(content);
+
+    deleted = json?.deleted === true;
+
+    data = validateProject(json);
   } catch (e) {
     throw new HttpError(422, `project >${name}< - invalid json file: ${(e as Error).message}`);
+  }
+
+  if (deleted && !withDeleted) {
+    throw new HttpError(404, `project >${name}< is deleted`, { deleted: true });
   }
 
   return {
@@ -232,6 +256,8 @@ export async function loadProject(projectsDir: string, name: unknown) {
     open_command: data.open_command ?? defaultOpenCommand(),
     // true: the json file has no command, the default above is used
     open_command_default: data.open_command === undefined,
+    // true only with withDeleted
+    deleted,
   };
 }
 

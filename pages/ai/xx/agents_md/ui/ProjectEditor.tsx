@@ -42,6 +42,12 @@
  *       - directory of the project: used by another project (every mode; compared with its "project_dir" and
  *         "project_dir_abs", trailing "/" ignored)
  *
+ * Git url of a DELETED project (its json file is kept with "deleted": true, ProjectDelete.tsx), create only: a popover next
+ * to the field suggests to use its data. "Yes" fills the form with it (directory, command, md files with snippets) and
+ * saving sends "restore": true, so the server replaces that file and the flag is gone. Until then the save button
+ * is disabled: a project created from scratch would overwrite the kept lists of snippets. The popover dismissed:
+ * the same button is under the field.
+ *
  * Command to open a file in an IDE ("open_command" of the project, ../express/lib/openCommand.ts): textarea, as
  * the command would be typed in a terminal. It has to contain $ABSOLUTE_PATH_TO_FILE, $LINE and $COLUMN - checked
  * live while typing: the missing ones are named under the field and the save button is disabled until all three
@@ -60,7 +66,7 @@
  *
  * Modal: /lib/popover/PopoverModal.tsx ("popover-react-modal-dialog" skill).
  */
-import React, { useEffect, useId, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
@@ -164,6 +170,18 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
     setForm({ ...form, md_files: toFormMdFiles(project.md_files), open_command: project.open_command });
   }
 
+  // create only: deleted project the git url points at, null = none
+  const [deletedProject, setDeletedProject] = useState<Project | null>(null);
+
+  // name of the deleted project whose data was put in the form: saving restores it
+  const [restoring, setRestoring] = useState("");
+
+  const restoreId = `${id}-restore`;
+
+  const restorePopover = useRef<HTMLDivElement | null>(null);
+
+  const urlInput = useRef<HTMLInputElement | null>(null);
+
   const [saving, setSaving] = useState(false);
 
   const [formError, setFormError] = useState<string | null>(null);
@@ -179,6 +197,9 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
 
     // every opening starts with nothing picked in "copy md files and snippets from project"
     setCopyFrom("");
+
+    setDeletedProject(null);
+    setRestoring("");
 
     // new project: empty, or filled with "initial" (as it is at the moment of opening)
     setForm(
@@ -287,7 +308,11 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
     try {
       const project =
         form.name === null
-          ? await api<Project>("POST", "/project", { url: form.url, ...data })
+          ? await api<Project>("POST", "/project", {
+              url: form.url,
+              ...data,
+              ...(restoring !== "" && restoring === name ? { restore: true } : {}),
+            })
           : await api<Project>("PUT", "/project", { name: form.name, ...data });
 
       onSaved(project);
@@ -332,7 +357,67 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
             (normaliseDir(project.project_dir) === dir || normaliseDir(project.project_dir_abs) === dir)
         );
 
-  const collision = nameTaken || dirTakenBy !== undefined;
+  // the url points at a deleted project and its data is not in the form (yet)
+  const toRestore = creating && deletedProject !== null && deletedProject.name === name && restoring !== name;
+
+  const collision = nameTaken || dirTakenBy !== undefined || toRestore;
+
+  // create: is there a deleted project with the name the url gives. Debounced, the url is being typed
+  useEffect(() => {
+    setDeletedProject(null);
+
+    if (!creating || name === "") {
+      return;
+    }
+
+    let current = true;
+
+    const timer = setTimeout(() => {
+      api<Project & { deleted: boolean }>("GET", `/project?name=${encodeURIComponent(name)}&deleted=true`)
+        .then((project) => {
+          if (current && project.deleted) {
+            setDeletedProject(project);
+          }
+        })
+        // 404: no such project at all. Anything else: the server refuses to overwrite it anyway (409)
+        .catch(() => {});
+    }, 300);
+
+    return () => {
+      current = false;
+
+      clearTimeout(timer);
+    };
+  }, [creating, name]);
+
+  // found: the suggestion is shown next to the field
+  useEffect(() => {
+    if (toRestore) {
+      (restorePopover.current as any)?.showPopover({ source: urlInput.current });
+    } else {
+      restorePopover.current?.hidePopover();
+    }
+  }, [toRestore]);
+
+  // "Yes": data of the deleted project goes to the form, the git url stays as typed
+  function restore() {
+    if (deletedProject === null) {
+      return;
+    }
+
+    setRestoring(deletedProject.name);
+
+    setForm(
+      (form) =>
+        form && {
+          ...form,
+          // from the link of ../cli/new_project.sh: where the repository is now
+          project_dir: initial?.project_dir || deletedProject.project_dir,
+          open_command: deletedProject.open_command,
+          md_files: toFormMdFiles(deletedProject.md_files),
+        }
+    );
+  }
 
   // live validation of the command: required placeholders which are not in it. Not empty = can't be saved
   const missingPlaceholders = REQUIRED_PLACEHOLDERS.filter((placeholder) => !(form?.open_command ?? "").includes(placeholder));
@@ -402,6 +487,7 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
           {/* gcp-css: control first, label directly after it, placeholder must not be empty */}
           <div className="input-wrapper">
             <input
+              ref={urlInput}
               type="text"
               id={`${id}-url`}
               value={form.url}
@@ -415,9 +501,23 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
             {/* gcp-css helper text: inside of the wrapper, after the label - rendered right under the input */}
             <div className="helper-text" data-testid="agents-md-projects-name">
               {nameError !== "" && <span className="invalid">{nameError}</span>}
-              {name !== "" && !nameTaken && (
+              {toRestore && (
+                <span className="invalid" data-testid="agents-md-projects-deleted">
+                  project {name} was deleted, its data is still there - restore it or change the git url{" "}
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={restore}
+                    data-testid="agents-md-projects-restore-again"
+                  >
+                    Use its data
+                  </button>
+                </span>
+              )}
+              {name !== "" && !nameTaken && !toRestore && (
                 <>
                   project: {name}
+                  {restoring === name && " - deleted project, it will be restored with the data below"}
                   {!creating && " - the git url of an existing project can't be changed"}
                 </>
               )}
@@ -428,6 +528,32 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
               )}
               {nameError === "" && name === "" && "git@github.com:owner/repo.git or https://github.com/owner/repo.git"}
             </div>
+          </div>
+
+          {/* suggestion to restore ("popover-react-popconfirm" skill), opened by the effect above */}
+          <div
+            ref={restorePopover}
+            id={restoreId}
+            data-popover
+            className="bottom-left agents_md_projects_restore"
+            data-testid="agents-md-projects-restore"
+            {...{ popover: "auto" }}
+          >
+            <p>
+              Project <b>{deletedProject?.name}</b> existed before and was deleted. Use its data (md files with their
+              lists of snippets)? Nothing is saved until "Create project".
+            </p>
+            <button
+              type="button"
+              className="secondary"
+              data-testid="agents-md-projects-restore-no"
+              {...{ popovertarget: restoreId, popovertargetaction: "hide" }}
+            >
+              No
+            </button>
+            <button type="button" onClick={restore} data-testid="agents-md-projects-restore-yes">
+              Yes, use its data
+            </button>
           </div>
 
           <div className="input-wrapper">

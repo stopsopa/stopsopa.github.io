@@ -8,11 +8,18 @@
 #   https://host:port/pages/ai/xx/agents_md/ui/index.html?t=project&project=github.com:stopsopa__play-app.git
 # (The UI does the same on its own when it gets a "new project" link of an existing project - e.g. an old link.)
 #
+# The repository WAS a project and it was deleted: its json file is still there, only marked with "deleted": true
+# (../ui/UI.md "Delete mode"). It is restored right away through matcher - the one thing this script changes - with
+# the lists of snippets it had and the current directory, and the page of the project is opened. There "insert" of
+# the box "Matching snippets" fills the md files again.
+# With --print nothing is restored: the url of the form is printed, the form offers the data of the deleted project.
+#
 # Steps (every piece is a function of ./lib.sh, shared with the other scripts of this directory):
 #   1. url of remote "origin" of the repository in pwd (git remote get-url origin). No repository / no origin: exit 1
 #   1b. name of the project from that url; matcher knows such a project (lib.sh agents_md_project_exists):
 #       url of the tab "Project" is printed / opened, end
-#   2. directory of the project: pwd with AGENTS_MD_WORKDIR chopped off from the beginning
+#   1c. it doesn't, but there is a deleted one (lib.sh agents_md_project_restore): restored, then as in 1b
+#   2. directory of the project (needed already by 1c): pwd with AGENTS_MD_WORKDIR chopped off from the beginning
 #        /Users/me/Workspace/STOPSOPA__play-app/STOPSOPA__play-app  ->  STOPSOPA__play-app/STOPSOPA__play-app
 #      (pwd outside of AGENTS_MD_WORKDIR: the absolute path - the form accepts it too)
 #   3. md files: AGENTS.md and CLAUDE.md, each only when it exists in pwd
@@ -83,6 +90,7 @@ Opens the form "New project" of the agents_md UI filled with the git repository 
 url of remote origin, directory relative to AGENTS_MD_WORKDIR, AGENTS.md / CLAUDE.md when they exist here.
 Nothing is saved until "Create project" is pressed in the form.
 The repository is already a project of agents_md: the page of that project is opened instead.
+The repository was a project which is deleted: the project is restored and its page is opened (not with --print).
 
   /bin/bash "${_SCRIPT}"            # print the url and open it in the browser
   /bin/bash "${_SCRIPT}" --print    # only print the url
@@ -116,7 +124,26 @@ GIT_URL="$(agents_md_git_url)" || exit 1
 #     reason is printed): the form is opened as before - the UI checks the same thing again
 NAME="$(agents_md_project_name "${GIT_URL}")" || exit 1
 
-if agents_md_project_exists "${NAME}"; then
+# directory of the project relative to AGENTS_MD_WORKDIR
+PROJECT_DIR="$(agents_md_project_dir)"
+
+agents_md_project_exists "${NAME}"
+
+EXISTS="${?}"
+
+INFO="this repository is already a project of agents_md - opening it:"
+
+# 1c. no such project: maybe it is a deleted one. Restored only when the page is really going to be opened.
+#     Failed (code 2, the reason is printed): the form below, it offers the data of the deleted project too
+if [[ "${EXISTS}" == "1" && "${PRINT}" != "1" ]]; then
+  if agents_md_project_restore "${NAME}" "${PROJECT_DIR}"; then
+    EXISTS="0"
+
+    INFO="this repository was a deleted project of agents_md - restored, opening it:"
+  fi
+fi
+
+if [[ "${EXISTS}" == "0" ]]; then
 
   URL="$(agents_md_ui_url "t=project&project=$(agents_md_urlencode "${NAME}")")"
 
@@ -130,7 +157,7 @@ if agents_md_project_exists "${NAME}"; then
 git url:  ${GIT_URL}
 project:  ${NAME}
 
-this repository is already a project of agents_md - opening it:
+${INFO}
 
 ${URL}
 
@@ -140,9 +167,6 @@ EEE
 
   exit 0
 fi
-
-# 2. directory of the project relative to AGENTS_MD_WORKDIR
-PROJECT_DIR="$(agents_md_project_dir)"
 
 # 3. md files which exist here
 MD_FILES="$(agents_md_md_files)"

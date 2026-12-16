@@ -19,6 +19,9 @@
 #   agents_md_require_server || exit 1                  # the dev server answers? No: says how to start it ("sopa"), return 1
 #   agents_md_project_exists "github.com:stopsopa__play-app.git"   # asks matcher (./matcher.sh): exit code 0 - it is
 #                                                       # a project of agents_md, 1 - it is not, 2 - matcher didn't say
+#   agents_md_project_restore "github.com:stopsopa__play-app.git" "STOPSOPA__play-app/STOPSOPA__play-app"
+#                                                       # brings back a deleted project: exit code 0 - restored,
+#                                                       # 1 - there is no such deleted project, 2 - failed
 #
 # Functions print the value to stdout (no new line). The ones which can fail print the reason to stderr and
 # return 1 - "exit" inside $(...) would end only the subshell, so the caller decides:
@@ -386,6 +389,45 @@ function agents_md_project_exists {
   fi
 
   echo "${0} error: matcher didn't say if project NAME=>${NAME}< exists: STATE=>${STATE}< RESPONSE=>${RESPONSE}<" 1>&2
+  return 2
+}
+
+# Brings back a deleted project (cmd "project_restore" of matcher, asked through ./matcher.sh): its json file is still
+# in AGENTS_MD_STORAGE/projects with "deleted": true - the flag is removed, the lists of snippets are as they were.
+# Second argument: directory of the project now (agents_md_project_dir), it replaces the one from the json file.
+# Prints nothing. Return code:
+#   0 - restored
+#   1 - there is no deleted project with this name
+#   2 - failed, the reason goes to stderr
+#   agents_md_project_restore "${NAME}" "${PROJECT_DIR}"; CODE="${?}"
+function agents_md_project_restore {
+  local NAME="${1}"
+  local PROJECT_DIR="${2}"
+
+  local REQUEST
+  local RESPONSE
+  local STATE
+
+  REQUEST="$(jq -cn --arg name "${NAME}" --arg dir "${PROJECT_DIR}" '{cmd: "project_restore", name: $name, project_dir: $dir}')"
+
+  RESPONSE="$(/bin/bash "${_DIR}/matcher.sh" "${REQUEST}" 2>&1)"
+
+  if [[ "${?}" != "0" ]]; then
+    echo "${0} error: can't ask matcher to restore project NAME=>${NAME}< (${_DIR}/matcher.sh): ${RESPONSE}" 1>&2
+    return 2
+  fi
+
+  STATE="$(jq -r 'if .data.restored == true then "yes" elif .data.restored == false or .data.status == 404 then "no" else (.data.error // "unexpected answer") end' <<< "${RESPONSE}" 2> /dev/null)"
+
+  if [[ "${STATE}" == "yes" ]]; then
+    return 0
+  fi
+
+  if [[ "${STATE}" == "no" ]]; then
+    return 1
+  fi
+
+  echo "${0} error: project NAME=>${NAME}< not restored: STATE=>${STATE}< RESPONSE=>${RESPONSE}<" 1>&2
   return 2
 }
 

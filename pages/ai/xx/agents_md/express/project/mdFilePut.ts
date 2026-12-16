@@ -18,6 +18,11 @@
  *
  *   { name, md_file: "AGENTS.md", content, md5, snippets: ["css/nesting.md"] }
  *
+ * ?delete=true - the project is about to be deleted (the page of the project in delete mode, ../../ui/UI.md "Delete
+ * mode"): "content" is the md file without the text of a snippet, and the json of the project is NOT touched - also when
+ * "snippets" is sent. The md file and the list don't agree then, on purpose: the list is what the md file can be
+ * filled from again when the project is restored. The save sequence above is the same.
+ *
  * Documented in ../ENDPOINTS.md
  */
 import fs from "node:fs/promises";
@@ -66,8 +71,8 @@ export default async function mdFilePut(req: Request, res: Response) {
 
       await fs.writeFile(file.md_file_abs, content);
 
-      // only together with a saved md file
-      if (snippets !== undefined) {
+      // only together with a saved md file, never in delete mode (see the top comment)
+      if (snippets !== undefined && req.query.delete !== "true") {
         const unique = [...new Set<string>(snippets)];
 
         await writeMdFileSnippets(getProjectsDir(), file.name, file.md_file, unique);

@@ -9,14 +9,14 @@
  *   GET    /agents_md/project   read    get.ts
  *   POST   /agents_md/project   create  post.ts
  *   PUT    /agents_md/project   update  put.ts
- *   DELETE /agents_md/project   delete  delete.ts
+ *   DELETE /agents_md/project   mark as deleted (matcher)  delete.ts
  *
  *   GET    /agents_md/project/md_file   content of one md file of a project        mdFileGet.ts
  *   PUT    /agents_md/project/md_file   save content of one md file of a project   mdFilePut.ts
  *
  *   POST   /agents_md/project/open      open one md file of a project in an IDE (runs "open_command")  open.ts
  *
- * Shared logic: ../lib/projectFile.ts. Only node, except list.ts with ?sync=1, sync.ts and search.ts: they ask the
+ * Shared logic: ../lib/projectFile.ts. Only node, except list.ts with ?sync=1, sync.ts, search.ts and delete.ts: they ask the
  * matcher process.
  * Documented in ../ENDPOINTS.md "Projects"
  */

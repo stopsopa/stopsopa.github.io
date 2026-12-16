@@ -274,8 +274,12 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
     (`agents-md-projects-md-file-add-AGENTS.md` / `-CLAUDE.md`) - add that md file with one click (into the first
     empty row, otherwise a new one), each hidden when that md file is already on the list. Under every row its `snippets`: textarea, one path per line. A new form starts with
     one empty row, rows left completely empty are not sent.
-- "Delete": asks in a popconfirm next to the button (`popover-react-popconfirm` skill, one for all rows,
-  `agents-md-projects-delete-confirm` / `-delete-no` / `-delete-yes`), then removes only the json file of the project
+- "Delete" (`agents-md-projects-delete-${name}`) deletes nothing: it opens the tab "Project" in delete mode, see
+  "Delete mode"
+- git url of a **deleted** project in the create form: popover (`agents-md-projects-restore`) suggests to use its data.
+  "Yes" (`-restore-yes`) fills the form with it, "Create project" then restores the project (`"restore": true`). Until
+  then "Create project" is disabled - saving would overwrite the kept lists. Popover dismissed: the same button under
+  the field (`agents-md-projects-restore-again`)
 
 ### Create form filled from the url
 
@@ -412,6 +416,26 @@ Related, the same lock: "Cancel" of the confirm after a click on a **main tab** 
 change - never repaired them. Fixed in `/pages/tabs/Tabs.tsx`: a plain click on a tab button doesn't propagate out
 of React (`e.stopPropagation()`).
 
+### Delete mode
+
+`?t=project&project=...&delete=true`, `ProjectDelete.tsx`. The same page, used to delete the project:
+
+- alert on the top (`agents-md-project-delete-alert`, `alert-webcomponent` skill) with "Leave delete mode"
+  (`agents-md-project-delete-leave`)
+- no "Edit / add md file", no sync flags, the editor is read only. The table says how many snippets are left in which md
+  file (`agents-md-project-remaining-${md_file}`)
+- "Matching snippets": only snippets found in the md file, only "remove" and "highlight". "remove" (at once, no popconfirm)
+  writes the md file **at once**: `PUT /agents_md/project/md_file?delete=true`, with the regular save sequence. The
+  snippet stays on the list in the json
+- red "Delete" (`agents-md-project-delete`) in the place of "Save". Disabled while text of any matching snippet (listed or
+  not) is in any md file of the project - tooltip says which (`agents-md-project-delete-tip`). Checked by the server:
+  `DELETE /agents_md/project?dryrun=true`, again after every "remove" / "Pull"
+- "Delete" opens a modal (`agents-md-project-delete-modal`) with the list of what will happen. Its "Delete"
+  (`agents-md-project-delete-yes`) is the only one which deletes, then the tab "Projects" is opened
+
+Restore: `ai agents_md -- new_project` in the repository (at once, the page of the project is opened), or the form
+"New project" with the same git url. Then "insert" of the rows "not in md file" fills the md files again.
+
 ### Matching snippets of the md file
 
 `MdFileSnippets.tsx` + `MdFileSnippets.css`, rendered by `MdFileEditor.tsx` while a file is in the editor.
@@ -463,6 +487,9 @@ Every row has a state (`data-state`, row `agents-md-md-file-snippets-row-${snipp
 | `not_listed` | amber  | no          | yes        | add, diff, remove         |
 | `missing`    | red    | yes         | no         | insert, remove            |
 | `removed`    | grey   | -           | -          | undo (removed, not saved) |
+
+- `missing` and not in the library anymore (`GET /agents_md/snippet` answers `404`): marked "not in library", the only
+  button is "delete" (`agents-md-rows-delete-${snippet}`) - takes the path off the list, saved with "Save"
 
 - rows found in the md file also have the badge `✓ in sync` / `≠ differs` (text of the md file === body of the
   snippet, see above)

@@ -7,6 +7,7 @@
  *   t  opened tab                (useTabParams)     back button returns to the previous tab
  *   project  name of the project shown in the tab "Project" (useTabParams): ?t=project&project=github.com:owner__repo.git
  *   md  md file of that project opened in the editor of the tab "Project" (useTabParams): &md=AGENTS.md
+ *   delete  "true": the tab "Project" in delete mode (useTabParams, ProjectDelete.tsx): &delete=true
  *   new_project_git, project_dir, md_files  form "New project" of the tab "Projects" filled from the url
  *      (useNewProjectParams), removed from the url once read
  *   pn, pd, pm, ps, pp  filters of the tab "Projects": name, directory, md files, snippets, priority
@@ -79,6 +80,14 @@ export const { useQueryParams: useTabParams } = createUseQueryParams({
     history: "push",
     encode: (value) => value,
     decode: (value) => value,
+  },
+  // tab "Project" in delete mode (ProjectDelete.tsx). Set to null by everything which opens another project
+  delete_mode: {
+    default: false,
+    key: "delete",
+    history: "push",
+    encode: (value) => (value ? "true" : "false"),
+    decode: (value) => value === "true",
   },
 });
 

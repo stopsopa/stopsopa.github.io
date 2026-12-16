@@ -71,6 +71,13 @@
  *      ("popover-react-tooltip" skill): "pick" / "swap" / "keep" - all three are choose(): the snippet goes on the list,
  *      listed ones overlapping it go off. Header of the group says: resolved / N need decision / conflict.
  *
+ *   8. listed snippets which are not in the library anymore ("gone", e.g. deleted while the project was deleted): the row
+ *      has only "delete", which takes the path off the list. Saved with "Save", like every change of the list.
+ *
+ * DELETE MODE of the project (prop onRemoveNow given, ProjectDelete.tsx): only snippets found in the md file are shown,
+ * with "remove" and "highlight" only. "remove" doesn't change the list: the md file without the text of the snippet is
+ * given to onRemoveNow, which saves it at once, without the popconfirm. No "+ add snippet", no checkbox "insert now".
+ *
  * HOW THE LIST LOOKS is not here anymore: rows, colours, overlap groups, map of overlaps, legend, status of the
  * whole list, tooltips, button "+ add snippet" are <SnippetRows> (SnippetRows.tsx, described there; tried by hand
  * in the tab "Rows lab"). This file gives it "rows" (built from the match + the list) and does what it reports:
@@ -90,7 +97,7 @@ import { MonacoDiff } from "composite-monaco-diff/react";
 
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
-import { api, type PropagateResponse, type Snippet, type SnippetSync } from "./api.ts";
+import { api, type ApiError, type PropagateResponse, type Snippet, type SnippetSync } from "./api.ts";
 
 import SnippetPropagate from "./SnippetPropagate.tsx";
 
@@ -125,6 +132,8 @@ type Matched = {
   content: string;
   threshold: number;
   list: MatchItem[];
+  // on the list, but not in the library anymore
+  gone: string[];
 };
 
 // diff of one snippet opened in the modal. "left" and "right" change while the user resolves it
@@ -161,6 +170,8 @@ type Props = {
   // optional: scrolls the page so the cursor of the editor is on the screen. Called by "insert" with the checkbox
   // "insert now" before the snippet is put there, so the user sees where it goes
   onReveal?: () => void;
+  // given = delete mode: saves this content of the md file to the disk at once. false: not saved, nothing is changed
+  onRemoveNow?: (content: string) => Promise<boolean>;
 };
 
 // range of lines of the md file shown in the diff: exactly what matcher matched
@@ -249,7 +260,11 @@ export default function MdFileSnippets({
   getLine,
   onShow,
   onReveal,
+  onRemoveNow,
 }: Props) {
+  // delete mode of the project, see the top comment
+  const deleting = onRemoveNow !== undefined;
+
   const [matched, setMatched] = useState<Matched | null>(null);
 
   // snippets picked in the popup "Add snippet" (SnippetPicker.tsx)
@@ -368,7 +383,31 @@ export default function MdFileSnippets({
         })
       );
 
-      result = { of: reload, content, threshold, list };
+      // listed and not found in the md file: is there still such a snippet in the library?
+      const absent = [...new Set([...stored, ...added])].filter(
+        (snippet) => !list.some((item) => item.snippet === snippet)
+      );
+
+      const gone: string[] = [];
+
+      if (!deleting) {
+        await Promise.all(
+          absent.map(async (snippet) => {
+            try {
+              const { body } = await api<Snippet>("GET", `/snippet?file=${encodeURIComponent(snippet)}`);
+
+              bodies.current.set(snippet, body);
+            } catch (e) {
+              // 400: not even a path of a snippet. Any other error says nothing about the snippet
+              if ([400, 404].includes((e as ApiError).status ?? 0)) {
+                gone.push(snippet);
+              }
+            }
+          })
+        );
+      }
+
+      result = { of: reload, content, threshold, list, gone };
     } catch (e) {
       if (current === request.current) {
         setError((e as Error).message);
@@ -495,9 +534,18 @@ export default function MdFileSnippets({
       // not the same in md files of (other) projects which list it, ?sync=1 of /matcher
       not_in_sync: syncText(item),
     })),
+    // delete mode: only what is still in the md file, the list itself stays as it is
     ...extra
-      .filter((snippet) => onList(snippet) || stored.includes(snippet))
-      .map((snippet) => ({ snippet, ...listState(snippet), start: null, end: null, similarity: null, sync: null })),
+      .filter((snippet) => !deleting && (onList(snippet) || stored.includes(snippet)))
+      .map((snippet) => ({
+        snippet,
+        ...listState(snippet),
+        start: null,
+        end: null,
+        similarity: null,
+        sync: null,
+        gone: matched?.gone.includes(snippet) ?? false,
+      })),
   ];
 
   /**
@@ -526,8 +574,13 @@ export default function MdFileSnippets({
       open(item);
     } else if (name === "insert") {
       insert(row.snippet);
-    } else if (name === "remove") {
-      askRemove(row.snippet, button);
+    } else if (name === "remove" || name === "delete") {
+      if (deleting) {
+        // delete mode: no popconfirm, removed at once
+        remove(row.snippet);
+      } else {
+        askRemove(row.snippet, button);
+      }
     } else if (name === "undo") {
       undo(row.snippet);
     } else if (name === "highlight") {
@@ -618,6 +671,28 @@ export default function MdFileSnippets({
     }
 
     const item = current.list.find((row) => row.snippet === snippet);
+
+    // delete mode: the md file on the disk changes at once, the list doesn't change
+    if (onRemoveNow) {
+      if (item) {
+        const { before, above, below, after } = cutItem(current.content, item);
+
+        setBusy(true);
+
+        if (await onRemoveNow(before + above + below + after)) {
+          // the text is gone: mark of "highlight" would stay on lines of something else
+          setHighlighted("");
+
+          onShow(null);
+
+          await match();
+        }
+
+        setBusy(false);
+      }
+
+      return;
+    }
 
     setAdded((added) => added.filter((row) => row !== snippet));
 
@@ -943,7 +1018,7 @@ export default function MdFileSnippets({
         )}
 
         {/*
-          One popconfirm for "remove" of all rows ("popover-react-popconfirm" skill): opened next to the pressed
+          One popconfirm for "remove" of all rows, not used in delete mode ("popover-react-popconfirm" skill): opened next to the pressed
           button (showPopover({ source })), the snippet is in "removing". Click outside / Esc / "No" = no.
           Attributes lowercase in an object: react 18 types don't know them.
         */}
@@ -999,7 +1074,9 @@ export default function MdFileSnippets({
             lines={splitLines(matched.content).length}
             busy={busy}
             onAction={action}
-            onAdd={() => setPickerOpen(true)}
+            deleting={deleting}
+            legend={!deleting}
+            onAdd={deleting ? undefined : () => setPickerOpen(true)}
             getBody={getBody}
             // every matching snippet covers its lines, also a not listed / excluded one
             gaps={uncovered(
@@ -1016,7 +1093,7 @@ export default function MdFileSnippets({
               checkbox (they stand side by side). Explanations: dark tooltips of the wrappers
               ("popover-react-tooltip" skill, popover.js: popovertarget + data-popover-hover), no "title".
             */
-            addStart={
+            addStart={deleting ? undefined : (
               <>
                 <div
                   className="gcp-css checkbox-wrapper agents_md_snippets_option"
@@ -1046,7 +1123,7 @@ export default function MdFileSnippets({
                   cursor: at the end of the file), without the diff. Not ticked: "insert" opens the diff first.
                 </span>
               </>
-            }
+            )}
           />
         )}
       </Modal>

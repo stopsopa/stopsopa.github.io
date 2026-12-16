@@ -95,7 +95,7 @@ function App() {
 
   // click on a tab: url as in the href of the tab - project and md file of the tab "Project" are dropped (null = default)
   function open(id: Tab) {
-    setParams({ tab: id, project: null, md_file: null });
+    setParams({ tab: id, project: null, md_file: null, delete_mode: null });
   }
 
   const [allTags, setAllTags] = useState<string[]>([]);

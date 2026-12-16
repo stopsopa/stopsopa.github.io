@@ -182,13 +182,13 @@ test "min_similarity over 100"
 # ---- request itself
 
 COMMAND="req '{\"cmd\":\"foo\"}'"
-EXPECTED_STDOUT="$(failure "unknown cmd 'foo' (allowed: match, compare, update_from_snippet, projects, project, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop)")"
+EXPECTED_STDOUT="$(failure "unknown cmd 'foo' (allowed: match, compare, update_from_snippet, add_snippet, projects, project, project_delete, project_restore, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "unknown cmd"
 
 COMMAND="req '{}'"
-EXPECTED_STDOUT="$(failure "'cmd' is required (allowed: match, compare, update_from_snippet, projects, project, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop)")"
+EXPECTED_STDOUT="$(failure "'cmd' is required (allowed: match, compare, update_from_snippet, add_snippet, projects, project, project_delete, project_restore, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop)")"
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "no cmd"

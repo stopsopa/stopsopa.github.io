@@ -8,6 +8,8 @@
  *    "old":"/abs/old.md","new":"/abs/new.md","dryrun":true}   -> {"dryrun":true,"threshold":77,"result":"replaced",...} (propagate.rs)
  *   {"cmd":"projects"}                               -> {"threshold":77,"projects":[...],"tags":[...],"errors":[...]} (projects.rs)
  *   {"cmd":"project","name":"github.com:a__b.git"}   -> {"threshold":77,"project":{...},"tags":[...],"errors":[...]}
+ *   {"cmd":"project_delete","name":"github.com:a__b.git","dryrun":true} -> {"name":..,"dryrun":true,"deleted":false,"remaining":[...],...}
+ *   {"cmd":"project_restore","name":"github.com:a__b.git"}              -> {"name":..,"restored":true,"tags":[...],"errors":[...]}
  *   {"cmd":"snippets"}                               -> {"snippets":[{"snippet","in_sync","md_files"}],"tags":[...],"errors":[...]}
  *   {"cmd":"projects_search","query":{"name":"app"}} -> {"list":[...],"tags":[...],"errors":[...]} (projects_search.rs)
  *   {"cmd":"search","query":{"tags":["css"]}}        -> {"list":[...],"tags":[...],"errors":[...]}
@@ -39,7 +41,7 @@ use crate::search;
 use crate::snippet::Snippet;
 use crate::state::State;
 
-const COMMANDS: &str = "match, compare, update_from_snippet, add_snippet, projects, project, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop";
+const COMMANDS: &str = "match, compare, update_from_snippet, add_snippet, projects, project, project_delete, project_restore, projects_search, snippets, search, dirs, tags, get, create, update, delete, sync, stop";
 
 // optional integer 0-100 of cmd "match", `default` when not given
 fn percent(data: &Json, key: &str, default: usize, problems: &mut Vec<String>) -> usize {
@@ -354,6 +356,122 @@ fn projects_threshold(state: &State) -> Result<usize, Failure> {
         .ok_or_else(|| fail(500, "'similarity_threshold_percentage' is missing in config.json (integer 0-100 is required by cmd projects)"))
 }
 
+// "name" of cmd "project", "project_delete", "project_restore". No "/": it can't leave AGENTS_MD_STORAGE/projects
+fn project_name(data: &Json) -> Result<String, Failure> {
+    match data.get("name").and_then(|v| v.as_str()).map(|s| s.trim()) {
+        Some(name) if !name.is_empty() && !name.contains('/') => Ok(name.to_string()),
+        _ => Err(fail(400, "'name' is required (name of the project, json file without .json)")),
+    }
+}
+
+/**
+ * {"cmd":"project_delete","name":"github.com:a__b.git","dryrun":true} - "delete" of a project: its json file gets
+ * "deleted": true and the project disappears from memory (projects.rs "DELETED PROJECTS"). The file itself with the
+ * lists of snippets stays, md files are not touched.
+ *
+ *   dryrun - optional boolean: true = nothing is written, only "remaining" is answered
+ *
+ *   "name":..,"dryrun":true,"deleted":false,"remaining":[{"md_file":"AGENTS.md","snippets":["css/a.md"]}]
+ *
+ * "remaining": md files which still have text of any snippet of the library. Not empty: the real run is refused
+ * with 409 - the text has to be removed first (the UI does it one by one, ../../ui/UI.md "Delete mode").
+ * Already deleted: answered as deleted, nothing is written (the same request can be delivered twice).
+ * 400 no name, 404 no such json file, 422 invalid json file.
+ */
+fn project_delete(state: &mut State, data: &Json) -> Result<String, Failure> {
+    let threshold = projects_threshold(state)?;
+
+    let name = project_name(data)?;
+
+    let dryrun = match data.get("dryrun") {
+        None | Some(Json::Null) => false,
+        Some(Json::Bool(value)) => *value,
+        Some(other) => return Err(fail(400, &format!("'dryrun' has to be a boolean, got {}", other.kind()))),
+    };
+
+    let mut project = state.projects.read(&name)?;
+
+    let mut remaining: Vec<(String, Vec<String>)> = Vec::new();
+
+    if !project.deleted {
+        remaining = state
+            .projects
+            .remaining(&project, &state.snippets(), threshold)
+            .map_err(|message| fail(500, &message))?;
+
+        if !dryrun {
+            if !remaining.is_empty() {
+                let list: Vec<String> =
+                    remaining.iter().map(|(md_file, found)| format!("{}: {}", md_file, found.join(", "))).collect();
+
+                return Err(fail(
+                    409,
+                    &format!("project can't be deleted, text of snippets is still in its md files - {}", list.join("; ")),
+                ));
+            }
+
+            project.deleted = true;
+
+            state.projects.write(&name, &project)?;
+
+            crate::log(&format!("project >{}< marked as deleted", name));
+        }
+    }
+
+    let items: Vec<String> = remaining
+        .iter()
+        .map(|(md_file, found)| {
+            format!("{{\"md_file\":{},\"snippets\":{}}}", json::string(md_file), json::string_list(found))
+        })
+        .collect();
+
+    Ok(format!(
+        "\"name\":{},\"dryrun\":{},\"deleted\":{},\"remaining\":[{}]",
+        json::string(&name),
+        dryrun,
+        project.deleted,
+        items.join(",")
+    ))
+}
+
+/**
+ * {"cmd":"project_restore","name":"github.com:a__b.git","project_dir":"dir/of/repo"} - a deleted project is back:
+ * "deleted" is taken off its json file and it is in memory again, with the lists of snippets it had.
+ *
+ *   project_dir - optional string: where the repository is now (it could be cloned somewhere else since then),
+ *                 replaces the one of the json file. Not given: kept
+ *
+ * "restored": false - the project is not deleted, nothing is changed.
+ * 400 wrong parameters, 404 no such json file, 422 invalid json file.
+ */
+fn project_restore(state: &mut State, data: &Json) -> Result<String, Failure> {
+    let name = project_name(data)?;
+
+    let project_dir = match data.get("project_dir") {
+        None | Some(Json::Null) => None,
+        Some(Json::String(value)) if !value.trim().is_empty() => Some(value.trim().to_string()),
+        Some(_) => return Err(fail(400, "'project_dir' has to be a not empty string when given")),
+    };
+
+    let mut project = state.projects.read(&name)?;
+
+    let restored = project.deleted;
+
+    if restored {
+        project.deleted = false;
+
+        if let Some(project_dir) = project_dir {
+            project.project_dir = project_dir;
+        }
+
+        state.projects.write(&name, &project)?;
+
+        crate::log(&format!("project >{}< restored", name));
+    }
+
+    Ok(format!("\"name\":{},\"restored\":{}", json::string(&name), restored))
+}
+
 /**
  * {"cmd":"project","name":"github.com:a__b.git"} - the same as "projects", only one project: {"project":{...}}.
  * Its json file is read again first (not waiting for the watcher): right after a save the answer is current.
@@ -362,10 +480,7 @@ fn projects_threshold(state: &State) -> Result<usize, Failure> {
 fn project_status(state: &mut State, data: &Json) -> Result<String, Failure> {
     let threshold = projects_threshold(state)?;
 
-    let name = match data.get("name").and_then(|v| v.as_str()).map(|s| s.trim()) {
-        Some(name) if !name.is_empty() && !name.contains('/') => name.to_string(),
-        _ => return Err(fail(400, "'name' is required (name of the project, json file without .json)")),
-    };
+    let name = project_name(data)?;
 
     state.projects.refresh(&name);
 
@@ -463,6 +578,8 @@ fn dispatch(state: &mut State, data: &Json) -> Result<String, Failure> {
         Some("add_snippet") => add_snippet::run(state, data),
         Some("projects") => projects_status(state, data),
         Some("project") => project_status(state, data),
+        Some("project_delete") => project_delete(state, data),
+        Some("project_restore") => project_restore(state, data),
         Some("projects_search") => search_projects(state, data),
         Some("snippets") => snippets_status(state),
         Some("search") => search_snippets(state, data),

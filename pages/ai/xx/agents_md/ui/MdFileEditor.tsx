@@ -11,6 +11,12 @@
  *   // optional: told when the editor gets / loses not saved changes of the content
  *   <MdFileEditor name="..." md_file="AGENTS.md" onDirty={(dirty) => { ... }} />
  *
+ *   // optional: delete mode of the project (ProjectDelete.tsx). The editor is read only, "button" stands in the place of
+ *   // "Save", and "remove" of the box "Matching snippets" saves the md file at once with PUT ...?delete=true (the same
+ *   // save sequence, also 409 + diff) - the list of snippets in the json is not touched. onChanged: the md file was
+ *   // saved / pulled
+ *   <MdFileEditor name="..." md_file="AGENTS.md" deleting={{ button: <button>Delete</button>, onChanged: () => { ... } }} />
+ *
  * Endpoints (../express/ENDPOINTS.md "Md file of a project"):
  *   GET /agents_md/project/md_file?name=...&md_file=...   on every change of name / md_file, and "Pull"
  *   PUT /agents_md/project/md_file { name, md_file, content, md5 }   button "Save"
@@ -141,9 +147,11 @@ type Props = {
   onSnippetsSaved?: (snippets: string[]) => void;
   // content of the editor became different from the file on the disk (true) / the same again (false)
   onDirty?: (dirty: boolean) => void;
+  // delete mode of the project, see the top comment
+  deleting?: { button: React.ReactNode; onChanged: () => void };
 };
 
-export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }: Props) {
+export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, deleting }: Props) {
   const editor = useRef<AceEditorElement | null>(null);
 
   // id of the Ace marker added by showLines(), null: nothing is marked
@@ -432,7 +440,7 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }
       const to = new URL(e.destination.url).searchParams;
 
       // another md file of the same project (param md) is not leaving: ProjectTab.tsx keeps this editor mounted
-      const leaving = ["t", "project"].some((key) => from.get(key) !== to.get(key));
+      const leaving = ["t", "project", "delete"].some((key) => from.get(key) !== to.get(key));
 
       if (leaving) {
         if (confirm(`${md_file} has changes which are not saved. Leave anyway?`)) {
@@ -478,15 +486,30 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }
     try {
       // snippets: list of the box "Matching snippets", saved to the json of the project by the same request
       // (only when the md file is written). null (not known yet): not sent, the json is not touched
-      const json = await api<MdFileResponse>("PUT", "/project/md_file", {
+      const json = await api<MdFileResponse>("PUT", `/project/md_file${deleting ? "?delete=true" : ""}`, {
         name,
         md_file,
         content,
         md5,
-        snippets: snippets ?? undefined,
+        // delete mode: the list in the json stays as it is
+        snippets: deleting ? undefined : (snippets ?? undefined),
       });
 
-      if (snippets !== null) {
+      if (deleting) {
+        // saved first, shown after: in this mode the editor always has what is on the disk
+        if (editor.current) {
+          editor.current.value = content;
+
+          // assigning .value leaves the whole text selected. Second time in a timeout: the same reason as in onApply
+          const unselect = () => (editor.current as any)?.getEditor?.()?.clearSelection();
+
+          unselect();
+
+          setTimeout(unselect, 0);
+        }
+
+        deleting.onChanged();
+      } else if (snippets !== null) {
         setStored(json.snippets ?? snippets);
 
         // the parent shows the list too (column "snippets" of ProjectTab.tsx)
@@ -575,6 +598,8 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }
       setPullOpen(true);
     } else {
       load();
+
+      deleting?.onChanged();
     }
   }
 
@@ -611,7 +636,16 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }
     <div className="agents_md_md_file" data-testid="agents-md-md-file">
       {missing && (
         <p data-testid="agents-md-md-file-missing">
-          New file: <b>{file?.md_file_abs}</b> doesn't exist on the disk yet - "Save" creates it (with its directory).
+          {deleting ? (
+            <>
+              <b>{file?.md_file_abs}</b> doesn't exist on the disk - nothing to remove from it.
+            </>
+          ) : (
+            <>
+              New file: <b>{file?.md_file_abs}</b> doesn't exist on the disk yet - "Save" creates it (with its
+              directory).
+            </>
+          )}
         </p>
       )}
 
@@ -646,6 +680,8 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }
         // can be changed at any time: the component follows the attribute
         lang: syntax,
         "min-height-lines": "20",
+        // boolean attribute: undefined = not there
+        readonly: deleting ? "" : undefined,
         "data-testid": "agents-md-md-file-editor",
       })}
 
@@ -709,7 +745,11 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }
           </button>
         </div>
 
+        {/* delete mode: red "Delete" of the project instead of "Save" */}
+        {deleting?.button}
+
         {/* active only when there is something to save */}
+        {!deleting && (
         <button
           type="button"
           onClick={saveEditor}
@@ -735,6 +775,7 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }
           )}
           {saving ? "Saving..." : saved && !unsaved ? "Saved" : "Save"}
         </button>
+        )}
       </div>
 
       {/*
@@ -793,6 +834,8 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty }
         onShow={showLines}
         // "insert" with "insert now": the page goes to the cursor of the editor first, the snippet is put there a moment later
         onReveal={revealCursor}
+        // delete mode: the md file without the text of a snippet goes to the disk at once
+        onRemoveNow={deleting ? (content) => save(content, version.current) : undefined}
       />
 
       {/* second question of "Pull": only with not saved changes */}

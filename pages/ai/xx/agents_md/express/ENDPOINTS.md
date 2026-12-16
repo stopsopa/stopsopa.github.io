@@ -912,7 +912,7 @@ A segment of the path with `__` or starting / ending with `_` is refused - the w
 | `GET`    | `/project`        | read         | `project/get.ts`    | `200`   |
 | `POST`   | `/project`        | create       | `project/post.ts`   | `201`   |
 | `PUT`    | `/project`        | update       | `project/put.ts`    | `200`   |
-| `DELETE` | `/project`        | delete       | `project/delete.ts` | `200`   |
+| `DELETE` | `/project`        | mark deleted | `project/delete.ts` | `200`   |
 
 ```bash
 curl "http://localhost:${NODE_API_PORT}/agents_md/project/list" | jq
@@ -929,7 +929,10 @@ curl -X PUT "http://localhost:${NODE_API_PORT}/agents_md/project" \
   -H "Content-Type: application/json" \
   -d '{"name": "github.com:stopsopa__select-component.git", "project_dir": "select-component", "md_files": []}' | jq
 
-# only the json file is removed. "name" can be also in json body
+# what stands in the way of the delete, nothing is written
+curl -X DELETE "http://localhost:${NODE_API_PORT}/agents_md/project?name=github.com:stopsopa__select-component.git&dryrun=true" | jq
+
+# the json file stays, marked with "deleted": true. "name" can be also in json body
 curl -X DELETE "http://localhost:${NODE_API_PORT}/agents_md/project?name=github.com:stopsopa__select-component.git" | jq
 ```
 
@@ -986,7 +989,13 @@ md_files, error }], "tags", "errors", "left_sec" }`.
     -d '{"name": "play app", "snippets": "grug", "priority": ["snippets"]}' | jq '.list[] | {name, score, scores}'
   ```
 
-- `DELETE /project`: `{ "deleted": "github.com:stopsopa__select-component.git" }`
+- `DELETE /project` (cmd `project_delete` of matcher): `{ "name": "...", "dryrun": false, "deleted": true, "remaining": [] }`.
+  The json file is never removed, it gets `"deleted": true` and keeps the lists of snippets. `&dryrun=true`: nothing is
+  written. `remaining` = `[{ md_file, snippets }]` - text of snippets still in md files. Not empty: the real run is `409`.
+- **deleted project**: for all endpoints it doesn't exist - `404` with `"deleted": true`, not in `/project/list`.
+  - `GET /project?name=...&deleted=true` returns its data (`"deleted": true` in the answer)
+  - `POST /project` with its url: `409` with `"deleted": true`. With `"restore": true` in the payload the json file is
+    replaced with the payload and the project is back. Send it only with the data from the `GET` above
 
 | status | when                                                                                    |
 | ------ | --------------------------------------------------------------------------------------- |
@@ -1098,6 +1107,10 @@ curl -X PUT "http://localhost:${NODE_API_PORT}/agents_md/project/md_file" \
   in the json of the project (`writeMdFileSnippets()` of `lib/projectFile.ts`), duplicates removed.
   **Only when the md file itself was written** (`200`) - never on `409`. Not sent: the json is not touched.
 - size of the `PUT` body is limited by `express.json()` of `server.ts` (default 100kb)
+
+- `PUT ...?delete=true`: **delete mode** (`../ui/UI.md` "Delete mode") - `content` is the md file without the text of a
+  snippet, the json of the project is not touched, also when `snippets` is sent. The md file and the list don't agree
+  then, on purpose: the list is kept for a restore. The save sequence is the same.
 
 Response of both (`200`):
 

@@ -223,6 +223,8 @@ with `new_file`: the second delivery answers `409` / `404` although the first on
 | `update_from_snippet` | `snippet`, `project`, `md_file`, `old`, `new`, `dryrun` | `result`, `similarity`, `start`, `end`, `diff`, ...           |
 | `projects`            | -                                                       | `threshold`, `projects`                                       |
 | `project`             | `name`                                                  | `threshold`, `project`                                        |
+| `project_delete`      | `name`, `dryrun`                                        | `name`, `dryrun`, `deleted`, `remaining`                      |
+| `project_restore`     | `name`, `project_dir`                                   | `name`, `restored`                                            |
 | `projects_search`     | `query`                                                 | `list`                                                        |
 | `snippets`            | -                                                       | `snippets`                                                    |
 | `search`              | `query`                                                 | `list`                                                        |
@@ -345,6 +347,31 @@ See "Projects".
 The same as `projects`, only one project: `{"threshold":77,"project":{...one element of "projects"...}}`.
 Its json file is read again first (`refresh()`, not waiting for the watcher), so the answer is current right after
 a save. `400` no `name`, `404` no such project.
+
+### project_delete
+
+```json
+{ "cmd": "project_delete", "name": "github.com:stopsopa__play-app.git", "dryrun": true }
+```
+
+"Delete" of a project: its json file **stays**, with `"deleted": true` and the lists of snippets, and the project is
+removed from memory (see "Deleted projects"). Md files are not touched.
+Answer: `{"name":..,"dryrun":true,"deleted":false,"remaining":[{"md_file":"AGENTS.md","snippets":["css/a.md"]}]}`.
+
+- `remaining`: md files which still have text of any matching snippet, listed or not. Not empty: the real run is
+  refused with `409`
+- `dryrun` (optional boolean): nothing is written, only `remaining`
+- already deleted: the same answer as after a delete, nothing is written
+- `400` no `name`, `404` no such json file, `422` invalid json file
+
+### project_restore
+
+```json
+{ "cmd": "project_restore", "name": "github.com:stopsopa__play-app.git", "project_dir": "dir/of/repo" }
+```
+
+Takes `"deleted"` off the json file, the project is in memory again. `project_dir` (optional) replaces the one of the
+file. Answer: `{"name":..,"restored":true}`, `false` - the project is not deleted, nothing was changed.
 
 ### projects_search
 
@@ -814,6 +841,13 @@ snippet"), without reading every file again.
 - `AGENTS_MD_STORAGE/projects` not set: nothing tracked, cmd `projects` answers `500`.
   **The process reads it only on start**: express passes it (resolved, absolute) together with `AGENTS_MD_WORKDIR`,
   `request.sh` exports both when set. A process started without them has to be stopped to get them.
+
+### Deleted projects
+
+A json file with `"deleted": true` is skipped: not in memory, so no cmd knows that project (`404`). Only
+`project_delete` and `project_restore` read such a file. The lists of snippets are kept in it on purpose: after a restore
+the md files can be filled from them again. Snippets renamed / deleted in the library in the meantime are **not**
+followed in deleted projects - after a restore such a path is `missing`.
 
 ### In sync
 
@@ -1495,6 +1529,7 @@ set with the `AGENTS_MD_MATCHER_*` variables, so values from `.env` exported in 
 | `008` | `create` / `get` / `update` (move, projects follow) / `delete`: files and state in sync       |
 | `009` | watcher (files changed by hand), lifecycle (one instance, `stop`, start on demand, idle stop) |
 | `010` | `projects_search`                                                                             |
+| `013` | `project_delete` / `project_restore`: json file kept, memory, refused while text is left      |
 
 ## Decisions (confirmed)
 

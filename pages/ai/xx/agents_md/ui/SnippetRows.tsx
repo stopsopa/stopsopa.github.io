@@ -70,6 +70,10 @@
  *   conflict    on the list, another listed snippet overlaps it                     keep, diff, remove
  *   missing     on the list, not found in the md file                               insert, remove
  *   removed     not on the list, not found (removed, not saved yet)                 undo
+ *   row.gone    missing, and the snippet is not in the library anymore: nothing to  delete (only off the list)
+ *               insert, edit or compare with, marked "not in library"
+ * Prop "deleting" (delete mode of a project, ProjectDelete.tsx): only "remove" and "highlight", no "edit", and the status
+ * bar says how many snippets are left in the md file instead of "in sync".
  * The component changes nothing: what "pick" / "swap" / "keep" mean (the snippet goes on the list, listed ones
  * overlapping it - listedOver() - go off) is done by the parent, see action() of SnippetRowsLab.tsx.
  *
@@ -115,11 +119,13 @@ export type SnippetRow = {
    * SnippetSync.tsx): text of the tooltip of the "X" in the first column. Not set: in sync / not known.
    */
   not_in_sync?: string;
+  // on the list, but there is no such snippet in the library anymore
+  gone?: boolean;
 };
 
 export type RowState = "listed" | "not_listed" | "excluded" | "conflict" | "missing" | "removed";
 
-export type RowAction = "add" | "pick" | "swap" | "keep" | "diff" | "insert" | "remove" | "undo" | "highlight";
+export type RowAction = "add" | "pick" | "swap" | "keep" | "diff" | "insert" | "remove" | "delete" | "undo" | "highlight";
 
 type Props = {
   rows: SnippetRow[];
@@ -143,6 +149,8 @@ type Props = {
   // "highlight" of such a line pressed
   onGap?: (gap: LineRange) => void;
   getBody?: (snippet: string) => Promise<string>;
+  // delete mode of the project: see the top comment
+  deleting?: boolean;
 };
 
 // found in the md file
@@ -342,6 +350,7 @@ export default function SnippetRows({
   gaps = [],
   onGap,
   getBody,
+  deleting = false,
 }: Props) {
   const id = useId();
 
@@ -506,6 +515,18 @@ export default function SnippetRows({
         State of the whole list in one line: green "in sync" only when nothing needs attention - everything found
         is listed or excluded, nothing listed is missing or in conflict, no text differs, the list is saved.
       */}
+      {deleting ? (
+        <p
+          className={`snippets_status${rows.length === 0 ? " snippets_ok" : ""}${busy ? " snippets_busy" : ""}`}
+          data-testid="agents-md-rows-status"
+        >
+          <b>
+            {rows.length === 0
+              ? "✓ no text of snippets left in this md file"
+              : `text of ${rows.length} snippet(s) is still in this md file`}
+          </b>
+        </p>
+      ) : (
       <p
         // busy: the rows are being checked again, the verdict is about to change - shown faded
         className={`snippets_status${todo.length === 0 ? " snippets_ok" : ""}${busy ? " snippets_busy" : ""}`}
@@ -533,6 +554,7 @@ export default function SnippetRows({
           </>
         )}
       </p>
+      )}
 
       {/*
         Legend, compact: what the colours, patterns and symbols mean. Colour of a row answers two questions at once:
@@ -778,8 +800,9 @@ export default function SnippetRows({
                   </span>
 
                   {/* the only state with a word: rare, and the lights alone don't say it */}
-                  <span className={state === "conflict" ? "snippets_chip" : ""}>
+                  <span className={state === "conflict" || row.gone ? "snippets_chip" : ""}>
                     {state === "conflict" && "conflict"}
+                    {row.gone && "not in library"}
                   </span>
 
                   <span className="snippets_meta">
@@ -791,25 +814,31 @@ export default function SnippetRows({
                   </span>
 
                   <span className="snippets_actions">
-                    {state === "not_listed" && !grouped && button("add")}
-                    {state === "not_listed" && grouped && button("pick")}
-                    {state === "excluded" && button("swap")}
-                    {state === "conflict" && button("keep")}
-                    {found(row) && button("diff")}
-                    {state === "missing" && button("insert")}
-                    {state === "removed" && button("undo")}
-                    {state !== "removed" && button("remove")}
+                    {!deleting && (
+                      <>
+                        {state === "not_listed" && !grouped && button("add")}
+                        {state === "not_listed" && grouped && button("pick")}
+                        {state === "excluded" && button("swap")}
+                        {state === "conflict" && button("keep")}
+                        {found(row) && button("diff")}
+                        {state === "missing" && !row.gone && button("insert")}
+                        {state === "removed" && button("undo")}
+                      </>
+                    )}
+                    {state !== "removed" && button(row.gone ? "delete" : "remove")}
                     {/* the form "edit" of this snippet in the tab "Snippets": asks first (popconfirm below), then goes there */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        setEditing(row.snippet);
-                        (editConfirm.current as any)?.showPopover({ source: e.currentTarget });
-                      }}
-                      data-testid={`agents-md-rows-edit-${row.snippet}`}
-                    >
-                      edit
-                    </button>
+                    {!deleting && !row.gone && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          setEditing(row.snippet);
+                          (editConfirm.current as any)?.showPopover({ source: e.currentTarget });
+                        }}
+                        data-testid={`agents-md-rows-edit-${row.snippet}`}
+                      >
+                        edit
+                      </button>
+                    )}
                     {found(row) && button("highlight")}
                   </span>
 

@@ -1,0 +1,21 @@
+/* red button of the delete mode of a project (ProjectDelete.tsx): under the editor and in the modal */
+.agents_md_project_delete_button {
+  display: inline-block;
+
+  /* html prefix + :not(): has to beat the rules of buttons of gcp-css (see .agents_md_git_bulk_discard) */
+  html & > button:not(.secondary):not(:disabled) {
+    background-color: #d93025;
+    border-color: #d93025;
+    color: white;
+
+    &:hover {
+      background-color: #b3261e;
+      border-color: #b3261e;
+    }
+  }
+
+  /* the pointer goes to the wrapper, it has the tooltip */
+  > button:disabled {
+    pointer-events: none;
+  }
+}

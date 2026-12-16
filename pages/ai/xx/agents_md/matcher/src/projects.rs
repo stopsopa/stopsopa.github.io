@@ -8,7 +8,13 @@
  *
  * Json files are written by express (../../express/lib/projectFile.ts). The state follows the
  * disk through the watcher (watcher.rs -> sync_path()) and cmd "sync" (-> sync_all()).
- * One exception, the only place where matcher writes a json file: rename_snippet() - a snippet was moved / renamed
+ * DELETED PROJECTS: "delete" of a project never removes its json file, it only gets "deleted": true (cmd
+ * "project_delete", write()). Such a file is skipped here - not kept in memory, so no command knows the project.
+ * Its "snippets" lists stay in the file: cmd "project_restore" takes the flag off and the project is back as it was.
+ * Why: the md files can be filled again from those lists. Consequence: snippets renamed / deleted in the library in
+ * the meantime are not followed in a deleted project.
+ *
+ * Places where matcher writes a json file: those two, list_snippet(), and rename_snippet() - a snippet was moved / renamed
  * (cmd "update" with "new_file", crud.rs), its path is replaced in "snippets" of every project which lists it,
  * in memory and in the json file.
  *
@@ -43,6 +49,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use crate::crud::{fail, Failure};
 use crate::json::{self, Json, Kind};
 use crate::log;
 use crate::matching;
@@ -59,6 +66,8 @@ pub struct Project {
     // command which opens a file of the project in an IDE (../../express/lib/openCommand.ts). Not used by matcher,
     // kept only to write it back when the json file is rewritten (rename_snippet()). None: not in the file
     pub open_command: Option<String>,
+    // "deleted": true in the json file (top comment "DELETED PROJECTS"). Always false for projects kept in memory
+    pub deleted: bool,
 }
 
 pub struct Projects {
@@ -93,6 +102,7 @@ fn parse(content: &str) -> Result<Project, String> {
         project_dir,
         md_files: Vec::new(),
         open_command: data.get("open_command").and_then(|v| v.as_str()).map(|s| s.to_string()),
+        deleted: data.get("deleted").and_then(|v| v.as_bool()).unwrap_or(false),
     };
 
     let rows = match data.get("md_files") {
@@ -147,6 +157,11 @@ fn encode(project: &Project) -> String {
     // the same place express gives it: after "md_files", only when the file had it
     if let Some(open_command) = &project.open_command {
         data["open_command"] = Json::from(open_command.as_str());
+    }
+
+    // only a deleted project has the key at all
+    if project.deleted {
+        data["deleted"] = Json::from(true);
     }
 
     format!("{}\n", json::pretty(&data))
@@ -293,6 +308,7 @@ impl Projects {
                 project_dir: project.project_dir.clone(),
                 md_files,
                 open_command: project.open_command.clone(),
+                deleted: false,
             };
 
             let content = encode(&renamed);
@@ -373,6 +389,7 @@ impl Projects {
                 })
                 .collect(),
             open_command: project.open_command.clone(),
+            deleted: false,
         };
 
         let content = encode(&updated);
@@ -391,6 +408,87 @@ impl Projects {
         self.entries.insert(name.to_string(), Ok(updated));
 
         Ok(true)
+    }
+
+    /**
+     * Json file of one project read from the disk right now - also of a deleted one, which is not in memory.
+     *
+     *   let mut project = projects.read("github.com:a__b.git")?;
+     *   project.deleted = true;
+     *   projects.write("github.com:a__b.git", &project)?;
+     *
+     * 404 no such file, 422 invalid json file, 500 no projects directory.
+     */
+    pub fn read(&self, name: &str) -> Result<Project, Failure> {
+        let dir = match &self.dir {
+            Some(dir) => dir,
+            None => return Err(fail(500, "env var AGENTS_MD_STORAGE was not set when the matcher process started")),
+        };
+
+        let content = fs::read_to_string(dir.join(format!("{}.json", name)))
+            .map_err(|_| fail(404, &format!("project not found: {}", name)))?;
+
+        parse(&content).map_err(|e| fail(422, &format!("project >{}< - invalid json file: {}", name, e)))
+    }
+
+    // the whole project to its json file, then the memory follows it (a deleted one disappears from there)
+    pub fn write(&mut self, name: &str, project: &Project) -> Result<(), Failure> {
+        let dir = match &self.dir {
+            Some(dir) => dir,
+            None => return Err(fail(500, "env var AGENTS_MD_STORAGE was not set when the matcher process started")),
+        };
+
+        fs::write(dir.join(format!("{}.json", name)), encode(project))
+            .map_err(|e| fail(500, &format!("project >{}< - can't write json file ({})", name, e)))?;
+
+        self.refresh(name);
+
+        Ok(())
+    }
+
+    /**
+     * Snippets whose text is still in md files of a project: every matching one, listed or not (the rule of
+     * "matching" from the top comment). A project can be deleted only when there are none.
+     *
+     *   projects.remaining(&project, &state.snippets(), 77) -> Ok([("AGENTS.md", ["css/a.md"])])
+     *
+     * Md files without any are not in the result. Md file which is not on the disk: nothing is there.
+     * Err: an md file exists but can't be read, so it is not known what is in it.
+     */
+    pub fn remaining(
+        &self,
+        project: &Project,
+        snippets: &[&Snippet],
+        threshold: usize,
+    ) -> Result<Vec<(String, Vec<String>)>, String> {
+        let base = self.project_dir_abs(project);
+
+        let mut result: Vec<(String, Vec<String>)> = Vec::new();
+
+        for row in &project.md_files {
+            let file = base.join(&row.md_file);
+
+            let content = match fs::read_to_string(&file) {
+                Ok(content) => content,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(format!("md file can't be read: {} ({})", file.display(), e)),
+            };
+
+            if content.trim().is_empty() {
+                continue;
+            }
+
+            let found: Vec<String> = matching::matching_ranges(snippets, &content, threshold)
+                .into_iter()
+                .map(|(path, _)| path)
+                .collect();
+
+            if !found.is_empty() {
+                result.push((row.md_file.clone(), found));
+            }
+        }
+
+        Ok(result)
     }
 
     pub fn new(dir: Option<PathBuf>, workdir: PathBuf) -> Projects {
@@ -419,7 +517,7 @@ impl Projects {
 
     /**
      * One project (name = file name without .json) in sync with the disk: read + parsed again,
-     * removed when the file is gone. Returns true when the state changed.
+     * removed when the file is gone or says "deleted": true. Returns true when the state changed.
      */
     pub fn refresh(&mut self, name: &str) -> bool {
         let dir = match &self.dir {
@@ -441,6 +539,13 @@ impl Projects {
         }
 
         let parsed = parse(&content).map_err(|e| format!("project >{}< - invalid json file: {}", name, e));
+
+        // deleted project: the file stays on the disk, nothing of it in memory
+        if matches!(&parsed, Ok(project) if project.deleted) {
+            self.raw.remove(name);
+
+            return self.entries.remove(name).is_some();
+        }
 
         if let Err(message) = &parsed {
             log(&format!("error: {}", message));

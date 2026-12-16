@@ -13,6 +13,8 @@
  *   create from the url - ?t=projects&new_project_git=...&project_dir=...&md_files=AGENTS.md,CLAUDE.md opens the
  *            create form filled with these values (link built by ../cli/new_project.sh), see the effect below
  * Create and clone: collision of the name / directory with an existing project blocks saving (ProjectEditor.tsx).
+ * "Delete" of a row deletes nothing: it opens the tab "Project" of that project in delete mode (&delete=true,
+ * ProjectDelete.tsx), where snippets are removed from its md files and the delete is confirmed.
  * "snippets" of every md file are not edited here (yet): sent back as they were received.
  *
  * Flag in the first column (GET /project/list?sync=1, cmd "projects" of matcher): is every md file of the project in
@@ -299,7 +301,7 @@ export default function ProjectsTab() {
     }
 
     api("GET", `/project?name=${encodeURIComponent(name)}`).then(
-      () => setParams({ tab: "project", project: name }),
+      () => setParams({ tab: "project", project: name, delete_mode: null }),
       // 404 (or the server didn't answer): a new project
       openForm
     );
@@ -438,33 +440,6 @@ export default function ProjectsTab() {
     .filter(({ project }) => !not_in_sync || project.in_sync === false)
     // checkbox "not have". No snippet selected: nothing to filter by, all projects stay
     .filter(({ project }) => !not_have || snippets_list.length === 0 || lacksSelected(project));
-
-  // one popconfirm for "Delete" of all rows ("popover-react-popconfirm" skill): the project it asks about
-  const [removing, setRemoving] = useState<Project | null>(null);
-
-  const confirmId = useId();
-
-  const confirm = useRef<HTMLDivElement | null>(null);
-
-  // "Delete" of a row: the popconfirm is opened next to that button, nothing is deleted yet
-  function askRemove(project: Project, button: HTMLElement) {
-    setRemoving(project);
-
-    (confirm.current as any)?.showPopover({ source: button });
-  }
-
-  // "Yes" of the popconfirm
-  async function remove(project: Project) {
-    setError(null);
-
-    try {
-      await api("DELETE", `/project?name=${encodeURIComponent(project.name)}`);
-
-      await load();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
 
   return (
     <div className="agents_md_projects">
@@ -619,7 +594,7 @@ export default function ProjectsTab() {
                         if (!e.metaKey && !e.ctrlKey) {
                           e.preventDefault();
 
-                          setParams({ tab: "project", project: project.name, md_file: md });
+                          setParams({ tab: "project", project: project.name, md_file: md, delete_mode: null });
                         }
                       }}
                       data-testid={`agents-md-projects-sync-${project.name}`}
@@ -653,7 +628,7 @@ export default function ProjectsTab() {
                     if (!e.metaKey && !e.ctrlKey) {
                       e.preventDefault();
 
-                      setParams({ tab: "project", project: project.name });
+                      setParams({ tab: "project", project: project.name, delete_mode: null });
                     }
                   }}
                   data-testid={`agents-md-projects-link-${project.name}`}
@@ -740,7 +715,10 @@ export default function ProjectsTab() {
                 <button
                   type="button"
                   className="secondary"
-                  onClick={(e) => askRemove(project, e.currentTarget)}
+                  // delete mode of the tab "Project", nothing is deleted here
+                  onClick={() =>
+                    setParams({ tab: "project", project: project.name, md_file: null, delete_mode: true })
+                  }
                   data-testid={`agents-md-projects-delete-${project.name}`}
                 >
                   Delete
@@ -753,48 +731,6 @@ export default function ProjectsTab() {
 
       {/* one tooltip for all cells of the column "score": how the score of the hovered row was built */}
       <ScoreTip id={scoreTipId} item={scoreItem} priority={priority} testid="agents-md-projects-score-tip" />
-
-      {/*
-        One popconfirm for "Delete" of all rows ("popover-react-popconfirm" skill, popover.css is imported in
-        agents_md.entry.tsx): opened next to the pressed button (showPopover({ source })), the project is in
-        "removing". Click outside / Esc / "No" = no.
-        Attributes lowercase in an object: react 18 types don't know them.
-      */}
-      <div
-        ref={confirm}
-        id={confirmId}
-        data-popover
-        className="left agents_md_projects_popconfirm"
-        data-testid="agents-md-projects-delete-confirm"
-        {...{ popover: "auto" }}
-      >
-        <p>
-          Delete project <b>{removing?.name}</b>?
-        </p>
-        <p>Only its json file is removed, the repository is not touched.</p>
-        <button
-          type="button"
-          className="secondary"
-          autoFocus
-          data-testid="agents-md-projects-delete-no"
-          {...{ popovertarget: confirmId, popovertargetaction: "hide" }}
-        >
-          No
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            confirm.current?.hidePopover();
-
-            if (removing !== null) {
-              remove(removing);
-            }
-          }}
-          data-testid="agents-md-projects-delete-yes"
-        >
-          Yes, delete
-        </button>
-      </div>
 
       {/* create / clone / edit of a project */}
       <ProjectEditor

@@ -18,6 +18,10 @@
  * Button "Edit / add md file": modal of ProjectEditor.tsx (the same as "Edit" in the tab "Projects") - directory of
  * the project and its md files (add / remove). Saved: the table shows the new list.
  *
+ * &delete=true: DELETE MODE, opened by "Delete" of the tab "Projects" - the same page used to delete the project: alert on
+ * the top, "remove" of snippets writes md files at once, red "Delete" instead of "Save" (ProjectDelete.tsx). No "Edit",
+ * no sync flags: md files are emptied of snippets there, so they are never in sync with their lists.
+ *
  *   <ProjectTab />
  */
 import React, { useEffect, useId, useState } from "react";
@@ -27,6 +31,8 @@ import { api } from "./api.ts";
 import FileLine from "./FileLine.tsx";
 
 import MdFileEditor from "./MdFileEditor.tsx";
+
+import { ProjectDeleteAlert, ProjectDeleteButton, ProjectDeleteModal, type Remaining } from "./ProjectDelete.tsx";
 
 import ProjectEditor from "./ProjectEditor.tsx";
 
@@ -43,7 +49,7 @@ import "./SnippetSync.css";
 
 export default function ProjectTab() {
   // name of the project lives in the url (?project=...)
-  const { params, setParam } = useTabParams();
+  const { params, setParam, setParams } = useTabParams();
 
   const name = params.project;
 
@@ -100,6 +106,40 @@ export default function ProjectTab() {
       current = false;
     };
   }, [name, syncReload]);
+
+  // delete mode (see the top comment)
+  const deleting = params.delete_mode;
+
+  // md files which still have text of snippets, null: not known (yet)
+  const [remaining, setRemaining] = useState<Remaining | null>(null);
+
+  const [remainingError, setRemainingError] = useState<string | null>(null);
+
+  // bumped after every change of an md file in delete mode: remaining is loaded again
+  const [remainingReload, setRemainingReload] = useState(0);
+
+  // modal which asks about the delete
+  const [confirming, setConfirming] = useState(false);
+
+  // dry run of the delete: nothing is written, only what stands in the way
+  useEffect(() => {
+    setRemaining(null);
+    setRemainingError(null);
+
+    if (!deleting || name === "") {
+      return;
+    }
+
+    let current = true;
+
+    api<{ remaining: Remaining }>("DELETE", `/project?name=${encodeURIComponent(name)}&dryrun=true`)
+      .then((json) => current && setRemaining(json.remaining))
+      .catch((e) => current && setRemainingError((e as Error).message));
+
+    return () => {
+      current = false;
+    };
+  }, [name, deleting, remainingReload]);
 
   // tooltip of the first column: what is not in sync
   function syncTitle(row: MdFileSync): string {
@@ -214,8 +254,31 @@ export default function ProjectTab() {
     return <p data-testid="agents-md-project-empty">No project selected - click a project in the tab "Projects".</p>;
   }
 
+  const deleteButton = (
+    <ProjectDeleteButton remaining={remaining} error={remainingError} onClick={() => setConfirming(true)} />
+  );
+
   return (
     <div className="agents_md_project" data-testid="agents-md-project">
+      {deleting && <ProjectDeleteAlert onLeave={() => setParam("delete_mode", null)} />}
+
+      {deleting && project && (
+        <ProjectDeleteModal
+          project={project}
+          open={confirming}
+          onClose={() => setConfirming(false)}
+          // the project doesn't exist for the ui anymore: back to the list
+          onDeleted={() => setParams({ tab: "projects", project: null, md_file: null, delete_mode: null })}
+        />
+      )}
+
+      {/* no md files = no editor which would show the button */}
+      {deleting && project && project.md_files.length === 0 && (
+        <div className="agents_md_md_file">
+          <div className="agents_md_md_file_save gcp-css">{deleteButton}</div>
+        </div>
+      )}
+
       {/* name of the project and, under it, where it is on the disk: <FileLine> (../CONTEXT.md "Presenting files") */}
       <div className="agents_md_project_head">
         <h3 data-testid="agents-md-project-name">{name}</h3>
@@ -260,14 +323,16 @@ export default function ProjectTab() {
           <p>
             directory: {project.project_dir}{" "}
             {/* the same modal as "Edit" in the tab "Projects": directory + md files (add / remove) */}
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setEditing(true)}
-              data-testid="agents-md-project-edit"
-            >
-              Edit / add md file
-            </button>
+            {!deleting && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setEditing(true)}
+                data-testid="agents-md-project-edit"
+              >
+                Edit / add md file
+              </button>
+            )}
           </p>
 
           {/*
@@ -321,7 +386,7 @@ export default function ProjectTab() {
                   <td className="sync" data-testid={`agents-md-project-sync-${row.md_file}`}>
                     {/* "X": not in sync. Grey mark: repository not cloned here. "?": matcher didn't answer.
                         Dark tooltip on hover ("popover-react-tooltip" skill, no "title") */}
-                    {sync?.[row.md_file] && sync[row.md_file].in_sync !== true && (
+                    {!deleting && sync?.[row.md_file] && sync[row.md_file].in_sync !== true && (
                       <>
                         <span
                           className="agents_md_sync_flag"
@@ -342,7 +407,7 @@ export default function ProjectTab() {
                         </span>
                       </>
                     )}
-                    {syncError !== null && (
+                    {!deleting && syncError !== null && (
                       <>
                         <span
                           className="agents_md_sync_flag"
@@ -395,6 +460,18 @@ export default function ProjectTab() {
                         ● not saved
                       </span>
                     )}
+                    {/* delete mode: where is still something to remove */}
+                    {remaining
+                      ?.filter((left) => left.md_file === row.md_file)
+                      .map((left) => (
+                        <span
+                          key={left.md_file}
+                          className="agents_md_project_unsaved"
+                          data-testid={`agents-md-project-remaining-${row.md_file}`}
+                        >
+                          ● {left.snippets.length} snippet(s) to remove
+                        </span>
+                      ))}
                   </td>
                   <td>
                     {/* [copy] [open in IDE]: the IDE opens the directory of the project with this md file in front */}
@@ -425,13 +502,23 @@ export default function ProjectTab() {
             .filter((row) => row.md_file === md_file || opened.includes(row.md_file))
             .map(({ md_file: file }) => (
               <div
-                key={file}
+                // delete mode / regular mode: a fresh editor, nothing of one leaks to the other
+                key={`${file}-${deleting ? "delete" : "edit"}`}
                 style={file === md_file ? undefined : { display: "none" }}
                 data-testid={`agents-md-project-editor-${file}`}
               >
                 <MdFileEditor
                   name={project.name}
                   md_file={file}
+                  deleting={
+                    deleting
+                      ? {
+                          // hidden editors don't need it: one button on the page
+                          button: file === md_file ? deleteButton : null,
+                          onChanged: () => setRemainingReload((n) => n + 1),
+                        }
+                      : undefined
+                  }
                   onDirty={(dirty) => setUnsaved((current) => ({ ...current, [file]: dirty }))}
                   // "Save" of the editor wrote the list to the json: column "snippets" of the table follows
                   onSnippetsSaved={(snippets) => {

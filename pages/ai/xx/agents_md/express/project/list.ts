@@ -4,7 +4,7 @@
  *   { "list": [{ name, ssh, https, project_dir, project_dir_abs, md_files }], "errors": [] }
  *
  * Files which are not projects (name is not a normalised git url + ".json") are skipped,
- * invalid json files are listed in "errors".
+ * invalid json files are listed in "errors". Deleted projects ("deleted": true) are skipped.
  *
  * GET /agents_md/project/list?sync=1 - also: is every md file of every project in sync with its "snippets" list
  * (cmd "projects" of the matcher process, which keeps json files of projects in memory - ../../matcher/MATCHER.md
@@ -26,7 +26,7 @@ import { isProjectName } from "../../lib/projectName.ts";
 
 import { matcherRequest } from "../lib/matcherClient.ts";
 import { getProjectsDir, loadProject } from "../lib/projectFile.ts";
-import { sendError } from "../lib/snippetFile.ts";
+import { HttpError, sendError } from "../lib/snippetFile.ts";
 
 export default async function list(req: Request, res: Response) {
   try {
@@ -46,7 +46,12 @@ export default async function list(req: Request, res: Response) {
       try {
         list.push(await loadProject(projectsDir, name));
       } catch (e) {
-        errors.push((e as Error).message);
+        const deleted = e instanceof HttpError && e.extra.deleted === true;
+
+        // deleted project: not an error, it is just not listed
+        if (!deleted) {
+          errors.push((e as Error).message);
+        }
       }
     }
 

@@ -8,7 +8,7 @@
  */
 import type { Request, Response } from "express";
 
-import { exists, getProjectsDir, loadProject, projectFile, validateProject, writeProject } from "../lib/projectFile.ts";
+import { exists, getProjectsDir, isDeleted, loadProject, projectFile, validateProject, writeProject } from "../lib/projectFile.ts";
 import { HttpError, sendError } from "../lib/snippetFile.ts";
 
 export default async function put(req: Request, res: Response) {
@@ -21,7 +21,8 @@ export default async function put(req: Request, res: Response) {
 
     const data = validateProject(req.body);
 
-    if (!(await exists(file))) {
+    // deleted: an update would bring it back by accident, only POST with "restore" does that
+    if (!(await exists(file)) || (await isDeleted(file))) {
       throw new HttpError(404, "project not found");
     }
 
