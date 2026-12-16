@@ -52,8 +52,8 @@
  *     onHover={(row) => { ... }}                    // pointer over a row / bar (row.start - row.end: lines to mark
  *                                                   // in the editor), null: left
  *     gaps={[{ start: 8, end: 9 }]}                 // lines of the md file which are in no snippet (uncovered() of
- *                                                   // cutMd.ts): one inert line each, between the rows, with nothing
- *                                                   // but the button "highlight". Not counted by the status bar
+ *                                                   // cutMd.ts): one inert line each, between the rows, with
+ *                                                   // line numbers and "highlight" only. Not counted by the status bar
  *     onGap={(gap) => { ... }}                      // "highlight" of such a line pressed
  *     getBody={async (snippet) => "text"}           // body of a snippet for the tooltip shown while the pointer is
  *                                                   // over its row. Not given: no such tooltip
@@ -398,6 +398,9 @@ export default function SnippetRows({
           className="snippets_gap"
           data-testid={`agents-md-rows-gap-${gap.start}-${gap.end}`}
         >
+          <span className="snippets_gap_label">
+            {gap.start === gap.end ? `line ${gap.start}` : `lines ${gap.start}-${gap.end}`} · not in any snippet
+          </span>
           <button
             type="button"
             disabled={busy}

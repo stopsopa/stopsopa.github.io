@@ -9,6 +9,7 @@
   One channel = one meaning, the same in the rows, on the map and in the legend:
     background of a row   does it count: plain - yes, grey hatched + faded - ignored (excluded / removed)
     left edge of a row    verdict: green fine, red needs action, grey ignored
+    pale violet row       not a snippet: lines of the md file which are in no snippet (dashed edge = no verdict)
     two lights            facts, each in its own column: on "snippets": []? text found in the md file?
     floppy disk           place on the list saved to the json: green yes, red no
     orange badge          text in the md file differs from the snippet
@@ -19,6 +20,7 @@
   --snippets-off: #9aa0a6;
   --snippets-differs: #e8710a;
   --snippets-hover: #1a73e8;
+  --snippets-gap: #a394c9;
   --snippets-hatch: repeating-linear-gradient(135deg, #f1f3f4 0 6px, #e1e3e6 6px 12px);
   /* columns of a row: attention | list | *.md | save | name | word | numbers | buttons | bracket of the group */
   --snippets-columns: 40px 24px 24px 26px minmax(0, 1fr) auto auto auto 12px;
@@ -320,8 +322,16 @@
       display: flex;
       justify-content: flex-end;
       padding-right: 16px;
-      border-left-color: transparent;
-      background: none;
+      border-left: 4px dashed var(--snippets-gap);
+      background: #f7f5fc;
+
+      /* starts where names of snippets start: 4 fixed columns (40 + 24 + 24 + 26) + 4 gaps of 4px */
+      .snippets_gap_label {
+        margin-right: auto;
+        padding-left: 130px;
+        color: #62548a;
+        font-style: italic;
+      }
     }
 
     &.snippets_ok {
