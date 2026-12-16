@@ -34,9 +34,10 @@
 #     - [no ci]
 #     - q
 #
-# - no such section (or nothing in it): list.txt next to this script, one marker per line. Then the command creating
+# - no such section (or nothing in it): list.md next to this script, the same section in it. Then the command creating
 #   the section is printed at the very end of the output
-# - markers are used in the order of the list. Empty lines, spaces around and repeated ones are ignored.
+# - only list items of the section are markers, other text and code blocks in it are ignored
+# - markers are used in the order of the list. Empty items, spaces around and repeated ones are ignored.
 #   The space between the message and the marker is added here
 # - the longest matching marker is the current one: "... q [skill]" is "q [skill]", not "[skill]"
 # - more markers in a row (e.g. "[skill] q", not in the list): the last one is the current one, all are replaced
@@ -92,34 +93,38 @@ case ${_SHELL} in
     ;;
 esac
 
-LIST="${_DIR}/list.txt"
+LIST="${_DIR}/list.md"
 
 KEYMAP="${HOME}/Library/Application Support/Sublime Merge/Packages/User/Default (OSX).sublime-keymap"
 
 # Sublime Merge started from the Dock doesn't have it in PATH and hooks of gitz fail then
 export PATH="${HOME}/.gitz:${PATH}"
 
-# prints items of section "# add_q" of ai.md: "- q" -> "q", also without "- " and in backticks: "- `q`"
-function markers_from_ai_md {
+# $1 - markdown file. Prints items of its first section "# add_q": "- q" -> "q", also in backticks: "- `q`"
+# Only list items count: other text and code blocks (e.g. an example of such section) are skipped
+function markers_from {
 
-  local TOPLEVEL
-
-  TOPLEVEL="$(git rev-parse --show-toplevel 2> /dev/null)"
-
-  if [[ -z "${TOPLEVEL}" || ! -f "${TOPLEVEL}/ai.md" ]]; then
+  if [[ ! -f "${1}" ]]; then
 
     return 0
   fi
 
   awk '
     { line = $0; gsub(/^[ \t]+|[ \t\r]+$/, "", line) }
-    line ~ /^#+[ \t]/ { sub(/^#+[ \t]+/, "", line); inside = (line == "add_q"); next }
-    inside {
+    line ~ /^(```|~~~)/ { code = !code; next }
+    code { next }
+    line ~ /^#+[ \t]/ {
+      if (inside) { exit }
+      sub(/^#+[ \t]+/, "", line)
+      inside = (line == "add_q")
+      next
+    }
+    inside && line ~ /^[-*][ \t]+/ {
       sub(/^[-*][ \t]+/, "", line)
       if (line ~ /^`.*`$/) { line = substr(line, 2, length(line) - 2) }
       if (line != "") { print line }
     }
-  ' "${TOPLEVEL}/ai.md"
+  ' "${1}"
 }
 
 # sets MARKERS (array) and MARKERS_SOURCE
@@ -132,13 +137,14 @@ function load_markers {
   MARKERS=()
   MARKERS_SOURCE="ai.md"
 
-  LINES="$(markers_from_ai_md)"
+  # outside of a repository it is /ai.md, which doesn't exist
+  LINES="$(markers_from "$(git rev-parse --show-toplevel 2> /dev/null)/ai.md")"
 
   if [[ -z "${LINES}" ]]; then
 
     MARKERS_SOURCE="${LIST}"
 
-    LINES="$(cat "${LIST}" 2> /dev/null)"
+    LINES="$(markers_from "${LIST}")"
   fi
 
   # "read" trims spaces
@@ -436,7 +442,7 @@ OLD="${SUBJECT}"
 
 if [[ "${#MARKERS[@]}" = "0" ]]; then
 
-  echo "${0} error: no markers, section '# add_q' of ai.md and LIST=>${LIST}< don't exist or are empty" >&2
+  echo "${0} error: no markers, there is no section '# add_q' with items in ai.md nor in LIST=>${LIST}<" >&2
 
   exit 1
 fi

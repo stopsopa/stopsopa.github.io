@@ -1,4 +1,0 @@
-[no ci]
-q
-[skill]
-q [skill]
