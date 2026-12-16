@@ -906,3 +906,5 @@ use:
 - When aksed to find svg icon follow skill `stopsopa_icons`
 - Every time I mention ace editor see into skills `ace-editor-web-component`
 - Every time delete button on the CRUD is mentioned guard it with `popover-react-popconfirm` skill for react and `popover-vanilla-popconfirm` for vanillajs.
+- Every time I speak about alert read skill `alert-webcomponent` and use that
+- Every time I say I need `modal` on the page to render something i mean to use `popover-react-modal-dialog` skill for react or `popover-vanilla-modal-dialog` for vanilla js

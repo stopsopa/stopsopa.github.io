@@ -7,9 +7,11 @@
 # and updates the key in names.yaml, so key and field 'filename' hold the same value.
 #
 # Works in the directory it was called from (pwd), takes no arguments.
-# No dependencies (no yaml parser): names.yaml is processed line by line and only lines with keys are replaced.
+# No dependencies (no yaml parser): names.yaml is processed line by line, only lines with keys are replaced
+# and whole settled entries are removed.
 #
-# Every change is confirmed first (yes / no menu from bash/prompt/radio.sh). Refusing rename skips that file, refusing anything else ends the script.
+# Every change is confirmed first (yes / no menu from bash/prompt/radio.sh). Refusing rename skips that file,
+# refusing removal of settled entries leaves them in names.yaml, refusing anything else ends the script.
 #
 # Steps:
 #   1. ./ai.md missing -> ask to create it, ask for name of the context directory (Enter = "context"),
@@ -24,9 +26,12 @@
 #        file [context]/key missing  -> "skipped"
 #        otherwise                   -> ask, rename file to 'filename', replace the key with it
 #                                       and add front matter at the top of the renamed file
+#   5. ask once about removing all settled entries (renamed now or in the past) from names.yaml,
+#      front matter of their files is added / refreshed first if it differs from names.yaml.
+#      Settled entry without a file is left in place.
 #
 # Front matter added to the renamed file ('filename' and 'description' as they are in names.yaml,
-# 'date' = moment of the rename). Renaming the same file again replaces that block, doesn't stack another one:
+# 'date' = moment of the rename or of the later refresh). Renaming the same file again replaces that block, doesn't stack another one:
 #   ---
 #   filename: conversation_about_ui_popover_element.md
 #   description: >
@@ -45,13 +50,15 @@
 #     description: >
 #       Discussion about UI popover components.
 #
-# and after (file conversation_874hf.md renamed to conversation_about_ui_popover_element.md):
+# and after (file conversation_874hf.md renamed to conversation_about_ui_popover_element.md) when removing
+# of settled entries was refused:
 #   conversation_about_ui_popover_element.md:
 #     filename: conversation_about_ui_popover_element.md
 #     description: >
 #       Discussion about UI popover components.
 #
-# Next run reports that entry as "settled".
+# Next run reports that entry as "settled" and asks about removing it again.
+# When removing was accepted the entry is gone, names.yaml lists only files still waiting for rename.
 #
 
 AI_FILE="ai.md"
@@ -128,7 +135,7 @@ function fail {
 # Prints one line of the report: name of the state in color (padded to the same width) and the message.
 #   state "renamed" "a.md -> b.md"      # renamed  : a.md -> b.md
 #
-# green  : something was changed  (renamed, described, created)
+# green  : something was changed  (renamed, described, created, removed)
 # gray   : nothing to do          (settled, found)
 # yellow : not done               (skipped, stopped)
 # cyan   : choice of the user     (answer)
@@ -137,7 +144,7 @@ function state {
   local COLOR="${RESET}"
 
   case "${1}" in
-    renamed|described|created)
+    renamed|described|created|removed)
       COLOR="${GREEN}"
       ;;
     settled|found)
@@ -389,6 +396,8 @@ fi
 KEYS=()
 FILENAMES=()
 KEY_LINES=()
+# RENAMED[i] is "1" when the file was renamed in this run
+RENAMED=()
 COUNT="0"
 LINE_NO="0"
 
@@ -481,8 +490,43 @@ for ((I = 0; I < COUNT; I++)); do
   fi
 
   KEYS[I]="${FILENAME}"
+  RENAMED[I]="1"
 
   state "renamed" "${KEY} -> ${FILENAME}"
+done
+
+#
+# step 4c: ask about removing settled entries (renamed now or in the past, with existing file) from names.yaml,
+# then make sure front matter of these files is up to date, because after removal it is the only place
+# with the description. Refused = only files renamed in this run get front matter.
+#
+SETTLED="0"
+CLEANUP="0"
+
+for ((I = 0; I < COUNT; I++)); do
+  if [[ "${KEYS[I]}" == "${FILENAMES[I]}" && -f "${CONTEXT_DIR}/${KEYS[I]}" ]]; then
+    SETTLED="$((SETTLED + 1))"
+  fi
+done
+
+if [[ "${SETTLED}" != "0" ]]; then
+  if confirm "Remove settled entries (${SETTLED}) from ${NAMES_PATH}? Filename and description stay in front matter of the files."; then
+    CLEANUP="1"
+  else
+    state "skipped" "settled entries left in ${NAMES_PATH}"
+  fi
+fi
+
+for ((I = 0; I < COUNT; I++)); do
+  FILENAME="${FILENAMES[I]}"
+
+  if [[ "${KEYS[I]}" != "${FILENAME}" || ! -f "${CONTEXT_DIR}/${FILENAME}" ]]; then
+    continue
+  fi
+
+  if [[ "${CLEANUP}" != "1" && "${RENAMED[I]}" != "1" ]]; then
+    continue
+  fi
 
   TARGET="${CONTEXT_DIR}/${FILENAME}"
 
@@ -514,6 +558,17 @@ for ((I = 0; I < COUNT; I++)); do
       BLANK = ""
     }
   ' "${NAMES_PATH}")"
+
+  # front matter already holds the same filename and description = keep the file (and its date) untouched
+  EXPECTED="---"$'\n'"filename: ${FILENAME}"$'\n'
+
+  if [[ -n "${DESCRIPTION}" ]]; then
+    EXPECTED="${EXPECTED}${DESCRIPTION}"$'\n'
+  fi
+
+  if [[ "$(cat "${TARGET}")" == "${EXPECTED}date: "* ]]; then
+    continue
+  fi
 
   NOW="$(date "+%Y-%m-%d %H:%M:%S")"
 
@@ -564,3 +619,33 @@ EEE
 
   state "described" "${FILENAME} - front matter added (date ${NOW})"
 done
+
+#
+# step 4d: remove settled entries from names.yaml
+# At this point front matter of each of these files holds the same filename and description, so nothing is lost.
+# From the last entry to the first, so line numbers of entries still to be removed stay valid.
+#
+if [[ "${CLEANUP}" == "1" ]]; then
+  for ((I = COUNT - 1; I >= 0; I--)); do
+    KEY="${KEYS[I]}"
+
+    if [[ "${KEY}" != "${FILENAMES[I]}" || ! -f "${CONTEXT_DIR}/${KEY}" ]]; then
+      continue
+    fi
+
+    # entry = line with the key and everything below it up to the next not indented line
+    if ! awk -v N="${KEY_LINES[I]}" '
+      NR == N { DROP = 1; next }
+      DROP == 1 && /^[^[:space:]]/ { DROP = 0 }
+      DROP != 1 { print }
+    ' "${NAMES_PATH}" > "${NAMES_PATH}.tmp"; then
+      fail "can't generate >${NAMES_PATH}.tmp<"
+    fi
+
+    if ! mv "${NAMES_PATH}.tmp" "${NAMES_PATH}"; then
+      fail "can't update >${NAMES_PATH}<"
+    fi
+
+    state "removed" "${KEY} - entry removed from ${NAMES_FILE}"
+  done
+fi
