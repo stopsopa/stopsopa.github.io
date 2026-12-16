@@ -1,4 +1,4 @@
-# Commit notes: cmd+s, cmd+e, cmd+d
+# Commit notes: cmd+s, cmd+e, cmd+d, cmd+u
 
 How commits are made from Sublime Merge without typing the message. While working, AI (or a human) writes the message
 of the next commit to `.git/__commits/<branch>` ("notes", rules: section "Commit notes" in `AGENTS.md`).
@@ -11,6 +11,7 @@ The keys below use it, or add changes to the last commit when there are no notes
 | `cmd+s`  | `git add-q --commit`                                 | commit, careful: never changes a pushed commit       |
 | `cmd+e`  | `git add-q --commit --rewrite-even-when-commit-pushed` | commit, aggressive: never asks for a message       |
 | `cmd+d`  | `git add-q`                                          | next marker in the last commit message, pushed or not |
+| `cmd+u`  | `git push`                                           | ordinary push of the current branch, never forced    |
 
 `cmd+s` and `cmd+e` work on staged changes only, nothing is staged automatically.
 
@@ -68,6 +69,11 @@ The list comes from the first place which has it:
    (with the current markers), ready to paste in the root of the project
 
 Only list items of the section are markers. Other text and code blocks are ignored, so the file can have comments.
+
+### cmd+u
+
+Ordinary `git push`, our script is not involved. Rejected when a pushed commit was changed, see "After changing a pushed commit".
+A new branch without upstream is rejected too, unless git has `push.autoSetupRemote` set: `git push -u origin <branch>`.
 
 ## Output
 
@@ -129,7 +135,7 @@ Don't pull before that, it brings the old version of the commit back. Scripts ne
 ## Key bindings file, object by object
 
 `~/Library/Application Support/Sublime Merge/Packages/User/Default (OSX).sublime-keymap` is a list of objects,
-one object = one binding. There are five of them, the order matters only for `cmd+s` (see the next section).
+one object = one binding. There are six of them, the order matters only for `cmd+s` (see the next section).
 
 Fields of every object:
 
@@ -214,13 +220,26 @@ The same as object 4, only the last condition is different:
 
 "There is text after the cursor": needed when the cursor was moved to the beginning of the line.
 
+### 6. `super+u` -> push
+
+```json
+{
+    "keys": ["super+u"],
+    "command": "git",
+    "args": {"argv": ["push"]},
+    "context": [{"key": "merge_mode", "operator": "not_equal"}]
+}
+```
+
+Plain `git push`, without our script and without `--force-with-lease`.
+
 ## Why cmd+s is registered three times
 
 Sublime Merge checks bindings of the pressed key **from the last one in the file to the first** and runs only the first
 one whose all `context` conditions are true. So one key can do different things, and one press never runs two commands.
 
 
-| checked | place in the file | command                        | runs when                                                     |
+| checked | place among `cmd+s` bindings | command                        | runs when                                                     |
 | ------- | ----------------- | ------------------------------ | ------------------------------------------------------------- |
 | 1st     | last              | built-in `commit`              | message is typed, there is text **after** the cursor          |
 | 2nd     | last but one      | built-in `commit`              | message is typed, there is text **before** the cursor         |
@@ -250,11 +269,11 @@ Conditions used:
 message is ever ignored, check them first.
 
 Order in the file matters: both `commit` bindings have to stay below the one with the script. Moved above it they would
-never run. Other keys (`cmd+e`, `cmd+d`) don't look at the message box, so one binding is enough.
+never run. Other keys (`cmd+e`, `cmd+d`, `cmd+u`) don't look at the message box, so one binding is enough.
 
 ## Good to know
 
 - Amending is done by the script, not by the hook: a hook can't amend while a commit is running.
   That is why message `.` typed by hand (or `ai commit`) without notes ends with `Create commit message manually`
 - "Pushed" = the commit is on any remote branch known locally (`git branch -r --contains HEAD`)
-- `cmd+s` replaced "stash", `cmd+e` "use selection for find" and `cmd+d` "select next occurrence" of Sublime Merge. In its merge tool the keys work as before
+- `cmd+s` replaced "stash", `cmd+e` "use selection for find", `cmd+d` "select next occurrence" and `cmd+u` "soft undo" of Sublime Merge. In its merge tool the keys work as before
