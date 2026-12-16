@@ -100,11 +100,15 @@ pages/node/libs/lib.js
 pages/node/libs/tstest.js
 pages/node/semaphore/Semaphore.js
 pages/node/semaphore/Semaphore.test.js
+pages/queryparams/core/locationStore.js
+pages/queryparams/core/queryParams.js
 pages/services/analog_time_planner/url_state.js
 pages/services/ascii/index.js
 pages/services/generator/index.js
 pages/services/google_drive_application_data_explorer/google_drive_application_data_explorer.entry.js
 pages/services/google_drive_application_data_explorer/index.js
+pages/services/jsdelivr/entries.js
+pages/services/jsdelivr/index.js
 pages/services/map_points/map_points.entry.js
 pages/services/maps_apple_to_google/convert.js
 pages/services/xor.js

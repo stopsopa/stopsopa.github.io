@@ -31,6 +31,7 @@ server.ts
 #   .github/sha384.browser.ts, bash/auth/toBitwarden.ts, bash/auth/lib/*.ts, js/mobileLinks/link-popup.ts,
 #   lib/*.ts, libs/drag.ts, libs/drag_v2.ts, skills_search_other_too/textarea-resize/*.ts,
 #   pages/services/ascii/index.ts, pages/services/maps_apple_to_google/convert.ts,
+#   pages/services/jsdelivr/{index,entries}.ts, pages/queryparams/core/*.ts,
 #   pages/children/wotb/controls/antigravity/index.ts
 # and bash/hardlink/hardlink.ts - hardlink.js is kept on purpose for node too old to run TypeScript (see its SKILL.md)
 xx.ts
@@ -101,6 +102,19 @@ pages/services/maps_apple_to_google/*
 pages/services/ascii/*
 !pages/services/ascii/index.ts
 # --- END: ascii editor index.ts ---
+
+# --- BEGIN: jsdelivr link generator ---
+# Transpile pages/services/jsdelivr/{index,entries}.ts (entries.test.ts stays ignored) and pages/queryparams/core/*.ts
+# imported by it. Not bundled: pages/services/jsdelivr/index.html maps imports of *.ts to these *.js (importmap).
+# Relies on 'pages/*' and on '!pages/services/' + 'pages/services/*' from the blocks above.
+!pages/services/jsdelivr/
+pages/services/jsdelivr/*
+!pages/services/jsdelivr/index.ts
+!pages/services/jsdelivr/entries.ts
+!pages/queryparams/
+pages/queryparams/*
+!pages/queryparams/core/
+# --- END: jsdelivr link generator ---
 
 root.ts
 es.ts

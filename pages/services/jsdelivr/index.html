@@ -5,10 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>jsDelivr link generator</title>
     <link rel="stylesheet" href="/css/gcp-css.css" />
-    <link rel="stylesheet" href="/dist/jsdelivr.entry.bundle.css" />
+    <link rel="stylesheet" href="./index.css" />
+    <!--
+      Flat mode: files are transpiled one by one, imports between them keep the .ts extension (needed by node in tests).
+      Here they are redirected to the transpiled *.js. Every imported *.ts has to be listed.
+    -->
+    <script type="importmap">
+      {
+        "imports": {
+          "./entries.ts": "./entries.js",
+          "/js/jsdelivr/combine.ts": "/js/jsdelivr/combine.js",
+          "/js/jsdelivr/githubUrl.ts": "/js/jsdelivr/githubUrl.js",
+          "/js/jsdelivr/jsdelivr.ts": "/js/jsdelivr/jsdelivr.js",
+          "/js/jsdelivr/npm.ts": "/js/jsdelivr/npm.js",
+          "/pages/queryparams/core/locationStore.ts": "/pages/queryparams/core/locationStore.js",
+          "/pages/queryparams/core/queryParams.ts": "/pages/queryparams/core/queryParams.js"
+        }
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <main id="root" class="gcp-css"></main>
 
     <hr />
     <div class="gcp-css" style="overflow-wrap: anywhere">
@@ -21,6 +38,6 @@
       >
     </div>
 
-    <script type="module" src="/dist/jsdelivr.entry.bundle.js"></script>
+    <script type="module" src="./index.js"></script>
   </body>
 </html>

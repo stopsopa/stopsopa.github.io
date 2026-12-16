@@ -1,7 +1,7 @@
 /*
- * Data model of the jsDelivr link generator (jsdelivr.entry.tsx): list of files filled in by the user.
+ * Data model of the jsDelivr link generator (index.ts): list of files filled in by the user.
  *
- * Why separate: no React and no DOM here, so encoding to the url and building of links is tested directly
+ * Why separate: no DOM here, so encoding to the url and building of links is tested directly
  * in node (entries.test.ts).
  *
  * Format in the url - flat, comma separated list, each file is its type followed by its fields in the order of FIELDS:
