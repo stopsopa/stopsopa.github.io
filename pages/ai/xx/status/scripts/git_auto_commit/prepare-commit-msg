@@ -1,0 +1,22 @@
+#!/bin/bash
+# Puts notes collected in .git/__commits/<branch> into the commit message:
+# - plain `git commit`: notes are prefilled in the editor
+# - message equal to "." (any GUI, or git commit -m .): replaced with notes
+# Any other message is left alone. post-commit deletes the used notes.
+_NOTES="$(git rev-parse --git-common-dir)/__commits"
+_FILE="${_NOTES}/$(git branch --show-current)"
+rm -f "${_NOTES}/.used"
+
+if [[ "${2}" = "message" ]] && [[ "$(cat "${1}")" = "." ]]; then
+  if [[ -s "${_FILE}" ]]; then
+    cat "${_FILE}" > "${1}"
+    echo "${_FILE}" > "${_NOTES}/.used"
+  else
+    echo "${0} error: message is '.' but there are no notes in _FILE=>${_FILE}<" >&2
+    exit 1
+  fi
+elif [[ -z "${2}" ]] && [[ -s "${_FILE}" ]]; then
+  _MSG="$(cat "${1}")"
+  { cat "${_FILE}"; echo "${_MSG}"; } > "${1}"
+  echo "${_FILE}" > "${_NOTES}/.used"
+fi
