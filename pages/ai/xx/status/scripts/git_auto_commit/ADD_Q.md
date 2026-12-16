@@ -76,7 +76,7 @@ to replace it on remote: git push --force-with-lease
 
 Under every report and every error or refusal, after an empty line, there is a list of all keys from the key bindings file of Sublime Merge.
 It is read from the file every time, so a new key appears there by itself. Commands of `add_q.sh` have descriptions in
-function `report_keys`, other ones are printed as they are.
+function `report_keys`, other ones are printed as they are. Built-in `commit` (typed message) is left out.
 
 Errors and refusals go to stderr, exit code `1`. A commit with a typed message is made by Sublime Merge, not by the script,
 so there is no such report.
@@ -102,7 +102,95 @@ Don't pull before that, it brings the old version of the commit back. Scripts ne
   git config --global alias.add-q '!/bin/bash "/Users/szdz/Workspace/SPECIAL_web/SPECIAL_web/pages/ai/xx/status/scripts/git_auto_commit/add_q.sh"'
   ```
 - keys: `~/Library/Application Support/Sublime Merge/Packages/User/Default (OSX).sublime-keymap`.
-  `cmd+s` is there three times on purpose, see below
+  Every object of it is described below
+
+## Key bindings file, object by object
+
+`~/Library/Application Support/Sublime Merge/Packages/User/Default (OSX).sublime-keymap` is a list of objects,
+one object = one binding. There are five of them, the order matters only for `cmd+s` (see the next section).
+
+Fields of every object:
+
+| field     | meaning                                                                                                   |
+| --------- | --------------------------------------------------------------------------------------------------------- |
+| `keys`    | the shortcut, `super` = `cmd`                                                                             |
+| `command` | command of Sublime Merge: `git` = run git, `commit` = the same as pressing the commit button              |
+| `args`    | for `git`: `argv`, words after `git`. `["add-q", "--commit"]` = `git add-q --commit`, `add-q` is our global alias running `add_q.sh` |
+| `context` | conditions, all have to be true, otherwise the object is skipped. `"merge_mode", "not_equal"` is in all of them: in the merge tool these keys keep their original meaning |
+
+### 1. `super+s` -> script, lenient
+
+```json
+{
+    "keys": ["super+s"],
+    "command": "git",
+    "args": {"argv": ["add-q", "--commit"]},
+    "context": [{"key": "merge_mode", "operator": "not_equal"}]
+}
+```
+
+Runs when there is no typed message (objects 4 and 5 didn't match). Notes exist: new commit with notes as the message.
+No notes: staged changes are added to the last commit, but when it is pushed nothing is changed and the script says
+to type the message or use `cmd+e`.
+
+### 2. `super+d` -> script, rotate marks
+
+```json
+{
+    "keys": ["super+d"],
+    "command": "git",
+    "args": {"argv": ["add-q"]},
+    "context": [{"key": "merge_mode", "operator": "not_equal"}]
+}
+```
+
+No `--commit`, so files are not touched: only the mark at the end of the first line of the last commit message is
+switched to the next one from `list.txt`, also when the commit is pushed.
+
+### 3. `super+e` -> script, aggressive
+
+```json
+{
+    "keys": ["super+e"],
+    "command": "git",
+    "args": {"argv": ["add-q", "--commit", "--rewrite-even-when-commit-pushed"]},
+    "context": [{"key": "merge_mode", "operator": "not_equal"}]
+}
+```
+
+The same as object 1 with one difference made by the second argument: without notes it adds staged changes to the last
+commit also when it is pushed. It never looks at a typed message.
+
+### 4. `super+s` -> typed message, cursor after some text
+
+```json
+{
+    "keys": ["super+s"],
+    "command": "commit",
+    "args": {"mode": "commit"},
+    "context": [
+        {"key": "merge_mode", "operator": "not_equal"},
+        {"key": "is_editing_commit", "operator": "not_equal"},
+        {"key": "can_commit"},
+        {"key": "setting.commit_message"},
+        {"key": "preceding_text", "operator": "regex_contains", "operand": "\\S"}
+    ]
+}
+```
+
+Doesn't use our script at all: Sublime Merge commits staged changes with the message typed in its message box.
+Notes are not used and stay for the next commit. The last condition means "there is text before the cursor",
+the usual case right after typing.
+
+### 5. `super+s` -> typed message, cursor before some text
+
+The same as object 4, only the last condition is different:
+
+```json
+{"key": "following_text", "operator": "regex_contains", "operand": "\\S"}
+```
+
+"There is text after the cursor": needed when the cursor was moved to the beginning of the line.
 
 ## Why cmd+s is registered three times
 

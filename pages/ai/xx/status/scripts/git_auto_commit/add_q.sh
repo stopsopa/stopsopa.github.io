@@ -174,7 +174,8 @@ stops when no .git/__commits/<branch> and pushed
         ;;
       "commit")
 
-        COMMAND="commit with the typed message"
+        # cmd+s with a typed message, done by Sublime Merge: not worth a line
+        continue
         ;;
     esac
 
