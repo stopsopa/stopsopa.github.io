@@ -41,6 +41,7 @@ Loop over scripts sorted alphabetically, executed with `/bin/bash` in cwd:
 - `script.sh` is safe to run any time and repeatedly. Picked when `CORRECT`: changes nothing, prints the state.
   Exception: `add_gitignore.sh` always opens the menu switching global / local gitignore (`pages/ai/xx/git/gitignore_source.sh`),
   also when `CORRECT`. It is `ERROR` only when section `# gitignore_source.sh` of `ai.md` says `local` and local is not used.
+- Fix which changes committed files (not only `.git/`) adds a commit note, see "Commit notes" in `pages/ai/PROMPT.md`.
 - Fix which can't be automatic (GitHub account, global config): `script.sh` only prints a report with commands
   to run by hand and the label says "pick to see the fix" (`git_1_gpgsign.sh`, it automates only loading of the key to ssh-agent).
 - No questions: picking from the menu is the consent, so the `ERROR` label says what picking will do.

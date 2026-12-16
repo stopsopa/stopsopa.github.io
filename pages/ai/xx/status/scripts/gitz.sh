@@ -16,6 +16,23 @@
 #   /bin/bash /path/to/gitz.sh           # fix, safe to repeat. Exit code 0 = done, 1 = error
 #
 
+_SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
+_SHELL="$(basename ${_SHELL//-/})"
+case ${_SHELL} in
+  zsh)
+    _DIR="$( cd "$( dirname "${(%):-%x}" )" && pwd -P )"
+    ;;
+  sh)
+    _DIR="$( cd "$( dirname "${0}" )" && pwd -P )"
+    ;;
+  *)
+    _DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+    ;;
+esac
+
+# commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
+APPEND_COMMIT="${_DIR}/git_auto_commit/append_commit.sh"
+
 RED=$'\033[31m'
 GREEN=$'\033[32m'
 RESET=$'\033[0m'
@@ -114,6 +131,8 @@ case "${1}" in
     if [[ "${CODE}" = "1" ]]; then
 
       gitz init || fail "'gitz init' failed, pwd=>$(pwd)<"
+
+      echo "chore(gitz): set up gitz.sh" | /bin/bash "${APPEND_COMMIT}" --if-changed "$(git rev-parse --show-toplevel)/gitz.sh" || true
 
       echo ""
     fi

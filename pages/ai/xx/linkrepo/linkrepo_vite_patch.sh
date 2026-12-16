@@ -80,6 +80,9 @@ _PWD="$(pwd)"
 
 _ROOT="$(cd "${_DIR}/../../../.." && pwd)"
 
+# commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
+APPEND_COMMIT="${_DIR}/../status/scripts/git_auto_commit/append_commit.sh"
+
 # vscode terminal injects debugger bootloader through NODE_OPTIONS - not wanted here
 export NODE_OPTIONS=
 
@@ -205,6 +208,8 @@ EEE
   if node "${TOOL}" write "${CONFIG}"; then
 
     echo "${GREEN}vite: done ${CONFIG}${RESET}"
+
+    echo "chore(vite): ignore __linked, build and cdn in watcher of dev server" | /bin/bash "${APPEND_COMMIT}" --if-changed "${CONFIG}" || true
   else
 
     echo "${RED}${0} error: can't write CONFIG=>${CONFIG}<${RESET}"

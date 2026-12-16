@@ -94,6 +94,9 @@ _PWD="$(pwd)"
 
 _ROOT="$(cd "${_DIR}/../.." && pwd)"
 
+# commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
+APPEND_COMMIT="${_DIR}/xx/status/scripts/git_auto_commit/append_commit.sh"
+
 # interactive single choice menu used for all yes / no questions
 RADIO="${_ROOT}/bash/prompt/radio.sh"
 
@@ -146,6 +149,7 @@ function state {
   case "${1}" in
     renamed|described|created|removed)
       COLOR="${GREEN}"
+      CHANGED="1"
       ;;
     settled|found)
       COLOR="${GRAY}"
@@ -160,6 +164,17 @@ function state {
 
   printf '%s%-9s%s: %s\n' "${COLOR}" "${1}" "${RESET}" "${2}"
 }
+
+# the script ends in many places, so the commit note is added on exit. Exit code stays
+CHANGED="0"
+
+function commit_note {
+  if [[ "${CHANGED}" == "1" ]]; then
+    echo "chore(context): settle names of context files" | /bin/bash "${APPEND_COMMIT}" --if-changed "${AI_PATH}" "${CONTEXT_DIR:-${AI_PATH}}" || true
+  fi
+}
+
+trap commit_note EXIT
 
 # prints given value without surrounding quotes: "abc" -> abc, 'abc' -> abc
 function strip_quotes {

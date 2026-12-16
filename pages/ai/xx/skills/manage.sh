@@ -57,6 +57,23 @@ RESET="$(printf '\033[0m')"
 
 _PWD="$(pwd)"
 
+_SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
+_SHELL="$(basename ${_SHELL//-/})"
+case ${_SHELL} in
+  zsh)
+    _DIR="$( cd "$( dirname "${(%):-%x}" )" && pwd -P )"
+    ;;
+  sh)
+    _DIR="$( cd "$( dirname "${0}" )" && pwd -P )"
+    ;;
+  *)
+    _DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+    ;;
+esac
+
+# commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
+APPEND_COMMIT="${_DIR}/../status/scripts/git_auto_commit/append_commit.sh"
+
 # version of https://github.com/vercel-labs/skills used for all operations
 SKILLS_PACKAGE="skills"
 
@@ -613,6 +630,7 @@ DONE="0"
 FAILED="0"
 # names of skills which failed to install, surrounded with new lines - their "remove" is skipped
 FAILED_ADD=$'\n'
+CHANGED_LOCAL="0"
 
 while IFS=$'\t' read -r OPERATION SCOPE NAME SOURCE; do
   if [[ -z "${OPERATION}" ]]; then
@@ -649,6 +667,9 @@ EEE
   if [[ "${?}" == "0" ]]; then
     DONE="$((DONE + 1))"
     echo "${GREEN}ok:${RESET}     ${TEXT}"
+    if [[ "${SCOPE}" == "local" ]]; then
+      CHANGED_LOCAL="1"
+    fi
   else
     FAILED="$((FAILED + 1))"
     if [[ "${OPERATION}" == "add" ]]; then
@@ -662,6 +683,10 @@ ${OUTPUT}
 EEE
   fi
 done < "${TMP_DIR}/plan"
+
+if [[ "${CHANGED_LOCAL}" == "1" ]]; then
+  echo "chore(skills): change set of local skills" | /bin/bash "${APPEND_COMMIT}" --if-changed .agents .claude/skills skills-lock.json || true
+fi
 
 # ---- step 5: general status
 

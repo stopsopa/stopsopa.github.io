@@ -33,6 +33,23 @@ RESET="$(printf '\033[0m')"
 
 _PWD="$(pwd)"
 
+_SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
+_SHELL="$(basename ${_SHELL//-/})"
+case ${_SHELL} in
+  zsh)
+    _DIR="$( cd "$( dirname "${(%):-%x}" )" && pwd -P )"
+    ;;
+  sh)
+    _DIR="$( cd "$( dirname "${0}" )" && pwd -P )"
+    ;;
+  *)
+    _DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+    ;;
+esac
+
+# commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
+APPEND_COMMIT="${_DIR}/../status/scripts/git_auto_commit/append_commit.sh"
+
 # version of https://github.com/vercel-labs/skills used for all operations
 SKILLS_PACKAGE="skills"
 
@@ -80,6 +97,8 @@ ${RESET}
 EEE
   exit 1
 fi
+
+echo "chore(skills): install skills from skills-lock.json" | /bin/bash "${APPEND_COMMIT}" --if-changed .agents .claude/skills skills-lock.json || true
 
 cat <<EEE
 ${GREEN}${BOLD}

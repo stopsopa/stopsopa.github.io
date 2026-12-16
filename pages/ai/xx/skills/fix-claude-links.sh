@@ -43,6 +43,23 @@ set -o pipefail
 
 _PWD="$(pwd)"
 
+_SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
+_SHELL="$(basename ${_SHELL//-/})"
+case ${_SHELL} in
+  zsh)
+    _DIR="$( cd "$( dirname "${(%):-%x}" )" && pwd -P )"
+    ;;
+  sh)
+    _DIR="$( cd "$( dirname "${0}" )" && pwd -P )"
+    ;;
+  *)
+    _DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+    ;;
+esac
+
+# commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
+APPEND_COMMIT="${_DIR}/../status/scripts/git_auto_commit/append_commit.sh"
+
 GRAY=$'\033[38;5;244m'
 RED=$'\033[31m'
 GREEN=$'\033[32m'
@@ -156,6 +173,10 @@ EEE
 ls -la "${TARGET_REL}"
 
 echo ""
+
+if [[ "${COUNT_CHANGED}" != "0" ]]; then
+  echo "chore(skills): recreate links in .claude/skills" | /bin/bash "${APPEND_COMMIT}" --if-changed "${TARGET_REL}" || true
+fi
 
 if [[ "${COUNT_CONFLICT}" != "0" ]]; then
   echo "${0} error: ${COUNT_CONFLICT} link(s) were not created because real files/directories are in the way in TARGET=>${TARGET}<"

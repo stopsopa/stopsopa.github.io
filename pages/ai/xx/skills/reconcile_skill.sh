@@ -28,6 +28,24 @@ set -o pipefail
 
 export NODE_OPTIONS=
 
+_SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
+_SHELL="$(basename ${_SHELL//-/})"
+case ${_SHELL} in
+  zsh)
+    _DIR="$( cd "$( dirname "${(%):-%x}" )" && pwd -P )"
+    ;;
+  sh)
+    _DIR="$( cd "$( dirname "${0}" )" && pwd -P )"
+    ;;
+  *)
+    _DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+    ;;
+esac
+
+# commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script.
+# Not available when the script is piped into bash (curl ... | bash)
+APPEND_COMMIT="${_DIR}/../status/scripts/git_auto_commit/append_commit.sh"
+
 DRY_RUN="0"
 if [ "${1}" = "--dry-run" ]; then
   DRY_RUN="1"
@@ -95,6 +113,10 @@ else
       npx --yes skills remove "${SKILL}" -y </dev/null
     fi
   done <<<"${TO_REMOVE}"
+
+  if [[ "${DRY_RUN}" = "0" && -f "${APPEND_COMMIT}" ]]; then
+    echo "chore(skills): remove local skills which are installed globally" | /bin/bash "${APPEND_COMMIT}" --if-changed .agents .claude/skills skills-lock.json || true
+  fi
 fi
 
 echo ""

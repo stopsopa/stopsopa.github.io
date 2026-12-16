@@ -137,6 +137,7 @@ A branch which doesn't pass `"\${@}"` always shows its menu - don't create such 
 - **Callable directly too**: `/bin/bash /abs/path/to/tool.sh` must give the same result as going through `ai`.
 - Top comment: purpose, steps, usage (direct call and through `ai ...`), exit codes.
 - Safe to run many times where it makes sense (idempotent), never destroys data it doesn't own.
+- Changes files of the project in cwd -> reports it with a commit note (see "Commit notes").
 - Follow the `bash-scripting` skill.
 
 ## Rules for menus (nodes)
@@ -145,6 +146,44 @@ A branch which doesn't pass `"\${@}"` always shows its menu - don't create such 
 - Paths only through `ctx.configPath` / `ctx.configDir`, never relative, never hardcoded absolute.
 - One directory per node: `xx.ts` + scripts of its leaves. A branch points to `xx.ts` in a subdirectory.
 - `description` of a branch says it is a group and what is inside, `description` of a leaf mentions its arguments.
+
+## Commit notes: a leaf which changes the project reports it
+
+Message of the next commit is collected while working, in `.git/__commits/<branch>` ("notes"), and used by one key or `ai commit`
+(design: `xx/status/scripts/git_auto_commit/ADD_Q.md`). Changes made by leaves land in the same commit as everything else, so a leaf
+which doesn't report them leaves files in the commit which nobody described. That is why **every leaf which changes files of the
+project in cwd has to add a note at the end**, with `xx/status/scripts/git_auto_commit/append_commit.sh`:
+
+```sh
+# commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
+APPEND_COMMIT="${_DIR}/../status/scripts/git_auto_commit/append_commit.sh"
+
+echo "chore(skills): update local skills" | /bin/bash "${APPEND_COMMIT}" --if-changed .agents .claude/skills skills-lock.json || true
+```
+
+- **in the script, not in `command` of `xx.ts`**: only the script knows if it changed anything, and direct calls report too
+- **only after a real change**: not after "nothing to do", a refused question or `--dry-run`. Changed and failed later = still reported
+- **`--if-changed <paths>` always**, with the files the leaf writes: no note when git doesn't see changes there (ignored files,
+  nothing changed), and it is silent outside of a git repository, where leaves have to work too
+- **`|| true`**: the note is an extra, it never breaks the leaf or changes its exit code
+- **message**: one line of Conventional Commits, constant text (no names, dates, counters): the same text isn't added twice, so
+  the leaf can be run many times before the commit. When notes have a subject already it becomes a line of the body
+
+Type is the bump of the version of the project in cwd, not importance of the change:
+
+| type                          | bump  | when                                                                                    |
+| ----------------------------- | ----- | --------------------------------------------------------------------------------------- |
+| `chore`                       | none  | default, all leaves now: tooling, skills, IDE, gitignore, `ai.md`. Users of the project don't notice |
+| `fix`                         | patch | the leaf repairs code which is released                                                 |
+| `feat`                        | minor | the leaf adds something for users of the project                                        |
+| `feat!` + `BREAKING CHANGE:`  | major | the leaf breaks existing usage. Such leaf should rather leave the message to a human    |
+
+No note when there is nothing to commit:
+
+- read only leaves (`report`, `search`, `who`, `repo size`, `config table` ...)
+- only `.git/` is changed: hooks, `core.hooksPath`, signing, `gc prune`
+- leaves working on commits, not on files: `commit`, `squash`, `reword`, `fixup`, `reset`, `stash staged`, `purge *` ...
+- changes outside of cwd: global skills, `~/.claude`, UI of agents_md. Archive of `backup git` is not meant to be committed
 
 ## Patches: a leaf which fixes the project it is called in (how `linkrepo` does it)
 
@@ -181,6 +220,7 @@ New leaf in an existing node:
 
 1. create the script next to the `xx.ts` of that node
 2. register it in that `xx.ts` as next command (see "Leaf")
+3. it changes files of the project in cwd -> add a commit note (see "Commit notes")
 
 New branch (new group of tools):
 

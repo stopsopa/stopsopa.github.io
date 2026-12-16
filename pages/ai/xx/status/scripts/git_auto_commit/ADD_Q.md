@@ -96,7 +96,7 @@ Don't pull before that, it brings the old version of the commit back. Scripts ne
 - `add_q.sh` - everything behind the keys. Commits and deletes notes by itself, so the keys work in every repository,
   also without the hooks below
 - `append_commit.sh` - adds a message from stdin to notes of the current branch, unless it is there already:
-  `echo "- my change" | /bin/bash append_commit.sh`
+  `echo "- my change" | /bin/bash append_commit.sh`. Scripts of `pages/ai` use it to report their changes (`pages/ai/PROMPT.md`)
 - `list.txt` - markers for `cmd+d`, one per line
 - `prepare-commit-msg`, `post-commit` - git hooks, only for commits made without the keys (plain `git commit`, `ai commit`,
   message `.` typed by hand): put notes into the message / delete used notes. Without them message `.` stays `.`. Copies are in

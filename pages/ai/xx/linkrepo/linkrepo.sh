@@ -125,6 +125,9 @@ _PWD="$(pwd)"
 
 _ROOT="$(cd "${_DIR}/../../../.." && pwd)"
 
+# commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
+APPEND_COMMIT="${_DIR}/../status/scripts/git_auto_commit/append_commit.sh"
+
 if ! command -v node >/dev/null 2>&1; then
 
   echo "${0} error: node is not installed"
@@ -679,6 +682,8 @@ OUTER
       if rm "${JSON_FILE}"; then
 
         echo "${YELLOW}removed: ${JSON_REL}${RESET}"
+
+        echo "chore(linkrepo): update __linked.json" | /bin/bash "${APPEND_COMMIT}" --if-changed "${JSON_FILE}" || true
       else
 
         echo "${0} error: can't remove file >${JSON_FILE}<"
@@ -827,6 +832,8 @@ if [[ "${MODE}" == "interactive" ]]; then
   if printf '%s\n' "${JSON}" > "${JSON_FILE}"; then
 
     echo "${GREEN}saved:   ${JSON_FILE}${RESET}"
+
+    echo "chore(linkrepo): update __linked.json" | /bin/bash "${APPEND_COMMIT}" --if-changed "${JSON_FILE}" || true
   else
 
     echo "${RED}${0} error: can't write file >${JSON_FILE}<${RESET}"
