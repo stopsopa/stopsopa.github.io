@@ -908,3 +908,40 @@ use:
 - Every time delete button on the CRUD is mentioned guard it with `popover-react-popconfirm` skill for react and `popover-vanilla-popconfirm` for vanillajs.
 - Every time I speak about alert read skill `alert-webcomponent` and use that
 - Every time I say I need `modal` on the page to render something i mean to use `popover-react-modal-dialog` skill for react or `popover-vanilla-modal-dialog` for vanilla js
+
+# Commit notes
+
+After every finished change update `.git/__commits/<branch>` (`<branch>` = output of `git branch --show-current`,
+create file and directories if missing). Git hooks use this file as the next commit message and delete it after commit.
+
+Format: Conventional Commits, because version bump is calculated from it:
+
+    type(optional scope): subject
+
+    - change one
+    - change two
+
+    BREAKING CHANGE: what breaks and how to migrate
+
+Pick type from the actual change, don't ask:
+
+| bump  | when                                                                   | type                                                                     |
+| ----- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| major | existing usage stops working: removed/renamed API, changed behaviour   | any type with `!` (`feat!:`) + `BREAKING CHANGE:` footer                 |
+| minor | new backward compatible functionality                                  | `feat`                                                                   |
+| patch | bug fix, performance improvement                                       | `fix`, `perf`                                                            |
+| none  | no effect for users of the code                                        | `docs`, `refactor`, `test`, `chore`, `ci`, `build`, `style`              |
+
+Rules:
+
+- Read the file first and extend it, never drop notes about other changes which are still valid.
+- One file = one commit = one header. Header has the type of the highest bump among all changes in the file:
+  when a `feat` joins a `fix`, change header to `feat` and reword subject to cover both.
+- Subject: imperative, lowercase, no period at the end, whole header max 100 characters.
+- Describe final state compared to the last commit, not the process. Edit or remove lines which are no longer true.
+- `BREAKING CHANGE:` footer only for major, always last, after an empty line.
+- Don't start lines with `#`, git removes them as comments.
+- Unsure between two bumps: pick the higher one and tell me why.
+- Never run `git commit` yourself.
+
+One conflict with this repo: AGENTS.md says a commit message with q as a separate word skips the tests in CI, so a generated message without it will run the full test suite.
