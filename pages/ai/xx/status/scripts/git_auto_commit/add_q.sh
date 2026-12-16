@@ -94,13 +94,27 @@ function report_keys {
 
   local KEYS
   local COMMAND
+  local MARK
+  local MARKS="''"
 
   if [[ ! -f "${KEYMAP}" ]]; then
 
     return 0
   fi
 
-  printf '\n\n'
+  if [[ -f "${LIST}" ]]; then
+
+    while read -r MARK || [[ -n "${MARK}" ]]; do
+
+      if [[ -n "${MARK}" ]]; then
+
+        MARKS="${MARKS}, '${MARK}'"
+      fi
+    done < "${LIST}"
+  fi
+
+  # the second empty line comes from the first key
+  echo ""
 
   # the file in one line, then one line per binding: "keys<tab>command arguments", the same ones only once
   tr '\n\t' '  ' < "${KEYMAP}" | awk '
@@ -147,15 +161,18 @@ function report_keys {
     case "${COMMAND}" in
       "git add-q --commit")
 
-        COMMAND="commit with notes, no notes: add to the last commit if not pushed"
+        COMMAND="use note .git/__commits/<branch>, --amend if not pushed and .git/__commits/<branch> is not there
+stops when no .git/__commits/<branch> and pushed
+(LENIENT MODE - avoiding push --force)"
         ;;
       "git add-q --commit --rewrite-even-when-commit-pushed")
 
-        COMMAND="commit with notes, no notes: add to the last commit even though pushed"
+        COMMAND="use .git/__commits/<branch>, if it doesn't exist then --amend
+(AGGRESSIVE MODE)"
         ;;
       "git add-q")
 
-        COMMAND="next marker in the last commit message, pushed or not"
+        COMMAND="rotate marks ${MARKS} (always, also when pushed)"
         ;;
       "commit")
 
@@ -163,7 +180,8 @@ function report_keys {
         ;;
     esac
 
-    printf '%-8s %s\n' "${KEYS}" "${COMMAND}"
+    # next lines of the description start under the first one: 8 characters of the key + space
+    printf '\n%-8s %s\n' "${KEYS}" "${COMMAND//$'\n'/$'\n'         }"
   done
 }
 
