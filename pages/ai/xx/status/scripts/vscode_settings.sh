@@ -1,7 +1,8 @@
 #
 # ./__linked (whole other repositories linked by "ai linkrepo") is ignored by vscode: search, file watchers, git scan.
 #
-#   CHECK: .vscode/settings.json has everything from vscode_settings.rules.json
+#   CHECK: directory ./__linked doesn't exist (nothing to ignore, settings are not even read),
+#          or .vscode/settings.json has everything from vscode_settings.rules.json
 #   FIX:   adds what is missing in place (bash/node/json/jsonInPlace.ts, comments stay), creates the file if needed
 #
 # - "files.exclude" is not used on purpose: the directory has to stay visible in explorer
@@ -57,6 +58,13 @@ function check {
   local CODE
 
   PLAN=""
+
+  if [[ ! -d "$(pwd)/__linked" ]]; then
+
+    REASON="not needed, there is no directory __linked"
+
+    return 0
+  fi
 
   if ! command -v node > /dev/null 2>&1; then
 
