@@ -109,6 +109,7 @@ Don't pull before that, it brings the old version of the commit back. Scripts ne
 Sublime Merge checks bindings of the pressed key **from the last one in the file to the first** and runs only the first
 one whose all `context` conditions are true. So one key can do different things, and one press never runs two commands.
 
+
 | checked | place in the file | command                        | runs when                                                     |
 | ------- | ----------------- | ------------------------------ | ------------------------------------------------------------- |
 | 1st     | last              | built-in `commit`              | message is typed, there is text **after** the cursor          |

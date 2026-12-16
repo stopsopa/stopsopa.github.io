@@ -113,9 +113,6 @@ function report_keys {
     done < "${LIST}"
   fi
 
-  # the second empty line comes from the first key
-  echo ""
-
   # the file in one line, then one line per binding: "keys<tab>command arguments", the same ones only once
   tr '\n\t' '  ' < "${KEYMAP}" | awk '
     {
@@ -180,8 +177,8 @@ stops when no .git/__commits/<branch> and pushed
         ;;
     esac
 
-    # next lines of the description start under the first one: 8 characters of the key + space
-    printf '\n%-8s %s\n' "${KEYS}" "${COMMAND//$'\n'/$'\n'         }"
+    # 2 empty lines above every key. Next lines of the description start under the first one: 8 characters of the key + space
+    printf '\n\n%-8s %s\n' "${KEYS}" "${COMMAND//$'\n'/$'\n'         }"
   done
 }
 
