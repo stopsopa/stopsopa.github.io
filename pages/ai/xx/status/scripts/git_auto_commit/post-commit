@@ -1,6 +1,6 @@
 #!/bin/bash
 # Deletes notes which prepare-commit-msg used for the commit just created.
-_USED="$(git rev-parse --git-common-dir)/__commits/.used"
+_USED="$(git rev-parse --show-toplevel)/__commits/.used"
 if [[ -f "${_USED}" ]]; then
   rm -f "$(cat "${_USED}")" "${_USED}"
 fi

@@ -1,0 +1,5 @@
+thisfile: ~/.any_shell_common.sh
+~/.any_shell_common.sh log: MAPPED_MACHINE recognized: szm114
+~/.any_shell_common.sh: skipping loading add.sh, key already loaded
+test
+/Users/szdz/.asdf/shims:/opt/homebrew/bin:/opt/homebrew/sbin:/opt/local/bin:/opt/local/sbin:/Users/szdz/.gits:/Users/szdz/.cliauth:/Users/szdz/.gitz:/Users/szdz/.gits:/Users/szdz/.ssenc:/opt/homebrew/opt/git/libexec/git-core:/Users/szdz/.local/bin:/Users/szdz/.pyenv/shims:/Users/szdz/.asdf/shims:/opt/homebrew/bin:/opt/homebrew/sbin:/opt/local/bin:/opt/local/sbin:/Users/szdz/.gits:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/Applications/VMware Fusion.app/Contents/Public:/usr/local/go/bin:/opt/homebrew/bin:/opt/podman/bin:/Users/szdz/.cargo/bin

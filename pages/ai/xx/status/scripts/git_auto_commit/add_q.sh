@@ -1,1 +1,90 @@
-afplay /System/Library/Sounds/Submarine.aiff
+#
+# Switches the marker at the end of the message of the last commit, every run = next state:
+#
+#   no marker -> " q" -> " q [skill]" -> " [skill]" -> no marker
+#
+# - .github/workflows/pipeline.yml reads them from the message: " q" at its end or " q " anywhere skips tests, "[skill]"
+#   starts the job for skills. The marker ends the whole message, not its first line: " q" + new line is not recognised
+# - " [skill] q" (other order) is treated like " q [skill]"
+# - message which is only a marker: "q" -> "q [skill]" -> "[skill]" -> "q", it can't be empty
+# - only the message is changed (git commit --amend --only): staged changes stay staged, notes in __commits stay
+# - commit which is already on a remote branch is refused: amending it would need a force push
+#
+# Called by ctrl+q in Sublime Merge, through git alias: git add-q. Works on the repository of current directory
+#   cd /any/git/repository
+#   /bin/bash /path/to/add_q.sh      # sound + prints the new message. Exit code 0 = done, 1 = error
+#
+
+# (
+# source ~/.any_shell_common.sh
+# echo test 
+# echo $PATH 
+# afplay /System/Library/Sounds/Submarine.aiff
+# ) > /Users/szdz/Workspace/SPECIAL_web/SPECIAL_web/pages/ai/xx/status/scripts/git_auto_commit/add_q.txt
+
+# Sublime Merge started from the Dock doesn't have it in PATH and hooks of gitz fail then
+export PATH="${HOME}/.gitz:${PATH}"
+
+if ! MESSAGE="$(git log -1 --format=%B 2> /dev/null)"; then
+
+  echo "${0} error: not a git repository or there are no commits, pwd=>$(pwd)<" >&2
+
+  exit 1
+fi
+
+REMOTE="$(git branch -r --contains HEAD)"
+
+if [[ -n "${REMOTE}" ]]; then
+
+  echo "${0} error: last commit is already pushed, message not changed, REMOTE=>${REMOTE}<" >&2
+
+  exit 1
+fi
+
+case "${MESSAGE}" in
+  "q")
+
+    MESSAGE="q [skill]"
+    ;;
+  "q [skill]" | "[skill] q")
+
+    MESSAGE="[skill]"
+    ;;
+  "[skill]")
+
+    MESSAGE="q"
+    ;;
+  *" q [skill]")
+
+    MESSAGE="${MESSAGE% q \[skill\]} [skill]"
+    ;;
+  *" [skill] q")
+
+    MESSAGE="${MESSAGE% \[skill\] q} [skill]"
+    ;;
+  *" [skill]")
+
+    MESSAGE="${MESSAGE% \[skill\]}"
+    ;;
+  *" q")
+
+    MESSAGE="${MESSAGE} [skill]"
+    ;;
+  *)
+
+    MESSAGE="${MESSAGE} q"
+    ;;
+esac
+
+# --allow-empty: commit without changes can be amended too
+if ! git commit --quiet --amend --only --allow-empty --cleanup=whitespace -m "${MESSAGE}"; then
+
+  echo "${0} error: git commit --amend failed, MESSAGE=>${MESSAGE}<" >&2
+
+  exit 1
+fi
+
+echo "${MESSAGE}"
+
+# Sublime Merge doesn't show the output: the sound says it is done
+afplay /System/Library/Sounds/Submarine.aiff > /dev/null 2>&1 &

@@ -1,15 +1,15 @@
 #
-# Commit message collected while working: AI (or a human) writes notes to .git/__commits/<branch> and hooks use them
+# Commit message collected while working: AI (or a human) writes notes to __commits/<branch> and hooks use them
 # as the message of the next commit: plain "git commit" = prefilled in the editor, message "." (any GUI) = replaced
 # with notes. After the commit the file is deleted. How it works exactly: comments in git_auto_commit/*
 #
 #   CHECK: 1. core.hooksPath is not set, otherwise git ignores .git/hooks. Not fixed here, hooks_path.sh does it
 #          2. both hooks (HOOKS below) from git_auto_commit/ are in .git/hooks: the same content, regular file, readable and executable
-#          3. directory .git/__commits exists and is writable
+#          3. directory __commits in the root of the project exists, is writable and ignored by git
 #          4. commit.template is not set: with it notes are not prefilled, and when it points to a missing file
 #             plain "git commit" fails
 #   FIX:   2. copies missing / different hooks, chmod 755
-#          3. mkdir, chmod u+rwx
+#          3. mkdir, chmod u+rwx, adds /__commits/ to .git/info/exclude (private, .gitignore of the project is not touched)
 #          4. removes the setting from every scope which has it, also global (affects all repositories).
 #             The template file itself is not touched, command restoring the setting is printed
 #
@@ -79,7 +79,7 @@ function hook_state {
   fi
 }
 
-# sets REASON, HOOKS_DIR and NOTES_DIR, returns 0 = as expected, 1 = fix is needed, 2 = can't be checked
+# sets REASON, HOOKS_DIR, NOTES_DIR and EXCLUDE, returns 0 = as expected, 1 = fix is needed, 2 = can't be checked
 function check {
 
   local HOOK
@@ -98,16 +98,20 @@ function check {
     fi
   done
 
-  # common dir: in linked worktree hooks and notes are in .git of the main one
-  if ! NOTES_DIR="$(git rev-parse --git-common-dir 2> /dev/null)"; then
+  # fails also inside of .git and in a bare repository
+  if ! NOTES_DIR="$(git rev-parse --show-toplevel 2> /dev/null)"; then
 
     REASON="not a git repository"
 
     return 2
   fi
 
-  HOOKS_DIR="${NOTES_DIR}/hooks"
   NOTES_DIR="${NOTES_DIR}/__commits"
+
+  # common dir: in linked worktree hooks are in .git of the main one, notes are in the worktree
+  HOOKS_DIR="$(git rev-parse --git-common-dir)"
+  EXCLUDE="${HOOKS_DIR}/info/exclude"
+  HOOKS_DIR="${HOOKS_DIR}/hooks"
 
   # any scope, also global: exit code decides, the value might be empty
   if VALUE="$(git config --get core.hooksPath)"; then
@@ -129,10 +133,16 @@ function check {
 
   if [[ ! -d "${NOTES_DIR}" ]]; then
 
-    PROBLEMS="${PROBLEMS}, no .git/__commits"
+    PROBLEMS="${PROBLEMS}, no __commits directory"
   elif [[ ! -r "${NOTES_DIR}" || ! -w "${NOTES_DIR}" || ! -x "${NOTES_DIR}" ]]; then
 
-    PROBLEMS="${PROBLEMS}, .git/__commits not writable"
+    PROBLEMS="${PROBLEMS}, __commits not writable"
+  fi
+
+  # without it "git add ." would commit the notes
+  if ! git check-ignore -q "${NOTES_DIR}/.used"; then
+
+    PROBLEMS="${PROBLEMS}, __commits not ignored by git"
   fi
 
   if VALUE="$(git config --show-scope --get commit.template)"; then
@@ -266,6 +276,26 @@ EEE
   done
 }
 
+function ignore_notes {
+
+  if git check-ignore -q "${NOTES_DIR}/.used"; then
+
+    return 0
+  fi
+
+  mkdir -p "$(dirname "${EXCLUDE}")" || fail "can't create directory of EXCLUDE=>${EXCLUDE}<"
+
+  # last line of existing file might have no new line at the end: our line can't be glued to it
+  if [[ -s "${EXCLUDE}" && -n "$(tail -c 1 "${EXCLUDE}")" ]]; then
+
+    echo "" >> "${EXCLUDE}" || fail "can't write EXCLUDE=>${EXCLUDE}<"
+  fi
+
+  echo "/__commits/" >> "${EXCLUDE}" || fail "can't write EXCLUDE=>${EXCLUDE}<"
+
+  echo "${GREEN}/__commits/: added to ${EXCLUDE}${RESET}"
+}
+
 case "${1}" in
   --label)
 
@@ -292,6 +322,8 @@ case "${1}" in
       mkdir -p "${HOOKS_DIR}" "${NOTES_DIR}" || fail "can't create HOOKS_DIR=>${HOOKS_DIR}< or NOTES_DIR=>${NOTES_DIR}<"
 
       chmod u+rwx "${NOTES_DIR}" || fail "can't change privileges of NOTES_DIR=>${NOTES_DIR}<"
+
+      ignore_notes
 
       for HOOK in "${HOOKS[@]}"; do
 
