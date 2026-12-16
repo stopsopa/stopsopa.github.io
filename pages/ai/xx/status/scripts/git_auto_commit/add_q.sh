@@ -25,10 +25,19 @@
 # 1. --commit: commits staged changes, or adds them to the last commit when there are no notes
 # 2. no --commit: switches the marker at the end of the first line of the last commit message, every run = next state:
 #
-#   no marker -> 1st line of list.txt -> 2nd line -> ... -> last line -> no marker
+#   no marker -> 1st marker of the list -> 2nd -> ... -> last one -> no marker
 #
-# - list.txt (next to this script): one marker per line, in the order of switching. Empty lines, spaces around
-#   and repeated lines are ignored. The space between the message and the marker is added here
+# - own list of the project: section "# add_q" of ai.md in the root of the repository, one marker per item, e.g.:
+#
+#     # add_q
+#
+#     - [no ci]
+#     - q
+#
+# - no such section (or nothing in it): list.txt next to this script, one marker per line. Then the command creating
+#   the section is printed at the very end of the output
+# - markers are used in the order of the list. Empty lines, spaces around and repeated ones are ignored.
+#   The space between the message and the marker is added here
 # - the longest matching marker is the current one: "... q [skill]" is "q [skill]", not "[skill]"
 # - more markers in a row (e.g. "[skill] q", not in the list): the last one is the current one, all are replaced
 # - first line which is only a marker: goes from the last one straight to the 1st, it can't be empty
@@ -90,6 +99,91 @@ KEYMAP="${HOME}/Library/Application Support/Sublime Merge/Packages/User/Default 
 # Sublime Merge started from the Dock doesn't have it in PATH and hooks of gitz fail then
 export PATH="${HOME}/.gitz:${PATH}"
 
+# prints items of section "# add_q" of ai.md: "- q" -> "q", also without "- " and in backticks: "- `q`"
+function markers_from_ai_md {
+
+  local TOPLEVEL
+
+  TOPLEVEL="$(git rev-parse --show-toplevel 2> /dev/null)"
+
+  if [[ -z "${TOPLEVEL}" || ! -f "${TOPLEVEL}/ai.md" ]]; then
+
+    return 0
+  fi
+
+  awk '
+    { line = $0; gsub(/^[ \t]+|[ \t\r]+$/, "", line) }
+    line ~ /^#+[ \t]/ { sub(/^#+[ \t]+/, "", line); inside = (line == "add_q"); next }
+    inside {
+      sub(/^[-*][ \t]+/, "", line)
+      if (line ~ /^`.*`$/) { line = substr(line, 2, length(line) - 2) }
+      if (line != "") { print line }
+    }
+  ' "${TOPLEVEL}/ai.md"
+}
+
+# sets MARKERS (array) and MARKERS_SOURCE
+function load_markers {
+
+  local LINE
+  local MARKER
+  local LINES
+
+  MARKERS=()
+  MARKERS_SOURCE="ai.md"
+
+  LINES="$(markers_from_ai_md)"
+
+  if [[ -z "${LINES}" ]]; then
+
+    MARKERS_SOURCE="${LIST}"
+
+    LINES="$(cat "${LIST}" 2> /dev/null)"
+  fi
+
+  # "read" trims spaces
+  while read -r LINE; do
+
+    for MARKER in "${MARKERS[@]}"; do
+
+      if [[ "${MARKER}" = "${LINE}" ]]; then
+
+        LINE=""
+      fi
+    done
+
+    if [[ -n "${LINE}" ]]; then
+
+      MARKERS+=("${LINE}")
+    fi
+  done <<< "${LINES}"
+}
+
+load_markers
+
+# the very end of the output: how to have own list in this project, ready to paste in its root directory
+function report_options {
+
+  if [[ "${MARKERS_SOURCE}" = "ai.md" || "${#MARKERS[@]}" = "0" ]]; then
+
+    return 0
+  fi
+
+  if ! git rev-parse --show-toplevel > /dev/null 2>&1; then
+
+    return 0
+  fi
+
+  echo " "
+  echo "# own list of marks for this project: create section in ai.md"
+  echo "cat <<'EEE' >> ai.md"
+  echo " "
+  echo "# add_q"
+  echo " "
+  printf -- '- %s\n' "${MARKERS[@]}"
+  echo "EEE"
+}
+
 # prints "cmd+s   what it does" for every binding. No file (other computer) = nothing is printed
 function report_keys {
 
@@ -103,16 +197,10 @@ function report_keys {
     return 0
   fi
 
-  if [[ -f "${LIST}" ]]; then
+  for MARK in "${MARKERS[@]}"; do
 
-    while read -r MARK || [[ -n "${MARK}" ]]; do
-
-      if [[ -n "${MARK}" ]]; then
-
-        MARKS="${MARKS}, '${MARK}'"
-      fi
-    done < "${LIST}"
-  fi
+    MARKS="${MARKS}, '${MARK}'"
+  done
 
   # the file in one line, then one line per binding: "keys<tab>command arguments", the same ones only once
   tr '\n\t' '  ' < "${KEYMAP}" | awk '
@@ -190,9 +278,11 @@ function finish {
   if [[ "${?}" = "0" ]]; then
 
     report_keys
+    report_options
   else
 
     report_keys >&2
+    report_options >&2
   fi
 }
 
@@ -344,31 +434,9 @@ SUBJECT="${MESSAGE%%$'\n'*}"
 REST="${MESSAGE#"${SUBJECT}"}"
 OLD="${SUBJECT}"
 
-MARKERS=()
-
-if [[ -f "${LIST}" ]]; then
-
-  # "read" trims spaces. Second condition: last line of the file might have no new line at the end
-  while read -r LINE || [[ -n "${LINE}" ]]; do
-
-    for MARKER in "${MARKERS[@]}"; do
-
-      if [[ "${MARKER}" = "${LINE}" ]]; then
-
-        LINE=""
-      fi
-    done
-
-    if [[ -n "${LINE}" ]]; then
-
-      MARKERS+=("${LINE}")
-    fi
-  done < "${LIST}"
-fi
-
 if [[ "${#MARKERS[@]}" = "0" ]]; then
 
-  echo "${0} error: list of markers doesn't exist or is empty, LIST=>${LIST}<" >&2
+  echo "${0} error: no markers, section '# add_q' of ai.md and LIST=>${LIST}< don't exist or are empty" >&2
 
   exit 1
 fi

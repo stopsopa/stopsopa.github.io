@@ -46,10 +46,26 @@ A typed message is always ignored.
 
 ### cmd+d
 
-Switch the marker at the end of the first line of the last commit message: no marker -> lines of `list.txt` in order ->
+Switch the marker at the end of the first line of the last commit message: no marker -> markers of the list in order ->
 no marker. It works the same **no matter if the commit is pushed or not**.
 Only the message is changed, staged changes and notes stay. Markers are read by
 `.github/workflows/pipeline.yml` (skip tests, job for skills).
+
+The list comes from the first place which has it:
+
+1. section `# add_q` of `ai.md` in the root of the repository, own list of the project:
+
+   ```md
+   # add_q
+
+   - [no ci]
+   - q
+   - [skill]
+   - q [skill]
+   ```
+
+2. `list.txt` next to the script, common for all projects. Then the output ends with a command creating the section above
+   (with the current markers), ready to paste in the root of the project
 
 ## Output
 
@@ -97,7 +113,7 @@ Don't pull before that, it brings the old version of the commit back. Scripts ne
   also without the hooks below
 - `append_commit.sh` - adds a message from stdin to notes of the current branch, unless it is there already:
   `echo "- my change" | /bin/bash append_commit.sh`. Scripts of `pages/ai` use it to report their changes (`pages/ai/PROMPT.md`)
-- `list.txt` - markers for `cmd+d`, one per line
+- `list.txt` - markers for `cmd+d`, one per line, for projects without section `# add_q` in `ai.md`
 - `prepare-commit-msg`, `post-commit` - git hooks, only for commits made without the keys (plain `git commit`, `ai commit`,
   message `.` typed by hand): put notes into the message / delete used notes. Without them message `.` stays `.`. Copies are in
   `.git/hooks`, installed by `ai status` -> `git auto commit message` (`../git_auto_commit.sh`)
@@ -149,7 +165,7 @@ to type the message or use `cmd+e`.
 ```
 
 No `--commit`, so files are not touched: only the mark at the end of the first line of the last commit message is
-switched to the next one from `list.txt`, also when the commit is pushed.
+switched to the next one from the list (`ai.md` or `list.txt`), also when the commit is pushed.
 
 ### 3. `super+e` -> script, aggressive
 
