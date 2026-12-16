@@ -22,16 +22,19 @@
 #
 # Switches the marker at the end of the first line of the last commit message, every run = next state:
 #
-#   no marker -> " q" -> " q [skill]" -> " [skill]" -> no marker
+#   no marker -> 1st line of list.txt -> 2nd line -> ... -> last line -> no marker
 #
-# - .github/workflows/pipeline.yml reads them from the message: " q" at its end or " q " anywhere skips tests, "[skill]"
-#   starts the job for skills. WARNING: " q" + new line is not recognised there, so when the message has more lines
-#   " q" alone doesn't skip tests (" q [skill]" does)
-# - marker at the very end of a longer message (older version of this script put it there) is removed
-# - " [skill] q" (other order) is treated like " q [skill]"
-# - first line which is only a marker: "q" -> "q [skill]" -> "[skill]" -> "q", it can't be empty
+# - list.txt (next to this script): one marker per line, in the order of switching. Empty lines, spaces around
+#   and repeated lines are ignored. The space between the message and the marker is added here
+# - the longest matching marker is the current one: "... q [skill]" is "q [skill]", not "[skill]"
+# - more markers in a row (e.g. "[skill] q", not in the list): the last one is the current one, all are replaced
+# - first line which is only a marker: goes from the last one straight to the 1st, it can't be empty
+# - .github/workflows/pipeline.yml reads markers from the message: " q" at its end or " q " anywhere skips tests,
+#   "[skill]" starts the job for skills. WARNING: " q" + new line is not recognised there, so when the message has
+#   more lines " q" alone doesn't skip tests (" q [skill]" does)
 # - only the message is changed (git commit --amend --only): staged changes stay staged, notes in __commits stay
-# - commit which is already on a remote branch is refused: amending it would need a force push
+# - commit which is already pushed is changed too, but only locally: it gets a new hash, so the branch diverges from
+#   the remote one and needs "git push --force-with-lease" (printed as a warning, never executed here)
 #
 # Called by ctrl+q in Sublime Merge, through git alias: git add-q. Works on the repository of current directory
 #   cd /any/git/repository
@@ -45,6 +48,22 @@
 # afplay /System/Library/Sounds/Submarine.aiff
 # ) > /Users/szdz/Workspace/SPECIAL_web/SPECIAL_web/pages/ai/xx/status/scripts/git_auto_commit/add_q.txt
 
+_SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
+_SHELL="$(basename ${_SHELL//-/})"
+case ${_SHELL} in
+  zsh)
+    _DIR="$( cd "$( dirname "${(%):-%x}" )" && pwd -P )"
+    ;;
+  sh)
+    _DIR="$( cd "$( dirname "${0}" )" && pwd -P )"
+    ;;
+  *)
+    _DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+    ;;
+esac
+
+LIST="${_DIR}/list.txt"
+
 # Sublime Merge started from the Dock doesn't have it in PATH and hooks of gitz fail then
 export PATH="${HOME}/.gitz:${PATH}"
 
@@ -55,72 +74,81 @@ if ! MESSAGE="$(git log -1 --format=%B 2> /dev/null)"; then
   exit 1
 fi
 
+# before the amend: the new commit is not on any remote branch
 REMOTE="$(git branch -r --contains HEAD)"
-
-if [[ -n "${REMOTE}" ]]; then
-
-  echo "${0} error: last commit is already pushed, message not changed, REMOTE=>${REMOTE}<" >&2
-
-  exit 1
-fi
 
 # first line, and everything after it (starts with new line, empty when there is only one line)
 SUBJECT="${MESSAGE%%$'\n'*}"
 REST="${MESSAGE#"${SUBJECT}"}"
 
-case "${REST}" in
-  *" q [skill]")
+MARKERS=()
 
-    REST="${REST% q \[skill\]}"
-    ;;
-  *" [skill] q")
+if [[ -f "${LIST}" ]]; then
 
-    REST="${REST% \[skill\] q}"
-    ;;
-  *" [skill]")
+  # "read" trims spaces. Second condition: last line of the file might have no new line at the end
+  while read -r LINE || [[ -n "${LINE}" ]]; do
 
-    REST="${REST% \[skill\]}"
-    ;;
-  *" q")
+    for MARKER in "${MARKERS[@]}"; do
 
-    REST="${REST% q}"
-    ;;
-esac
+      if [[ "${MARKER}" = "${LINE}" ]]; then
 
-case "${SUBJECT}" in 
-  "q")
+        LINE=""
+      fi
+    done
 
-    SUBJECT="q [skill]"
-    ;;
-  "q [skill]" | "[skill] q")
+    if [[ -n "${LINE}" ]]; then
 
-    SUBJECT="[skill]"
-    ;;
-  "[skill]")
+      MARKERS+=("${LINE}")
+    fi
+  done < "${LIST}"
+fi
 
-    SUBJECT="q"
-    ;;
-  *" q [skill]")
+if [[ "${#MARKERS[@]}" = "0" ]]; then
 
-    SUBJECT="${SUBJECT% q \[skill\]} [skill]"
-    ;;
-  *" [skill] q")
+  echo "${0} error: list of markers doesn't exist or is empty, LIST=>${LIST}<" >&2
 
-    SUBJECT="${SUBJECT% \[skill\] q} [skill]"
-    ;;
-  *" [skill]")
+  exit 1
+fi
 
-    SUBJECT="${SUBJECT% \[skill\]}"
-    ;;
-  *" q")
+# sets FOUND: index of the longest marker at the end of SUBJECT, -1 = there is none
+function find_marker {
 
-    SUBJECT="${SUBJECT} [skill]"
-    ;;
-  *)
+  local I
+  local LENGTH="0"
 
-    SUBJECT="${SUBJECT} q"
-    ;;
-esac
+  FOUND="-1"
+
+  for I in "${!MARKERS[@]}"; do
+
+    # space in front of both: matches also SUBJECT which is only a marker
+    if [[ " ${SUBJECT}" = *" ${MARKERS[${I}]}" && "${#MARKERS[${I}]}" -gt "${LENGTH}" ]]; then
+
+      FOUND="${I}"
+      LENGTH="${#MARKERS[${I}]}"
+    fi
+  done
+}
+
+find_marker
+
+NEXT="$((FOUND + 1))"
+
+while [[ "${FOUND}" != "-1" ]]; do
+
+  SUBJECT="${SUBJECT%"${MARKERS[${FOUND}]}"}"
+  SUBJECT="${SUBJECT% }"
+
+  find_marker
+done
+
+if [[ -z "${SUBJECT}" ]]; then
+
+  # only a marker: after the last one goes the 1st, empty message is not possible
+  SUBJECT="${MARKERS[$((NEXT % ${#MARKERS[@]}))]}"
+elif [[ "${NEXT}" -lt "${#MARKERS[@]}" ]]; then
+
+  SUBJECT="${SUBJECT} ${MARKERS[${NEXT}]}"
+fi
 
 MESSAGE="${SUBJECT}${REST}"
 
@@ -133,6 +161,15 @@ if ! git commit --quiet --amend --only --allow-empty --cleanup=whitespace -m "${
 fi
 
 echo "${MESSAGE}"
+
+if [[ -n "${REMOTE}" ]]; then
+
+  cat >&2 <<EEE
+
+${0} warning: the old version of this commit is already pushed, REMOTE=>${REMOTE}<
+to replace it there: git push --force-with-lease
+EEE
+fi
 
 # Sublime Merge doesn't show the output: the sound says it is done
 # afplay /System/Library/Sounds/Submarine.aiff > /dev/null 2>&1 &
