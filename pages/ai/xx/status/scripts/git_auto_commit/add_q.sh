@@ -20,7 +20,10 @@
 # 
 
 #
-# Switches the marker at the end of the first line of the last commit message, every run = next state:
+# Design of the whole flow (keys, hooks, notes): ADD_Q.md. Two modes:
+#
+# 1. --commit: commits staged changes, or adds them to the last commit when there are no notes
+# 2. no --commit: switches the marker at the end of the first line of the last commit message, every run = next state:
 #
 #   no marker -> 1st line of list.txt -> 2nd line -> ... -> last line -> no marker
 #
@@ -33,24 +36,23 @@
 #   "[skill]" starts the job for skills. WARNING: " q" + new line is not recognised there, so when the message has
 #   more lines " q" alone doesn't skip tests (" q [skill]" does)
 #
-# Nothing is switched when there are staged changes and no notes for the next commit (.git/__commits/<branch>):
-# staged changes are added to the last commit instead, its message stays. With notes staged changes belong
-# to the next commit, so they stay staged and only the message of the last one is changed.
+# In this mode only the message is changed (git commit --amend --only): staged changes stay staged, notes stay.
 #
-# Commit which is already pushed is refused (it would need "git push --force-with-lease", never executed here),
-# unless --rewrite-even-when-commit-pushed is given.
+# Both modes refuse to amend a commit which is already pushed (it would need "git push --force-with-lease", never
+# executed here), unless --rewrite-even-when-commit-pushed is given.
 #
 # Keys in Sublime Merge, through git alias:
 #   cmd+s   git add-q --commit
-#   ctrl+q  git add-q
+#   cmd+e   git add-q --commit --rewrite-even-when-commit-pushed
+#   cmd+d   git add-q
 #   ctrl+r  git add-q --rewrite-even-when-commit-pushed
 #
 # Works on the repository of current directory
 #   cd /any/git/repository
-#   /bin/bash /path/to/add_q.sh            # as above, prints the new message. Exit code 0 = done, 1 = error
+#   /bin/bash /path/to/add_q.sh            # next marker, prints the new message. Exit code 0 = done, 1 = error
 #   /bin/bash /path/to/add_q.sh --commit   # notes exist: git commit -m . (hook replaces "." with notes),
-#                                          # no notes: adds staged changes to the last commit, never switches markers
-#   /bin/bash /path/to/add_q.sh --rewrite-even-when-commit-pushed
+#                                          # no notes: git commit --amend --no-edit
+#   /bin/bash /path/to/add_q.sh [--commit] --rewrite-even-when-commit-pushed   # the same, also for pushed commit
 #
 
 # (
@@ -128,13 +130,16 @@ fi
 
 REMOTE="$(git branch -r --contains HEAD)"
 
-if [[ -n "${REMOTE}" && -z "${REWRITE_PUSHED}" ]]; then
+function refuse_pushed {
 
-  # GUI shows it in a small window, so only what to do, after 3 new lines
-  printf '\n\n\n%s\n' "Create commit message manually because commit was pushed unless you want that then press ctrl+r" >&2
+  if [[ -n "${REMOTE}" && -z "${REWRITE_PUSHED}" ]]; then
 
-  exit 1
-fi
+    # GUI shows it in a small window, so only what to do, after 3 new lines
+    printf '\n\n\n%s\n' "${1}" >&2
+
+    exit 1
+  fi
+}
 
 function warn_pushed {
 
@@ -148,14 +153,16 @@ EEE
   fi
 }
 
-STAGED=""
+if [[ -n "${COMMIT}" ]]; then
 
-if ! git diff --cached --quiet; then
+  if git diff --cached --quiet; then
 
-  STAGED="1"
-fi
+    echo "${0} error: nothing to commit, there are no staged changes" >&2
 
-if [[ -n "${STAGED}" && -z "${NOTES}" ]]; then
+    exit 1
+  fi
+
+  refuse_pushed "Create commit message manually - use meta+e to use --amend mode or type commit message yourself"
 
   if ! git commit --quiet --amend --no-edit; then
 
@@ -171,12 +178,7 @@ if [[ -n "${STAGED}" && -z "${NOTES}" ]]; then
   exit 0
 fi
 
-if [[ -n "${COMMIT}" ]]; then
-
-  echo "${0} error: nothing to commit, there are no staged changes and no notes" >&2
-
-  exit 1
-fi
+refuse_pushed "Create commit message manually because commit was pushed unless you want that then press ctrl+r"
 
 # first line, and everything after it (starts with new line, empty when there is only one line)
 SUBJECT="${MESSAGE%%$'\n'*}"
