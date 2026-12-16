@@ -77,7 +77,7 @@ Date segment:
 - is generated once, with the registry entry. When `filename` changes later, replace only the subject and keep the
   date segment as it is
 - belongs only to `filename`, not to the random name of the memory file (section 3)
-- is not added to existing entries and files without it, unless the user asks
+- is not added to existing entries and files without it, the user does that with `ai status`
 
 Subject must:
 
