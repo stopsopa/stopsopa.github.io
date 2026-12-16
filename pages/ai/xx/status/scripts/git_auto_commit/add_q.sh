@@ -1,3 +1,11 @@
+# 
+# 
+# for this bad boy we need
+#   git config --global alias.add-q '!/bin/bash "/Users/szdz/Workspace/SPECIAL_web/SPECIAL_web/pages/ai/xx/status/scripts/git_auto_commit/add_q.sh"'
+# 
+# 
+# 
+
 #
 # Switches the marker at the end of the message of the last commit, every run = next state:
 #
