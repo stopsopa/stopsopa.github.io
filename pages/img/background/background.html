@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0"
+    />
+
+    <title>stopsopa.github.io</title>
+
+    <style>
+      html {
+        background: #fff;
+      }
+
+      /* graph is under the body, so anything painted by body would cover it */
+      body.layout.bg {
+        position: relative;
+        min-height: 100vh;
+        background: none;
+
+        /* static tree from css/main.css, replaced here with the animated one */
+        > .body {
+          background-image: none;
+        }
+
+        .inside {
+          box-sizing: content-box;
+          max-width: 1500px;
+          margin: auto;
+          /* keeps the text away from the graph when there is no free space on sides */
+          padding: 20px 65px;
+        }
+      }
+
+      /* as high as the whole document, also when content is added later */
+      .git-graph {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        /* 5 lanes, 11px each (maxLanes * laneGap) */
+        width: 55px;
+        /* without it moving canvas could make the document higher */
+        overflow: clip;
+        z-index: -1;
+        pointer-events: none;
+      }
+
+      .git-graph-controls {
+        position: sticky;
+        top: 10px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        padding: 15px;
+        background: rgb(255 255 255 / 90%);
+        border: 1px solid #ccc;
+        border-radius: 6px;
+
+        label {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+      }
+    </style>
+  </head>
+
+  <body class="layout bg">
+    <div class="git-graph" aria-hidden="true"></div>
+    <div class="body">
+      <div class="inside">
+        <h2>Growing git graph background</h2>
+        <div class="git-graph-controls">
+          <label>
+            pattern
+            <select data-testid="git-graph-pattern">
+              <option value="0">random, endless</option>
+              <option value="40">loop, 40 rows</option>
+              <option value="12">loop, 12 rows</option>
+            </select>
+          </label>
+          <label>
+            speed
+            <input type="range" min="0.5" max="60" step="0.5" value="3" data-testid="git-graph-speed" />
+          </label>
+          <label>
+            top offset
+            <input type="range" min="0" max="400" step="1" value="60" data-testid="git-graph-top-offset" />
+            <output data-testid="git-graph-top-offset-value"></output>
+          </label>
+          <label>
+            opacity
+            <input type="range" min="0.05" max="1" step="0.05" value="1" data-testid="git-graph-opacity" />
+          </label>
+          <button type="button" data-testid="git-graph-restart">new random tree</button>
+          <button type="button" data-testid="git-graph-add-paragraphs">add 10 paragraphs</button>
+        </div>
+        <div class="git-graph-lorem" data-testid="git-graph-lorem"></div>
+      </div>
+    </div>
+    <script type="module">
+      import gitGraphBackground from "./gitGraphBackground.js";
+
+      const find = (name) => document.querySelector(`[data-testid="git-graph-${name}"]`);
+      const container = document.querySelector(".git-graph");
+      const pattern = find("pattern");
+      const speed = find("speed");
+      const topOffset = find("top-offset");
+      const opacity = find("opacity");
+
+      const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
+
+      const lorem =
+        "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. ";
+
+      let paragraphs = 0;
+
+      function addParagraphs(count) {
+        for (let i = 0; i < count; i += 1) {
+          const p = document.createElement("p");
+          paragraphs += 1;
+          p.textContent = `${paragraphs}. ${lorem.repeat(1 + (paragraphs % 3))}`;
+          find("lorem").append(p);
+        }
+      }
+
+      addParagraphs(100);
+
+      // browsers restore values of the form after reload
+      const applyOpacity = () => (container.style.opacity = opacity.value);
+
+      const showTopOffset = () => (find("top-offset-value").textContent = `${topOffset.value}px`);
+
+      applyOpacity();
+      showTopOffset();
+
+      find("add-paragraphs").addEventListener("click", () => addParagraphs(10));
+
+      // graph starts from the bottom of the viewport, so wait until styles are loaded and position of scroll is restored
+      window.allLoaded = window.allLoaded || [];
+      window.allLoaded.push(() => {
+        const graph = gitGraphBackground(container, {
+          seed: randomSeed(),
+          speed: Number(speed.value),
+          loopRows: Number(pattern.value),
+          topOffset: Number(topOffset.value),
+          // tree-top.crf15.avif is displayed with 1/3 of its original size in css/main.css, here 1/2
+          maxLanes: 5,
+          laneGap: 11,
+          rowGap: 13,
+          lineWidth: 2,
+          dotRadius: 3.5,
+        });
+
+        opacity.addEventListener("input", applyOpacity);
+        speed.addEventListener("input", () => graph.set({ speed: Number(speed.value) }));
+        topOffset.addEventListener("input", () => {
+          showTopOffset();
+          graph.set({ topOffset: Number(topOffset.value) });
+        });
+        pattern.addEventListener("change", () => graph.set({ loopRows: Number(pattern.value) }));
+        find("restart").addEventListener("click", () => graph.set({ seed: randomSeed() }));
+      });
+    </script>
+    <script type="module" src="/js/github.js"></script>
+  </body>
+</html>
