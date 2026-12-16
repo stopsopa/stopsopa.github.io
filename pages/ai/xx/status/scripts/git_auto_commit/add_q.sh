@@ -3,7 +3,16 @@
 # for this bad boy we need
 #   git config --global alias.add-q '!/bin/bash "/Users/szdz/Workspace/SPECIAL_web/SPECIAL_web/pages/ai/xx/status/scripts/git_auto_commit/add_q.sh"'
 # 
+# to see cat 
+#   cat ~/.gitconfig
+#   git config --get-regexp '^alias\.'
+#   git config --show-origin --get-regexp '^alias\.'
 # 
+#   warning make sure to have 
+#
+# # gitz - https://github.com/stopsopa/gitz
+# export PATH="${HOME}/.gitz:${PATH}"
+# in ~/.any_shell_common.sh
 # 
 
 #
