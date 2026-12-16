@@ -8,7 +8,8 @@
 #   1. url of remote "origin" of the repository in pwd (git remote get-url origin). No repository / no origin: exit 1
 #   2. name of the project from that url (the same normalisation as ../lib/projectName.ts):
 #        git@github.com:stopsopa/play-app.git  ->  github.com:stopsopa__play-app.git
-#   3. url of the UI is built, printed and opened in the browser
+#   3. the dev server has to answer: waits for it in a loop (see below)
+#   4. url of the UI is built, printed and opened in the browser
 #
 # It doesn't check if the project is registered: the tab "Project" says "not found" then.
 # Register it first with ./new_project.sh (ai agents_md -- new_project).
@@ -24,7 +25,10 @@
 # lives in and validated by ./lib.sh (described there) - works from any directory without any setup.
 #
 # The dev server is not running (nobody answers on its url): the script says so, suggests to start it with the
-# alias "sopa" and exits with 1 - nothing is opened. Not checked with --print.
+# alias "sopa" (in another terminal) and waits for any key, then checks again - and so on until the server answers.
+# Only then the url is printed and opened. Ctrl+C to quit.
+# Without a terminal on stdin (scripts, AI agents) it doesn't wait: the same suggestion and exit 1.
+# Not checked with --print.
 #
 # Exit codes: 0 url printed (and opened), 1 any error (message says what and in which directory)
 
@@ -85,19 +89,21 @@ done
 # after the arguments (--help needs nothing): env vars loaded + validated, functions agents_md_*
 source "${_DIR}/lib.sh"
 
-# a page of the UI is going to be opened in the browser: the dev server has to run. It doesn't: how to start it
-# (alias "sopa") is printed and the script ends. --print only prints the url, it doesn't need the server
-if [[ "${PRINT}" != "1" ]]; then
-  agents_md_require_server || exit 1
-fi
-
 # 1. url of remote "origin"
 GIT_URL="$(agents_md_git_url)" || exit 1
 
 # 2. name of the project
 NAME="$(agents_md_project_name "${GIT_URL}")" || exit 1
 
-# 3. url of the UI
+# 3. a page of the UI is going to be opened in the browser: the dev server has to run. It doesn't: how to start it
+# (alias "sopa") is printed and checked again after a key is pressed, until it runs.
+# After steps 1 and 2, so nobody waits for the server only to be told that this is not a git repository.
+# --print only prints the url, it doesn't need the server
+if [[ "${PRINT}" != "1" ]]; then
+  agents_md_wait_for_server || exit 1
+fi
+
+# 4. url of the UI
 URL="$(agents_md_ui_url "t=project&project=$(agents_md_urlencode "${NAME}")")"
 
 if [[ "${PRINT}" == "1" ]]; then

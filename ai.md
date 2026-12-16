@@ -10,3 +10,9 @@ Directory where to copy icon svg files in this project is `svg`
 # context directory
 
 - [./context](./context)
+
+# add_q
+- [no ci]
+- q
+- [skill]
+- q [skill]

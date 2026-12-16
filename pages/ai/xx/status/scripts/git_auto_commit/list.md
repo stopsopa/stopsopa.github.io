@@ -1,8 +1,5 @@
 # add_q
 - [no ci]
-- q
-- [skill]
-- q [skill]
 
 # you can create section 
 

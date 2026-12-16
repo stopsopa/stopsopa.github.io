@@ -946,3 +946,5 @@ Rules:
 - Never run `git commit` yourself.
 
 One conflict with this repo: AGENTS.md says a commit message with q as a separate word skips the tests in CI, so a generated message without it will run the full test suite.
+
+When working with node.js scripts and ingesting env vars from any .env file use native --env-file parameter.

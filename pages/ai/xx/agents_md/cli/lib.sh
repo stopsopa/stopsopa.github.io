@@ -17,6 +17,8 @@
 #   agents_md_md_files                                  # AGENTS.md,CLAUDE.md  (the ones which exist in pwd, can be empty)
 #   agents_md_open "https://..."                        # opens the url in the browser
 #   agents_md_require_server || exit 1                  # the dev server answers? No: says how to start it ("sopa"), return 1
+#   agents_md_wait_for_server || exit 1                 # the same, but in a loop: says "sopa", waits for a key, checks again
+#                                                       # ... until the server answers (no terminal: return 1 at once)
 #   agents_md_project_exists "github.com:stopsopa__play-app.git"   # asks matcher (./matcher.sh): exit code 0 - it is
 #                                                       # a project of agents_md, 1 - it is not, 2 - matcher didn't say
 #   agents_md_project_restore "github.com:stopsopa__play-app.git" "STOPSOPA__play-app/STOPSOPA__play-app"
@@ -323,6 +325,13 @@ function agents_md_md_files {
   printf '%s' "${MD_FILES}"
 }
 
+# One quick check if the dev server answers, prints nothing: return 0 - it does, 1 - it doesn't.
+# What is asked and why: see agents_md_require_server
+#   if agents_md_server_running; then ... fi
+function agents_md_server_running {
+  curl -k -s -o /dev/null --max-time 3 "$(agents_md_origin)/agents_md/matcher/status"
+}
+
 # Is the dev server (the one which serves the UI) running? A script which is going to open a page of the UI in
 # the browser asks first: a browser tab with "can't connect" says nothing about what to do.
 # Asked with one quick request to GET /agents_md/matcher/status (it never starts the matcher process).
@@ -334,7 +343,7 @@ function agents_md_require_server {
 
   ORIGIN="$(agents_md_origin)"
 
-  if curl -k -s -o /dev/null --max-time 3 "${ORIGIN}/agents_md/matcher/status"; then
+  if agents_md_server_running; then
     return 0
   fi
 
@@ -351,6 +360,47 @@ and run this command again
 EEE
 
   return 1
+}
+
+# Interactive version of agents_md_require_server: doesn't give up when the dev server is not running.
+# In a loop: check, no answer = say how to start it ("sopa", in another terminal), wait for any key, check again.
+# Ends with return 0 when the server answers (Ctrl+C ends the whole script).
+# stdin is not a terminal (called by a script / AI agent): nobody can press a key, so it is the same as
+# agents_md_require_server - message and return 1. All messages go to stderr.
+#   agents_md_wait_for_server || exit 1
+function agents_md_wait_for_server {
+  if [[ ! -t 0 ]]; then
+    agents_md_require_server
+    return "${?}"
+  fi
+
+  local ORIGIN
+
+  ORIGIN="$(agents_md_origin)"
+
+  while ! agents_md_server_running; do
+    cat <<EEE 1>&2
+
+the dev server is not running: nobody answers on ORIGIN=>${ORIGIN}<
+
+start it in another terminal with the alias:
+
+    sopa
+
+then press any key to check again (Ctrl+C to quit)
+
+EEE
+
+    # failed read = the terminal is gone: without this check the loop would spin forever
+    if ! IFS= read -r -s -n 1; then
+      echo "${0} error: can't read a key from the terminal (called in _PWD=>${_PWD}<)" 1>&2
+      return 1
+    fi
+
+    echo "checking ..." 1>&2
+  done
+
+  return 0
 }
 
 # Is there a project with this name in agents_md? Asked from the matcher process - the one which keeps all
