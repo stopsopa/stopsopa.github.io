@@ -36,7 +36,7 @@ Purpose (user's words): "to not have any doubts how each element is called in th
   - popovers list alternative names of each element
   - links to the most official pages about each element
   - default page setup of the project (github.js), linked from parent `pages/mac/index.template.html`
-  - everything documented here, in the structure of the `context-logger` skill
+  - everything documented here
 
 ## Important Decisions and Rationale
 
