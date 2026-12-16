@@ -1,0 +1,114 @@
+@import "../../../lib/popover/popover.css";
+
+body {
+  font-family: "Google Sans", Roboto, Arial, sans-serif;
+  margin: 0;
+  padding: 16px;
+}
+
+.jsd-entry {
+  border: 1px solid #c9c9c9;
+  border-radius: 4px;
+  margin-bottom: 16px;
+  padding: 12px;
+
+  .jsd-entry-head {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .jsd-entry-name {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+  }
+
+  .jsd-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
+
+    > * {
+      flex: 1 1 200px;
+    }
+
+    /* path is the longest value */
+    > :last-child {
+      flex: 3 1 400px;
+    }
+  }
+}
+
+/* values taken from the url; the variable is also the background of the floating label */
+.jsd-readonly {
+  --gcp-css-bg: #f1f3f4;
+}
+
+.jsd-add {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.jsd-icon-button {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+/* input with a link, full width, copy button on the right */
+.jsd-link {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  margin-bottom: var(--gcp-css-field-gap, 19px);
+
+  /* the gap below is moved from the input to the whole row, otherwise the input is centered together with it */
+  .jsd-link-input.input-wrapper {
+    flex: 1;
+    margin: 0;
+    min-width: 0;
+  }
+
+  .jsd-link-actions {
+    align-items: center;
+    display: flex;
+    flex: none;
+    gap: 8px;
+  }
+
+  .jsd-link-copy {
+    align-items: center;
+    display: inline-flex;
+    flex: none;
+  }
+
+  /* the link has no text, only the icon from gcp-css, shifted there to fit next to a text */
+  .jsd-link-actions .jsd-link-open {
+    display: inline-flex;
+
+    &::after {
+      margin: 0;
+    }
+  }
+}
+
+.jsd-tooltip {
+  background: #3c4043;
+  border: 0;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 12px;
+  padding: 4px 8px;
+  --popover-offset: 6px;
+}
+
+/* no "display" here: it would show the closed popover */
+.jsd-confirm {
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.15);
+  padding: 12px 16px;
+}

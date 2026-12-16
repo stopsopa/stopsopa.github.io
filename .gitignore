@@ -52,6 +52,14 @@ bash/auth/server.js
 bash/auth/toBitwarden.js
 bash/hardlink/hardlink.js
 es.mjs
+js/jsdelivr/combine.js
+js/jsdelivr/combine.test.js
+js/jsdelivr/githubUrl.js
+js/jsdelivr/githubUrl.test.js
+js/jsdelivr/jsdelivr.js
+js/jsdelivr/jsdelivr.test.js
+js/jsdelivr/npm.js
+js/jsdelivr/npm.test.js
 js/mobileLinks/link-popup.js
 lib/cli.fixtures/emit.js
 lib/cli.js

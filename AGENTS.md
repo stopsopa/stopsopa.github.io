@@ -896,3 +896,11 @@ use:
 - assert.throws() - Test synchronous exceptions.
 - assert.rejects() - Test asynchronous exceptions.
 - assert.match() - Test string patterns.
+
+
+- When file named `xx.ts` or `xx.cjs` mentioned or generaly `xx` mentioned out of the blue then know to load `xx` skill.
+- when working with bash and generally any shell script absolutely always follow `bash-scripting` skill when editing and when creating new shell scripts
+- Every time you are tempted to use 'title' html attribute instead of it use either `popover-vanilla-tooltip` skill for vanilla js `popover-react-tooltip` skill for react js
+- When aksed to find svg icon follow skill `stopsopa_icons`
+- Every time I mention ace editor see into skills `ace-editor-web-component`
+- Every time delete button on the CRUD is mentioned guard it with `popover-react-popconfirm` skill for react and `popover-vanilla-popconfirm` for vanillajs

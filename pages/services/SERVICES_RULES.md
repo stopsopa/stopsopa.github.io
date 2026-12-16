@@ -2,6 +2,23 @@
 
 When directed to this skill aks me first which mode to use and then stick to it.
 
+# always link new service in /index.html
+
+Every time you create a new service, link it in `/index.html` (project root) as part of the same task, without asking.
+It applies to every mode below.
+
+Add one `<li>` to the list under `<h2>Services</h2>`:
+
+```html
+<li data-icon="📦"><a href="pages/services/<directory>/index.html">Name of the service</a></li>
+```
+
+- `data-icon` - one emoji matching the purpose of the service, not used yet by another service on that list.
+  Keep it in the attribute, not in the text: the list is sorted by text (`data-do-sort`).
+- position on the list doesn't matter, it is sorted in the browser.
+- `href` points to the html file of the service (`*.rendered.html` when the page is made from `*.template.html`).
+- service already linked: don't add it again, only fix the link when the file was moved or renamed.
+
 <mode:imports>
 
 # Mode: When imports needed

@@ -35,6 +35,10 @@ TESTS=(
   "pages/ai/xx/agents_md/lib/projectName.test.ts"
   "pages/ai/xx/agents_md/ui/cutMd.test.ts"
   "js/jsdelivr/jsdelivr.test.ts"
+  "js/jsdelivr/npm.test.ts"
+  "js/jsdelivr/githubUrl.test.ts"
+  "js/jsdelivr/combine.test.ts"
+  "pages/services/jsdelivr/entries.test.ts"
 )
 
 if [[ "${1}" = "--help" ]]; then
