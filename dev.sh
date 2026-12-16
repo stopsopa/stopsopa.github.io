@@ -106,19 +106,6 @@ source "${_DIR}/bash/colours.sh";
 export DLOGGERN=12
 export DLOGGERN_COLOR=true
 
-# -L file       True if file exists and is a symbolic link.
-if [ ! -L _______index.html ]; then
-
-  set +e
-  ln -s index.html _______index.html
-fi
-
-if [ ! -L _______index.html ]; then
-    { red "${0} error: _______index.html is not a symbolic link and it can't be created"; } 2>&3
-
-    exit 1
-fi
-
 ENV=".env"
 
 if [ ! -f "${ENV}" ]; then

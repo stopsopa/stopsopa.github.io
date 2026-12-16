@@ -14,6 +14,10 @@
 # export PATH="${HOME}/.gitz:${PATH}"
 # in ~/.any_shell_common.sh
 # 
+# And line 
+#       "~/Library/Application Support/Sublime Merge/Packages/User/Default (OSX).sublime-keymap::$GITS_TARGETDIR/sublime_merge/Default (OSX).sublime-keymap" 
+# is ~/Workspace/SPECIAL_storage/SPECIAL_storage/.git/gits.sh important too
+# 
 
 #
 # Switches the marker at the end of the message of the last commit, every run = next state:

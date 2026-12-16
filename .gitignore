@@ -25,7 +25,6 @@ yarn-error.log
 *.node.bundled.gitignored.cjs
 **/*.rendered.html
 pages/coverage
-/_______index.html
 .cache_ggshield
 /ttt/
 /coverage/
