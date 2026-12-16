@@ -9,7 +9,7 @@
  *
  *   [refresh]  repo dir, branch
  *   +---------------------------------+------------------------------------------------+
- *   | tabs: Not staged (n) | Staged (n) |  diff of the selected file (MonacoDiff)        |
+ *   | tabs: History | Not staged | Staged |  diff of the selected file (MonacoDiff)        |
  *   |   [stage all] / [unstage all]   |  left: before, right: after                    |
  *   |   [+] M  snippets/a.md          |                                                |
  *   |   [+] ?? snippets/new.md        |                                                |
@@ -19,6 +19,14 @@
  * Endpoints: GET /git/status, GET /git/diff, POST /git/stage | /git/unstage | /git/commit
  * (../express/git/index.ts). "Diff" are both full texts (not `git diff`: it skips new files), compared in the browser:
  *   Not staged: index (or HEAD) -> file on disk,   Staged: HEAD -> index.
+ *
+ * Pull / Push (POST /git/pull, /git/push), in the tab "History" above the commits: only the current branch. Numbers on the buttons = commits behind / ahead of
+ * the remote. The remote is asked (POST /git/fetch) on every opening of the modal and on "Refresh", the background
+ * poll doesn't use the network.
+ *
+ * Tab "History" (GET /git/history): commits of the current branch and of its upstream, the newest first. Labels show
+ * where the local branch and where the remote one is, ↑ = commit not pushed yet, ↓ = not pulled yet. Other branches
+ * are not shown on purpose. Loaded when the tab is opened and again when one of both sides moves.
  *
  * Used skills: "popover-react-modal-dialog" (lib/popover/PopoverModal.tsx), "monaco-wc-react" (MonacoDiff, read only),
  * "vanilla-tabs" React mode (pages/tabs/Tabs.tsx). MonacoDiff is outside of the tabs on purpose: Monaco in a hidden
@@ -38,7 +46,9 @@
  * agents-md-git-message, agents-md-git-commit, agents-md-git-error, agents-md-git-output,
  * agents-md-git-check-<side>-<file>, agents-md-git-check-all-<side>, agents-md-git-<stage|unstage>-selected,
  * agents-md-git-discard-<side>-<file>, agents-md-git-discard-selected-<side>, agents-md-git-confirm,
- * agents-md-git-confirm-yes, agents-md-git-confirm-no.
+ * agents-md-git-confirm-yes, agents-md-git-confirm-no, agents-md-git-pull, agents-md-git-push,
+ * agents-md-git-tab-history, agents-md-git-history, agents-md-git-history-sync, agents-md-git-history-row-<short hash>,
+ * agents-md-git-history-local, agents-md-git-history-remote.
  */
 import React, { useEffect, useRef, useState } from "react";
 
@@ -62,7 +72,39 @@ type GitFile = {
   untracked: boolean;
 };
 
-type GitStatus = { dir: string; branch: string; files: GitFile[] };
+type GitStatus = {
+  dir: string;
+  branch: string;
+  // null: the branch has no upstream
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+  // hashes of the last commits: local (null: no commit yet) and remote
+  head: string | null;
+  upstream_head: string | null;
+  files: GitFile[];
+};
+
+type GitCommit = {
+  hash: string;
+  short: string;
+  author: string;
+  date: string;
+  subject: string;
+  // local: not pushed yet, remote: not pulled yet
+  where: "both" | "local" | "remote";
+};
+
+type GitHistory = { commits: GitCommit[]; limit: number };
+
+const WHERE: Record<GitCommit["where"], { sign: string; label: string }> = {
+  both: { sign: "•", label: "local and remote" },
+  local: { sign: "↑", label: "not pushed yet" },
+  remote: { sign: "↓", label: "not pulled yet" },
+};
+
+// index of the tab "History"
+const HISTORY_TAB = 0;
 
 type Side = "staged" | "unstaged";
 
@@ -163,8 +205,13 @@ export default function GitChanges() {
 
   const [busy, setBusy] = useState(false);
 
-  // 0: not staged, 1: staged
-  const [tab, setTab] = useState(0);
+  // the remote is being asked where it is (POST /git/fetch)
+  const [fetching, setFetching] = useState(false);
+
+  const [history, setHistory] = useState<GitHistory | null>(null);
+
+  // 0: history (HISTORY_TAB, shown on every opening of the modal), 1: not staged, 2: staged
+  const [tab, setTab] = useState(HISTORY_TAB);
 
   const [selected, setSelected] = useState<{ file: string; side: Side } | null>(null);
 
@@ -193,7 +240,7 @@ export default function GitChanges() {
     try {
       const json = await run();
 
-      setStatus({ dir: json.dir, branch: json.branch, files: json.files });
+      setStatus(json);
 
       if (typeof json.output === "string") {
         setOutput(json.output);
@@ -211,6 +258,52 @@ export default function GitChanges() {
 
   const refresh = () => call(() => api<GitStatus>("GET", "/git/status"));
 
+  // local status at once, then the remote: its answer can take seconds, lists of files stay usable in the meantime
+  async function refreshWithRemote() {
+    await refresh();
+
+    setFetching(true);
+
+    try {
+      setStatus(await api<GitStatus>("POST", "/git/fetch"));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setFetching(false);
+    }
+  }
+
+  function sync(action: "pull" | "push") {
+    setOutput(null);
+
+    return call(() => api<GitStatus & { output: string }>("POST", `/git/${action}`));
+  }
+
+  // history: when its tab is opened, and again when the local or the remote branch moves (commit, pull, push, fetch)
+  useEffect(() => {
+    if (!open || tab !== HISTORY_TAB) {
+      return;
+    }
+
+    let cancelled = false;
+
+    api<GitHistory>("GET", "/git/history")
+      .then((json) => {
+        if (!cancelled) {
+          setHistory(json);
+        }
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setError((e as Error).message);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, tab, status?.branch, status?.head, status?.upstream_head]);
+
   // count + bell on the button: loaded with the page, on every opening of the modal, and quietly (no busy, no
   // error shown) every POLL_MS, when the window gets focus and on refreshGitStatus() - changes come from the UI and from outside
   useEffect(() => {
@@ -218,7 +311,7 @@ export default function GitChanges() {
 
     const poll = () =>
       api<GitStatus>("GET", "/git/status")
-        .then((json) => setStatus({ dir: json.dir, branch: json.branch, files: json.files }))
+        .then(setStatus)
         .catch(() => {});
 
     const timer = setInterval(poll, POLL_MS);
@@ -459,6 +552,107 @@ export default function GitChanges() {
     );
   }
 
+  // Pull / Push of the current branch, above the history
+  function syncBar() {
+    return (
+      <div className="agents_md_git_bar">
+        {/* pull is active also with nothing known to pull: the number is only as fresh as the last fetch */}
+        <button
+          type="button"
+          className="secondary"
+          disabled={busy || fetching || status === null || status.upstream === null}
+          onClick={() => sync("pull")}
+          data-testid="agents-md-git-pull"
+        >
+          Pull{status !== null && status.behind > 0 ? ` ↓${status.behind}` : ""}
+        </button>
+        {/* no upstream: the first push creates the branch on origin */}
+        <button
+          type="button"
+          className="secondary"
+          disabled={
+            busy ||
+            fetching ||
+            status === null ||
+            status.head === null ||
+            (status.upstream !== null && status.ahead === 0)
+          }
+          onClick={() => sync("push")}
+          data-testid="agents-md-git-push"
+        >
+          Push{status !== null && status.ahead > 0 ? ` ↑${status.ahead}` : ""}
+        </button>
+      </div>
+    );
+  }
+
+  function historyList() {
+    if (status === null || history === null) {
+      return <div className="agents_md_git_empty">loading...</div>;
+    }
+
+    const { branch, upstream, ahead, behind } = status;
+
+    return (
+      <div data-testid="agents-md-git-history">
+        <div className="agents_md_git_history_sync" data-testid="agents-md-git-history-sync">
+          <b>{branch}</b>{" "}
+          {upstream === null ? (
+            "has no remote branch yet"
+          ) : ahead === 0 && behind === 0 ? (
+            <>
+              is in the same place as <b>{upstream}</b>
+            </>
+          ) : (
+            <>
+              is {[ahead > 0 && `${ahead} ahead of`, behind > 0 && `${behind} behind`].filter(Boolean).join(" and ")}{" "}
+              <b>{upstream}</b>
+            </>
+          )}
+          {fetching && " (checking the remote...)"}
+        </div>
+        <ul className="agents_md_git_list">
+          {history.commits.map((c) => (
+            <li
+              key={c.hash}
+              className={`agents_md_git_history_row agents_md_git_history_${c.where}`}
+              data-testid={`agents-md-git-history-row-${c.short}`}
+            >
+              <span className="agents_md_git_history_sign" role="img" aria-label={WHERE[c.where].label}>
+                {WHERE[c.where].sign}
+              </span>
+              <div className="agents_md_git_history_text">
+                <div>
+                  {c.hash === status.head && (
+                    <span className="agents_md_git_history_label" data-testid="agents-md-git-history-local">
+                      {branch}
+                    </span>
+                  )}
+                  {c.hash === status.upstream_head && (
+                    <span
+                      className="agents_md_git_history_label agents_md_git_history_label_remote"
+                      data-testid="agents-md-git-history-remote"
+                    >
+                      {upstream}
+                    </span>
+                  )}
+                  {c.subject}
+                </div>
+                <div className="agents_md_git_history_meta">
+                  {c.short} · {new Date(c.date).toLocaleString()} · {c.author}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {history.commits.length === 0 && <div className="agents_md_git_empty">no commits yet</div>}
+        {history.commits.length === history.limit && (
+          <div className="agents_md_git_empty">only the last {history.limit} commits are shown</div>
+        )}
+      </div>
+    );
+  }
+
   const count = status?.files.length ?? 0;
 
   return (
@@ -468,8 +662,9 @@ export default function GitChanges() {
         className="gcp-css secondary agents_md_git_open"
         onClick={() => {
           setOpen(true);
+          setTab(HISTORY_TAB);
           setOutput(null);
-          refresh();
+          refreshWithRemote();
         }}
         data-testid="agents-md-git-open"
       >
@@ -522,8 +717,8 @@ export default function GitChanges() {
           <button
             type="button"
             className="secondary"
-            disabled={busy}
-            onClick={refresh}
+            disabled={busy || fetching}
+            onClick={refreshWithRemote}
             data-testid="agents-md-git-refresh"
           >
             Refresh
@@ -586,6 +781,10 @@ export default function GitChanges() {
         <div className="agents_md_git_layout">
           <div className="agents_md_git_side">
             <Tabs index={tab} onChange={setTab} data-testid="agents-md-git-tabs">
+              <Tab label="History" buttonProps={{ "data-testid": "agents-md-git-tab-history" }}>
+                {syncBar()}
+                {historyList()}
+              </Tab>
               <Tab label={`Not staged (${unstagedFiles.length})`}>
                 {bar(unstagedFiles, "unstaged")}
                 {list(unstagedFiles, "unstaged")}

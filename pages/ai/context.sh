@@ -14,6 +14,8 @@
 # Steps:
 #   1. ./ai.md missing -> ask to create it, ask for name of the context directory (Enter = "context"),
 #        create ai.md with section "# context directory"
+#      ./ai.md exists but without that section (ai.md is shared with other skills, e.g. stopsopa_icons)
+#        -> ask to add it, the same question about the name, append the section at the end of ai.md
 #   2. find section "# context directory" in ./ai.md and the path under it (error when missing or ambiguous)
 #   3. context directory missing -> ask and create it
 #      [context]/names.yaml missing -> ask, create it and exit
@@ -191,23 +193,17 @@ function stopped {
 }
 
 #
-# step 1: create ai.md if missing
-# first question: create ai.md at all?
-# then name of the context directory: Enter accepts default "context", anything typed replaces it.
+# Asks for name of the context directory and sets CONTEXT_LINK (path to put in ai.md).
+# Enter accepts default "context", anything typed replaces it.
 # Name of existing file is rejected, existing directory has to be confirmed.
 #
-if [[ -f "${AI_PATH}" ]]; then
-  state "found" "${AI_PATH}"
-else
-  if confirm "${AI_PATH} not found. Create it?"; then
-    CONTEXT_NAME=""
-  else
-    stopped "${AI_PATH} not created"
-  fi
+function ask_context_link {
+  local CONTEXT_NAME=""
+  local CONTEXT_CHECK=""
 
   while [[ -z "${CONTEXT_NAME}" ]]; do
     if ! read -r -p "Name of the context directory [${DEFAULT_CONTEXT}]: " CONTEXT_NAME; then
-      fail "no name of the context directory given, ${AI_PATH} not created"
+      fail "no name of the context directory given, ${AI_PATH} not changed"
     fi
 
     # Enter (or only spaces) = default name
@@ -236,6 +232,49 @@ else
   else
     CONTEXT_LINK="./${CONTEXT_NAME#./}"
   fi
+}
+
+#
+# step 1: create ai.md if missing, or add section "# context directory" to existing ai.md which doesn't have it
+# first question: create ai.md / add the section at all?
+# then name of the context directory (see ask_context_link)
+#
+if [[ -f "${AI_PATH}" ]]; then
+  state "found" "${AI_PATH}"
+
+  if ! grep -qiE "${SECTION_RE}" "${AI_PATH}"; then
+    if ! confirm "Section '# ${SECTION}' not found in ${AI_PATH}. Add it?"; then
+      stopped "section '# ${SECTION}' not added to ${AI_PATH}"
+    fi
+
+    ask_context_link
+
+    # existing content stays untouched, $(tail) is empty when the file already ends with new line
+    if ! {
+      if [[ -s "${AI_PATH}" ]]; then
+        if [[ -n "$(tail -c 1 "${AI_PATH}")" ]]; then
+          echo ""
+        fi
+        echo ""
+      fi
+
+      cat <<EEE
+# ${SECTION}
+
+- [${CONTEXT_LINK}](${CONTEXT_LINK})
+EEE
+    } >> "${AI_PATH}"; then
+      fail "can't add section '# ${SECTION}' to >${AI_PATH}<"
+    fi
+
+    state "created" "section '# ${SECTION}' in ${AI_PATH} with context directory '${CONTEXT_LINK}'"
+  fi
+else
+  if ! confirm "${AI_PATH} not found. Create it?"; then
+    stopped "${AI_PATH} not created"
+  fi
+
+  ask_context_link
 
   cat <<EEE > "${AI_PATH}"
 # ${SECTION}

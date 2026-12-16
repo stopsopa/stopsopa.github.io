@@ -6,3 +6,7 @@ Directory where to copy icon svg files in this project is `svg`
 - [trash, delete, remove](svg/gg-trash.svg) `gg:trash`
 - [npm](svg/logos-npm.svg) `logos:npm`
 - [github](svg/bxl-github.svg) `bxl:github`
+
+# context directory
+
+- [./context](./context)
