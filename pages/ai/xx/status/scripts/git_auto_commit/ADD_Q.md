@@ -74,7 +74,7 @@ to replace it on remote: git push --force-with-lease
 --amend (not pushed), only message: feat: add popover -> feat: add popover q
 ```
 
-Under every report, after 2 empty lines, there is a list of all keys from the key bindings file of Sublime Merge.
+Under every report and every error or refusal, after 2 empty lines, there is a list of all keys from the key bindings file of Sublime Merge.
 It is read from the file every time, so a new key appears there by itself. Commands of `add_q.sh` have descriptions in
 function `report_keys`, other ones are printed as they are.
 

@@ -58,7 +58,7 @@
 #   --amend (not pushed), message stays: [first line]     + list of files
 #   --amend (not pushed), only message: [old] -> [new]
 # "(not pushed)" is "(even though pushed)" when that was the case, with the command to push it at the end
-# Under every report: all keys registered in the key bindings file of Sublime Merge (KEYMAP), read from it every time
+# Under every report and every error: all keys registered in the key bindings file of Sublime Merge (KEYMAP), read from it every time
 #
 
 # (
@@ -88,64 +88,6 @@ KEYMAP="${HOME}/Library/Application Support/Sublime Merge/Packages/User/Default 
 
 # Sublime Merge started from the Dock doesn't have it in PATH and hooks of gitz fail then
 export PATH="${HOME}/.gitz:${PATH}"
-
-COMMIT=""
-REWRITE_PUSHED=""
-
-while [[ "${#}" -gt 0 ]]; do
-
-  case "${1}" in
-    --commit)
-
-      COMMIT="1"
-      ;;
-    --rewrite-even-when-commit-pushed)
-
-      REWRITE_PUSHED="1"
-      ;;
-    *)
-
-      echo "${0} error: unknown argument \${1}=>${1}<, expected --commit or --rewrite-even-when-commit-pushed" >&2
-
-      exit 1
-      ;;
-  esac
-
-  shift
-done
-
-NOTES="$(git rev-parse --git-common-dir 2> /dev/null)/__commits/$(git branch --show-current 2> /dev/null)"
-
-# -f: without a branch (detached HEAD) it is the directory
-if [[ ! -f "${NOTES}" || ! -s "${NOTES}" ]]; then
-
-  NOTES=""
-fi
-
-# has to be taken before the commit, later nothing is staged
-FILES="$(git -c core.quotePath=false diff --cached --name-only 2> /dev/null)"
-
-function report_files {
-
-  local LIMIT="20"
-  local COUNT
-
-  if [[ -z "${FILES}" ]]; then
-
-    return 0
-  fi
-
-  COUNT="$(grep -c '' <<< "${FILES}")"
-
-  echo ""
-
-  head -n "${LIMIT}" <<< "${FILES}" | sed 's/^/- /'
-
-  if [[ "${COUNT}" -gt "${LIMIT}" ]]; then
-
-    echo "- ... and $((COUNT - LIMIT)) more"
-  fi
-}
 
 # prints "cmd+s   what it does" for every binding. No file (other computer) = nothing is printed
 function report_keys {
@@ -225,6 +167,78 @@ function report_keys {
   done
 }
 
+# always, however the script ends: under a report on stdout, under an error on stderr. Exit code stays
+function finish {
+
+  if [[ "${?}" = "0" ]]; then
+
+    report_keys
+  else
+
+    report_keys >&2
+  fi
+}
+
+trap finish EXIT
+
+COMMIT=""
+REWRITE_PUSHED=""
+
+while [[ "${#}" -gt 0 ]]; do
+
+  case "${1}" in
+    --commit)
+
+      COMMIT="1"
+      ;;
+    --rewrite-even-when-commit-pushed)
+
+      REWRITE_PUSHED="1"
+      ;;
+    *)
+
+      echo "${0} error: unknown argument \${1}=>${1}<, expected --commit or --rewrite-even-when-commit-pushed" >&2
+
+      exit 1
+      ;;
+  esac
+
+  shift
+done
+
+NOTES="$(git rev-parse --git-common-dir 2> /dev/null)/__commits/$(git branch --show-current 2> /dev/null)"
+
+# -f: without a branch (detached HEAD) it is the directory
+if [[ ! -f "${NOTES}" || ! -s "${NOTES}" ]]; then
+
+  NOTES=""
+fi
+
+# has to be taken before the commit, later nothing is staged
+FILES="$(git -c core.quotePath=false diff --cached --name-only 2> /dev/null)"
+
+function report_files {
+
+  local LIMIT="20"
+  local COUNT
+
+  if [[ -z "${FILES}" ]]; then
+
+    return 0
+  fi
+
+  COUNT="$(grep -c '' <<< "${FILES}")"
+
+  echo ""
+
+  head -n "${LIMIT}" <<< "${FILES}" | sed 's/^/- /'
+
+  if [[ "${COUNT}" -gt "${LIMIT}" ]]; then
+
+    echo "- ... and $((COUNT - LIMIT)) more"
+  fi
+}
+
 if [[ -n "${COMMIT}" && -n "${NOTES}" ]]; then
 
   # without --quiet: when there is nothing to commit git says it on stdout
@@ -238,8 +252,6 @@ if [[ -n "${COMMIT}" && -n "${NOTES}" ]]; then
   echo "new commit, message from notes: $(git log -1 --format=%s)"
 
   report_files
-
-  report_keys
 
   exit 0
 fi
@@ -305,8 +317,6 @@ if [[ -n "${COMMIT}" ]]; then
   report_files
 
   report_push
-
-  report_keys
 
   exit 0
 fi
@@ -398,8 +408,6 @@ fi
 echo "--amend (${PUSHED}), only message: ${OLD} -> ${SUBJECT}"
 
 report_push
-
-report_keys
 
 # Sublime Merge doesn't show the output: the sound says it is done
 # afplay /System/Library/Sounds/Submarine.aiff > /dev/null 2>&1 &
