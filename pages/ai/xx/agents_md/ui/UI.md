@@ -118,9 +118,9 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   gcp-css error state (`data-error` on the wrapper) with "Description is required"
   (`agents-md-editor-description-error`), shown from the first attempt to save while the field is empty.
 - form of a snippet, field "Body": `<ace-editor>` (`ace-editor-web-component` skill, markdown syntax, as high as
-  its content, `agents-md-editor-body`) instead of a textarea. Read only while the snippet is being loaded. A long body scrolls inside of the editor,
-  not the modal: the box of the editor gets a css `max-height` = the room the modal has left in the window,
-  counted again on every change of size (`fitBody()` of `SnippetEditor.tsx`). Ace itself is not reconfigured.
+  its content, `agents-md-editor-body`) instead of a textarea. Read only while the snippet is being loaded. The editor grows with
+  the content and has no scrollbar of its own: a long form scrolls inside of the modal, its header and footer stay in place.
+  The modal follows the cursor of the editor while typing (`revealCursor()` of `SnippetEditor.tsx`).
 - form of a snippet, **save of an edited snippet in two steps** (`../CHANGE_SNIPPET_CONTENT.md`): a changed body is
   also written to md files of projects which list the snippet, and that is shown before it happens.
   1. "Check changes (dry run)" ("Check move and changes (dry run)" when the path was changed; the label says

@@ -28,10 +28,9 @@
  * assigned to the element (element.value = body, a no-op when it is the same text, so the cursor stays while
  * typing), and every edit of the user ("input" of the element) goes back to the state.
  *
- * Long body: the scrollbar is in the editor, not in the modal. <ace-editor> normally grows with its content, so
- * a long snippet made the whole modal scroll (fields above and the buttons moved away). Here the editor is given
- * a limit (css max-height of its box) = the room the modal has left for it in the window, so the modal always fits
- * and the editor scrolls inside - see fitBody(). Counted again when the window, the form or the editor change size.
+ * Long body: the editor grows with its content, without a limit and without a scrollbar of its own. When the form gets
+ * higher than the window, the content of the modal scrolls (.body of lib/popover/modal.ts), header and footer with
+ * the buttons stay in place. Ace doesn't know about that scrollbar, so the cursor is kept visible by revealCursor().
  *
  * File: FileField.tsx - input with the list of existing directories / files matching what was typed.
  * Anything can be typed there: the path which is sent is normaliseFile(path) (normaliseFile.ts) - spaces -> "_",
@@ -343,90 +342,76 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
   }, []);
 
   /**
-   * The limit of the height of the editor of the body, so the modal never has to scroll (see the top comment).
-   *
-   *   room for the editor = what the modal can be at most (window - its margins)
-   *                         - everything of the modal which is not the editor (header, footer, the other fields)
-   *
-   * "everything which is not the editor" = header + footer + (whole content of the scrolled part - the editor),
-   * taken from the parts of <popover-modal> (lib/popover/modal.ts: .header, .body, .footer in its shadow root).
-   * It doesn't depend on how high the editor is right now, so setting the limit doesn't change the next result.
-   *
-   * Given to the editor as css "max-height" of its box (.ace-container in the shadow root of <ace-editor>).
-   * <ace-editor> itself sets "height" of that box to the height of the whole text after every change; max-height
-   * caps it, Ace sees the smaller box and scrolls inside. Nothing of Ace is reconfigured.
-   * (The first version used the option "maxLines" of Ace: then Ace resized that box too, the component and Ace
-   * kept overwriting each other on every key press and the editor jumped to its top while typing.)
+   * Scrolls the content of the modal so the cursor of the editor is visible: typing at the bottom of a long body, arrows ...
+   * The editor is as high as its content, so for Ace the cursor is always visible and it never scrolls anything.
    */
-  function fitBody() {
+  function revealCursor() {
     const element = bodyEditor.current;
 
     const ace = (element as any)?.getEditor?.();
 
-    const root = element?.closest("popover-modal")?.shadowRoot;
+    // the part of <popover-modal> which scrolls
+    const scrolled = element?.closest("popover-modal")?.shadowRoot?.querySelector<HTMLElement>(".body");
 
-    const part = (selector: string) => root?.querySelector<HTMLElement>(selector) ?? null;
-
-    const scrolled = part(".body");
-
-    const container = element?.shadowRoot?.querySelector<HTMLElement>(".ace-container") ?? null;
-
-    // not initialized yet / not displayed (modal closed, list of md files shown instead of the form)
-    if (!element || !ace || !scrolled || !container || element.offsetHeight === 0) {
+    // not focused: the text was assigned (snippet loaded ...), the modal has to stay where it is
+    if (!ace || !scrolled || !ace.isFocused()) {
       return;
     }
 
-    const rest =
-      (part(".header")?.offsetHeight ?? 0) +
-      (part(".footer")?.offsetHeight ?? 0) +
-      (scrolled.scrollHeight - element.offsetHeight);
+    const { row, column } = ace.getCursorPosition();
 
-    // 2 * 24px: margins of the modal (--modal-margin), 4px: its borders and rounding of the heights above
-    const room = window.innerHeight - 2 * 24 - 4 - rest;
+    const lineHeight = ace.renderer.lineHeight;
 
-    const lineHeight = ace.renderer.lineHeight || 16;
+    // position in the window, like getBoundingClientRect()
+    const top = ace.renderer.textToScreenCoordinates(row, column).pageY;
 
-    // whole lines only, never under 6 of them (the minimal height of the editor, attribute min-height-lines)
-    const limit = `${Math.max(6, Math.floor(room / lineHeight)) * lineHeight}px`;
+    const box = scrolled.getBoundingClientRect();
 
-    if (container.style.maxHeight !== limit) {
-      container.style.maxHeight = limit;
+    // one line of space between the cursor and the edge
+    const above = box.top + lineHeight - top;
+    const below = top + 2 * lineHeight - box.bottom;
 
-      // Ace reads the new size of its box: from now on it scrolls inside when the text is higher
-      ace.resize();
+    if (above > 0) {
+      scrolled.scrollTop -= above;
+    } else if (below > 0) {
+      scrolled.scrollTop += below;
     }
   }
 
-  // the limit follows everything which changes the room: the window, the form (errors, hints), the editor itself
+  // the cursor was moved (also by typing) -> revealCursor()
   useEffect(() => {
     if (!open) {
       return;
     }
 
-    const element = bodyEditor.current;
+    let closed = false;
+    let ace: any = null;
+    let frame = 0;
 
-    const observer = new ResizeObserver(fitBody);
+    // in the next frame: by then <ace-editor> has its new height
+    function onMove() {
+      cancelAnimationFrame(frame);
 
-    if (element) {
-      observer.observe(element);
-
-      // the form around it
-      if (element.closest("form")) {
-        observer.observe(element.closest("form") as Element);
-      }
-
-      // the editor is built asynchronously (Ace is loaded on demand): the first count when it is there
-      (element as any).ready?.then(fitBody);
+      frame = requestAnimationFrame(revealCursor);
     }
 
-    window.addEventListener("resize", fitBody);
+    // the editor is built asynchronously (Ace is loaded on demand)
+    (bodyEditor.current as any)?.ready?.then(({ editor }: { editor: any }) => {
+      if (!closed) {
+        ace = editor;
+
+        ace.on("changeSelection", onMove);
+      }
+    });
 
     return () => {
-      observer.disconnect();
+      closed = true;
 
-      window.removeEventListener("resize", fitBody);
+      cancelAnimationFrame(frame);
+
+      ace?.off("changeSelection", onMove);
     };
-  }, [open, plan, result]);
+  }, [open]);
 
   async function save() {
     setSubmitted(true);
