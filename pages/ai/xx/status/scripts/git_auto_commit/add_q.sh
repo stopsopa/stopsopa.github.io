@@ -41,7 +41,7 @@ if [[ -n "${REMOTE}" ]]; then
   exit 1
 fi
 
-case "${MESSAGE}" in
+case "${MESSAGE}" in 
   "q")
 
     MESSAGE="q [skill]"
