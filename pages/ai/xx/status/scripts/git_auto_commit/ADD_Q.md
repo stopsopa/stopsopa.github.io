@@ -51,6 +51,32 @@ Switch the marker at the end of the first line of the last commit message: no ma
 no marker. Only the message is changed, staged changes and notes stay. Markers are read by
 `.github/workflows/pipeline.yml` (skip tests, job for skills).
 
+## Output
+
+After success the script says on stdout what it did (max 20 files are listed):
+
+```
+new commit, message from notes: feat: add popover
+
+- pages/a.html
+- js/b.js
+```
+
+```
+--amend (even though pushed), message stays: feat: add popover
+
+- js/b.js
+
+to replace it on remote: git push --force-with-lease
+```
+
+```
+--amend (not pushed), only message: feat: add popover -> feat: add popover q
+```
+
+Errors and refusals go to stderr, exit code `1`. A commit with a typed message is made by Sublime Merge, not by the script,
+so there is no such report.
+
 ## After changing a pushed commit
 
 `cmd+e` without notes and `ctrl+r` change the commit only locally. It gets a new hash, so an ordinary push is rejected:

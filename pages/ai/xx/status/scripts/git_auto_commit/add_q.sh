@@ -49,10 +49,16 @@
 #
 # Works on the repository of current directory
 #   cd /any/git/repository
-#   /bin/bash /path/to/add_q.sh            # next marker, prints the new message. Exit code 0 = done, 1 = error
+#   /bin/bash /path/to/add_q.sh            # next marker. Exit code 0 = done, 1 = error
 #   /bin/bash /path/to/add_q.sh --commit   # notes exist: git commit -m . (hook replaces "." with notes),
 #                                          # no notes: git commit --amend --no-edit
 #   /bin/bash /path/to/add_q.sh [--commit] --rewrite-even-when-commit-pushed   # the same, also for pushed commit
+#
+# After success a short report on stdout says what was done, one of:
+#   new commit, message from notes: [first line]          + list of files
+#   --amend (not pushed), message stays: [first line]     + list of files
+#   --amend (not pushed), only message: [old] -> [new]
+# "(not pushed)" is "(even though pushed)" when that was the case, with the command to push it at the end
 #
 
 # (
@@ -114,11 +120,46 @@ if [[ ! -f "${NOTES}" || ! -s "${NOTES}" ]]; then
   NOTES=""
 fi
 
+# has to be taken before the commit, later nothing is staged
+FILES="$(git -c core.quotePath=false diff --cached --name-only 2> /dev/null)"
+
+function report_files {
+
+  local LIMIT="20"
+  local COUNT
+
+  if [[ -z "${FILES}" ]]; then
+
+    return 0
+  fi
+
+  COUNT="$(grep -c '' <<< "${FILES}")"
+
+  echo ""
+
+  head -n "${LIMIT}" <<< "${FILES}" | sed 's/^/- /'
+
+  if [[ "${COUNT}" -gt "${LIMIT}" ]]; then
+
+    echo "- ... and $((COUNT - LIMIT)) more"
+  fi
+}
+
 if [[ -n "${COMMIT}" && -n "${NOTES}" ]]; then
 
-  git commit -m .
+  # without --quiet: when there is nothing to commit git says it on stdout
+  if ! OUTPUT="$(git commit -m . 2>&1)"; then
 
-  exit "${?}"
+    echo "${OUTPUT}" >&2
+
+    exit 1
+  fi
+
+  echo "new commit, message from notes: $(git log -1 --format=%s)"
+
+  report_files
+
+  exit 0
 fi
 
 if ! MESSAGE="$(git log -1 --format=%B 2> /dev/null)"; then
@@ -141,14 +182,20 @@ function refuse_pushed {
   fi
 }
 
-function warn_pushed {
+PUSHED="not pushed"
+
+if [[ -n "${REMOTE}" ]]; then
+
+  PUSHED="even though pushed"
+fi
+
+function report_push {
 
   if [[ -n "${REMOTE}" ]]; then
 
-    cat >&2 <<EEE
+    cat <<EEE
 
-${0} warning: the old version of this commit is already pushed, REMOTE=>${REMOTE}<
-to replace it there: git push --force-with-lease
+to replace it on remote: git push --force-with-lease
 EEE
   fi
 }
@@ -171,9 +218,11 @@ if [[ -n "${COMMIT}" ]]; then
     exit 1
   fi
 
-  echo "staged changes added to the last commit: ${MESSAGE}"
+  echo "--amend (${PUSHED}), message stays: ${MESSAGE%%$'\n'*}"
 
-  warn_pushed
+  report_files
+
+  report_push
 
   exit 0
 fi
@@ -183,6 +232,7 @@ refuse_pushed "Create commit message manually because commit was pushed unless y
 # first line, and everything after it (starts with new line, empty when there is only one line)
 SUBJECT="${MESSAGE%%$'\n'*}"
 REST="${MESSAGE#"${SUBJECT}"}"
+OLD="${SUBJECT}"
 
 MARKERS=()
 
@@ -263,9 +313,9 @@ if ! git commit --quiet --amend --only --allow-empty --cleanup=whitespace -m "${
   exit 1
 fi
 
-echo "${MESSAGE}"
+echo "--amend (${PUSHED}), only message: ${OLD} -> ${SUBJECT}"
 
-warn_pushed
+report_push
 
 # Sublime Merge doesn't show the output: the sound says it is done
 # afplay /System/Library/Sounds/Submarine.aiff > /dev/null 2>&1 &
