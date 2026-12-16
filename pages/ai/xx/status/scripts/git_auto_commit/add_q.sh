@@ -58,6 +58,7 @@
 #   --amend (not pushed), message stays: [first line]     + list of files
 #   --amend (not pushed), only message: [old] -> [new]
 # "(not pushed)" is "(even though pushed)" when that was the case, with the command to push it at the end
+# Empty lines of the output have one space: Sublime Merge doesn't show really empty ones
 # Under every report and every error: all keys registered in the key bindings file of Sublime Merge (KEYMAP), read from it every time
 #
 
@@ -177,8 +178,8 @@ stops when no .git/__commits/<branch> and pushed
         ;;
     esac
 
-    # 2 empty lines above every key. Next lines of the description start under the first one: 8 characters of the key + space
-    printf '\n\n%-8s %s\n' "${KEYS}" "${COMMAND//$'\n'/$'\n'         }"
+    # empty line above every key. Next lines of the description start under the first one: 8 characters of the key + space
+    printf ' \n%-8s %s\n' "${KEYS}" "${COMMAND//$'\n'/$'\n'         }"
   done
 }
 
@@ -244,7 +245,7 @@ function report_files {
 
   COUNT="$(grep -c '' <<< "${FILES}")"
 
-  echo ""
+  echo " "
 
   head -n "${LIMIT}" <<< "${FILES}" | sed 's/^/- /'
 
@@ -284,8 +285,8 @@ function refuse_pushed {
 
   if [[ -n "${REMOTE}" && -z "${REWRITE_PUSHED}" ]]; then
 
-    # GUI shows it in a small window, so only what to do, after 3 new lines
-    printf '\n\n\n%s\n' "${1}" >&2
+    # GUI shows it in a small window, so only what to do
+    echo "${1}" >&2
 
     exit 1
   fi
@@ -302,10 +303,7 @@ function report_push {
 
   if [[ -n "${REMOTE}" ]]; then
 
-    cat <<EEE
-
-to replace it on remote: git push --force-with-lease
-EEE
+    printf ' \n%s\n' "to replace it on remote: git push --force-with-lease"
   fi
 }
 
