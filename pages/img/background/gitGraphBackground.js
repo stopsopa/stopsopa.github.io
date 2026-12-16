@@ -4,48 +4,64 @@
  * Static image has an end and can only be repeated. Here the graph is generated row by row and drawn on canvas,
  * so branches keep growing from bottom to top, forking and joining, for as long as the page is open.
  *
- * How it works:
- *   1. time moves "tip" - (fractional) number of the row up to which the graph has grown
- *   2. rows just above the tip are generated: each one adds dots (commits) and edges (merges, forks)
- *   3. everything is drawn clipped to the tip, this is what gives the impression of growing
- *   4. when the tip gets close to the top of the canvas, camera follows it: older rows slide down
- *   5. rows which left the canvas at the bottom are forgotten, so memory usage is constant
+ * How it fills the document (graph is attached to the document, so it scrolls together with the content):
+ *   1. at first there are only straight lines, from the bottom of the document to the bottom of the viewport
+ *   2. graph starts to grow there, up to the top of the viewport (or `topOffset` px below it)
+ *   3. when its head touches the top of the viewport it stays there, and new rows push everything what is below down:
+ *      grown part gets longer and straight lines get shorter, until the bottom of the document is reached
+ *   4. when the document gets higher straight lines are extended to the new bottom, and pushing down continues
+ *   5. after scrolling up the head quickly catches up with the new top of the viewport,
+ *      after scrolling down it stays where it was, above the viewport
+ *
+ * How it is drawn:
+ *   - rows just above the head are generated: each one adds dots (commits) and edges (merges, forks)
+ *   - everything is drawn clipped to the head, this is what gives the impression of growing
+ *   - rows pushed below the bottom of the document are forgotten
+ *   - canvas with the height of the whole document would exceed limits of browsers, so it covers only the viewport
+ *     and one more above and below it. It is moved along the container, which is never visible because parts of
+ *     the document next to the viewport are already painted when browser scrolls to them.
  *
  * Random vs loop: with `loopRows: 0` the pattern never repeats. With `loopRows: n` random generator is restarted
  * with the same seed every n rows, and lanes never end, so the end of one cycle always fits the start of the next.
  *
  * Canvas stays transparent, control its visibility with css `opacity`.
  *
- * Usage:
+ * Usage (container has to cover the whole height of the document, see background.html):
  *   import gitGraphBackground from "/pages/img/background/gitGraphBackground.js";
  *
- *   const graph = gitGraphBackground(document.querySelector("canvas"), { speed: 1.5 });
- *   graph.set({ speed: 3 });      // change speed, without restart
- *   graph.set({ loopRows: 40 });  // change pattern, starts growing from the bottom again
+ *   const graph = gitGraphBackground(document.querySelector(".container"), { speed: 3 });
+ *   graph.set({ speed: 10 });     // change speed, without restart
+ *   graph.set({ loopRows: 40 });  // change pattern, starts growing from the bottom of the viewport again
  *   graph.destroy();
  */
 
 const defaults = {
   // rows per second
-  speed: 1.5,
+  speed: 3,
   // 0 - random without end, n - the same pattern every n rows
   loopRows: 0,
   seed: 1,
-  // max number of lanes counting from the left, less when canvas is too narrow for them
+  // how many px below the top of the viewport the head stops, for pages with something covering the top
+  topOffset: 0,
+  // max number of lanes counting from the left, less when container is too narrow for them
   maxLanes: 5,
   // distance between lanes and between rows in px
   laneGap: 22,
   rowGap: 26,
   lineWidth: 4,
   dotRadius: 7,
-  // part of the height left empty above the growing tips
-  headroom: 0.1,
   // the same colors and order as in tree-top image
   colors: ["#008da6", "#bf2600", "#ff8b00", "#006644", "#403294", "#0065ff", "#0747a6"],
 };
 
 // options which can change without generating the graph from scratch
-const liveOptions = ["speed", "headroom"];
+const liveOptions = ["speed", "topOffset"];
+
+// tips of lanes are up to that many rows below the head (see tipOf)
+const HEAD_ROWS = 4;
+
+// how fast head catches up with the viewport after scrolling up: part of the missing distance per second
+const CATCH_UP = 3;
 
 // one action per row for a group of that many lanes
 const GROUP = 7;
@@ -74,19 +90,33 @@ function easeOutBack(t) {
   return 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
 }
 
-export default function gitGraphBackground(canvas, options = {}) {
+export default function gitGraphBackground(container, options = {}) {
+  const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   let opt = { ...defaults, ...options };
+  // size of the container
   let width = 0;
   let height = 0;
+  // position of the viewport and of the canvas, relative to the top of the container
+  let viewTop = 0;
+  let viewBottom = 0;
+  let canvasTop = 0;
+  let canvasHeight = 0;
   let frame = 0;
   let lastTime = 0;
 
   let random;
+  // (fractional) number of the row up to which the graph has grown
   let tip;
+  // where the tip is, in px from the top of the container
+  let headY;
+  // has the head already touched the top of the viewport
+  let reached;
   let nextRow;
+  // below this row there are only straight lines
+  let baseRow;
   // lanes[i]: { segment, endedAt }, segment is null when there is no branch on the lane at the moment
   let lanes;
   let segments;
@@ -96,7 +126,10 @@ export default function gitGraphBackground(canvas, options = {}) {
   function reset() {
     random = createRandom(opt.seed);
     tip = 0;
+    headY = viewBottom;
+    reached = false;
     nextRow = 0;
+    baseRow = 0;
     lanes = [];
     segments = [];
     edges = [];
@@ -110,18 +143,14 @@ export default function gitGraphBackground(canvas, options = {}) {
     lanes[lane].segment = segment;
   }
 
-  // canvas can get wider at any time, narrower one just keeps lanes which are not visible
+  // container can get wider at any time, narrower one just keeps lanes which are not visible
   function addLanes() {
     const count = Math.max(1, Math.min(opt.maxLanes, Math.floor(width / opt.laneGap)));
 
     while (lanes.length < count) {
       const lane = lanes.length;
       lanes.push({ segment: null, endedAt: -Infinity });
-
-      // in random mode most of the lanes start empty, to see how they fork from the first ones
-      if (opt.loopRows > 0 || lane % 3 === 0) {
-        startSegment(lane, 0, null);
-      }
+      startSegment(lane, -Infinity, null);
     }
   }
 
@@ -203,10 +232,18 @@ export default function gitGraphBackground(canvas, options = {}) {
     }
   }
 
-  function forget(bottomRow) {
-    segments = segments.filter((segment) => segment.to >= bottomRow);
-    edges = edges.filter((edge) => edge.row + 1 >= bottomRow);
-    dots = dots.filter((dot) => dot.row + 1 >= bottomRow);
+  // removes rows pushed below the bottom of the document, from time to time because it doesn't have to be exact
+  function forget() {
+    const bottomRow = Math.floor(tip - (height - headY) / opt.rowGap) - 2;
+
+    if (bottomRow < baseRow + 20) {
+      return;
+    }
+
+    baseRow = bottomRow;
+    segments = segments.filter((segment) => segment.to >= baseRow);
+    edges = edges.filter((edge) => edge.row >= baseRow);
+    dots = dots.filter((dot) => dot.row >= baseRow);
   }
 
   // each lane grows with slightly different pace, otherwise all tips would form a straight horizontal line.
@@ -217,15 +254,20 @@ export default function gitGraphBackground(canvas, options = {}) {
 
   function draw() {
     const { laneGap, rowGap, lineWidth, dotRadius, colors } = opt;
-    const camera = Math.max(0, tip * rowGap - height * (1 - opt.headroom));
     const x = (lane) => (lane + 0.5) * laneGap;
-    const y = (row) => height + camera - row * rowGap;
+    const y = (row) => headY + (tip - row) * rowGap - canvasTop;
     const color = (lane) => colors[lane % colors.length];
     const edgeTip = (edge) => Math.min(tipOf(edge.from), tipOf(edge.to));
 
-    forget(camera / rowGap - 1);
+    const ratio = window.devicePixelRatio || 1;
 
-    ctx.clearRect(0, 0, width, height);
+    // rows outside of the canvas don't have to be drawn
+    const margin = rowGap + dotRadius * 2;
+    const isVisible = ({ row }) => y(row) > -margin && y(row) < canvasHeight + margin;
+    const visibleEdges = edges.filter(isVisible);
+
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, canvasHeight);
     ctx.lineCap = "round";
     ctx.lineWidth = lineWidth;
 
@@ -238,11 +280,15 @@ export default function gitGraphBackground(canvas, options = {}) {
         top = Math.min(top, from + 2 * (reached - from));
       }
 
-      if (top > from) {
+      // branches older than the base are the straight lines: they go to the very bottom of the document
+      const y1 = from <= baseRow ? canvasHeight + margin : Math.min(canvasHeight + margin, y(from));
+      const y2 = Math.max(-margin, y(top));
+
+      if (top > from && y1 > y2) {
         ctx.strokeStyle = color(lane);
         ctx.beginPath();
-        ctx.moveTo(x(lane), y(from));
-        ctx.lineTo(x(lane), y(top));
+        ctx.moveTo(x(lane), y1);
+        ctx.lineTo(x(lane), y2);
         ctx.stroke();
       }
     }
@@ -264,12 +310,12 @@ export default function gitGraphBackground(canvas, options = {}) {
     ctx.lineCap = "butt";
     ctx.lineWidth = lineWidth * 2.5;
 
-    for (const edge of edges) {
-      const margin = 0.5 / Math.abs(edge.to - edge.from);
-      const end = Math.min(1 - margin, edgeTip(edge) - edge.row);
+    for (const edge of visibleEdges) {
+      const start = 0.5 / Math.abs(edge.to - edge.from);
+      const end = Math.min(1 - start, edgeTip(edge) - edge.row);
 
-      if (end > margin) {
-        strokeEdge(edge, margin, end);
+      if (end > start) {
+        strokeEdge(edge, start, end);
       }
     }
 
@@ -277,7 +323,7 @@ export default function gitGraphBackground(canvas, options = {}) {
     ctx.lineCap = "round";
     ctx.lineWidth = lineWidth;
 
-    for (const edge of edges) {
+    for (const edge of visibleEdges) {
       const end = clamp01(edgeTip(edge) - edge.row);
 
       if (end > 0) {
@@ -286,7 +332,7 @@ export default function gitGraphBackground(canvas, options = {}) {
       }
     }
 
-    for (const { lane, row } of dots) {
+    for (const { lane, row } of dots.filter(isVisible)) {
       const progress = clamp01((tipOf(lane) - row) / 0.8);
 
       if (progress > 0) {
@@ -307,23 +353,80 @@ export default function gitGraphBackground(canvas, options = {}) {
     }
   }
 
+  // reads where the viewport is and moves canvas there
+  function measure() {
+    const ratio = window.devicePixelRatio || 1;
+    const viewHeight = window.innerHeight;
+
+    width = container.clientWidth;
+    height = container.clientHeight;
+    viewTop = Math.max(0, -container.getBoundingClientRect().top);
+    viewBottom = Math.min(height, viewTop + viewHeight);
+
+    canvasHeight = Math.min(height, viewHeight * 3);
+    canvasTop = Math.round(Math.min(height - canvasHeight, Math.max(0, viewTop - viewHeight)));
+
+    const pixelWidth = Math.round(width * ratio);
+    const pixelHeight = Math.round(canvasHeight * ratio);
+
+    // assigning size, even the same one, is expensive
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${canvasHeight}px`;
+    }
+
+    canvas.style.transform = `translateY(${canvasTop}px)`;
+  }
+
+  // where the head should stop
+  function targetY() {
+    return viewTop + opt.topOffset;
+  }
+
+  function grow(seconds) {
+    const { speed, rowGap } = opt;
+    const distance = headY - targetY();
+
+    reached = reached || distance <= 0;
+
+    // before the first contact with the top graph grows with normal speed, unless it is not visible at all
+    const missing = reached ? distance : headY - viewBottom;
+    const pixels = seconds * Math.max(speed * rowGap, missing * CATCH_UP);
+
+    // head goes up only to the top of the viewport, the rest of the growth pushes older rows down
+    headY -= Math.min(pixels, Math.max(0, distance));
+    advance(pixels / rowGap);
+  }
+
   function tick(time) {
     // browser stops frames in hidden tab, without the limit the graph would jump after coming back
-    const seconds = Math.min(0.1, (time - lastTime) / 1000);
+    const seconds = Math.min(0.1, Math.max(0, time - lastTime) / 1000);
     lastTime = time;
 
-    advance(seconds * opt.speed);
+    measure();
+    addLanes();
+    grow(seconds);
+    forget();
     draw();
     frame = requestAnimationFrame(tick);
+  }
+
+  // for prefers-reduced-motion: graph which already filled the whole document
+  function drawStatic() {
+    measure();
+    addLanes();
+    headY = opt.topOffset;
+    advance(Math.max(0, height / opt.rowGap + HEAD_ROWS * 2 - tip));
+    draw();
   }
 
   function start() {
     cancelAnimationFrame(frame);
 
     if (reducedMotion.matches) {
-      // static picture: graph which already filled the whole canvas
-      advance(Math.max(0, height / opt.rowGap + 4 - tip));
-      draw();
+      drawStatic();
       return;
     }
 
@@ -331,31 +434,40 @@ export default function gitGraphBackground(canvas, options = {}) {
     frame = requestAnimationFrame(tick);
   }
 
-  function resize() {
-    const ratio = window.devicePixelRatio || 1;
-
-    width = canvas.clientWidth;
-    height = canvas.clientHeight;
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-
-    addLanes();
-    start();
+  // animation reads the position in each frame, only static version has to be told about changes
+  function onViewportChange() {
+    if (reducedMotion.matches) {
+      drawStatic();
+    }
   }
 
+  canvas.style.display = "block";
+  container.append(canvas);
+  measure();
   reset();
-  resize();
+  start();
 
-  const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
+  const observer = new ResizeObserver(onViewportChange);
+  observer.observe(container);
+  window.addEventListener("scroll", onViewportChange, { passive: true });
+  window.addEventListener("resize", onViewportChange);
   reducedMotion.addEventListener("change", start);
 
   return {
     set(changes) {
+      // head which is above the viewport after scrolling down has to stay there
+      const atTarget = reached && headY >= targetY() - 1;
+
       opt = { ...opt, ...changes };
 
+      // graph never shrinks, so to make bigger topOffset visible the whole graph is moved down.
+      // Nothing to do for smaller one: head catches up with it like after scrolling up.
+      if (atTarget) {
+        headY = Math.max(headY, targetY());
+      }
+
       if (Object.keys(changes).some((key) => !liveOptions.includes(key))) {
+        measure();
         reset();
       }
 
@@ -364,7 +476,10 @@ export default function gitGraphBackground(canvas, options = {}) {
     destroy() {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      window.removeEventListener("scroll", onViewportChange);
+      window.removeEventListener("resize", onViewportChange);
       reducedMotion.removeEventListener("change", start);
+      canvas.remove();
     },
   };
 }
