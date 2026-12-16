@@ -12,7 +12,16 @@ if [[ "${2}" = "message" ]] && [[ "$(cat "${1}")" = "." ]]; then
     cat "${_FILE}" > "${1}"
     echo "${_FILE}" > "${_NOTES}/.used"
   else
-    echo "${0} error: message is '.' but there are no notes in _FILE=>${_FILE}<" >&2
+    cat >&2 <<EEE
+
+${0} error:
+
+Message is '.' but there are no notes for this branch, file is missing or empty:
+_FILE=>${_FILE}<
+
+Create message manually
+
+EEE
     exit 1
   fi
 elif [[ -z "${2}" ]] && [[ -s "${_FILE}" ]]; then
