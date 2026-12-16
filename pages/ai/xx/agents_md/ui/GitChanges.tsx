@@ -36,6 +36,7 @@
  * Diff + previous / next change + "change 3 from 5": GitDiffView.tsx.
  *
  * Keyboard: click a row (or Tab to the list), then arrow up / down selects the previous / next file and shows its diff.
+ * Enter in "Not staged": the same as "+" of the selected row (stages the file).
  * Delete / Backspace (the "delete" key of a mac): popconfirm of discard for the selected file, Enter = "Yes, discard",
  * after it the file above is selected (none above: the first one left),
  * "+" of a row in "Not staged": the file below is selected after it (none below: the one above).
@@ -638,6 +639,25 @@ export default function GitChanges() {
     openConfirm(bin, [files[index].file], side);
   }
 
+  // Enter in "Not staged": the same as "+" of the selected row.
+  // Only when the list itself has the focus: Enter on a button of a row is already a click of that button.
+  // e.repeat: holding Enter would stage file after file
+  function stageSelected(e: React.KeyboardEvent<HTMLUListElement>, files: GitFile[], side: Side) {
+    if (e.key !== "Enter" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) {
+      return;
+    }
+
+    if (side !== "unstaged" || e.target !== e.currentTarget || e.repeat || busy) {
+      return;
+    }
+
+    if (selected?.side === side && files.some((f) => f.file === selected.file)) {
+      e.preventDefault();
+
+      stageRow(selected.file);
+    }
+  }
+
   function list(files: GitFile[], side: Side) {
     if (files.length === 0) {
       return <div className="agents_md_git_empty">nothing</div>;
@@ -652,6 +672,7 @@ export default function GitChanges() {
         onKeyDown={(e) => {
           moveSelection(e, files, side);
           deleteSelected(e, files, side);
+          stageSelected(e, files, side);
         }}
         data-testid={`agents-md-git-${side}-list`}
       >
@@ -744,6 +765,11 @@ export default function GitChanges() {
         <div>
           <kbd>↑</kbd> <kbd>↓</kbd> previous / next file
         </div>
+        {side === "unstaged" && (
+          <div>
+            <kbd>Enter</kbd> stage the file
+          </div>
+        )}
         <div>
           <kbd>Delete</kbd> discard changes of the file: <kbd>Enter</kbd> confirms, <kbd>Esc</kbd> cancels
         </div>

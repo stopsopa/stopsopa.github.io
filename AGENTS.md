@@ -663,6 +663,18 @@ When building interactive elements. Generally when building UI make sure to alwa
 
 Specified in files `.nvmrc` and `.tool-versions` - report when these two are not matching or are not defined at all.
 
+Avoid oneliners with await in the middle like:
+
+```
+const prompt = (await text(process.stdin)).trim();
+```
+rather keep each await in separate line:
+
+```
+const text = await text(process.stdin);
+const prompt = text.trim();
+```
+
 
 # Browser Interaction
 
