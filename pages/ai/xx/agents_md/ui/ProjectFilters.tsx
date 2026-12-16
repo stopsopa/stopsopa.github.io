@@ -22,6 +22,12 @@
  *
  *   <ProjectFilters value={params} onChange={setParam} allSnippets={["css/nesting.md", "context/grug.md"]} />
  *
+ * Checkbox "not have" on the left of that multi select, rendered only when onNotHave is given. Ticked: the selected
+ * snippets are not searched for (no part of the score), the parent shows only projects where at least one of them is
+ * not listed (ProjectsTab.tsx).
+ *
+ *   <ProjectFilters value={params} onChange={setParam} allSnippets={[...]} notHave={true} onNotHave={setNotHave} />
+ *
  * Layout: classes of SearchTab.css (.query, .row, .priority, .formula) - they are nested under .agents_md_search,
  * so this component renders its own wrapper with that class.
  */
@@ -57,6 +63,9 @@ type Props = {
   testid?: string;
   // rendered at the beginning of the line with the priority, on the left of it (checkbox "Not in sync" of ProjectsTab.tsx)
   rowStart?: React.ReactNode;
+  // checkbox "not have" of the multi select "Snippets (select)". No onNotHave: no checkbox
+  notHave?: boolean;
+  onNotHave?: (value: boolean) => void;
 };
 
 // the four text inputs, in the order they are rendered
@@ -69,9 +78,10 @@ const INPUTS: { field: ProjectField; label: string; placeholder: string }[] = [
 
 // criteria which have something to search for (at least one letter / digit / "_": a word for matcher)
 // "snippets" also when only snippets are selected in the multi select (snippets_list)
-export function givenFields(value: ProjectQuery): ProjectField[] {
+// notHave: the selected snippets only filter the table (checkbox "not have"), they give no score
+export function givenFields(value: ProjectQuery, notHave = false): ProjectField[] {
   return INPUTS.map((input) => input.field).filter(
-    (field) => /[\p{L}\p{N}_]/u.test(value[field]) || (field === "snippets" && value.snippets_list.length > 0)
+    (field) => /[\p{L}\p{N}_]/u.test(value[field]) || (field === "snippets" && !notHave && value.snippets_list.length > 0)
   );
 }
 
@@ -81,13 +91,15 @@ export default function ProjectFilters({
   allSnippets,
   testid = "agents-md-projects-search",
   rowStart,
+  notHave = false,
+  onNotHave,
 }: Props) {
   const { priority } = value;
 
   // prefix of ids of the inputs (label "for")
   const id = useId();
 
-  const scoreFormula = formula(priority, givenFields(value));
+  const scoreFormula = formula(priority, givenFields(value, notHave));
 
   // drag and drop of criteria: the one being dragged and the one under the pointer
   const [dragged, setDragged] = useState<ProjectField | null>(null);
@@ -148,12 +160,29 @@ export default function ProjectFilters({
       {/* own row (second .query), full width: multi select of snippets of the library, existing ones only */}
       <div className="query">
         <div className="field">
+          {/* gcp-css checkbox: flat .checkbox-wrapper, input first, label directly after it */}
+          {onNotHave && (
+            <div className="checkbox-wrapper not_have">
+              <input
+                type="checkbox"
+                id={`${id}-not-have`}
+                checked={notHave}
+                onChange={(e) => onNotHave(e.target.checked)}
+                data-testid={`${testid}-not-have`}
+              />
+              <label htmlFor={`${id}-not-have`}>not have</label>
+            </div>
+          )}
           <TagsField
             value={value.snippets_list}
             onChange={(list) => onChange("snippets_list", list)}
             allTags={allSnippets}
             allowCreate={false}
-            label="Snippets (select) - projects which list them"
+            label={
+              notHave
+                ? "Snippets (select) - projects where at least one is not listed"
+                : "Snippets (select) - projects which list them"
+            }
             testid={`${testid}-snippets_list`}
           />
         </div>

@@ -85,7 +85,7 @@ router.use(snippet);
 router.use(project);
 
 // git of the AGENTS_MD_STORAGE repository: GET /git/status, GET /git/diff, POST /git/stage, /git/unstage,
-// /git/commit, see git/index.ts
+// /git/commit, /git/fetch, /git/pull, /git/push, GET /git/history, see git/index.ts
 router.use(git);
 
 export default router;

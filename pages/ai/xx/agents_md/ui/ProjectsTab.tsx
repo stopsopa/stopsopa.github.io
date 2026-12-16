@@ -32,6 +32,10 @@
  * Checkbox "Not in sync" (agents-md-projects-not-in-sync, &pi=1 in the url): only projects with "in_sync": false
  * stay in the table (filtered in the browser from the loaded list, works together with the search).
  *
+ * Checkbox "not have" (agents-md-projects-search-not-have, &ph=1 in the url), on the left of "Snippets (select)":
+ * only projects where at least one of the selected snippets is not listed by any md file stay in the table. Also
+ * filtered in the browser; the selected snippets are not sent to the search then.
+ *
  *   <ProjectsTab />
  */
 import React, { useEffect, useId, useRef, useState } from "react";
@@ -327,7 +331,8 @@ export default function ProjectsTab() {
   // filters of the fuzzy search: values straight from the url, setParam writes them there
   const { params: query, setParam: setQuery } = useProjectsSearchParams();
 
-  const { name, project_dir, md_files, snippets, snippets_list, priority, not_in_sync, exclude_missing } = query;
+  const { name, project_dir, md_files, snippets, snippets_list, not_have, priority, not_in_sync, exclude_missing } =
+    query;
 
   // paths of all snippets of the library, options of the multi select of the filters (ProjectFilters.tsx).
   // Search of snippets without criteria lists all of them (matcher keeps them in memory)
@@ -375,7 +380,7 @@ export default function ProjectsTab() {
    * the same search again). Nothing to search for: no request, the table is sorted by name as the list is.
    */
   useEffect(() => {
-    if (givenFields(query).length === 0) {
+    if (givenFields(query, not_have).length === 0) {
       lastRequest.current++;
 
       setRanking(null);
@@ -393,7 +398,8 @@ export default function ProjectsTab() {
           project_dir,
           md_files,
           snippets,
-          snippets_list,
+          // "not have": they filter the rows below, projects which list them must not go up
+          snippets_list: not_have ? [] : snippets_list,
           priority,
         });
 
@@ -409,7 +415,12 @@ export default function ProjectsTab() {
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [name, project_dir, md_files, snippets, snippets_list.join(","), priority, list]);
+  }, [name, project_dir, md_files, snippets, snippets_list.join(","), not_have, priority, list]);
+
+  // true: at least one of the selected snippets is not listed by any md file of the project
+  function lacksSelected(project: Project): boolean {
+    return snippets_list.some((snippet) => !project.md_files.some((row) => row.snippets.includes(snippet)));
+  }
 
   /**
    * Rows of the table: projects of the list in the order of the search, each with its scores.
@@ -423,7 +434,10 @@ export default function ProjectsTab() {
     }),
     ...list.filter((project) => !ranking?.some((found) => found.name === project.name)).map((project) => ({ project })),
     // checkbox "Not in sync": only projects matcher reported as "in_sync": false (unknown - null - is not shown either)
-  ].filter(({ project }) => !not_in_sync || project.in_sync === false);
+  ]
+    .filter(({ project }) => !not_in_sync || project.in_sync === false)
+    // checkbox "not have". No snippet selected: nothing to filter by, all projects stay
+    .filter(({ project }) => !not_have || snippets_list.length === 0 || lacksSelected(project));
 
   // one popconfirm for "Delete" of all rows ("popover-react-popconfirm" skill): the project it asks about
   const [removing, setRemoving] = useState<Project | null>(null);
@@ -484,7 +498,7 @@ export default function ProjectsTab() {
           />
           <label htmlFor={excludeMissingId}>Exclude missing projects</label>
         </span>
-        {/* shown in the table / all: differ when the checkbox "Not in sync" hides some */}
+        {/* shown in the table / all: differ when the checkbox "Not in sync" or "not have" hides some */}
         <span className="agents_md_projects_count" data-testid="agents-md-projects-count">
           Projects: {rows.length === list.length ? list.length : `${rows.length} of ${list.length}`}
         </span>
@@ -495,6 +509,8 @@ export default function ProjectsTab() {
         value={query}
         onChange={(key, value) => setQuery(key, value)}
         allSnippets={allSnippets}
+        notHave={not_have}
+        onNotHave={(value) => setQuery("not_have", value)}
         /*
           Checkbox "Not in sync", on the left of "priority" in the same line.
           ticked: only projects with "in_sync": false stay in the table (state in the url: &pi=1).

@@ -1,15 +1,19 @@
 /**
  * Git of the AGENTS_MD_STORAGE repository (snippets, projects, config.json of agents_md live there) for the UI:
- * which files changed, what changed in each of them, stage / unstage whole files, commit.
+ * which files changed, what changed in each of them, stage / unstage whole files, commit, pull, push, history of
+ * the current branch (other branches are never shown).
  * Used by ../index.ts: router.use(gitRouter), so paths here are relative to /agents_md.
  *
  * Why: every change made through the UI lands in another repository (AGENTS_MD_STORAGE). Without this it has to be
  * reviewed and committed in a terminal there. The UI side: ../../ui/GitChanges.tsx (button next to the header).
  *
  *   GET  /agents_md/git/status
- *     -> {"dir": "/abs/repo", "branch": "master", "files": [
+ *     -> {"dir": "/abs/repo", "branch": "master", "upstream": "origin/master", "ahead": 2, "behind": 0,
+ *         "head": "<hash>", "upstream_head": "<hash>", "files": [
  *          {"file": "snippets/a.md", "orig": null, "index": "M", "worktree": " ", "staged": true, "unstaged": false,
  *           "untracked": false}, ...]}
+ *     upstream, upstream_head: null when the branch has no upstream, head: null before the first commit.
+ *     ahead / behind: against the remote as it was on the last fetch / pull / push (status never uses the network)
  *   GET  /agents_md/git/diff?file=snippets/a.md&side=staged|unstaged
  *     -> {"file": "...", "side": "staged", "original": "...", "modified": "...", "binary": false}
  *   POST /agents_md/git/stage    {"files": ["snippets/a.md"]}   -> status (as GET /git/status)
@@ -22,6 +26,15 @@
  *       staged:   file goes back to HEAD in index and on disk (`git restore --source=HEAD --staged --worktree`),
  *                 a file which is not in HEAD (added) is removed from index and from disk,
  *                 renamed: old path comes back, new one is removed
+ *
+ *   GET  /agents_md/git/history
+ *     -> {"commits": [{"hash": "...", "short": "3cec96b", "author": "...", "date": "2026-12-16T10:00:00+01:00",
+ *          "subject": "fix", "where": "both"|"local"|"remote"}, ...], "limit": 200}
+ *     commits of the current branch and of its upstream, the newest first. where: "local" = not pushed yet,
+ *     "remote" = not pulled yet
+ *   POST /agents_md/git/fetch    -> status. Asks the remote where it is now (nothing to do without upstream)
+ *   POST /agents_md/git/pull     -> {"output": "...", ...status}
+ *   POST /agents_md/git/push     -> {"output": "...", ...status}
  *
  * Design decisions:
  *   1. List of files: `git status --porcelain=v1 -z --untracked-files=all`, not `git diff --name-only`. git diff
@@ -36,6 +49,13 @@
  *      (`git rm --cached` in a repository without any commit yet).
  *   4. Safety: every file of a request has to be one of the files of the current `git status` - nothing else of the
  *      repository can be touched or read through these endpoints. Git runs with execFile (no shell) and `--`.
+ *   5. Pull = fast forward, or a merge commit when both sides have new commits (never a rebase: local commits are not
+ *      rewritten). There is no UI to resolve conflicts, so a merge with conflicts is aborted: the repository stays
+ *      as it was before and the error names the conflicting files.
+ *   6. Push is never forced. push.default=simple: only the current branch, only to the branch of the same name.
+ *      Branch without upstream: `push -u origin <branch>`.
+ *   7. Commands which use the network can't ask for a password (GIT_TERMINAL_PROMPT=0) and are killed after
+ *      NETWORK_TIMEOUT_MS.
  *
  * Details: ../ENDPOINTS.md "Git of AGENTS_MD_STORAGE"
  */
@@ -55,6 +75,12 @@ import { HttpError, isInside, sendError } from "../lib/snippetFile.ts";
 
 // bigger text is not sent to the browser (diff of it would be useless anyway)
 const MAX_BYTES = 2 * 1024 * 1024;
+
+// fetch, pull, push: remote which doesn't answer (or ssh waiting for a passphrase) must not hang the request
+const NETWORK_TIMEOUT_MS = 60 * 1000;
+
+// max number of commits returned by /git/history
+const HISTORY_LIMIT = 200;
 
 export type GitFile = {
   // path relative to the root of the repository
@@ -105,6 +131,56 @@ async function repoDir(): Promise<string> {
   return String(stdout).trim();
 }
 
+/**
+ * Git command which uses the network (design decision 7). Everything it printed: git push reports on stderr.
+ * Doesn't throw when git fails, the caller decides.
+ */
+async function gitNetwork(cwd: string, args: string[]): Promise<{ code: number; output: string }> {
+  return new Promise((resolve) => {
+    execFile(
+      "git",
+      ["-c", "core.quotepath=off", ...args],
+      {
+        cwd,
+        maxBuffer: 64 * 1024 * 1024,
+        encoding: "utf8",
+        timeout: NETWORK_TIMEOUT_MS,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      },
+      (error, stdout, stderr) => {
+        const output = [stdout.trim(), stderr.trim()].filter(Boolean);
+
+        if (error?.killed) {
+          output.push(`killed: no answer in ${NETWORK_TIMEOUT_MS / 1000} seconds`);
+        }
+
+        resolve({ code: error ? Number(error.code) || 1 : 0, output: output.join("\n") });
+      },
+    );
+  });
+}
+
+// output of a git command which is allowed to fail: null then
+async function gitOrNull(dir: string, args: string[]): Promise<string | null> {
+  const { stdout, code } = await git(dir, args);
+
+  return code === 0 ? String(stdout).trim() : null;
+}
+
+// where the current branch is and where its upstream is (as of the last contact with the remote)
+async function readSync(dir: string) {
+  const [head, upstream, upstream_head, counts] = await Promise.all([
+    gitOrNull(dir, ["rev-parse", "--verify", "-q", "HEAD"]),
+    gitOrNull(dir, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]),
+    gitOrNull(dir, ["rev-parse", "--verify", "-q", "@{u}"]),
+    gitOrNull(dir, ["rev-list", "--left-right", "--count", "HEAD...@{u}"]),
+  ]);
+
+  const [ahead, behind] = (counts ?? "0 0").split(/\s+/).map(Number);
+
+  return { head, upstream, upstream_head, ahead, behind };
+}
+
 async function readStatus(dir: string) {
   const out = await gitOk(dir, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]);
 
@@ -150,7 +226,7 @@ async function readStatus(dir: string) {
 
   const { stdout: branch } = await git(dir, ["rev-parse", "--abbrev-ref", "HEAD"]);
 
-  return { dir, branch: String(branch).trim(), files };
+  return { dir, branch: String(branch).trim(), ...(await readSync(dir)), files };
 }
 
 // files of the request: array of strings, each one of the current `git status`
@@ -382,6 +458,148 @@ async function discard(req: Request, res: Response) {
   }
 }
 
+async function history(req: Request, res: Response) {
+  try {
+    const dir = await repoDir();
+
+    const { head, upstream_head } = await readSync(dir);
+
+    const revs = [head, upstream_head].filter((rev) => rev !== null);
+
+    if (revs.length === 0) {
+      // no commit yet
+      res.set("Cache-Control", "no-store").json({ commits: [], limit: HISTORY_LIMIT });
+
+      return;
+    }
+
+    const both = head !== null && upstream_head !== null;
+
+    // hashes only on one side
+    const only = async (from: string, to: string) =>
+      new Set(both ? (await gitOk(dir, ["rev-list", `${from}..${to}`])).split("\n").filter(Boolean) : []);
+
+    const local = await only(upstream_head!, head!);
+
+    const remote = await only(head!, upstream_head!);
+
+    // fields separated with \x1f, commits with \0
+    const out = await gitOk(dir, [
+      "-c",
+      "log.showSignature=false",
+      "log",
+      "-z",
+      "--topo-order",
+      `--max-count=${HISTORY_LIMIT}`,
+      "--format=%H%x1f%h%x1f%an%x1f%aI%x1f%s",
+      ...revs,
+      "--",
+    ]);
+
+    const commits = out
+      .split("\0")
+      .filter(Boolean)
+      .map((entry) => {
+        const [hash, short, author, date, subject] = entry.split("\x1f");
+
+        // without upstream nothing is on the remote
+        const where = upstream_head === null || local.has(hash) ? "local" : remote.has(hash) ? "remote" : "both";
+
+        return { hash, short, author, date, subject, where };
+      });
+
+    res.set("Cache-Control", "no-store").json({ commits, limit: HISTORY_LIMIT });
+  } catch (e) {
+    sendError(res, e);
+  }
+}
+
+async function fetchRemote(req: Request, res: Response) {
+  try {
+    const dir = await repoDir();
+
+    const { upstream } = await readSync(dir);
+
+    if (upstream !== null) {
+      const { code, output } = await gitNetwork(dir, ["fetch"]);
+
+      if (code !== 0) {
+        throw new HttpError(500, `git fetch failed (${code}): ${output}`);
+      }
+    }
+
+    res.json(await readStatus(dir));
+  } catch (e) {
+    sendError(res, e);
+  }
+}
+
+const mergeInProgress = async (dir: string) =>
+  (await gitOrNull(dir, ["rev-parse", "--verify", "-q", "MERGE_HEAD"])) !== null;
+
+async function pull(req: Request, res: Response) {
+  try {
+    const dir = await repoDir();
+
+    const { branch, upstream } = await readStatus(dir);
+
+    if (upstream === null) {
+      throw new HttpError(409, `branch ${branch} has no upstream, nothing to pull from`);
+    }
+
+    // not started here: must not be aborted below
+    if (await mergeInProgress(dir)) {
+      throw new HttpError(409, "a merge is already in progress in this repository, finish it in a terminal first");
+    }
+
+    const { code, output } = await gitNetwork(dir, ["pull", "--no-rebase", "--ff", "--no-edit"]);
+
+    if (code !== 0) {
+      if (await mergeInProgress(dir)) {
+        await gitOk(dir, ["merge", "--abort"]);
+
+        throw new HttpError(
+          409,
+          `pull aborted, nothing has changed - merge it in a terminal (git pull --no-rebase):\n${output}`,
+        );
+      }
+
+      throw new HttpError(500, `git pull failed (${code}): ${output}`);
+    }
+
+    res.json({ output, ...(await readStatus(dir)) });
+  } catch (e) {
+    sendError(res, e);
+  }
+}
+
+async function push(req: Request, res: Response) {
+  try {
+    const dir = await repoDir();
+
+    const { upstream } = await readSync(dir);
+
+    const branch = await gitOrNull(dir, ["symbolic-ref", "-q", "--short", "HEAD"]);
+
+    if (branch === null) {
+      throw new HttpError(409, "detached HEAD: no current branch to push");
+    }
+
+    const { code, output } = await gitNetwork(
+      dir,
+      upstream === null ? ["push", "-u", "origin", branch] : ["-c", "push.default=simple", "push"],
+    );
+
+    if (code !== 0) {
+      throw new HttpError(500, `git push failed (${code}): ${output}`);
+    }
+
+    res.json({ output, ...(await readStatus(dir)) });
+  } catch (e) {
+    sendError(res, e);
+  }
+}
+
 const router = express.Router({ caseSensitive: true, strict: true });
 
 router.get("/git/status", status);
@@ -390,5 +608,9 @@ router.post("/git/stage", stage);
 router.post("/git/unstage", unstage);
 router.post("/git/commit", commit);
 router.post("/git/discard", discard);
+router.get("/git/history", history);
+router.post("/git/fetch", fetchRemote);
+router.post("/git/pull", pull);
+router.post("/git/push", push);
 
 export default router;

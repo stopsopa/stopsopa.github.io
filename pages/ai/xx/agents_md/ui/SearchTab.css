@@ -35,6 +35,19 @@
         margin-bottom: 16px;
       }
 
+      /* checkbox "not have" on the left of the multi select (ProjectFilters.tsx): the same space below as the select */
+      .not_have {
+        flex: 0 0 auto;
+        align-self: center;
+        align-items: center;
+        margin: 0 8px 16px 0;
+
+        label {
+          line-height: 18px;
+          white-space: nowrap;
+        }
+      }
+
       /* second row: tags 2/3 of the width, dir 1/3 (flex: 1 of .field) */
       &.field_tags {
         flex: 2;

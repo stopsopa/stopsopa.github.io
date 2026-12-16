@@ -225,6 +225,11 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
   (found ones - any score above `0` - on the top and green) and fills the columns "score" + one per criterion.
   Matching words are marked in the name, the directory and the md files. Rows themselves still come from
   `/project/list?sync=1`, merged with the answer of the search by name. Empty filters: no request, sorted by name.
+- checkbox "not have" on the left of "Snippets (select)" (`notHave` / `onNotHave` of `ProjectFilters.tsx`,
+  `agents-md-projects-search-not-have`, in the url: `ph=1`): ticked - only projects where **at least one** of the
+  selected snippets is not listed (by any md file of the project) stay in the table. Filtered in the browser from the
+  loaded list, matcher is not involved: `snippets_list` is sent empty then, so the selected snippets give no score.
+  No snippet selected: nothing is hidden. Works together with the fuzzy search and "Not in sync".
 - checkbox "Not in sync" on the left of "priority", in the same line (`rowStart` of `ProjectFilters.tsx`; gcp-css `.checkbox-wrapper`, `agents-md-projects-not-in-sync`, in the url: `pi=1`): ticked - only
   projects with `"in_sync": false` stay in the table (filtered in the browser from the loaded list; projects with
   unknown sync - `null` - are hidden too). Works together with the fuzzy search.

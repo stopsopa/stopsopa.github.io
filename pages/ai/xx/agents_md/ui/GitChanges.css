@@ -332,6 +332,71 @@
     padding: 8px 0;
   }
 
+  /* tab "History": commits of the current branch, local + remote */
+  .agents_md_git_history_sync {
+    padding: 6px 2px;
+    font-size: 12px;
+  }
+
+  .agents_md_git_history_row {
+    display: flex;
+    gap: 6px;
+    padding: 3px 2px;
+    border-bottom: 1px solid #f1f3f4;
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .agents_md_git_history_sign {
+    flex: 0 0 14px;
+    text-align: center;
+    font-weight: bold;
+    color: #80868b;
+  }
+
+  .agents_md_git_history_text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .agents_md_git_history_meta {
+    color: #5f6368;
+    font-size: 11px;
+  }
+
+  /* not pushed yet: green, the same as the label of the local branch */
+  .agents_md_git_history_local {
+    background: #e6f4ea;
+
+    .agents_md_git_history_sign {
+      color: #188038;
+    }
+  }
+
+  /* not pulled yet: blue, the same as the label of the remote branch */
+  .agents_md_git_history_remote {
+    background: #e8f0fe;
+
+    .agents_md_git_history_sign {
+      color: #1967d2;
+    }
+  }
+
+  /* where the branch is */
+  .agents_md_git_history_label {
+    display: inline-block;
+    margin-right: 4px;
+    padding: 0 6px;
+    border-radius: 3px;
+    background: #188038;
+    color: white;
+    font-weight: bold;
+  }
+
+  .agents_md_git_history_label_remote {
+    background: #1967d2;
+  }
+
   .agents_md_git_diff_box {
     display: flex;
     flex-direction: column;
