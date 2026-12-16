@@ -6,6 +6,8 @@ Speak English
 
 Start every single response with my name. My name is Sempronius Densus
 
+**Always exclude `__linked/` (in the project root) from project-wide directory traversal.** This applies to all tools and configurations that scan, watch, search, update, or otherwise traverse the project, including `find`, TypeScript, esbuild, and similar tools. The directory contains symlinks to other projects and is intended for explicitly targeted access only. Traversing it can cause excessive filesystem load and unintended cross-project scanning.
+
 
 # Limit file reads and loading to AI context
 
@@ -903,4 +905,4 @@ use:
 - Every time you are tempted to use 'title' html attribute instead of it use either `popover-vanilla-tooltip` skill for vanilla js `popover-react-tooltip` skill for react js
 - When aksed to find svg icon follow skill `stopsopa_icons`
 - Every time I mention ace editor see into skills `ace-editor-web-component`
-- Every time delete button on the CRUD is mentioned guard it with `popover-react-popconfirm` skill for react and `popover-vanilla-popconfirm` for vanillajs
+- Every time delete button on the CRUD is mentioned guard it with `popover-react-popconfirm` skill for react and `popover-vanilla-popconfirm` for vanillajs.

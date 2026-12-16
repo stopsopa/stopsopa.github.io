@@ -53,10 +53,10 @@
 }
 
 .agents_md_git {
-  /* footer: the commit message takes all the room, the button stays on the right, both centered vertically */
+  /* footer: the commit message takes all the room, the button stays on the right, at its top border */
   .agents_md_git_commit {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 8px;
     width: 100%;
   }
@@ -67,6 +67,17 @@
     flex: 1;
     min-width: 0;
     margin-bottom: 0;
+
+    /* height is set by the "textarea-resize" library, a very long list of files scrolls instead of covering the modal */
+    textarea {
+      max-height: 30vh;
+      overflow-y: auto;
+    }
+  }
+
+  .agents_md_git_commit > button {
+    flex: 0 0 auto;
+    margin-top: 0;
   }
 
   .agents_md_git_top {
@@ -112,6 +123,14 @@
   .agents_md_git_side {
     overflow: auto;
     min-width: 0;
+  }
+
+  /*
+    tab "Staged": light green button (also when not active) and panel.
+    Long selector on purpose: has to beat background of vanilla-tabs.css (.active, :hover)
+  */
+  [data-vanilla-tabs] > :is([data-buttons], [data-tabs]) > .agents_md_git_staged {
+    background-color: #e6f4ea;
   }
 
   /* compact buttons above a list */
@@ -230,6 +249,34 @@
     list-style: none;
     margin: 0;
     padding: 0;
+
+    /* focused list (arrows up / down work): marked on the selected row, outline of the list only when none is selected */
+    &:focus:has(.agents_md_git_row_active) {
+      outline: none;
+    }
+
+    &:focus .agents_md_git_row_active {
+      box-shadow: inset 3px 0 0 #1a73e8;
+    }
+  }
+
+  /* keyboard shortcuts under a list */
+  .agents_md_git_shortcuts {
+    margin-top: 8px;
+    padding: 6px 2px;
+    border-top: 1px solid #dadce0;
+    font-size: 11px;
+    line-height: 20px;
+    color: #5f6368;
+
+    kbd {
+      padding: 1px 4px;
+      border: 1px solid #dadce0;
+      border-radius: 3px;
+      background: #f1f3f4;
+      font-family: monospace;
+      font-size: 11px;
+    }
   }
 
   .agents_md_git_row {

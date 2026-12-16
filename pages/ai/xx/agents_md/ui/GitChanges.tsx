@@ -15,6 +15,11 @@
  *   |   [+] ?? snippets/new.md        |                                                |
  *   +---------------------------------+------------------------------------------------+
  *   footer: [ commit message ............ ] [Commit]
+ *           [ (grows with its content)      ]
+ *
+ * Commit message: filled with the names of the staged files (one per line) and updated live when files are staged /
+ * unstaged. Text typed around that list is kept; a list changed by hand is left alone (withStagedNames()).
+ * Cmd / Ctrl + Enter in it commits, Enter is a new line.
  *
  * Endpoints: GET /git/status, GET /git/diff, POST /git/stage | /git/unstage | /git/commit
  * (../express/git/index.ts). "Diff" are both full texts (not `git diff`: it skips new files), compared in the browser:
@@ -27,6 +32,11 @@
  * Tab "History" (GET /git/history): commits of the current branch and of its upstream, the newest first. Labels show
  * where the local branch and where the remote one is, ↑ = commit not pushed yet, ↓ = not pulled yet. Other branches
  * are not shown on purpose. Loaded when the tab is opened and again when one of both sides moves.
+ *
+ * Keyboard: click a row (or Tab to the list), then arrow up / down selects the previous / next file and shows its diff.
+ * Delete / Backspace (the "delete" key of a mac): popconfirm of discard for the selected file, Enter = "Yes, discard",
+ * after it the file above is selected (none above: the first one left),
+ * Esc = closes only the popconfirm (focus goes back to the list), the next Esc closes the modal.
  *
  * Used skills: "popover-react-modal-dialog" (lib/popover/PopoverModal.tsx), "monaco-wc-react" (MonacoDiff, read only),
  * "vanilla-tabs" React mode (pages/tabs/Tabs.tsx). MonacoDiff is outside of the tabs on purpose: Monaco in a hidden
@@ -48,7 +58,7 @@
  * agents-md-git-discard-<side>-<file>, agents-md-git-discard-selected-<side>, agents-md-git-confirm,
  * agents-md-git-confirm-yes, agents-md-git-confirm-no, agents-md-git-pull, agents-md-git-push,
  * agents-md-git-tab-history, agents-md-git-history, agents-md-git-history-sync, agents-md-git-history-row-<short hash>,
- * agents-md-git-history-local, agents-md-git-history-remote.
+ * agents-md-git-history-local, agents-md-git-history-remote, agents-md-git-shortcuts-<side>.
  */
 import React, { useEffect, useRef, useState } from "react";
 
@@ -57,6 +67,9 @@ import { MonacoDiff } from "composite-monaco-diff/react";
 import { api } from "./api.ts";
 
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
+
+// "textarea-resize" skill: height of <textarea data-textareaautoresize> follows its content (commit message)
+import "../../../../../skills_search_other_too/textarea-resize/textareaResize.ts";
 
 import { Tabs, Tab } from "../../../../tabs/Tabs.tsx";
 
@@ -106,6 +119,9 @@ const WHERE: Record<GitCommit["where"], { sign: string; label: string }> = {
 // index of the tab "History"
 const HISTORY_TAB = 0;
 
+// after a successful commit the tab "History" is opened with this delay
+const HISTORY_AFTER_COMMIT_MS = 1000;
+
 type Side = "staged" | "unstaged";
 
 type GitDiff = {
@@ -151,6 +167,37 @@ function codeOf(f: GitFile, side: Side): string {
   }
 
   return side === "staged" ? f.index : f.worktree;
+}
+
+/**
+ * Commit message with the list of staged files replaced: "before" is the list put there the last time, "now" the
+ * current one (names separated with \n).
+ *   - empty message: the list
+ *   - the old list is still there (as whole lines): replaced, text around it stays
+ *   - no list so far, only text of the user: the list is added below
+ *   - the list was changed by the user: the message is theirs, nothing is touched
+ */
+function withStagedNames(message: string, before: string, now: string): string {
+  if (message.trim() === "") {
+    return now;
+  }
+
+  if (before === "") {
+    return now === "" ? message : `${message.trimEnd()}\n${now}`;
+  }
+
+  // \n on both sides: only whole lines match
+  const padded = `\n${message}\n`;
+
+  const at = padded.indexOf(`\n${before}\n`);
+
+  if (at === -1) {
+    return message;
+  }
+
+  const middle = now === "" ? "\n" : `\n${now}\n`;
+
+  return (padded.slice(0, at) + middle + padded.slice(at + before.length + 2)).slice(1, -1);
 }
 
 // how often the status is asked in the background (count + bell on the button)
@@ -229,9 +276,25 @@ export default function GitChanges() {
 
   const confirm = useRef<HTMLDivElement>(null);
 
+  const confirmYes = useRef<HTMLButtonElement>(null);
+
   const unstagedFiles = status?.files.filter((f) => f.unstaged) ?? [];
 
   const stagedFiles = status?.files.filter((f) => f.staged) ?? [];
+
+  const stagedNames = stagedFiles.map((f) => f.file).join("\n");
+
+  // the list which is now in the commit message
+  const namesInMessage = useRef("");
+
+  // commit message follows the staged files
+  useEffect(() => {
+    const before = namesInMessage.current;
+
+    namesInMessage.current = stagedNames;
+
+    setMessage((message) => withStagedNames(message, before, stagedNames));
+  }, [stagedNames]);
 
   async function call(run: () => Promise<GitStatus & { output?: string }>) {
     setBusy(true);
@@ -338,7 +401,8 @@ export default function GitChanges() {
     const exists = status?.files.some((f) => f.file === selected.file && f[selected.side]);
 
     if (!exists) {
-      setSelected(null);
+      // only when it is still the selected one: discard() might have already selected another file
+      setSelected((current) => (current === selected ? null : current));
 
       return;
     }
@@ -382,19 +446,53 @@ export default function GitChanges() {
   function askDiscard(e: React.MouseEvent<HTMLButtonElement>, files: string[], side: Side) {
     e.stopPropagation();
 
+    openConfirm(e.currentTarget, files, side);
+  }
+
+  // "Yes" gets the focus: Enter confirms. Closing the popconfirm gives the focus back to where it was
+  function openConfirm(source: HTMLElement, files: string[], side: Side) {
     setPending({ files, side });
 
-    (confirm.current as any).showPopover({ source: e.currentTarget });
+    (confirm.current as any).showPopover({ source });
+
+    confirmYes.current?.focus();
   }
 
   async function discard() {
     confirm.current?.hidePopover();
 
     if (pending !== null) {
-      await call(() => api<GitStatus>("POST", "/git/discard", pending));
+      const { files, side } = pending;
+
+      // the list as it was before, to know what was above
+      const before = (side === "staged" ? stagedFiles : unstagedFiles).map((f) => f.file);
+
+      const json = await call(() => api<GitStatus>("POST", "/git/discard", pending));
 
       setPending(null);
+
+      if (json !== null) {
+        selectAbove(json, before, files, side);
+      }
     }
+  }
+
+  // after a discard: select the closest file above the discarded one, none above: the first one left.
+  // A selected file which wasn't discarded stays selected
+  function selectAbove(json: GitStatus, before: string[], discarded: string[], side: Side) {
+    if (selected !== null && json.files.some((f) => f.file === selected.file && f[selected.side])) {
+      return;
+    }
+
+    const from = selected?.side === side && discarded.includes(selected.file) ? selected.file : discarded[0];
+
+    const left = json.files.filter((f) => f[side]).map((f) => f.file);
+
+    const above = before.slice(0, Math.max(before.indexOf(from), 0)).filter((file) => left.includes(file));
+
+    const file = above.at(-1) ?? left[0];
+
+    setSelected(file === undefined ? null : { file, side });
   }
 
   const stage = (files: string[]) => call(() => api<GitStatus>("POST", "/git/stage", { files }));
@@ -406,6 +504,9 @@ export default function GitChanges() {
 
     if (json !== null) {
       setMessage("");
+
+      // not when the user has opened another tab in the meantime
+      setTimeout(() => setTab((current) => (current === tab ? HISTORY_TAB : current)), HISTORY_AFTER_COMMIT_MS);
     }
   }
 
@@ -469,13 +570,67 @@ export default function GitChanges() {
     );
   }
 
+  // arrow up / down in a list: previous / next file, its diff is loaded by the effect above.
+  // Nothing selected in this list yet: down = first file, up = last one
+  function moveSelection(e: React.KeyboardEvent<HTMLUListElement>, files: GitFile[], side: Side) {
+    if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) {
+      return;
+    }
+
+    // no scrolling of the list by the browser
+    e.preventDefault();
+
+    const down = e.key === "ArrowDown";
+
+    const current = selected?.side === side ? files.findIndex((f) => f.file === selected.file) : -1;
+
+    const wanted = current === -1 ? (down ? 0 : files.length - 1) : current + (down ? 1 : -1);
+
+    const next = Math.min(Math.max(wanted, 0), files.length - 1);
+
+    if (next !== current) {
+      setSelected({ file: files[next].file, side });
+
+      e.currentTarget.children[next]?.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  // Delete / Backspace in a list: the same as the bin button of the selected row
+  function deleteSelected(e: React.KeyboardEvent<HTMLUListElement>, files: GitFile[], side: Side) {
+    if ((e.key !== "Delete" && e.key !== "Backspace") || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) {
+      return;
+    }
+
+    const index = selected?.side === side ? files.findIndex((f) => f.file === selected.file) : -1;
+
+    const bin = e.currentTarget.children[index]?.querySelector<HTMLElement>(".agents_md_git_discard");
+
+    if (busy || !bin) {
+      return;
+    }
+
+    e.preventDefault();
+
+    openConfirm(bin, [files[index].file], side);
+  }
+
   function list(files: GitFile[], side: Side) {
     if (files.length === 0) {
       return <div className="agents_md_git_empty">nothing</div>;
     }
 
     return (
-      <ul className="agents_md_git_list" data-testid={`agents-md-git-${side}-list`}>
+      // tabIndex: a click on a row focuses the list, so arrows work right after it
+      <ul
+        className="agents_md_git_list"
+        tabIndex={0}
+        aria-label={side === "staged" ? "staged files" : "not staged files"}
+        onKeyDown={(e) => {
+          moveSelection(e, files, side);
+          deleteSelected(e, files, side);
+        }}
+        data-testid={`agents-md-git-${side}-list`}
+      >
         {files.map((f) => {
           const active = selected?.file === f.file && selected.side === side;
 
@@ -483,6 +638,7 @@ export default function GitChanges() {
             <li
               key={f.file}
               className={active ? "agents_md_git_row agents_md_git_row_active" : "agents_md_git_row"}
+              aria-current={active}
               onClick={() => setSelected({ file: f.file, side })}
               data-testid={`agents-md-git-row-${side}-${f.file}`}
             >
@@ -549,6 +705,30 @@ export default function GitChanges() {
           );
         })}
       </ul>
+    );
+  }
+
+  // keyboard shortcuts of a list, under it (an empty list has none)
+  function shortcuts(files: GitFile[], side: Side) {
+    if (files.length === 0) {
+      return null;
+    }
+
+    return (
+      <div className="agents_md_git_shortcuts" data-testid={`agents-md-git-shortcuts-${side}`}>
+        <div>click a file, then:</div>
+        <div>
+          <kbd>↑</kbd> <kbd>↓</kbd> previous / next file
+        </div>
+        <div>
+          <kbd>Delete</kbd> discard changes of the file: <kbd>Enter</kbd> confirms, <kbd>Esc</kbd> cancels
+        </div>
+        {side === "staged" && (
+          <div>
+            <kbd>Cmd / Ctrl</kbd> + <kbd>Enter</kbd> in the commit message: commit
+          </div>
+        )}
+      </div>
     );
   }
 
@@ -683,18 +863,19 @@ export default function GitChanges() {
         style={{ "--modal-margin": "12px" } as React.CSSProperties}
         data-testid="agents-md-git"
         footer={
-          // own flex row: message and button centered against each other (footer of the modal doesn't align them)
+          // own flex row: the button stays at the top border of the message, also when the message grows
           <div className="agents_md_git_commit">
             {/* gcp-css field: control first, label directly after it, placeholder must not be empty */}
             <div className="input-wrapper agents_md_git_message">
-              <input
-                type="text"
+              <textarea
                 id="agents_md_git_message"
+                rows={1}
+                data-textareaautoresize="agents_md_git_message"
                 placeholder=" "
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && message.trim() !== "" && stagedFiles.length > 0 && !busy) {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && message.trim() !== "" && stagedFiles.length > 0 && !busy) {
                     commit();
                   }
                 }}
@@ -765,14 +946,13 @@ export default function GitChanges() {
             <button
               type="button"
               className="secondary"
-              autoFocus
               popoverTarget="agents_md_git_confirm"
               popoverTargetAction="hide"
               data-testid="agents-md-git-confirm-no"
             >
               No
             </button>
-            <button type="button" onClick={discard} data-testid="agents-md-git-confirm-yes">
+            <button ref={confirmYes} type="button" onClick={discard} data-testid="agents-md-git-confirm-yes">
               Yes, discard
             </button>
           </div>
@@ -788,10 +968,17 @@ export default function GitChanges() {
               <Tab label={`Not staged (${unstagedFiles.length})`}>
                 {bar(unstagedFiles, "unstaged")}
                 {list(unstagedFiles, "unstaged")}
+                {shortcuts(unstagedFiles, "unstaged")}
               </Tab>
-              <Tab label={`Staged (${stagedFiles.length})`}>
+              {/* light green button + panel: visually different from "Not staged" */}
+              <Tab
+                label={`Staged (${stagedFiles.length})`}
+                className="agents_md_git_staged"
+                buttonProps={{ className: "agents_md_git_staged" }}
+              >
                 {bar(stagedFiles, "staged")}
                 {list(stagedFiles, "staged")}
+                {shortcuts(stagedFiles, "staged")}
               </Tab>
             </Tabs>
           </div>
