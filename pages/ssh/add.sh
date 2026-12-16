@@ -135,7 +135,7 @@ if [[ ! ${LOADED} = *"The agent has no identities"* ]]; then
   exit 0
 fi
 
-_CMD="find \"${SSHH_DIR_WITH_KEYS}\" -type f -maxdepth 1 | egrep -v '^.*?\.(7z|sh|pub)$' | sort"
+_CMD="find \"${SSHH_DIR_WITH_KEYS}\" -type f -maxdepth 1 | egrep -v '^.*?\.(7z|sh|pub|md)$' | sort"
 
 _LIST="$(eval "${_CMD}")"
 

@@ -160,6 +160,47 @@ function yellow {
     printf "\e[33m${1}\e[0m\n"
 }
 
+# Interactive menu with keys from ${_LIST}, prints position (from 1) of the chosen one.
+# ${1} - name of the key to preselect, first one is preselected when it is empty or not on the list
+function pick_key {
+
+  local RADIO="${REPO_DIR}/bash/prompt/radio.sh"
+  local NAMES
+  local PRESELECTED="${1}"
+  local SELECTED
+
+  if [[ ! -f "${RADIO}" ]]; then
+
+    echo "${0} error: file RADIO=>${RADIO}< doesn't exist, check REPO_DIR=>${REPO_DIR}<" >&2
+
+    return 1
+  fi
+
+  # without terminal radio.sh returns default option immediately, never switch keys silently that way
+  if [[ ! -t 0 ]]; then
+
+    echo "${0} error: stdin is not a terminal, specify number of the key as an argument" >&2
+
+    return 1
+  fi
+
+  NAMES="$(echo "${_LIST}" | sed 's#^.*/##')"
+
+  if ! echo "${NAMES}" | grep -qxF -- "${PRESELECTED}"; then
+
+    PRESELECTED="$(echo "${NAMES}" | head -n 1)"
+  fi
+
+  if ! SELECTED="$(PROMPT_DELIMITER="" /bin/bash "${RADIO}" --list <(echo "${NAMES}") --preselected <(echo "${PRESELECTED}"))"; then
+
+    echo "${0} error: no key selected" >&2
+
+    return 1
+  fi
+
+  echo "${NAMES}" | grep -nxF -- "${SELECTED}" | cut -d: -f1
+}
+
 if [ "${FIND}" = "1" ]; then
 
   echo "mode: --find"
@@ -381,9 +422,9 @@ if [ -f "${SSHH_DIR_WITH_KEYS}/sort.txt" ]; then
       _exit 2> /dev/null || true
   fi
 
-  _CMD="find \"${SSHH_DIR_WITH_KEYS}\" -type f -maxdepth 1 | egrep -v '^.*?\.(7z|sh|pub)$' | grep -v sort.txt| awk -v prior=\"${SSHH_DIR_WITH_KEYS}/sort.txt\" -f \"${REPO_DIR}/pages/ssh/customsort.awk\" | sort -n | cut -d' ' -f2-"  
+  _CMD="find \"${SSHH_DIR_WITH_KEYS}\" -type f -maxdepth 1 | egrep -v '^.*?\.(7z|sh|pub|md)$' | grep -v sort.txt| awk -v prior=\"${SSHH_DIR_WITH_KEYS}/sort.txt\" -f \"${REPO_DIR}/pages/ssh/customsort.awk\" | sort -n | cut -d' ' -f2-"  
 else
-  _CMD="find \"${SSHH_DIR_WITH_KEYS}\" -type f -maxdepth 1 | egrep -v '^.*?\.(7z|sh|pub)$' | sort"
+  _CMD="find \"${SSHH_DIR_WITH_KEYS}\" -type f -maxdepth 1 | egrep -v '^.*?\.(7z|sh|pub|md)$' | sort"
 fi
 
 _LIST="$(eval "${_CMD}")"
@@ -721,48 +762,7 @@ if [ "${INIT}" = "1" ]; then
 
   if [ "${i}" = "" ]; then
 
-    while : ; do
-
-        i="1"
-
-        for name in ${_LIST}
-        do
-
-            name="$(echo "${name}" | perl -pe 's#^.*?\/([^\/]*)$#\1#')"
-
-            echo "${i}) ${name}"
-
-            i=$((${i} + 1))
-        done
-
-        printf ">"
-
-        if [ "${_LINES}" -lt "10" ]; then
-
-          read -n1 i
-        else
-
-          read i
-        fi
-
-        echo ""
-
-        if ! [[ ${i} =~ ${TEST} ]] || [[ "${i}" -lt "1" ]] || [ "${i}" -gt "${_LINES}" ]; then
-
-    { red "${0} error: $(cat <<END
-
-  given value (${i}) should be an integer > 0 but <= than ${_LINES}
-
-  try again:
-
-  END
-      )"; } 2>&3
-
-          continue;
-        fi
-
-        break;
-    done
+    i="$(pick_key "$(cat "${SSHHCONFIG}" 2> /dev/null)")" || exit 1
   fi
 
   SSHS="$(echo "${_LIST}" | sed -n "${i} p")"
@@ -874,46 +874,16 @@ TEST="^[0-9]+$"
 
 
 if [ "${1}" = "" ]; then
-  while : ; do
 
-      i="1"
-      for name in ${_LIST}
-      do
-          name="$(echo "${name}" | perl -pe 's#^.*?\/([^\/]*)$#\1#')"
+  # preselect currently loaded key
+  CURRENTKEY=""
 
-          echo "${i}) ${name}"
+  if INDEXCUR="$(/bin/bash "${0}" --dir "${SSHH_DIR_WITH_KEYS}" _ 2> /dev/null)"; then
 
-          i=$((${i} + 1))
-      done
+    CURRENTKEY="$(basename "$(echo "${_LIST}" | sed -n "${INDEXCUR} p")")"
+  fi
 
-      printf ">"
-
-      if [ "${_LINES}" -lt "10" ]; then
-
-        read -n1 i
-      else
-
-        read i
-      fi
-
-      echo ""
-
-      if ! [[ ${i} =~ ${TEST} ]] || [[ "${i}" -lt "1" ]] || [ "${i}" -gt "${_LINES}" ]; then
-
-  { red "${0} error: $(cat <<END
-
-given value (${i}) should be an integer > 0 but <= than ${_LINES}
-
-try again:
-
-END
-    )"; } 2>&3
-
-        continue;
-      fi
-
-      break;
-  done
+  i="$(pick_key "${CURRENTKEY}")" || exit 1
 else
   i="${1}"
 

@@ -115,6 +115,7 @@ type Ctx = {
  *   ai linkrepo             # pages/ai/xx/linkrepo/linkrepo.sh
  *   ai linkrepo restore
  *   ai linkrepo --help
+ *   ai status               # pages/ai/xx/status/status.sh
  *   ai context              # pages/ai/context.sh
  *   ai agents_md            # menu of pages/ai/xx/agents_md/xx.ts
  *   ai agents_md -- new_project   # pages/ai/xx/agents_md/cli/new_project.sh
@@ -128,6 +129,13 @@ export default (setup: Commands, ctx: Ctx): Commands => {
   const dir = ctx.configPath.replace(/\/[^/]*$/, "");
 
   return {
+    [`status`]: {
+      command: `
+set -e
+${run(`/bin/bash "${dir}/xx/status/status.sh" "\${@}"`)}
+`,
+      description: `check setup of the repository in current directory, ask before every fix, then print status. Runs all scripts from pages/ai/xx/status/scripts/*.sh`,
+    },
     [`skills`]: {
       command: `
 set -e
