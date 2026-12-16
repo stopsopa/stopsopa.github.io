@@ -1,4 +1,4 @@
-# Commit notes: cmd+s, cmd+e, cmd+d, ctrl+r
+# Commit notes: cmd+s, cmd+e, cmd+d
 
 How commits are made from Sublime Merge without typing the message. While working, AI (or a human) writes the message
 of the next commit to `.git/__commits/<branch>` ("notes", rules: section "Commit notes" in `AGENTS.md`).
@@ -10,10 +10,9 @@ The keys below use it, or add changes to the last commit when there are no notes
 | -------- | ---------------------------------------------------- | ---------------------------------------------------- |
 | `cmd+s`  | `git add-q --commit`                                 | commit, careful: never changes a pushed commit       |
 | `cmd+e`  | `git add-q --commit --rewrite-even-when-commit-pushed` | commit, aggressive: never asks for a message       |
-| `cmd+d`  | `git add-q`                                          | next marker in the message of the last commit        |
-| `ctrl+r` | `git add-q --rewrite-even-when-commit-pushed`        | the same as `cmd+d`, also for a pushed commit        |
+| `cmd+d`  | `git add-q`                                          | next marker in the last commit message, pushed or not |
 
-All of them work on staged changes only, nothing is staged automatically.
+`cmd+s` and `cmd+e` work on staged changes only, nothing is staged automatically.
 
 ### cmd+s
 
@@ -45,10 +44,11 @@ the cursor has to be in the message box, in a line which is not empty. Otherwise
 
 A typed message is always ignored.
 
-### cmd+d, ctrl+r
+### cmd+d
 
 Switch the marker at the end of the first line of the last commit message: no marker -> lines of `list.txt` in order ->
-no marker. Only the message is changed, staged changes and notes stay. Markers are read by
+no marker. It works the same **no matter if the commit is pushed or not**.
+Only the message is changed, staged changes and notes stay. Markers are read by
 `.github/workflows/pipeline.yml` (skip tests, job for skills).
 
 ## Output
@@ -83,7 +83,7 @@ so there is no such report.
 
 ## After changing a pushed commit
 
-`cmd+e` without notes and `ctrl+r` change the commit only locally. It gets a new hash, so an ordinary push is rejected:
+`cmd+e` without notes and `cmd+d` change the commit only locally. It gets a new hash, so an ordinary push is rejected:
 
 ```sh
 git push --force-with-lease
@@ -137,7 +137,7 @@ Conditions used:
 message is ever ignored, check them first.
 
 Order in the file matters: both `commit` bindings have to stay below the one with the script. Moved above it they would
-never run. Other keys (`cmd+e`, `cmd+d`, `ctrl+r`) don't look at the message box, so one binding is enough.
+never run. Other keys (`cmd+e`, `cmd+d`) don't look at the message box, so one binding is enough.
 
 ## Good to know
 

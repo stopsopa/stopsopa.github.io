@@ -38,21 +38,20 @@
 #
 # In this mode only the message is changed (git commit --amend --only): staged changes stay staged, notes stay.
 #
-# Both modes refuse to amend a commit which is already pushed (it would need "git push --force-with-lease", never
-# executed here), unless --rewrite-even-when-commit-pushed is given.
+# Already pushed commit: --commit refuses to amend it, unless --rewrite-even-when-commit-pushed is given. Switching
+# of markers never looks at that. Amended one needs "git push --force-with-lease", never executed here.
 #
 # Keys in Sublime Merge, through git alias:
 #   cmd+s   git add-q --commit
 #   cmd+e   git add-q --commit --rewrite-even-when-commit-pushed
 #   cmd+d   git add-q
-#   ctrl+r  git add-q --rewrite-even-when-commit-pushed
 #
 # Works on the repository of current directory
 #   cd /any/git/repository
 #   /bin/bash /path/to/add_q.sh            # next marker. Exit code 0 = done, 1 = error
 #   /bin/bash /path/to/add_q.sh --commit   # notes exist: git commit -m . (hook replaces "." with notes),
 #                                          # no notes: git commit --amend --no-edit
-#   /bin/bash /path/to/add_q.sh [--commit] --rewrite-even-when-commit-pushed   # the same, also for pushed commit
+#   /bin/bash /path/to/add_q.sh --commit --rewrite-even-when-commit-pushed   # the same, also for pushed commit
 #
 # After success a short report on stdout says what was done, one of:
 #   new commit, message from notes: [first line]          + list of files
@@ -214,11 +213,7 @@ function report_keys {
         ;;
       "git add-q")
 
-        COMMAND="next marker in the last commit message if not pushed"
-        ;;
-      "git add-q --rewrite-even-when-commit-pushed")
-
-        COMMAND="next marker in the last commit message even though pushed"
+        COMMAND="next marker in the last commit message, pushed or not"
         ;;
       "commit")
 
@@ -315,8 +310,6 @@ if [[ -n "${COMMIT}" ]]; then
 
   exit 0
 fi
-
-refuse_pushed "Create commit message manually because commit was pushed unless you want that then press ctrl+r"
 
 # first line, and everything after it (starts with new line, empty when there is only one line)
 SUBJECT="${MESSAGE%%$'\n'*}"
