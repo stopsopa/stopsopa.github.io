@@ -20,14 +20,16 @@
 # 
 
 #
-# Switches the marker at the end of the message of the last commit, every run = next state:
+# Switches the marker at the end of the first line of the last commit message, every run = next state:
 #
 #   no marker -> " q" -> " q [skill]" -> " [skill]" -> no marker
 #
 # - .github/workflows/pipeline.yml reads them from the message: " q" at its end or " q " anywhere skips tests, "[skill]"
-#   starts the job for skills. The marker ends the whole message, not its first line: " q" + new line is not recognised
+#   starts the job for skills. WARNING: " q" + new line is not recognised there, so when the message has more lines
+#   " q" alone doesn't skip tests (" q [skill]" does)
+# - marker at the very end of a longer message (older version of this script put it there) is removed
 # - " [skill] q" (other order) is treated like " q [skill]"
-# - message which is only a marker: "q" -> "q [skill]" -> "[skill]" -> "q", it can't be empty
+# - first line which is only a marker: "q" -> "q [skill]" -> "[skill]" -> "q", it can't be empty
 # - only the message is changed (git commit --amend --only): staged changes stay staged, notes in __commits stay
 # - commit which is already on a remote branch is refused: amending it would need a force push
 #
@@ -62,40 +64,65 @@ if [[ -n "${REMOTE}" ]]; then
   exit 1
 fi
 
-case "${MESSAGE}" in 
-  "q")
+# first line, and everything after it (starts with new line, empty when there is only one line)
+SUBJECT="${MESSAGE%%$'\n'*}"
+REST="${MESSAGE#"${SUBJECT}"}"
 
-    MESSAGE="q [skill]"
-    ;;
-  "q [skill]" | "[skill] q")
-
-    MESSAGE="[skill]"
-    ;;
-  "[skill]")
-
-    MESSAGE="q"
-    ;;
+case "${REST}" in
   *" q [skill]")
 
-    MESSAGE="${MESSAGE% q \[skill\]} [skill]"
+    REST="${REST% q \[skill\]}"
     ;;
   *" [skill] q")
 
-    MESSAGE="${MESSAGE% \[skill\] q} [skill]"
+    REST="${REST% \[skill\] q}"
     ;;
   *" [skill]")
 
-    MESSAGE="${MESSAGE% \[skill\]}"
+    REST="${REST% \[skill\]}"
     ;;
   *" q")
 
-    MESSAGE="${MESSAGE} [skill]"
+    REST="${REST% q}"
+    ;;
+esac
+
+case "${SUBJECT}" in 
+  "q")
+
+    SUBJECT="q [skill]"
+    ;;
+  "q [skill]" | "[skill] q")
+
+    SUBJECT="[skill]"
+    ;;
+  "[skill]")
+
+    SUBJECT="q"
+    ;;
+  *" q [skill]")
+
+    SUBJECT="${SUBJECT% q \[skill\]} [skill]"
+    ;;
+  *" [skill] q")
+
+    SUBJECT="${SUBJECT% \[skill\] q} [skill]"
+    ;;
+  *" [skill]")
+
+    SUBJECT="${SUBJECT% \[skill\]}"
+    ;;
+  *" q")
+
+    SUBJECT="${SUBJECT} [skill]"
     ;;
   *)
 
-    MESSAGE="${MESSAGE} q"
+    SUBJECT="${SUBJECT} q"
     ;;
 esac
+
+MESSAGE="${SUBJECT}${REST}"
 
 # --allow-empty: commit without changes can be amended too
 if ! git commit --quiet --amend --only --allow-empty --cleanup=whitespace -m "${MESSAGE}"; then
@@ -108,4 +135,4 @@ fi
 echo "${MESSAGE}"
 
 # Sublime Merge doesn't show the output: the sound says it is done
-afplay /System/Library/Sounds/Submarine.aiff > /dev/null 2>&1 &
+# afplay /System/Library/Sounds/Submarine.aiff > /dev/null 2>&1 &
