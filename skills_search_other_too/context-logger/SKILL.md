@@ -46,14 +46,14 @@ Not based on the subject (that goes to `filename` in `names.yaml`, section 4). Y
 No separate registry files per conversation.
 
     conversation_874hf.md:
-      filename: conversation_about_ui_popover_element.md
+      filename: 2026-12-16_19:45:08_conversation_about_ui_popover_element.md
       description: >
         Discussion about UI popover components, their behaviour,
         implementation details and design considerations.
 
 - Key = actual name of the memory file as it exists in the context directory. Never replace it with the
   descriptive filename.
-- `filename` = suggested descriptive filename, no directory paths.
+- `filename` = suggested descriptive filename: date segment + subject (section 5), no directory paths.
 - `description` = concise subject of the conversation, understandable without reading the conversation.
 - Valid YAML. Keys are not indented, `filename` is a single line directly under its key (the registry is also
   processed by a script line by line, see section 6).
@@ -68,13 +68,25 @@ Naming is continuous, not a one-time operation. It never changes the actual memo
 - Later: reassess with every new user prompt. On a substantial shift name the dominant subject of the whole
   accumulated conversation, not the latest message. Don't rename because of minor side discussions.
 
-Suggested filename must:
+Suggested filename = date segment + `_` + subject + `.md`, e.g. `2026-12-16_19:45:08_conversation_about_ui_popover_element.md`.
+
+Date segment:
+
+- is the moment when the memory file was created, so files sort chronologically
+- always comes from the output of this command, never guess it: `date "+%Y-%m-%d_%H:%M:%S"`
+- is generated once, with the registry entry. When `filename` changes later, replace only the subject and keep the
+  date segment as it is
+- belongs only to `filename`, not to the random name of the memory file (section 3)
+- is not added to existing entries and files without it, unless the user asks
+
+Subject must:
 
 - be lowercase, underscores instead of spaces, `.md` extension
 - be concise and descriptive, not generic (`discussion.md`, `misc.md`, `conversation.md`)
-- have no unnecessary dates or version numbers
+- have no other dates or version numbers
 - not collide (inspect the context directory first) with: an existing file, another conversation's `filename` in
   `names.yaml`, an existing directory name where that would be ambiguous. On collision choose a more specific name.
+  Compare subjects without date segments: the same subject with another date is a collision too
 
 ## 6. FILES RENAMED BY THE USER (context.sh)
 
@@ -88,12 +100,12 @@ For every entry of `names.yaml` whose file exists, that script (after confirmati
 So an entry like:
 
     conversation_874hf.md:
-      filename: conversation_about_ui_popover_element.md
+      filename: 2026-12-16_19:45:08_conversation_about_ui_popover_element.md
 
 becomes ("settled" entry - key and `filename` are the same):
 
-    conversation_about_ui_popover_element.md:
-      filename: conversation_about_ui_popover_element.md
+    2026-12-16_19:45:08_conversation_about_ui_popover_element.md:
+      filename: 2026-12-16_19:45:08_conversation_about_ui_popover_element.md
 
 Consequences:
 

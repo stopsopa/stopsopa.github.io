@@ -33,7 +33,7 @@
 # Front matter added to the renamed file ('filename' and 'description' as they are in names.yaml,
 # 'date' = moment of the rename or of the later refresh). Renaming the same file again replaces that block, doesn't stack another one:
 #   ---
-#   filename: conversation_about_ui_popover_element.md
+#   filename: 2026-12-16_19:45:08_conversation_about_ui_popover_element.md
 #   description: >
 #     Discussion about UI popover components.
 #   date: "2026-12-05 18:40:55"
@@ -46,14 +46,14 @@
 #
 # Example of names.yaml before:
 #   conversation_874hf.md:
-#     filename: conversation_about_ui_popover_element.md
+#     filename: 2026-12-16_19:45:08_conversation_about_ui_popover_element.md
 #     description: >
 #       Discussion about UI popover components.
 #
-# and after (file conversation_874hf.md renamed to conversation_about_ui_popover_element.md) when removing
+# and after (file conversation_874hf.md renamed to 2026-12-16_19:45:08_conversation_about_ui_popover_element.md) when removing
 # of settled entries was refused:
-#   conversation_about_ui_popover_element.md:
-#     filename: conversation_about_ui_popover_element.md
+#   2026-12-16_19:45:08_conversation_about_ui_popover_element.md:
+#     filename: 2026-12-16_19:45:08_conversation_about_ui_popover_element.md
 #     description: >
 #       Discussion about UI popover components.
 #
@@ -107,7 +107,8 @@ HEADING_RE='^#+[[:space:]]'
 SECTION_RE="^#+[[:space:]]*${SECTION}[[:space:]]*\$"
 ITEM_RE='^[[:space:]]*[-*][[:space:]]+(.*[^[:space:]])[[:space:]]*$'
 LINK_RE='^\[.*\]\((.+)\)$'
-KEY_RE='^([^[:space:]#][^:]*):[[:space:]]*$'
+# the key itself can have colons: 2026-12-16_19:45:08_subject.md:
+KEY_RE='^([^[:space:]#].*):[[:space:]]*$'
 FILENAME_RE='^[[:space:]]+filename[[:space:]]*:[[:space:]]*(.*[^[:space:]])[[:space:]]*$'
 QUOTED_RE='^"(.*)"$|^'"'"'(.*)'"'"'$'
 
