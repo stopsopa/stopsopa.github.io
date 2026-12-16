@@ -12,16 +12,8 @@ if [[ "${2}" = "message" ]] && [[ "$(cat "${1}")" = "." ]]; then
     cat "${_FILE}" > "${1}"
     echo "${_FILE}" > "${_NOTES}/.used"
   else
-    cat >&2 <<EEE
-
-${0} error:
-
-Message is '.' but there are no notes for this branch, file is missing or empty:
-_FILE=>${_FILE}<
-
-Create message manually
-
-EEE
+    # no notes for this branch. GUI shows it in a small window, so only what to do, after 3 new lines
+    printf '\n\n\n%s\n' "Create commit message manually" >&2
     exit 1
   fi
 elif [[ -z "${2}" ]] && [[ -s "${_FILE}" ]]; then

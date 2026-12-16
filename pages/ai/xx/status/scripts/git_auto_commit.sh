@@ -4,7 +4,7 @@
 # with notes. After the commit the file is deleted. How it works exactly: comments in git_auto_commit/*
 #
 #   CHECK: 1. core.hooksPath is not set, otherwise git ignores .git/hooks. Not fixed here, hooks_path.sh does it
-#          2. every file of git_auto_commit/ is in .git/hooks: the same content, regular file, readable and executable
+#          2. both hooks (HOOKS below) from git_auto_commit/ are in .git/hooks: the same content, regular file, readable and executable
 #          3. directory .git/__commits exists and is writable
 #          4. commit.template is not set: with it notes are not prefilled, and when it points to a missing file
 #             plain "git commit" fails
