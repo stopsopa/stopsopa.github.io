@@ -5,21 +5,18 @@
 #
 #   CHECK: always CORRECT and says what is used now.
 #          ERROR only when __linked/do_local_gitignore exists and local is not used (or its file is missing)
-#   FIX:   switches to the other one, picking it again switches back:
-#            local  - creates .git/.gitignore_local when missing (copy of the global gitignore, because git reads only
-#                     one of them), appends missing lines of add_gitignore.txt, sets core.excludesFile in .git/config
-#            global - removes core.excludesFile from .git/config, .git/.gitignore_local stays on the disk
+#   FIX:   menu of pages/ai/xx/git/gitignore_source.sh (the same as: ai git -- 'gitignore source'), switching is done there.
+#          Then, when local is used, missing lines of add_gitignore.txt are appended to .git/.gitignore_local
 #
-# - exception from the contract: picked when CORRECT it does change something, that is its purpose
-# - __linked/do_local_gitignore exists and local is used: not switched to global, the file has to be removed first
-# - other file set in .git/config ("custom"): picking switches to local and prints the command restoring the old value
-# - the same switch with a menu: pages/ai/xx/git/gitignore_source.sh (ai git -- 'gitignore source'). It is not called
-#   from here because it runs status.sh at the end. Keep the way of switching the same in both
+# - exceptions from the contract: picked when CORRECT it opens the menu too, and it asks, that is its purpose
+# - --no-status: gitignore_source.sh runs status.sh at the end, here we are called by it already
+# - without a terminal the menu takes the preselected option: the current one, or local when
+#   __linked/do_local_gitignore exists
 #
 # Called by ../status.sh, contract of scripts: ../DESING_STATUS.md
 #   cd /any/git/repository
 #   /bin/bash /path/to/add_gitignore.sh --label   # prints "ERROR ..." or "CORRECT ...", changes nothing
-#   /bin/bash /path/to/add_gitignore.sh           # SWITCHES on every call. Exit code 0 = done, 1 = error
+#   /bin/bash /path/to/add_gitignore.sh           # menu. Exit code 0 = done, 1 = error or still not as expected
 #
 
 GRAY=$'\033[38;5;244m'
@@ -44,19 +41,23 @@ esac
 
 SOURCE="${_DIR}/add_gitignore.txt"
 
+SWITCH="${_DIR}/../../git/gitignore_source.sh"
+
 SUBJECT="git personal gitignore"
 
 MARKER="__linked/do_local_gitignore"
 
 # sets REASON and:
 #   CURRENT     - global, local, missing (local is set but the file doesn't exist), custom
-#   CONFIGURED  - value from .git/config
-#   LOCAL_FILE, GLOBAL_FILE
-#   REQUIRED    - not empty when MARKER exists
+#   LOCAL_FILE
+# detection of both files is the same as in gitignore_source.sh, keep it in sync
 # returns 0 = as expected, 1 = fix is needed, 2 = can't be checked
 function check {
 
   local TOPLEVEL
+  local GLOBAL_FILE
+  local CONFIGURED
+  local REQUIRED=""
 
   TOPLEVEL="$(git rev-parse --show-toplevel 2> /dev/null)"
 
@@ -111,8 +112,6 @@ function check {
     REASON="local is set but .git/.gitignore_local doesn't exist"
   fi
 
-  REQUIRED=""
-
   if [[ -e "${MARKER}" ]]; then
 
     REQUIRED="1"
@@ -125,7 +124,7 @@ function check {
       REASON="${REASON}, required by ${MARKER}"
     else
 
-      REASON="${REASON}, pick to switch to global"
+      REASON="${REASON}, pick to switch"
     fi
 
     return 0
@@ -133,18 +132,12 @@ function check {
 
   if [[ -n "${REQUIRED}" ]]; then
 
-    REASON="${REASON} but ${MARKER} requires local, pick to switch to local"
+    REASON="${REASON} but ${MARKER} requires local, pick to switch"
 
     return 1
   fi
 
-  if [[ "${CURRENT}" = "missing" ]]; then
-
-    REASON="${REASON}, pick to create it"
-  else
-
-    REASON="${REASON}, pick to switch to local"
-  fi
+  REASON="${REASON}, pick to switch"
 }
 
 # the menu of status.sh covers the output, so it has to wait until the output is read
@@ -197,45 +190,6 @@ function add_lines {
   done < "${SOURCE}"
 }
 
-function switch_to_local {
-
-  if [[ -f "${LOCAL_FILE}" ]]; then
-
-    echo "${GRAY}reusing existing ${LOCAL_FILE}${RESET}"
-  elif [[ -f "${GLOBAL_FILE}" ]]; then
-
-    cp "${GLOBAL_FILE}" "${LOCAL_FILE}" || fail "can't copy GLOBAL_FILE=>${GLOBAL_FILE}< to LOCAL_FILE=>${LOCAL_FILE}<"
-
-    echo "${GRAY}created ${LOCAL_FILE} as a copy of ${GLOBAL_FILE}${RESET}"
-  else
-
-    touch "${LOCAL_FILE}" || fail "can't create LOCAL_FILE=>${LOCAL_FILE}<"
-
-    echo "${GRAY}created empty ${LOCAL_FILE}${RESET}"
-  fi
-
-  add_lines
-
-  if [[ "${CURRENT}" = "custom" ]]; then
-
-    echo "${YELLOW}to restore the old value: git config --local core.excludesFile \"${CONFIGURED}\"${RESET}"
-  fi
-
-  git config --local --replace-all core.excludesFile "${LOCAL_FILE}" || fail "can't set core.excludesFile"
-}
-
-function switch_to_global {
-
-  git config --local --unset-all core.excludesFile || fail "can't remove core.excludesFile from .git/config"
-
-  echo "${GRAY}${LOCAL_FILE} stays on the disk, it is reused after switching back${RESET}"
-
-  if [[ -d "__linked" ]] && ! git check-ignore -q "__linked"; then
-
-    echo "${YELLOW}warning: directory __linked is not ignored by git now${RESET}"
-  fi
-}
-
 case "${1}" in
   --label)
 
@@ -257,18 +211,29 @@ case "${1}" in
       fail "${SUBJECT}: ${REASON}, pwd=>$(pwd)<"
     fi
 
-    if [[ "${CURRENT}" != "local" ]]; then
+    # also after esc in the menu: it exits with 1, the reason is already printed
+    if ! /bin/bash "${SWITCH}" --select --no-status; then
 
-      switch_to_local
-    elif [[ -n "${REQUIRED}" ]]; then
+      pause
 
-      echo "${YELLOW}not switched to global: ${MARKER} requires local, remove that file first${RESET}"
-    else
-
-      switch_to_global
+      exit 1
     fi
 
-    check || fail "${SUBJECT}: ${REASON}"
+    check
+    CODE="${?}"
+
+    if [[ "${CURRENT}" = "local" ]]; then
+
+      add_lines
+    elif [[ -d "__linked" ]] && ! git check-ignore -q "__linked"; then
+
+      echo "${YELLOW}warning: directory __linked is not ignored by git now${RESET}"
+    fi
+
+    if [[ "${CODE}" != "0" ]]; then
+
+      fail "${SUBJECT}: ${REASON}"
+    fi
 
     echo "${GREEN}${SUBJECT}: ${REASON}${RESET}"
 

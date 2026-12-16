@@ -2,6 +2,7 @@
 # Which "personal" gitignore file this repository uses (git setting core.excludesFile):
 #   - without parameters: prints path of that file (for other scripts)
 #   - with --select: interactive switch between the files below
+#   - with --select --no-status: the same without step 4, for status/scripts/add_gitignore.sh which is called by status.sh
 #
 # Created because sometimes one repository needs private ignore rules, which shouldn't land in its
 # committed .gitignore nor in the global gitignore shared by all repositories.
@@ -15,7 +16,8 @@
 #
 # Steps (2 - 4 only with --select):
 #   1. detect global gitignore file and what the repository uses now
-#   2. menu (bash/prompt/radio.sh) with the current state preselected, esc = nothing changed
+#   2. menu (bash/prompt/radio.sh) with the current state preselected, esc = nothing changed.
+#      File __linked/do_local_gitignore in the root of the repository (= local is required here): local is preselected
 #   3. local:  create .git/.gitignore_local as a copy of the global gitignore (existing file is reused as is),
 #              git config --local core.excludesFile .git/.gitignore_local
 #      global: git config --local --unset-all core.excludesFile
@@ -76,8 +78,8 @@ function fail {
   exit 1
 }
 
-if [[ "${#}" -gt 1 || ( "${#}" == "1" && "${1}" != "--select" ) ]]; then
-  fail "unexpected arguments >${*}<, allowed: none (print path) or --select (menu)"
+if [[ "${*}" != "" && "${*}" != "--select" && "${*}" != "--select --no-status" ]]; then
+  fail "unexpected arguments >${*}<, allowed: none (print path) or --select [--no-status] (menu)"
 fi
 
 # needed only to reach the menu: bash/prompt/radio.sh and pages/ai/xx/status/status.sh
@@ -149,6 +151,11 @@ if [[ "${CURRENT}" == "keep" ]]; then
   OPTIONS+=("keep: leave custom file set in this repository: ${CONFIGURED}")
 fi
 
+PRESELECTED="${CURRENT}"
+if [[ -e "__linked/do_local_gitignore" ]]; then
+  PRESELECTED="local"
+fi
+
 cat <<EEE
 
 repository: ${BOLD}${TOPLEVEL}${RESET}
@@ -157,7 +164,7 @@ in use now: ${BOLD}${CURRENT}${RESET} ${GRAY}(${CONFIGURED:-${GLOBAL_FILE}})${RE
 Which gitignore should this repository use?
 EEE
 
-if ! ANSWER="$(/bin/bash "${_ROOT}/bash/prompt/radio.sh" --list <(printf '%s\n' "${OPTIONS[@]}") --preselected <(echo "${CURRENT}"))"; then
+if ! ANSWER="$(/bin/bash "${_ROOT}/bash/prompt/radio.sh" --list <(printf '%s\n' "${OPTIONS[@]}") --preselected <(echo "${PRESELECTED}"))"; then
   fail "nothing selected - nothing changed"
 fi
 
@@ -196,7 +203,7 @@ echo "${GREEN}this repository uses: ${ANSWER} (${NOW:-${GLOBAL_FILE}})${RESET}"
 
 # ---- step 4: check the rest of the setup
 
-if [[ "${ANSWER}" == "local" ]]; then
+if [[ "${ANSWER}" == "local" && "${2}" != "--no-status" ]]; then
   echo ""
   # gitignore is switched already, so errors found there are not a failure of this script
   /bin/bash "${_ROOT}/pages/ai/xx/status/status.sh" || true

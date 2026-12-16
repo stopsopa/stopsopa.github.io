@@ -39,8 +39,8 @@ Loop over scripts sorted alphabetically, executed with `/bin/bash` in cwd:
 
 - The check is a function inside the script, shared by both calls: prefix of the label, and "is there anything to fix".
 - `script.sh` is safe to run any time and repeatedly. Picked when `CORRECT`: changes nothing, prints the state.
-  Exception: `add_gitignore.sh` is a switch (global / local gitignore), every run switches, also when `CORRECT`.
-  It is `ERROR` only when `__linked/do_local_gitignore` exists and local is not used.
+  Exception: `add_gitignore.sh` always opens the menu switching global / local gitignore (`pages/ai/xx/git/gitignore_source.sh`),
+  also when `CORRECT`. It is `ERROR` only when `__linked/do_local_gitignore` exists and local is not used.
 - Fix which can't be automatic (GitHub account, global config): `script.sh` only prints a report with commands
   to run by hand and the label says "pick to see the fix" (`git_1_gpgsign.sh`, it automates only loading of the key to ssh-agent).
 - No questions: picking from the menu is the consent, so the `ERROR` label says what picking will do.
