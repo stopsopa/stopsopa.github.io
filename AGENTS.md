@@ -912,7 +912,7 @@ use:
 
 # Commit notes
 
-After every finished change update `__commits/<branch>` in the project root (`<branch>` = output of `git branch --show-current`,
+After every finished change update `../__commits/<branch>` in the project root (`<branch>` = output of `git branch --show-current`,
 create file and directories if missing). Git hooks use this file as the next commit message and delete it after commit.
 
 Format: Conventional Commits, because version bump is calculated from it:
