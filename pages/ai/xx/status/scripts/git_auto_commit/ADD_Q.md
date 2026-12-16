@@ -120,6 +120,7 @@ one whose all `context` conditions are true. So one key can do different things,
 Why it can't be one binding:
 
 
+
 - the script doesn't see the message box, only Sublime Merge knows if something is typed there. A typed message has to
   be committed by its own command `commit`, the same which is behind the commit button
 - there is no condition "message box is not empty". There is only text before and text after the cursor (in its line),
