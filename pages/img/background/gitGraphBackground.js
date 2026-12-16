@@ -5,13 +5,15 @@
  * so branches keep growing from bottom to top, forking and joining, for as long as the page is open.
  *
  * How it fills the document (graph is attached to the document, so it scrolls together with the content):
- *   1. at first there are only straight lines, from the bottom of the document to the bottom of the viewport
- *   2. graph starts to grow there, up to the top of the viewport (or `topOffset` px below it)
- *   3. when its head touches the top of the viewport it stays there, and new rows push everything what is below down:
- *      grown part gets longer and straight lines get shorter, until the bottom of the document is reached
- *   4. when the document gets higher straight lines are extended to the new bottom, and pushing down continues
- *   5. after scrolling up the head quickly catches up with the new top of the viewport,
- *      after scrolling down it stays where it was, above the viewport
+ *   1. graph starts at the very bottom of the document and grows fast through the part below the viewport
+ *   2. from the bottom of the viewport it grows with normal `speed`, up to the top (or `topOffset` px below it)
+ *   3. head stays there, and new rows push everything what is below down
+ *   4. after scrolling down the head moves down with the top of the viewport: rows stay where they are in the document,
+ *      only those above the head are hidden
+ *   5. after scrolling up the head stays where it was and grows from there: fast when it is below the viewport,
+ *      with normal speed when it is visible
+ *   6. when the document gets higher there are only straight lines in the new part, they are pushed down like in 3.
+ *      After scrolling there graph starts to grow from the top of the viewport.
  *
  * How it is drawn:
  *   - rows just above the head are generated: each one adds dots (commits) and edges (merges, forks)
@@ -31,7 +33,7 @@
  *
  *   const graph = gitGraphBackground(document.querySelector(".container"), { speed: 3 });
  *   graph.set({ speed: 10 });     // change speed, without restart
- *   graph.set({ loopRows: 40 });  // change pattern, starts growing from the bottom of the viewport again
+ *   graph.set({ loopRows: 40 });  // change pattern, starts growing from the bottom of the document again
  *   graph.destroy();
  */
 
@@ -60,8 +62,10 @@ const liveOptions = ["speed", "topOffset"];
 // tips of lanes are up to that many rows below the head (see tipOf)
 const HEAD_ROWS = 4;
 
-// how fast head catches up with the viewport after scrolling up: part of the missing distance per second
-const CATCH_UP = 3;
+// growth below the viewport: at least that many px per second, or that part of the missing distance per second,
+// so it takes about a second or two no matter how long the document is
+const FAST_PIXELS = 3000;
+const FAST_PART = 4;
 
 // one action per row for a group of that many lanes
 const GROUP = 7;
@@ -112,8 +116,6 @@ export default function gitGraphBackground(container, options = {}) {
   let tip;
   // where the tip is, in px from the top of the container
   let headY;
-  // has the head already touched the top of the viewport
-  let reached;
   let nextRow;
   // below this row there are only straight lines
   let baseRow;
@@ -126,8 +128,7 @@ export default function gitGraphBackground(container, options = {}) {
   function reset() {
     random = createRandom(opt.seed);
     tip = 0;
-    headY = viewBottom;
-    reached = false;
+    headY = height;
     nextRow = 0;
     baseRow = 0;
     lanes = [];
@@ -274,7 +275,8 @@ export default function gitGraphBackground(container, options = {}) {
     for (const { lane, from, to, parent } of segments) {
       let top = Math.min(to, tipOf(lane));
 
-      if (parent !== null) {
+      // not for branches older than the base, their edge is already forgotten
+      if (parent !== null && from > baseRow) {
         // forked branch can't be visible before the edge reaches it, after that it catches up with its own tip
         const reached = Math.min(tipOf(parent), tipOf(lane));
         top = Math.min(top, from + 2 * (reached - from));
@@ -284,7 +286,7 @@ export default function gitGraphBackground(container, options = {}) {
       const y1 = from <= baseRow ? canvasHeight + margin : Math.min(canvasHeight + margin, y(from));
       const y2 = Math.max(-margin, y(top));
 
-      if (top > from && y1 > y2) {
+      if ((top > from || from <= baseRow) && y1 > y2) {
         ctx.strokeStyle = color(lane);
         ctx.beginPath();
         ctx.moveTo(x(lane), y1);
@@ -385,18 +387,27 @@ export default function gitGraphBackground(container, options = {}) {
     return viewTop + opt.topOffset;
   }
 
+  // head is never above the top of the viewport. Rows don't change their position in the document.
+  function followViewport() {
+    const hidden = targetY() - headY;
+
+    if (hidden > 0) {
+      advance(-hidden / opt.rowGap);
+      headY = targetY();
+
+      // below the base there is nothing to show, so the base is moved up to the head
+      tip = Math.max(tip, baseRow);
+    }
+  }
+
   function grow(seconds) {
     const { speed, rowGap } = opt;
-    const distance = headY - targetY();
-
-    reached = reached || distance <= 0;
-
-    // before the first contact with the top graph grows with normal speed, unless it is not visible at all
-    const missing = reached ? distance : headY - viewBottom;
-    const pixels = seconds * Math.max(speed * rowGap, missing * CATCH_UP);
+    const missing = Math.max(0, headY - viewBottom);
+    const fast = Math.min(missing, seconds * Math.max(FAST_PIXELS, missing * FAST_PART));
+    const pixels = Math.max(fast, seconds * speed * rowGap);
 
     // head goes up only to the top of the viewport, the rest of the growth pushes older rows down
-    headY -= Math.min(pixels, Math.max(0, distance));
+    headY -= Math.min(pixels, Math.max(0, headY - targetY()));
     advance(pixels / rowGap);
   }
 
@@ -407,6 +418,7 @@ export default function gitGraphBackground(container, options = {}) {
 
     measure();
     addLanes();
+    followViewport();
     grow(seconds);
     forget();
     draw();
@@ -455,16 +467,7 @@ export default function gitGraphBackground(container, options = {}) {
 
   return {
     set(changes) {
-      // head which is above the viewport after scrolling down has to stay there
-      const atTarget = reached && headY >= targetY() - 1;
-
       opt = { ...opt, ...changes };
-
-      // graph never shrinks, so to make bigger topOffset visible the whole graph is moved down.
-      // Nothing to do for smaller one: head catches up with it like after scrolling up.
-      if (atTarget) {
-        headY = Math.max(headY, targetY());
-      }
 
       if (Object.keys(changes).some((key) => !liveOptions.includes(key))) {
         measure();
