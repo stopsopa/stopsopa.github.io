@@ -59,6 +59,7 @@
 #   --amend (not pushed), message stays: [first line]     + list of files
 #   --amend (not pushed), only message: [old] -> [new]
 # "(not pushed)" is "(even though pushed)" when that was the case, with the command to push it at the end
+# Under every report: all keys registered in the key bindings file of Sublime Merge (KEYMAP), read from it every time
 #
 
 # (
@@ -83,6 +84,8 @@ case ${_SHELL} in
 esac
 
 LIST="${_DIR}/list.txt"
+
+KEYMAP="${HOME}/Library/Application Support/Sublime Merge/Packages/User/Default (OSX).sublime-keymap"
 
 # Sublime Merge started from the Dock doesn't have it in PATH and hooks of gitz fail then
 export PATH="${HOME}/.gitz:${PATH}"
@@ -145,6 +148,88 @@ function report_files {
   fi
 }
 
+# prints "cmd+s   what it does" for every binding. No file (other computer) = nothing is printed
+function report_keys {
+
+  local KEYS
+  local COMMAND
+
+  if [[ ! -f "${KEYMAP}" ]]; then
+
+    return 0
+  fi
+
+  printf '\n\n'
+
+  # the file in one line, then one line per binding: "keys<tab>command arguments", the same ones only once
+  tr '\n\t' '  ' < "${KEYMAP}" | awk '
+    {
+      count = split($0, bindings, /"keys" *: */)
+
+      for (i = 2; i <= count; i++) {
+
+        binding = bindings[i]
+
+        keys = binding
+        sub(/\].*/, "", keys)
+        gsub(/[\[" ]/, "", keys)
+        gsub(/,/, ", ", keys)
+        gsub(/super/, "cmd", keys)
+
+        command = binding
+        sub(/.*"command" *: *"/, "", command)
+        sub(/".*/, "", command)
+
+        argv = ""
+
+        if (binding ~ /"argv" *:/) {
+
+          argv = binding
+          sub(/.*"argv" *: *\[/, "", argv)
+          sub(/\].*/, "", argv)
+          gsub(/[",]/, " ", argv)
+          gsub(/ +/, " ", argv)
+          sub(/ $/, "", argv)
+        }
+
+        line = keys "\t" command argv
+
+        if (!(line in seen)) {
+
+          seen[line] = 1
+          print line
+        }
+      }
+    }
+  ' | while IFS=$'\t' read -r KEYS COMMAND; do
+
+    case "${COMMAND}" in
+      "git add-q --commit")
+
+        COMMAND="commit with notes, no notes: add to the last commit if not pushed"
+        ;;
+      "git add-q --commit --rewrite-even-when-commit-pushed")
+
+        COMMAND="commit with notes, no notes: add to the last commit even though pushed"
+        ;;
+      "git add-q")
+
+        COMMAND="next marker in the last commit message if not pushed"
+        ;;
+      "git add-q --rewrite-even-when-commit-pushed")
+
+        COMMAND="next marker in the last commit message even though pushed"
+        ;;
+      "commit")
+
+        COMMAND="commit with the typed message"
+        ;;
+    esac
+
+    printf '%-8s %s\n' "${KEYS}" "${COMMAND}"
+  done
+}
+
 if [[ -n "${COMMIT}" && -n "${NOTES}" ]]; then
 
   # without --quiet: when there is nothing to commit git says it on stdout
@@ -158,6 +243,8 @@ if [[ -n "${COMMIT}" && -n "${NOTES}" ]]; then
   echo "new commit, message from notes: $(git log -1 --format=%s)"
 
   report_files
+
+  report_keys
 
   exit 0
 fi
@@ -223,6 +310,8 @@ if [[ -n "${COMMIT}" ]]; then
   report_files
 
   report_push
+
+  report_keys
 
   exit 0
 fi
@@ -316,6 +405,8 @@ fi
 echo "--amend (${PUSHED}), only message: ${OLD} -> ${SUBJECT}"
 
 report_push
+
+report_keys
 
 # Sublime Merge doesn't show the output: the sound says it is done
 # afplay /System/Library/Sounds/Submarine.aiff > /dev/null 2>&1 &
