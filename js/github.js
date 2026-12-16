@@ -106,6 +106,55 @@ linkPopup().filter = ({ eventType, url, element, anchor, event, rect }) => {
 
 import doace from "./doace.js";
 
+/**
+ * Animated git graph growing on the left side of every page, it replaced static /img/tree-top.crf15.avif.
+ * Styles are in css/main.css (.site-git-graph), settings can be tried out on /pages/img/background/background.html
+ *
+ * Has to be called when the page has its final layout and scroll position: graph starts from the bottom of the viewport.
+ * It is only a decoration, so when it fails the rest of the page has to work: import is dynamic and errors are only logged.
+ *
+ * Opt out: <body no-git-graph>
+ */
+async function mountGitGraph() {
+  if (
+    document.body.hasAttribute("no-git-graph") ||
+    document.body.hasAttribute("no-main-css") ||
+    !document.querySelector("body > .body")
+  ) {
+    return;
+  }
+
+  // the same breakpoint as in css/main.css, on smaller screens there is no space for the graph
+  const desktop = window.matchMedia("(min-width: 1200px)");
+
+  if (!desktop.matches) {
+    await new Promise((resolve) => desktop.addEventListener("change", resolve, { once: true }));
+  }
+
+  try {
+    const { default: gitGraphBackground } = await import("/pages/img/background/gitGraphBackground.js");
+
+    const container = document.createElement("div");
+    container.className = "site-git-graph";
+    container.setAttribute("aria-hidden", "true");
+    document.body.prepend(container);
+
+    gitGraphBackground(container, {
+      seed: Math.floor(Math.random() * 2 ** 32), // constant number: the same tree every time
+      speed: 4.5, // rows per second
+      loopRows: 0, // 0 - random without end, n - the same pattern every n rows
+      topOffset: 79, // px to keep free under the top of the viewport
+      maxLanes: 5,
+      laneGap: 11,
+      rowGap: 13,
+      lineWidth: 2,
+      dotRadius: 3.5,
+    });
+  } catch (e) {
+    log.red("gitGraph", `can't mount git graph background: ${e}`);
+  }
+}
+
 window.ppp = {
   all,
   get,
@@ -588,6 +637,9 @@ body .github-profile:hover {
     await doace();
 
     await scrollToHashAndHighlight();
+
+    // deliberately without await: on small screens it waits until the window gets wider
+    mountGitGraph();
 
     window.githubJsReady = true;
 

@@ -9,16 +9,26 @@
 
     <title>stopsopa.github.io</title>
 
-    <style>
-      html {
-        background: #fff;
+    <!--
+      locationStore.js is transpiled from *.ts and still imports "./queryParams.ts", which browser can't execute.
+      The same solution as in /pages/services/jsdelivr/index.html
+    -->
+    <script type="importmap">
+      {
+        "imports": {
+          "/pages/queryparams/core/queryParams.ts": "/pages/queryparams/core/queryParams.js"
+        }
       }
+    </script>
 
-      /* graph is under the body, so anything painted by body would cover it */
+    <style>
+      /*
+       * /img/bg.png from css/main.css stays under the graph only as long as <html> has no background of its own:
+       * then browser paints background of the body on the whole page, below elements with negative z-index.
+       */
       body.layout.bg {
         position: relative;
         min-height: 100vh;
-        background: none;
 
         /* static tree from css/main.css, replaced here with the animated one */
         > .body {
@@ -51,6 +61,8 @@
       .git-graph-controls {
         position: sticky;
         top: 10px;
+        /* above the editor when it scrolls under */
+        z-index: 10;
         display: flex;
         flex-wrap: wrap;
         gap: 20px;
@@ -65,10 +77,14 @@
           gap: 6px;
         }
       }
+
+      .git-graph-code {
+        margin: 20px 0;
+      }
     </style>
   </head>
 
-  <body class="layout bg">
+  <body class="layout bg" no-git-graph>
     <div class="git-graph" aria-hidden="true"></div>
     <div class="body">
       <div class="inside">
@@ -98,18 +114,122 @@
           <button type="button" data-testid="git-graph-restart">new random tree</button>
           <button type="button" data-testid="git-graph-add-paragraphs">add 10 paragraphs</button>
         </div>
+        <div class="git-graph-code" data-testid="git-graph-code">
+          <script type="editor" data-lang="html">
+            <!DOCTYPE html>
+            <html lang="en">
+              <head>
+                <meta charset="UTF-8" />
+                <title>git graph background</title>
+                <style>
+                  /* don't set background on <html>, background of the body would cover the graph then */
+                  body {
+                    position: relative;
+                    min-height: 100vh;
+                    margin: 0;
+                    padding-left: 65px;
+                  }
+
+                  /* has to be as high as the whole document */
+                  .git-graph {
+                    position: absolute;
+                    top: 0;
+                    bottom: 0;
+                    left: 0;
+                    width: 55px; /* maxLanes * laneGap */
+                    overflow: clip;
+                    z-index: -1;
+                    pointer-events: none;
+                    opacity: 1;
+                  }
+                </style>
+              </head>
+              <body>
+                <div class="git-graph" aria-hidden="true"></div>
+
+                <p>content of the page</p>
+
+                <script type="module">
+                  import gitGraphBackground from "urlwizzard.schema://urlwizzard.hostnegotiated/pages/img/background/gitGraphBackground.js";
+
+                  // graph starts from the bottom of the viewport, so wait until browser restores position of scroll
+                  if (document.readyState !== "complete") {
+                    await new Promise((resolve) => window.addEventListener("load", resolve, { once: true }));
+                  }
+
+                  const graph = gitGraphBackground(document.querySelector(".git-graph"), {
+                    seed: Math.floor(Math.random() * 2 ** 32), // constant number: the same tree every time
+                    speed: 3, // rows per second
+                    loopRows: 0, // 0 - random without end, n - the same pattern every n rows
+                    topOffset: 60, // px to keep free under the top of the viewport
+                    maxLanes: 5,
+                    laneGap: 11,
+                    rowGap: 13,
+                    lineWidth: 2,
+                    dotRadius: 3.5,
+                  });
+
+                  // later, if needed:
+                  // graph.set({ speed: 10 });
+                  // graph.destroy();
+                &lt;/script>
+              </body>
+            </html>
+          </script>
+        </div>
         <div class="git-graph-lorem" data-testid="git-graph-lorem"></div>
       </div>
     </div>
     <script type="module">
       import gitGraphBackground from "./gitGraphBackground.js";
+      import { createQueryParams } from "/pages/queryparams/core/queryParams.js";
+      import { createLocationStore } from "/pages/queryparams/core/locationStore.js";
 
       const find = (name) => document.querySelector(`[data-testid="git-graph-${name}"]`);
       const container = document.querySelector(".git-graph");
-      const pattern = find("pattern");
-      const speed = find("speed");
-      const topOffset = find("top-offset");
-      const opacity = find("opacity");
+
+      // names are the same as options in the code presented in the editor
+      const inputs = {
+        speed: find("speed"),
+        loopRows: find("pattern"),
+        topOffset: find("top-offset"),
+        opacity: find("opacity"),
+      };
+
+      // value from the url can be anything: wrong one throws and then the default is used
+      function decodeNumber(value, isValid) {
+        const number = Number(value);
+
+        if (value.trim() === "" || !isValid(number)) {
+          throw new Error(`wrong value in the url: ${value}`);
+        }
+
+        return number;
+      }
+
+      const rangeParam = (key, input) => ({
+        default: Number(input.defaultValue),
+        key,
+        fastChanging: true,
+        encode: String,
+        decode: (value) => decodeNumber(value, (n) => n >= Number(input.min) && n <= Number(input.max)),
+      });
+
+      // state of all controls lives in the url: ?s=10&l=40&t=100&o=0.5
+      const store = createLocationStore(
+        createQueryParams({
+          speed: rangeParam("s", inputs.speed),
+          loopRows: {
+            default: 0,
+            key: "l",
+            encode: String,
+            decode: (value) =>
+              decodeNumber(value, (n) => Array.from(inputs.loopRows.options).some((option) => Number(option.value) === n)),
+          },
+          topOffset: rangeParam("t", inputs.topOffset),
+          opacity: rangeParam("o", inputs.opacity),
+        }),
+      );
 
       const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
 
@@ -129,24 +249,41 @@
 
       addParagraphs(100);
 
-      // browsers restore values of the form after reload
-      const applyOpacity = () => (container.style.opacity = opacity.value);
+      // url -> controls
+      function renderControls() {
+        const params = store.getParams();
 
-      const showTopOffset = () => (find("top-offset-value").textContent = `${topOffset.value}px`);
+        for (const [name, input] of Object.entries(inputs)) {
+          const value = String(params[name]);
 
-      applyOpacity();
-      showTopOffset();
+          if (input.value !== value) {
+            input.value = value;
+          }
+        }
+
+        find("top-offset-value").textContent = `${params.topOffset}px`;
+        container.style.opacity = params.opacity;
+      }
+
+      // controls -> url
+      for (const [name, input] of Object.entries(inputs)) {
+        input.addEventListener("input", () => store.setParam(name, Number(input.value)));
+      }
+
+      store.subscribe(renderControls);
+      renderControls();
 
       find("add-paragraphs").addEventListener("click", () => addParagraphs(10));
 
       // graph starts from the bottom of the viewport, so wait until styles are loaded and position of scroll is restored
       window.allLoaded = window.allLoaded || [];
       window.allLoaded.push(() => {
+        // options of the graph which are currently applied
+        let { opacity: _opacity, ...applied } = store.getParams();
+
         const graph = gitGraphBackground(container, {
+          ...applied,
           seed: randomSeed(),
-          speed: Number(speed.value),
-          loopRows: Number(pattern.value),
-          topOffset: Number(topOffset.value),
           // tree-top.crf15.avif is displayed with 1/3 of its original size in css/main.css, here 1/2
           maxLanes: 5,
           laneGap: 11,
@@ -155,13 +292,41 @@
           dotRadius: 3.5,
         });
 
-        opacity.addEventListener("input", applyOpacity);
-        speed.addEventListener("input", () => graph.set({ speed: Number(speed.value) }));
-        topOffset.addEventListener("input", () => {
-          showTopOffset();
-          graph.set({ topOffset: Number(topOffset.value) });
-        });
-        pattern.addEventListener("change", () => graph.set({ loopRows: Number(pattern.value) }));
+        // returns the editor already created by github.js
+        const { session } = window.ace.edit(document.querySelector(".git-graph-code .ace_editor"));
+
+        // replaces only the number, so comments and changes made by hand in the editor survive
+        function updateCode(name, value) {
+          const option = new RegExp(`^(\\s*${name}: )[\\d.]+`);
+          const row = session.getDocument().getAllLines().findIndex((line) => option.test(line));
+
+          if (row > -1) {
+            const [found, prefix] = session.getLine(row).match(option);
+            session.replace({ start: { row, column: prefix.length }, end: { row, column: found.length } }, value);
+          }
+        }
+
+        // url -> graph and code in the editor
+        function renderGraph() {
+          const { opacity, ...options } = store.getParams();
+          const changes = Object.entries(options).filter(([name, value]) => applied[name] !== value);
+
+          // only what has changed, because change of the pattern restarts the graph
+          if (changes.length > 0) {
+            applied = options;
+            graph.set(Object.fromEntries(changes));
+          }
+
+          for (const [name, value] of Object.entries({ ...options, opacity })) {
+            updateCode(name, String(value));
+          }
+        }
+
+        store.subscribe(renderGraph);
+        renderGraph();
+        // browsers restore values of the form after reload, the url is more important
+        renderControls();
+
         find("restart").addEventListener("click", () => graph.set({ seed: randomSeed() }));
       });
     </script>

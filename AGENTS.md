@@ -138,6 +138,7 @@ Page hooks:
 | `noprofileribbon` | hide "profile" ribbon                                                     |
 | `no-anchor-links` | skip js/addAnchorLinks.js - headings get no ids, so TOC will be empty too |
 | `no-main-css`     | don't load /css/main.css                                                  |
+| `no-git-graph`    | no animated git graph on the left, static tree image is used instead      |
 
 Header/footer are created only when the page has no own `body > header` / `body > footer`.
 The "edit" ribbon links to the github editor of the current file; for `*.rendered.html` it points to the `*.template.html`.

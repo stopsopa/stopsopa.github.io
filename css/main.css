@@ -151,6 +151,25 @@ h6 {
 }
 */
 
+/*
+ * Container of the animated git graph, see mountGitGraph() in js/github.js.
+ * Don't set background on <html>: background of the body (bg.png) would cover the graph then.
+ */
+.site-git-graph {
+  /* visible only on large desktop, see below */
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  /* maxLanes * laneGap */
+  width: 55px;
+  /* without it moving canvas could make the document higher */
+  overflow: clip;
+  z-index: -1;
+  pointer-events: none;
+}
+
 /* Landscape phone to portrait tablet */
 @media (min-width: 768px) {
 }
@@ -180,6 +199,18 @@ h6 {
 
     /*background-size: 83px 572px;*/
     background-repeat: repeat-y;
+  }
+
+  /* static tree stays only on pages with <body no-git-graph>, on others js/github.js mounts the animated one */
+  body:not([no-git-graph]) {
+    position: relative;
+
+    > .body {
+      background-image: none;
+    }
+  }
+  .site-git-graph {
+    display: block;
   }
   /*
     .body::after {
