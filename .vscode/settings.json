@@ -21,6 +21,7 @@
     "pages/bash/xx/*.bundled.gitignored.*": true,
 
     "**/*.rendered.html": true, // ignore all *.rendered.html
+
     "**/__linked": true
   },
   "explorer.autoRevealExclude": {

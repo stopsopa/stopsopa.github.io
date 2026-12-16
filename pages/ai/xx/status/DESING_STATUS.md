@@ -9,7 +9,8 @@ works together (menus `xx.ts`, leaves, config dir vs cwd, rules for scripts).
   Name of the file decides about the position in the menu (alphabetical order). `git_0_`, `git_1_` = checks which should
   be fixed before other git ones: `core.hooksPath` decides where hooks of gitz and git auto commit have to be
 
-Callers of `status.sh`: command `status` in `pages/ai/xx.ts` (leaf of the root menu) and
+Callers of `status.sh`: command `status` in `pages/ai/xx.ts` (leaf of the root menu),
+`pages/ai/xx/linkrepo/linkrepo.sh` (last step: `--check`, menu only when something is not `CORRECT`) and
 `pages/ai/xx/git/gitignore_source.sh --select` (last step, when `local` was selected).
 
 ## Flow of status.sh
@@ -25,7 +26,7 @@ Loop over scripts sorted alphabetically, executed with `/bin/bash` in cwd:
 3. `script.sh` of the picked one, its exit code is ignored
 4. back to 1: labels are recalculated, the new prefix is the result of the fix
 
-- No terminal on stdin (AI agent, CI, `< /dev/null`): labels are printed, nothing is executed.
+- `--check`, or no terminal on stdin (AI agent, CI, `< /dev/null`): labels are printed, nothing is executed.
   Exit code `0` = all `CORRECT`, `1` = at least one is not.
 - `--label` failed or printed nothing: the position is shown as `ERROR   <file>: --label failed`.
 - Duplicated labels or no scripts: error, exit code `1`.

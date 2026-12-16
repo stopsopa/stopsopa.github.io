@@ -45,6 +45,9 @@ ai linkrepo
                something missing                     -> what was found + what will be added, question, no = default
                shape of config not supported         -> message + what to add by hand, waits for any key
     picker, links, __linked.json ...             (always, whatever happened above)
+    status.sh --check                            (all modes, at the end)
+      all CORRECT -> gray line
+      not         -> picker mode: menu "ai status", restore / stdin: only prints what is wrong
 ```
 
 ## Optional steps: presence of the file is the switch
@@ -58,7 +61,7 @@ ai linkrepo
 
 `.vscode/settings.json` ignoring `__linked` (search, watchers, git scan) is checked and fixed by
 `pages/ai/xx/status/scripts/vscode_settings.sh`, position of the menu `ai status`. `ai linkrepo` doesn't touch it
-and there is no detection of IDE.
+and there is no detection of IDE. But it runs the check of `ai status` at the end and opens its menu when something is not `CORRECT`.
 
 ## gitignore (linkrepo_gitignore_patch.sh)
 

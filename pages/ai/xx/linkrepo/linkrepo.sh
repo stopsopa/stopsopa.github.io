@@ -54,6 +54,11 @@
 #      Before the question the plan is printed: links to remove and new content of __linked.json
 #      (ready to paste: cat <<'EEE' > __linked.json ...). Rejected = exit 1, nothing changed.
 #      Modes without picker: no questions, nothing removed, __linked.json only printed, not written
+#   6. the rest of the setup is checked: pages/ai/xx/status/status.sh --check (e.g. vscode has to ignore __linked,
+#      which might have just been created). Everything CORRECT = one gray line, otherwise:
+#        picker mode          - menu "ai status" is opened, esc ends it
+#        modes without picker - only positions which are not CORRECT are printed
+#      It never changes the exit code of this script. Skipped when the script was rejected or stopped by an error earlier
 #
 # Usage:
 #   cd /any/project/directory
@@ -389,6 +394,32 @@ fi
 
 JSON_FILE="${_PWD}/${JSON_REL}"
 
+# step 6, the last thing before exit
+function check_status {
+
+  local LABELS
+  local STATUS_SCRIPT="${_DIR}/../status/status.sh"
+
+  echo ""
+
+  if LABELS="$(/bin/bash "${STATUS_SCRIPT}" --check)"; then
+
+    echo "${GRAY}ai status: everything is CORRECT${RESET}"
+  elif [[ "${MODE}" == "interactive" ]]; then
+
+    echo "${YELLOW}ai status: not everything is CORRECT${RESET}"
+
+    /bin/bash "${STATUS_SCRIPT}" || true
+  else
+
+    cat <<EEE
+${YELLOW}ai status: not everything is CORRECT, to fix it run: ai status${RESET}
+
+$(grep -v '^CORRECT' <<< "${LABELS}")
+EEE
+  fi
+}
+
 # where the selection comes from: interactive (picker) | file (restore) | stdin
 MODE="interactive"
 FILE=""
@@ -586,6 +617,8 @@ if [[ "${MODE}" == "interactive" ]]; then
 
     echo "nothing selected - nothing is linked"
 
+    check_status
+
     exit 0
   fi
 
@@ -693,6 +726,8 @@ OUTER
     fi
 
     echo "nothing selected - nothing is linked"
+
+    check_status
 
     exit 0
   fi
@@ -852,5 +887,7 @@ EEE
 
 OUTER
 fi
+
+check_status
 
 exit "${STATUS}"
