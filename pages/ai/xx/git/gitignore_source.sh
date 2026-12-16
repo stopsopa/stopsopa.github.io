@@ -13,13 +13,15 @@
 #
 # Committed .gitignore files and .git/info/exclude work the same way in both cases.
 #
-# Steps (2 and 3 only with --select):
+# Steps (2 - 4 only with --select):
 #   1. detect global gitignore file and what the repository uses now
 #   2. menu (bash/prompt/radio.sh) with the current state preselected, esc = nothing changed
 #   3. local:  create .git/.gitignore_local as a copy of the global gitignore (existing file is reused as is),
 #              git config --local core.excludesFile .git/.gitignore_local
 #      global: git config --local --unset-all core.excludesFile
 #              (.git/.gitignore_local is NOT removed, it is reused after switching back)
+#   4. only when "local" was selected (also when it was in use already): pages/ai/xx/status/status.sh,
+#      the menu of checks of the repository ("ai status"). Its exit code is ignored
 #
 # When core.excludesFile of the repository points to some other file, the menu has a third, preselected option "keep".
 #
@@ -78,7 +80,7 @@ if [[ "${#}" -gt 1 || ( "${#}" == "1" && "${1}" != "--select" ) ]]; then
   fail "unexpected arguments >${*}<, allowed: none (print path) or --select (menu)"
 fi
 
-# needed only to reach the menu: bash/prompt/radio.sh
+# needed only to reach the menu: bash/prompt/radio.sh and pages/ai/xx/status/status.sh
 _ROOT="$(cd "${_DIR}/../../../.." && pwd)"
 
 require_repo
@@ -191,3 +193,11 @@ esac
 NOW="$(git config --type=path --get core.excludesFile)"
 
 echo "${GREEN}this repository uses: ${ANSWER} (${NOW:-${GLOBAL_FILE}})${RESET}"
+
+# ---- step 4: check the rest of the setup
+
+if [[ "${ANSWER}" == "local" ]]; then
+  echo ""
+  # gitignore is switched already, so errors found there are not a failure of this script
+  /bin/bash "${_ROOT}/pages/ai/xx/status/status.sh" || true
+fi

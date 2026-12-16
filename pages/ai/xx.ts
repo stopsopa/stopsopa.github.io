@@ -134,7 +134,7 @@ export default (setup: Commands, ctx: Ctx): Commands => {
 set -e
 ${run(`/bin/bash "${dir}/xx/status/status.sh" "\${@}"`)}
 `,
-      description: `check setup of the repository in current directory, ask before every fix, then print status. Runs all scripts from pages/ai/xx/status/scripts/*.sh`,
+      description: `menu of checks of the repository in current directory: ERROR / CORRECT, pick one to fix it. List comes from pages/ai/xx/status/scripts/*.sh`,
     },
     [`skills`]: {
       command: `

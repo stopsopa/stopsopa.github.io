@@ -1,39 +1,30 @@
 #
-# Checks (and fixes when accepted) setup of the repository in the current directory, then prints its status.
-# Created to have one command which brings any repository to the expected state (e.g. git config changed
-# by other tools) and shows that state. Every single thing to check is separate script in ./scripts.
+# Menu of checks of the repository in the current directory: every position says ERROR or CORRECT,
+# picking one runs its fix. Created to have one command which shows and repairs the setup of any repository
+# (e.g. git config changed by other tools). Every single thing to check is separate script in ./scripts.
 #
 # Registered in pages/ai/xx.ts as command "status" (menu behind alias "ai").
+# Design and contract of scripts: DESING_STATUS.md
 #
 # Steps:
 #   1. find all pages/ai/xx/status/scripts/*.sh, sorted alphabetically
-#   2. for each: script.sh --check
-#        exit 0      -> nothing to do
-#        exit 1      -> menu no / yes (bash/prompt/radio.sh, default: no), yes -> script.sh (no arguments = fix)
-#        other codes -> error, the fix is not offered
-#   3. for each again (always all of them): script.sh --status
-#
-# Contract of script in ./scripts (executed in the directory where status.sh was called):
-#   script.sh --check    exit 0 = as expected, exit 1 = fix is needed (print why), other = check is not possible
-#   script.sh            apply the fix, without questions. Non zero exit code = failed
-#   script.sh --status   print current state
-#   New check = just new *.sh file in ./scripts, there is nothing to register.
+#   2. call each with --label, it prints one line: "ERROR ..." or "CORRECT ..."
+#   3. show these lines as menu (bash/prompt/radio.sh), esc = end
+#   4. run picked script without arguments (it applies the fix, prints the result and waits for a key)
+#   5. back to 2: all labels are calculated again
 #
 # Usage:
 #   cd /any/project/directory
 #   ai status
 #   /bin/bash /path/to/pages/ai/xx/status/status.sh
-#   /bin/bash /path/to/pages/ai/xx/status/status.sh < /dev/null   # nobody to ask = "no" everywhere, nothing is changed
+#   /bin/bash /path/to/pages/ai/xx/status/status.sh < /dev/null   # no terminal = only prints labels, nothing is executed
 #
 # Exit code:
-#   0 - all scripts worked (also when fix was rejected)
-#   1 - no scripts found, or any --check, fix or --status failed
+#   0 - menu closed with esc. Without terminal: all labels are CORRECT
+#   1 - no scripts found, or menu can't be shown. Without terminal: at least one label is not CORRECT
 #
 
-GRAY=$'\033[38;5;244m'
 RED=$'\033[31m'
-GREEN=$'\033[32m'
-BOLD=$'\033[1m'
 RESET=$'\033[0m'
 
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
@@ -64,71 +55,62 @@ if [[ -z "${LIST}" ]]; then
   exit 1
 fi
 
-EXIT_CODE="0"
+# position (from 1) selected when the menu opens, after a fix: the one picked before
+POSITION="1"
 
-# the list is read through descriptor 3: stdin has to stay the terminal, the menu needs it
-while IFS= read -r SCRIPT <&3; do
+while true; do
 
-  NAME="$(basename "${SCRIPT}")"
+  LABELS=""
 
-  echo "${BOLD}check: ${NAME}${RESET}"
+  while IFS= read -r SCRIPT; do
 
-  /bin/bash "${SCRIPT}" --check
-  CODE="${?}"
+    NAME="$(basename "${SCRIPT}")"
 
-  if [[ "${CODE}" = "0" ]]; then
+    # broken script has to be visible in the menu, not disappear from it
+    if ! LABEL="$(/bin/bash "${SCRIPT}" --label < /dev/null)" || [[ -z "${LABEL}" ]]; then
 
-    continue
-  fi
-
-  if [[ "${CODE}" != "1" ]]; then
-
-    echo "${RED}${0} error: ${NAME} --check failed, exit code CODE=>${CODE}<${RESET}" >&2
-
-    EXIT_CODE="1"
-
-    continue
-  fi
-
-  echo "apply fix?"
-
-  # menu (bash/prompt/radio.sh): "no" is first = default, esc = nothing returned = no
-  ANSWER="$(/bin/bash "${_ROOT}/bash/prompt/radio.sh" --list <(printf '%s\n' "no: leave it as it is" "yes: run ${NAME}"))"
-
-  if [[ "${ANSWER}" = "yes" ]]; then
-
-    if /bin/bash "${SCRIPT}"; then
-
-      echo "${GREEN}${NAME}: fixed${RESET}"
-    else
-
-      echo "${RED}${0} error: ${NAME} failed to apply the fix${RESET}" >&2
-
-      EXIT_CODE="1"
+      LABEL="ERROR   ${NAME}: --label failed"
     fi
-  else
 
-    echo "${GRAY}${NAME}: fix skipped${RESET}"
+    # one script = one line, the picked script is found by the number of the line
+    LABELS="${LABELS}$(head -n 1 <<< "${LABEL}")"$'\n'
+
+  done <<< "${LIST}"
+
+  LABELS="${LABELS%$'\n'}"
+
+  # without terminal radio.sh returns default option immediately: it would run the first script forever
+  if [[ ! -t 0 ]]; then
+
+    echo "${LABELS}"
+
+    if grep -qv '^CORRECT' <<< "${LABELS}"; then
+
+      exit 1
+    fi
+
+    exit 0
   fi
 
-done 3<<< "${LIST}"
+  # radio.sh ends with the same exit code for esc and for duplicates, so they are detected here
+  DUPLICATES="$(sort <<< "${LABELS}" | uniq -d)"
 
-while IFS= read -r SCRIPT <&3; do
+  if [[ -n "${DUPLICATES}" ]]; then
 
-  NAME="$(basename "${SCRIPT}")"
+    echo "${RED}${0} error: labels have to be unique, DUPLICATES=>${DUPLICATES}<${RESET}" >&2
 
-  cat <<EEE
-
-${BOLD}status: ${NAME}${RESET}
-EEE
-
-  if ! /bin/bash "${SCRIPT}" --status; then
-
-    echo "${RED}${0} error: ${NAME} --status failed${RESET}" >&2
-
-    EXIT_CODE="1"
+    exit 1
   fi
 
-done 3<<< "${LIST}"
+  # PROMPT_DELIMITER="": labels are shown as they are, not split on colon. Not zero exit code = esc
+  if ! PICKED="$(PROMPT_DELIMITER="" /bin/bash "${_ROOT}/bash/prompt/radio.sh" --list <(echo "${LABELS}") --preselected <(sed -n "${POSITION}p" <<< "${LABELS}"))"; then
 
-exit "${EXIT_CODE}"
+    exit 0
+  fi
+
+  POSITION="$(grep -nxF -- "${PICKED}" <<< "${LABELS}" | cut -d: -f1)"
+
+  # exit code is ignored: the script prints its errors itself, the new label shows the result
+  /bin/bash "$(sed -n "${POSITION}p" <<< "${LIST}")"
+
+done

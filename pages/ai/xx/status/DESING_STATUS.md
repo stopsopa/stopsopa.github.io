@@ -1,49 +1,52 @@
-# "ai status" - runner of check / fix / status scripts
+# "ai status" - menu of check / fix scripts
 
-Context for AI agents working in `pages/ai/xx/status/`. It explains the mechanism and the contract of scripts.
-For the current list of checks read `scripts/*.sh`, each has a top comment with its purpose.
+Context for AI agents working in `pages/ai/xx/status/`. Mechanism and contract only, for the list of checks read
+top comments of `scripts/*.sh`. Read first: [pages/ai/PROMPT.md](../../PROMPT.md) - how everything behind alias `ai`
+works together (menus `xx.ts`, leaves, config dir vs cwd, rules for scripts).
 
-Read first: [pages/ai/PROMPT.md](../../PROMPT.md) - how the whole formation behind alias `ai` works (menus `xx.ts`,
-leaves, config dir vs cwd, rules for scripts). This file describes only what is specific to `status`.
+- `status.sh` - the menu, knows nothing about particular checks. Works on cwd
+- `scripts/*.sh` - one file = one check + its fix. Presence of the file is the registration
 
-## Place in the tree
-
-`status` is a **leaf** of the root menu `pages/ai/xx.ts`. It runs `status.sh`, which works on cwd: the directory
-where `ai status` was typed. `scripts/*.sh` are not commands of any menu, only `status.sh` calls them.
-
-## Files
-
-- `status.sh` - runner. Knows nothing about particular checks, owns the order, the question and the exit code
-- `scripts/*.sh` - one file = one thing to check. Found by the runner, presence of the file is the registration
+Callers of `status.sh`: command `status` in `pages/ai/xx.ts` (leaf of the root menu) and
+`pages/ai/xx/git/gitignore_source.sh --select` (last step, when `local` was selected).
 
 ## Flow of status.sh
 
-Scripts are sorted alphabetically (`LC_ALL=C`), executed with `/bin/bash`, cwd is inherited. Two passes:
+Loop over scripts sorted alphabetically, executed with `/bin/bash` in cwd:
 
-1. for each script: `script.sh --check`
-   - exit `0` -> next script
-   - exit `1` -> menu no / yes (`bash/prompt/radio.sh`, default and esc: no). Yes -> `script.sh` without arguments
-   - other code -> error is printed, the fix is NOT offered, next script
-2. for each script, always all of them, no matter what happened in pass 1: `script.sh --status`
+1. `script.sh --label` of every script -> one line each, shown as it is:
+   ```
+   ERROR   git core.hooksPath: is set to >.git/.sshhooks<, pick to remove it
+   CORRECT git core.hooksPath: not set (default)
+   ```
+2. menu of these lines (`bash/prompt/radio.sh`), esc = end, exit code `0`
+3. `script.sh` of the picked one, its exit code is ignored
+4. back to 1: labels are recalculated, the new prefix is the result of the fix
 
-Exit code: `1` when there are no scripts or any check (code other than 0 / 1), fix or status failed, otherwise `0`.
-Rejected fix is not a failure.
+- No terminal on stdin (AI agent, CI, `< /dev/null`): labels are printed, nothing is executed.
+  Exit code `0` = all `CORRECT`, `1` = at least one is not.
+- `--label` failed or printed nothing: the position is shown as `ERROR   <file>: --label failed`.
+- Duplicated labels or no scripts: error, exit code `1`.
 
-## Contract of a script in scripts/
+## Contract of scripts/*.sh
 
-| call                 | must do                                  | exit code                                              |
-| -------------------- | ---------------------------------------- | ------------------------------------------------------ |
-| `script.sh --check`  | change nothing, print what was found     | `0` as expected, `1` fix needed, other = can't check   |
-| `script.sh`          | apply the fix, idempotent                | `0` done, other = failed                               |
-| `script.sh --status` | change nothing, print the current state  | `0` printed, other = failed                            |
+| call                | does                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------- |
+| `script.sh --label` | changes nothing, prints one line: `ERROR   ` or `CORRECT ` + subject + current state. Exit code `0` |
+| `script.sh`         | fixes if needed, prints result and current state, pause. Exit code `0` = done, other = failed       |
 
-## Rules
+- The check is a function inside the script, shared by both calls: prefix of the label, and "is there anything to fix".
+- `script.sh` is safe to run any time and repeatedly. Picked when `CORRECT`: changes nothing, prints the state.
+- No questions: picking from the menu is the consent, so the `ERROR` label says what picking will do.
+- Pause (any key) ends the main logic, also after an error, otherwise the menu covers the output.
+  Only under `[[ -t 0 ]]`, so calls without a terminal don't hang.
+- Check impossible (e.g. not a git repository): `--label` prints `ERROR` + reason, `script.sh` fails with a message.
+- Label: no colors (menu calculates width from the text), unique, short, prefix padded to 8 characters.
+- `--label` runs on every return to the menu: fast, no network.
 
-- Never ask questions in `scripts/*.sh`: asking belongs to `status.sh`. Calling a script without arguments is the consent.
-- `1` from `--check` means only "fix needed". Anything which makes the check impossible (not a git repository,
-  missing tool) has to be another code, e.g. `2`, otherwise the user is offered a fix which can't work.
-- New check = new file in `scripts/`. Don't touch `status.sh` or `xx.ts`. Use a prefix in the name if order matters.
-- In `status.sh` the list of scripts is read through descriptor 3. Keep it: stdin has to stay the terminal,
-  `radio.sh` returns the default ("no") when stdin is not a terminal.
-- For the same reason an AI agent or CI running `status.sh` never applies fixes. To apply one without the menu call
-  `/bin/bash scripts/<name>.sh` directly in the target directory, only when the user asked for it.
+## For AI agents
+
+- New check: copy `scripts/hooks_path.sh` as the pattern. `status.sh` and `xx.ts` stay untouched.
+- See the state: `/bin/bash status.sh < /dev/null` in the target directory.
+- Apply a fix without the menu: `/bin/bash scripts/<name>.sh < /dev/null` in the target directory,
+  only when the user asked for it.
