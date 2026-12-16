@@ -49,7 +49,7 @@
 # Works on the repository of current directory
 #   cd /any/git/repository
 #   /bin/bash /path/to/add_q.sh            # next marker. Exit code 0 = done, 1 = error
-#   /bin/bash /path/to/add_q.sh --commit   # notes exist: git commit -m . (hook replaces "." with notes),
+#   /bin/bash /path/to/add_q.sh --commit   # notes exist: git commit -F [notes] and notes are deleted,
 #                                          # no notes: git commit --amend --no-edit
 #   /bin/bash /path/to/add_q.sh --commit --rewrite-even-when-commit-pushed   # the same, also for pushed commit
 #
@@ -258,13 +258,17 @@ function report_files {
 
 if [[ -n "${COMMIT}" && -n "${NOTES}" ]]; then
 
+  # notes are given directly, not through message "." and our hooks: in a repository without the hooks
+  # "." would become the real message
   # without --quiet: when there is nothing to commit git says it on stdout
-  if ! OUTPUT="$(git commit -m . 2>&1)"; then
+  if ! OUTPUT="$(git commit --cleanup=whitespace -F "${NOTES}" 2>&1)"; then
 
     echo "${OUTPUT}" >&2
 
     exit 1
   fi
+
+  rm -f "${NOTES}" || echo "${0} error: commit is done but notes can't be deleted, NOTES=>${NOTES}<" >&2
 
   echo "new commit, message from notes: $(git log -1 --format=%s)"
 

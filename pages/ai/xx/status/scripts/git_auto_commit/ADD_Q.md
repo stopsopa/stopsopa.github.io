@@ -93,9 +93,11 @@ Don't pull before that, it brings the old version of the commit back. Scripts ne
 
 ## Parts
 
-- `add_q.sh` - everything behind the keys
+- `add_q.sh` - everything behind the keys. Commits and deletes notes by itself, so the keys work in every repository,
+  also without the hooks below
 - `list.txt` - markers for `cmd+d`, one per line
-- `prepare-commit-msg`, `post-commit` - git hooks: replace message `.` with notes / delete used notes. Copies are in
+- `prepare-commit-msg`, `post-commit` - git hooks, only for commits made without the keys (plain `git commit`, `ai commit`,
+  message `.` typed by hand): put notes into the message / delete used notes. Without them message `.` stays `.`. Copies are in
   `.git/hooks`, installed by `ai status` -> `git auto commit message` (`../git_auto_commit.sh`)
 - global alias, because keys of Sublime Merge can run only git commands:
   ```sh
