@@ -1,17 +1,20 @@
 #
 # Switch: which personal gitignore this repository uses (core.excludesFile), global or .git/.gitignore_local.
-# Both are fine, so it is a switch with a report and not a check, with one exception: file __linked/do_local_gitignore
-# in the root of the repository says that this repository needs the local one.
+# Both are fine, so it is a switch with a report and not a check, with one exception: section of ai.md in the root of
+# the repository, written by the switch, says that this repository needs the local one:
+#
+#   # gitignore_source.sh
+#
+#   local
 #
 #   CHECK: always CORRECT and says what is used now.
-#          ERROR only when __linked/do_local_gitignore exists and local is not used (or its file is missing)
+#          ERROR only when "local" is in that section and local is not used (or its file is missing)
 #   FIX:   menu of pages/ai/xx/git/gitignore_source.sh (the same as: ai git -- 'gitignore source'), switching is done there.
 #          Then, when local is used, missing lines of add_gitignore.txt are appended to .git/.gitignore_local
 #
 # - exceptions from the contract: picked when CORRECT it opens the menu too, and it asks, that is its purpose
 # - --no-status: gitignore_source.sh runs status.sh at the end, here we are called by it already
-# - without a terminal the menu takes the preselected option: the current one, or local when
-#   __linked/do_local_gitignore exists
+# - without a terminal the menu takes the preselected option: the current one, or local when ai.md says so
 #
 # Called by ../status.sh, contract of scripts: ../DESING_STATUS.md
 #   cd /any/git/repository
@@ -45,94 +48,41 @@ SWITCH="${_DIR}/../../git/gitignore_source.sh"
 
 SUBJECT="git personal gitignore"
 
-MARKER="__linked/do_local_gitignore"
-
-# sets REASON and:
-#   CURRENT     - global, local, missing (local is set but the file doesn't exist), custom
-#   LOCAL_FILE
-# detection of both files is the same as in gitignore_source.sh, keep it in sync
-# returns 0 = as expected, 1 = fix is needed, 2 = can't be checked
+# sets REASON, CURRENT (global, local, keep = other file) and FILE, returns 0 = as expected, 1 = fix is needed,
+# 2 = can't be checked
 function check {
 
-  local TOPLEVEL
-  local GLOBAL_FILE
-  local CONFIGURED
-  local REQUIRED=""
+  local STATE
+  local DECLARED
 
-  TOPLEVEL="$(git rev-parse --show-toplevel 2> /dev/null)"
-
-  # git resolves relative core.excludesFile from the top level directory
-  if [[ -z "${TOPLEVEL}" ]] || ! cd "${TOPLEVEL}"; then
+  if ! STATE="$(/bin/bash "${SWITCH}" --state 2> /dev/null)"; then
 
     REASON="not a git repository"
 
     return 2
   fi
 
-  if [[ -d ".git" ]]; then
+  # not "read" with IFS=tab: it joins tabs, so empty DECLARED would be lost
+  CURRENT="${STATE%%$'\t'*}"
+  FILE="${STATE##*$'\t'}"
+  DECLARED="${STATE#*$'\t'}"
+  DECLARED="${DECLARED%%$'\t'*}"
 
-    # relative on purpose: survives moving the repository and "xx --lock" expects exactly this value
-    LOCAL_FILE=".git/.gitignore_local"
-  else
-
-    # linked worktree or submodule: .git is a file there, so only absolute path works
-    LOCAL_FILE="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)/.gitignore_local"
-  fi
-
-  # used when the repository has no own setting: global config, system config, default of git
-  GLOBAL_FILE="$(git config --global --includes --type=path --get core.excludesFile 2> /dev/null)"
-
-  if [[ -z "${GLOBAL_FILE}" ]]; then
-
-    GLOBAL_FILE="$(git config --system --includes --type=path --get core.excludesFile 2> /dev/null)"
-  fi
-
-  if [[ -z "${GLOBAL_FILE}" ]]; then
-
-    GLOBAL_FILE="${XDG_CONFIG_HOME:-${HOME}/.config}/git/ignore"
-  fi
-
-  CONFIGURED="$(git config --local --type=path --get core.excludesFile 2> /dev/null)"
-
-  if [[ -z "${CONFIGURED}" ]]; then
-
-    CURRENT="global"
-    REASON="global is used (${GLOBAL_FILE/#${HOME}/~})"
-  elif [[ "${CONFIGURED}" != "${LOCAL_FILE}" && "${CONFIGURED}" != "${TOPLEVEL}/${LOCAL_FILE}" ]]; then
-
-    CURRENT="custom"
-    REASON="custom is used (${CONFIGURED/#${HOME}/~})"
-  elif [[ -f "${LOCAL_FILE}" ]]; then
-
-    CURRENT="local"
-    REASON="local is used (.git/.gitignore_local)"
-  else
-
-    CURRENT="missing"
-    REASON="local is set but .git/.gitignore_local doesn't exist"
-  fi
-
-  if [[ -e "${MARKER}" ]]; then
-
-    REQUIRED="1"
-  fi
+  REASON="${CURRENT/keep/custom} is used (${FILE/#${HOME}/~})"
 
   if [[ "${CURRENT}" = "local" ]]; then
 
-    if [[ -n "${REQUIRED}" ]]; then
+    REASON="local is used (.git/.gitignore_local)"
 
-      REASON="${REASON}, required by ${MARKER}"
-    else
+    if [[ ! -f "${FILE}" ]]; then
 
-      REASON="${REASON}, pick to switch"
+      REASON="local is set but .git/.gitignore_local doesn't exist"
     fi
-
-    return 0
   fi
 
-  if [[ -n "${REQUIRED}" ]]; then
+  if [[ "${DECLARED}" = "local" ]] && [[ "${CURRENT}" != "local" || ! -f "${FILE}" ]]; then
 
-    REASON="${REASON} but ${MARKER} requires local, pick to switch"
+    REASON="ai.md says local but ${REASON}, pick to switch"
 
     return 1
   fi
@@ -162,7 +112,7 @@ function fail {
   exit 1
 }
 
-# appends lines of add_gitignore.txt which are not in LOCAL_FILE (exact match), nothing is removed or reordered
+# appends lines of add_gitignore.txt which are not in FILE (exact match), nothing is removed or reordered
 function add_lines {
 
   local LINE
@@ -173,19 +123,19 @@ function add_lines {
   fi
 
   # last line of existing file might have no new line at the end: our lines can't be glued to it
-  if [[ -s "${LOCAL_FILE}" && -n "$(tail -c 1 "${LOCAL_FILE}")" ]]; then
+  if [[ -s "${FILE}" && -n "$(tail -c 1 "${FILE}")" ]]; then
 
-    echo "" >> "${LOCAL_FILE}" || fail "can't write LOCAL_FILE=>${LOCAL_FILE}<"
+    echo "" >> "${FILE}" || fail "can't write FILE=>${FILE}<"
   fi
 
   # second condition: last line of the list might have no new line at the end
   while IFS= read -r LINE || [[ -n "${LINE}" ]]; do
 
-    if [[ -n "${LINE}" ]] && ! grep -qxF -- "${LINE}" "${LOCAL_FILE}"; then
+    if [[ -n "${LINE}" ]] && ! grep -qxF -- "${LINE}" "${FILE}"; then
 
-      echo "${LINE}" >> "${LOCAL_FILE}" || fail "can't write LOCAL_FILE=>${LOCAL_FILE}<"
+      echo "${LINE}" >> "${FILE}" || fail "can't write FILE=>${FILE}<"
 
-      echo "${GRAY}line added to ${LOCAL_FILE}: ${LINE}${RESET}"
+      echo "${GRAY}line added to ${FILE}: ${LINE}${RESET}"
     fi
   done < "${SOURCE}"
 }
@@ -225,7 +175,7 @@ case "${1}" in
     if [[ "${CURRENT}" = "local" ]]; then
 
       add_lines
-    elif [[ -d "__linked" ]] && ! git check-ignore -q "__linked"; then
+    elif [[ -d "$(git rev-parse --show-toplevel)/__linked" ]] && ! git check-ignore -q "$(git rev-parse --show-toplevel)/__linked"; then
 
       echo "${YELLOW}warning: directory __linked is not ignored by git now${RESET}"
     fi

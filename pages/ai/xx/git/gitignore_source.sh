@@ -3,6 +3,7 @@
 #   - without parameters: prints path of that file (for other scripts)
 #   - with --select: interactive switch between the files below
 #   - with --select --no-status: the same without step 4, for status/scripts/add_gitignore.sh which is called by status.sh
+#   - with --state: one line for other scripts, separated with tabs: current (global, local, keep), declared, path of the file
 #
 # Created because sometimes one repository needs private ignore rules, which shouldn't land in its
 # committed .gitignore nor in the global gitignore shared by all repositories.
@@ -14,14 +15,23 @@
 #
 # Committed .gitignore files and .git/info/exclude work the same way in both cases.
 #
+# Declaration in ai.md (root of the repository, created if missing): what this repository should use. .git/config doesn't come
+# with a clone, ai.md does, so "ai status" can report that the local one is needed but not set:
+#
+#   # gitignore_source.sh
+#
+#   local
+#
 # Steps (2 - 4 only with --select):
 #   1. detect global gitignore file and what the repository uses now
 #   2. menu (bash/prompt/radio.sh) with the current state preselected, esc = nothing changed.
-#      File __linked/do_local_gitignore in the root of the repository (= local is required here): local is preselected
+#      "local" declared in ai.md = local is preselected
 #   3. local:  create .git/.gitignore_local as a copy of the global gitignore (existing file is reused as is),
 #              git config --local core.excludesFile .git/.gitignore_local
 #      global: git config --local --unset-all core.excludesFile
 #              (.git/.gitignore_local is NOT removed, it is reused after switching back)
+#      both:   section "# gitignore_source.sh" of ai.md is created or updated with the selected value.
+#              The rest of ai.md is not touched (it is shared with other tools). "keep" doesn't write anything there
 #   4. only when "local" was selected (also when it was in use already): pages/ai/xx/status/status.sh,
 #      the menu of checks of the repository ("ai status"). Its exit code is ignored
 #
@@ -78,8 +88,8 @@ function fail {
   exit 1
 }
 
-if [[ "${*}" != "" && "${*}" != "--select" && "${*}" != "--select --no-status" ]]; then
-  fail "unexpected arguments >${*}<, allowed: none (print path) or --select [--no-status] (menu)"
+if [[ "${*}" != "" && "${*}" != "--select" && "${*}" != "--select --no-status" && "${*}" != "--state" ]]; then
+  fail "unexpected arguments >${*}<, allowed: none (print path), --state or --select [--no-status] (menu)"
 fi
 
 # needed only to reach the menu: bash/prompt/radio.sh and pages/ai/xx/status/status.sh
@@ -115,6 +125,65 @@ if [[ -z "${GLOBAL_FILE}" ]]; then
   GLOBAL_FILE="${XDG_CONFIG_HOME:-${HOME}/.config}/git/ignore"
 fi
 
+AI_FILE="ai.md"
+SECTION="gitignore_source.sh"
+
+# prints value from the section of ai.md: first not empty line under the heading, nothing when there is none
+function declared {
+  if [[ -f "${AI_FILE}" ]]; then
+    awk -v section="${SECTION}" '
+      { line = $0; gsub(/^[ \t]+|[ \t\r]+$/, "", line) }
+      line ~ /^#+[ \t]/ { heading = line; sub(/^#+[ \t]+/, "", heading); inside = (heading == section); next }
+      inside && line != "" { print line; exit }
+    ' "${AI_FILE}"
+  fi
+}
+
+# $1 - local or global. Creates ai.md, adds the section or replaces the value in it
+function declare_in_ai_md {
+  local CONTENT
+
+  if [[ "$(declared)" == "${1}" ]]; then
+    return 0
+  fi
+
+  if [[ -f "${AI_FILE}" ]] && grep -qE "^[[:space:]]*#+[[:space:]]+${SECTION//./\\.}[[:space:]]*\$" "${AI_FILE}"; then
+    # value is replaced, or added when the section is empty
+    CONTENT="$(awk -v section="${SECTION}" -v value="${1}" '
+      { line = $0; gsub(/^[ \t]+|[ \t\r]+$/, "", line) }
+      line ~ /^#+[ \t]/ {
+        if (inside && !done) { print value; print ""; done = 1 }
+        heading = line; sub(/^#+[ \t]+/, "", heading); inside = (heading == section)
+        print
+        if (inside && !done) { print ""; }
+        next
+      }
+      inside && !done && line == "" { next }
+      inside && !done { print value; done = 1; next }
+      { print }
+      END { if (inside && !done) { print value } }
+    ' "${AI_FILE}")" || fail "can't read AI_FILE=>${AI_FILE}<"
+    printf '%s\n' "${CONTENT}" > "${AI_FILE}" || fail "can't write AI_FILE=>${AI_FILE}<"
+    echo "${GRAY}section '# ${SECTION}' of ${AI_FILE} updated: ${1}${RESET}"
+    return 0
+  fi
+
+  if [[ -s "${AI_FILE}" ]]; then
+    # last line of existing file might have no new line at the end
+    if [[ -n "$(tail -c 1 "${AI_FILE}")" ]]; then
+      echo "" >> "${AI_FILE}"
+    fi
+    echo "" >> "${AI_FILE}"
+  fi
+
+  cat <<EEE >> "${AI_FILE}" || fail "can't write AI_FILE=>${AI_FILE}<"
+# ${SECTION}
+
+${1}
+EEE
+  echo "${GRAY}section '# ${SECTION}' added to ${AI_FILE}: ${1}${RESET}"
+}
+
 if [[ "${#}" == "0" ]]; then
   # value from any level of config, the same as git does it
   USED="$(git config --type=path --get core.excludesFile 2>/dev/null)"
@@ -136,6 +205,15 @@ else
   CURRENT="keep"
 fi
 
+if [[ "${1}" == "--state" ]]; then
+  USED="${CONFIGURED:-${GLOBAL_FILE}}"
+  if [[ "${USED}" != /* ]]; then
+    USED="${TOPLEVEL}/${USED}"
+  fi
+  printf '%s\t%s\t%s\n' "${CURRENT}" "$(declared)" "${USED}"
+  exit 0
+fi
+
 # ---- step 2: menu
 
 if [[ -f "${LOCAL_FILE}" ]]; then
@@ -152,7 +230,7 @@ if [[ "${CURRENT}" == "keep" ]]; then
 fi
 
 PRESELECTED="${CURRENT}"
-if [[ -e "__linked/do_local_gitignore" ]]; then
+if [[ "$(declared)" == "local" ]]; then
   PRESELECTED="local"
 fi
 
@@ -196,6 +274,10 @@ case "${ANSWER}" in
     fail "unexpected answer >${ANSWER}< - nothing changed"
     ;;
 esac
+
+if [[ "${ANSWER}" != "keep" ]]; then
+  declare_in_ai_md "${ANSWER}"
+fi
 
 NOW="$(git config --type=path --get core.excludesFile)"
 
