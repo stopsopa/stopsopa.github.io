@@ -111,6 +111,7 @@ type Ctx = {
  * Usage:
  *   cd /any/project/directory
  *   ai                      # menu
+ *   ai commit               # git commit -m . (message from .git/__commits/[current branch])
  *   ai report               # pages/ai/xx/report.sh
  *   ai linkrepo             # pages/ai/xx/linkrepo/linkrepo.sh
  *   ai linkrepo restore
@@ -129,6 +130,13 @@ export default (setup: Commands, ctx: Ctx): Commands => {
   const dir = ctx.configPath.replace(/\/[^/]*$/, "");
 
   return {
+    [`commit`]: {
+      command: `
+set -e
+${run(`git commit -m .`)}
+`,
+      description: `git commit -m .   commits staged changes with the message from .git/__commits/[current branch], hooks have to be installed: ai status -> git auto commit message`,
+    },
     [`status`]: {
       command: `
 set -e

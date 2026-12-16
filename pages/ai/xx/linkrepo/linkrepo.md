@@ -12,6 +12,7 @@ Reason: to show AI agent working in one repository things from other projects (e
 
 ## Files (all in pages/ai/xx/linkrepo/)
 
+
 | file                                           | role                                                                                                |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `linkrepo.sh`                                  | main script, registered in `pages/ai/xx.ts` as command `linkrepo`                                   |
