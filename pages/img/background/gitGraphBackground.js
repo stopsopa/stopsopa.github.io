@@ -18,7 +18,9 @@
  * How it is drawn:
  *   - rows just above the head are generated: each one adds dots (commits) and edges (merges, forks)
  *   - everything is drawn clipped to the head, this is what gives the impression of growing
- *   - rows pushed below the bottom of the document are forgotten
+ *   - rows pushed below the bottom of the document are forgotten, so memory depends only on the height of the document,
+ *     not on the time. Only visible rows are visited in each frame, so its cost doesn't depend even on the height.
+ *   - animation is stopped when the container is not visible (display: none)
  *   - canvas with the height of the whole document would exceed limits of browsers, so it covers only the viewport
  *     and one more above and below it. It is moved along the container, which is never visible because parts of
  *     the document next to the viewport are already painted when browser scrolls to them.
@@ -122,8 +124,9 @@ export default function gitGraphBackground(container, options = {}) {
   // lanes[i]: { segment, endedAt }, segment is null when there is no branch on the lane at the moment
   let lanes;
   let segments;
-  let edges;
-  let dots;
+  // rows[0] is baseRow, each one: { dots: Set of lanes, edges: [{ from, to, row, color }] }
+  let rows;
+  let destroyed = false;
 
   function reset() {
     random = createRandom(opt.seed);
@@ -133,8 +136,7 @@ export default function gitGraphBackground(container, options = {}) {
     baseRow = 0;
     lanes = [];
     segments = [];
-    edges = [];
-    dots = [];
+    rows = [];
     addLanes();
   }
 
@@ -142,6 +144,14 @@ export default function gitGraphBackground(container, options = {}) {
     const segment = { lane, from, to: Infinity, parent };
     segments.push(segment);
     lanes[lane].segment = segment;
+  }
+
+  function rowAt(row) {
+    while (rows.length <= row - baseRow) {
+      rows.push({ dots: new Set(), edges: [] });
+    }
+
+    return rows[row - baseRow];
   }
 
   // container can get wider at any time, narrower one just keeps lanes which are not visible
@@ -178,15 +188,15 @@ export default function gitGraphBackground(container, options = {}) {
     if (segment) {
       const other = distant !== lane && lanes[distant].segment ? distant : nearestAlive(lane, start, end);
 
-      dots.push({ lane, row });
+      rowAt(row).dots.add(lane);
 
       if (other < 0 || action < 0.3) {
         return;
       }
 
       // merge: "lane" joins "other"
-      edges.push({ from: lane, to: other, row, color: lane });
-      dots.push({ lane: other, row: row + 1 });
+      rowAt(row).edges.push({ from: lane, to: other, row, color: lane });
+      rowAt(row + 1).dots.add(other);
 
       if (opt.loopRows === 0 && action > 0.7 && row - segment.from >= MIN_LIFE) {
         segment.to = row;
@@ -203,14 +213,14 @@ export default function gitGraphBackground(container, options = {}) {
     }
 
     if (parent < 0) {
-      dots.push({ lane, row });
+      rowAt(row).dots.add(lane);
       startSegment(lane, row, null);
       return;
     }
 
     // fork: new branch on "lane" starts from "parent"
-    dots.push({ lane: parent, row });
-    edges.push({ from: parent, to: lane, row, color: lane });
+    rowAt(row).dots.add(parent);
+    rowAt(row).edges.push({ from: parent, to: lane, row, color: lane });
     startSegment(lane, row + 1, parent);
   }
 
@@ -235,16 +245,16 @@ export default function gitGraphBackground(container, options = {}) {
 
   // removes rows pushed below the bottom of the document, from time to time because it doesn't have to be exact
   function forget() {
-    const bottomRow = Math.floor(tip - (height - headY) / opt.rowGap) - 2;
+    // never above the head, also when the document got so short that the head is below its bottom
+    const bottomRow = Math.floor(tip - Math.max(0, height - headY) / opt.rowGap) - 2;
 
     if (bottomRow < baseRow + 20) {
       return;
     }
 
+    rows.splice(0, bottomRow - baseRow);
     baseRow = bottomRow;
     segments = segments.filter((segment) => segment.to >= baseRow);
-    edges = edges.filter((edge) => edge.row >= baseRow);
-    dots = dots.filter((dot) => dot.row >= baseRow);
   }
 
   // each lane grows with slightly different pace, otherwise all tips would form a straight horizontal line.
@@ -264,8 +274,14 @@ export default function gitGraphBackground(container, options = {}) {
 
     // rows outside of the canvas don't have to be drawn
     const margin = rowGap + dotRadius * 2;
-    const isVisible = ({ row }) => y(row) > -margin && y(row) < canvasHeight + margin;
-    const visibleEdges = edges.filter(isVisible);
+    const rowOf = (position) => tip - (position + canvasTop - headY) / rowGap;
+    const firstRow = Math.max(baseRow, Math.floor(rowOf(canvasHeight + margin)));
+    const lastRow = Math.min(baseRow + rows.length - 1, Math.ceil(rowOf(-margin)), Math.ceil(tip));
+    const visibleEdges = [];
+
+    for (let row = firstRow; row <= lastRow; row += 1) {
+      visibleEdges.push(...rows[row - baseRow].edges);
+    }
 
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, canvasHeight);
@@ -334,14 +350,16 @@ export default function gitGraphBackground(container, options = {}) {
       }
     }
 
-    for (const { lane, row } of dots.filter(isVisible)) {
-      const progress = clamp01((tipOf(lane) - row) / 0.8);
+    for (let row = firstRow; row <= lastRow; row += 1) {
+      for (const lane of rows[row - baseRow].dots) {
+        const progress = clamp01((tipOf(lane) - row) / 0.8);
 
-      if (progress > 0) {
-        ctx.fillStyle = color(lane);
-        ctx.beginPath();
-        ctx.arc(x(lane), y(row), dotRadius * Math.max(0, easeOutBack(progress)), 0, Math.PI * 2);
-        ctx.fill();
+        if (progress > 0) {
+          ctx.fillStyle = color(lane);
+          ctx.beginPath();
+          ctx.arc(x(lane), y(row), dotRadius * Math.max(0, easeOutBack(progress)), 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
   }
@@ -417,6 +435,13 @@ export default function gitGraphBackground(container, options = {}) {
     lastTime = time;
 
     measure();
+
+    // container is hidden: don't animate in the background, ResizeObserver starts it again
+    if (width === 0 || height === 0) {
+      frame = 0;
+      return;
+    }
+
     addLanes();
     followViewport();
     grow(seconds);
@@ -436,6 +461,11 @@ export default function gitGraphBackground(container, options = {}) {
 
   function start() {
     cancelAnimationFrame(frame);
+    frame = 0;
+
+    if (destroyed) {
+      return;
+    }
 
     if (reducedMotion.matches) {
       drawStatic();
@@ -446,10 +476,15 @@ export default function gitGraphBackground(container, options = {}) {
     frame = requestAnimationFrame(tick);
   }
 
-  // animation reads the position in each frame, only static version has to be told about changes
+  // animation reads the position in each frame, so it only has to be started again if it was stopped
   function onViewportChange() {
     if (reducedMotion.matches) {
       drawStatic();
+      return;
+    }
+
+    if (frame === 0) {
+      start();
     }
   }
 
@@ -477,6 +512,7 @@ export default function gitGraphBackground(container, options = {}) {
       start();
     },
     destroy() {
+      destroyed = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("scroll", onViewportChange);

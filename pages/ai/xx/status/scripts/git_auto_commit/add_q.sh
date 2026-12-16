@@ -32,13 +32,25 @@
 # - .github/workflows/pipeline.yml reads markers from the message: " q" at its end or " q " anywhere skips tests,
 #   "[skill]" starts the job for skills. WARNING: " q" + new line is not recognised there, so when the message has
 #   more lines " q" alone doesn't skip tests (" q [skill]" does)
-# - only the message is changed (git commit --amend --only): staged changes stay staged, notes in __commits stay
-# - commit which is already pushed is changed too, but only locally: it gets a new hash, so the branch diverges from
-#   the remote one and needs "git push --force-with-lease" (printed as a warning, never executed here)
 #
-# Called by ctrl+q in Sublime Merge, through git alias: git add-q. Works on the repository of current directory
+# Nothing is switched when there are staged changes and no notes for the next commit (.git/__commits/<branch>):
+# staged changes are added to the last commit instead, its message stays. With notes staged changes belong
+# to the next commit, so they stay staged and only the message of the last one is changed.
+#
+# Commit which is already pushed is refused (it would need "git push --force-with-lease", never executed here),
+# unless --rewrite-even-when-commit-pushed is given.
+#
+# Keys in Sublime Merge, through git alias:
+#   cmd+s   git add-q --commit
+#   ctrl+q  git add-q
+#   ctrl+r  git add-q --rewrite-even-when-commit-pushed
+#
+# Works on the repository of current directory
 #   cd /any/git/repository
-#   /bin/bash /path/to/add_q.sh      # sound + prints the new message. Exit code 0 = done, 1 = error
+#   /bin/bash /path/to/add_q.sh            # as above, prints the new message. Exit code 0 = done, 1 = error
+#   /bin/bash /path/to/add_q.sh --commit   # notes exist: git commit -m . (hook replaces "." with notes),
+#                                          # no notes: adds staged changes to the last commit, never switches markers
+#   /bin/bash /path/to/add_q.sh --rewrite-even-when-commit-pushed
 #
 
 # (
@@ -67,6 +79,46 @@ LIST="${_DIR}/list.txt"
 # Sublime Merge started from the Dock doesn't have it in PATH and hooks of gitz fail then
 export PATH="${HOME}/.gitz:${PATH}"
 
+COMMIT=""
+REWRITE_PUSHED=""
+
+while [[ "${#}" -gt 0 ]]; do
+
+  case "${1}" in
+    --commit)
+
+      COMMIT="1"
+      ;;
+    --rewrite-even-when-commit-pushed)
+
+      REWRITE_PUSHED="1"
+      ;;
+    *)
+
+      echo "${0} error: unknown argument \${1}=>${1}<, expected --commit or --rewrite-even-when-commit-pushed" >&2
+
+      exit 1
+      ;;
+  esac
+
+  shift
+done
+
+NOTES="$(git rev-parse --git-common-dir 2> /dev/null)/__commits/$(git branch --show-current 2> /dev/null)"
+
+# -f: without a branch (detached HEAD) it is the directory
+if [[ ! -f "${NOTES}" || ! -s "${NOTES}" ]]; then
+
+  NOTES=""
+fi
+
+if [[ -n "${COMMIT}" && -n "${NOTES}" ]]; then
+
+  git commit -m .
+
+  exit "${?}"
+fi
+
 if ! MESSAGE="$(git log -1 --format=%B 2> /dev/null)"; then
 
   echo "${0} error: not a git repository or there are no commits, pwd=>$(pwd)<" >&2
@@ -74,8 +126,57 @@ if ! MESSAGE="$(git log -1 --format=%B 2> /dev/null)"; then
   exit 1
 fi
 
-# before the amend: the new commit is not on any remote branch
 REMOTE="$(git branch -r --contains HEAD)"
+
+if [[ -n "${REMOTE}" && -z "${REWRITE_PUSHED}" ]]; then
+
+  # GUI shows it in a small window, so only what to do, after 3 new lines
+  printf '\n\n\n%s\n' "Create commit message manually because commit was pushed unless you want that then press ctrl+r" >&2
+
+  exit 1
+fi
+
+function warn_pushed {
+
+  if [[ -n "${REMOTE}" ]]; then
+
+    cat >&2 <<EEE
+
+${0} warning: the old version of this commit is already pushed, REMOTE=>${REMOTE}<
+to replace it there: git push --force-with-lease
+EEE
+  fi
+}
+
+STAGED=""
+
+if ! git diff --cached --quiet; then
+
+  STAGED="1"
+fi
+
+if [[ -n "${STAGED}" && -z "${NOTES}" ]]; then
+
+  if ! git commit --quiet --amend --no-edit; then
+
+    echo "${0} error: can't add staged changes to the last commit" >&2
+
+    exit 1
+  fi
+
+  echo "staged changes added to the last commit: ${MESSAGE}"
+
+  warn_pushed
+
+  exit 0
+fi
+
+if [[ -n "${COMMIT}" ]]; then
+
+  echo "${0} error: nothing to commit, there are no staged changes and no notes" >&2
+
+  exit 1
+fi
 
 # first line, and everything after it (starts with new line, empty when there is only one line)
 SUBJECT="${MESSAGE%%$'\n'*}"
@@ -162,14 +263,7 @@ fi
 
 echo "${MESSAGE}"
 
-if [[ -n "${REMOTE}" ]]; then
-
-  cat >&2 <<EEE
-
-${0} warning: the old version of this commit is already pushed, REMOTE=>${REMOTE}<
-to replace it there: git push --force-with-lease
-EEE
-fi
+warn_pushed
 
 # Sublime Merge doesn't show the output: the sound says it is done
 # afplay /System/Library/Sounds/Submarine.aiff > /dev/null 2>&1 &

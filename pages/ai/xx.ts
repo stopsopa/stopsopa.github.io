@@ -111,7 +111,7 @@ type Ctx = {
  * Usage:
  *   cd /any/project/directory
  *   ai                      # menu
- *   ai commit               # git commit -m . (message from __commits/[current branch])
+ *   ai commit               # git commit -m . (message from .git/__commits/[current branch])
  *   ai report               # pages/ai/xx/report.sh
  *   ai linkrepo             # pages/ai/xx/linkrepo/linkrepo.sh
  *   ai linkrepo restore
@@ -135,7 +135,7 @@ export default (setup: Commands, ctx: Ctx): Commands => {
 set -e
 ${run(`git commit -m .`)}
 `,
-      description: `git commit -m .   commits staged changes with the message from __commits/[current branch], hooks have to be installed: ai status -> git auto commit message`,
+      description: `git commit -m .   commits staged changes with the message from .git/__commits/[current branch], hooks have to be installed: ai status -> git auto commit message`,
     },
     [`status`]: {
       command: `

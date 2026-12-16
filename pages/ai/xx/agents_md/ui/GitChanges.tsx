@@ -33,9 +33,12 @@
  * where the local branch and where the remote one is, ↑ = commit not pushed yet, ↓ = not pulled yet. Other branches
  * are not shown on purpose. Loaded when the tab is opened and again when one of both sides moves.
  *
+ * Diff + previous / next change + "change 3 from 5": GitDiffView.tsx.
+ *
  * Keyboard: click a row (or Tab to the list), then arrow up / down selects the previous / next file and shows its diff.
  * Delete / Backspace (the "delete" key of a mac): popconfirm of discard for the selected file, Enter = "Yes, discard",
  * after it the file above is selected (none above: the first one left),
+ * "+" of a row in "Not staged": the file below is selected after it (none below: the one above).
  * Esc = closes only the popconfirm (focus goes back to the list), the next Esc closes the modal.
  *
  * Used skills: "popover-react-modal-dialog" (lib/popover/PopoverModal.tsx), "monaco-wc-react" (MonacoDiff, read only),
@@ -62,9 +65,9 @@
  */
 import React, { useEffect, useRef, useState } from "react";
 
-import { MonacoDiff } from "composite-monaco-diff/react";
-
 import { api } from "./api.ts";
+
+import GitDiffView from "./GitDiffView.tsx";
 
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
@@ -497,6 +500,27 @@ export default function GitChanges() {
 
   const stage = (files: string[]) => call(() => api<GitStatus>("POST", "/git/stage", { files }));
 
+  // "+" of a row: after it the closest file left in the list is selected, the one below first, none below: the one above
+  async function stageRow(file: string) {
+    const before = unstagedFiles.map((f) => f.file);
+
+    const json = await stage([file]);
+
+    if (json === null) {
+      return;
+    }
+
+    const left = json.files.filter((f) => f.unstaged).map((f) => f.file);
+
+    const at = before.indexOf(file);
+
+    const isLeft = (name: string) => name !== file && left.includes(name);
+
+    const next = before.slice(at + 1).find(isLeft) ?? before.slice(0, at).findLast(isLeft);
+
+    setSelected(next === undefined ? null : { file: next, side: "unstaged" });
+  }
+
   const unstage = (files: string[]) => call(() => api<GitStatus>("POST", "/git/unstage", { files }));
 
   async function commit() {
@@ -660,7 +684,7 @@ export default function GitChanges() {
                     disabled={busy}
                     onClick={(e) => {
                       e.stopPropagation();
-                      stage([f.file]);
+                      stageRow(f.file);
                     }}
                     data-testid={`agents-md-git-stage-${f.file}`}
                   >
@@ -998,12 +1022,14 @@ export default function GitChanges() {
                     {diff.modified_exists ? "" : " (deleted)"}
                   </span>
                 </div>
-                {/* MonacoDiff fills its parent: the parent has the height */}
-                <div className="agents_md_git_diff no-gcp-css" data-testid="agents-md-git-diff">
-                  {open && (
-                    <MonacoDiff language={languageOf(diff.file)} original={diff.original} modified={diff.modified} />
-                  )}
-                </div>
+                {open && (
+                  <GitDiffView
+                    id={`${diff.side}:${diff.file}`}
+                    language={languageOf(diff.file)}
+                    original={diff.original}
+                    modified={diff.modified}
+                  />
+                )}
               </>
             )}
           </div>

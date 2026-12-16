@@ -1,0 +1,22 @@
+/*
+  GitDiffView.tsx: bar above the diff in the git modal: previous / next change + "change 3 from 5".
+*/
+.agents_md_git_diff_nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+  font-size: 12px;
+
+  button {
+    white-space: nowrap;
+    font-size: 12px;
+    line-height: 22px;
+    padding: 0 8px;
+  }
+
+  span {
+    margin-left: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+}

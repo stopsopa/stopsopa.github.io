@@ -1,9 +1,9 @@
 #!/bin/bash
-# Puts notes collected in __commits/<branch> (root of the project, ignored by git) into the commit message:
+# Puts notes collected in .git/__commits/<branch> into the commit message:
 # - plain `git commit`: notes are prefilled in the editor
 # - message equal to "." (any GUI, or git commit -m .): replaced with notes
 # Any other message is left alone. post-commit deletes the used notes.
-_NOTES="$(git rev-parse --show-toplevel)/__commits"
+_NOTES="$(git rev-parse --git-common-dir)/__commits"
 _FILE="${_NOTES}/$(git branch --show-current)"
 rm -f "${_NOTES}/.used"
 

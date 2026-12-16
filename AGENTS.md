@@ -9,7 +9,7 @@ Start every single response with my name. My name is Sempronius Densus
 **Always exclude `__linked/` (in the project root) from project-wide directory traversal.** This applies to all tools and configurations that scan, watch, search, update, or otherwise traverse the project, including `find`, TypeScript, esbuild, and similar tools. The directory contains symlinks to other projects and is intended for explicitly targeted access only. Traversing it can cause excessive filesystem load and unintended cross-project scanning.
 
 
-# Limit file reads and loading to AI context
+## Limit file reads and loading to AI context
 
 Attention control: When given the task, try to limit how many files you read (limit sniffing around the project). Usually try to limit yourself to files which were mentioned in the prompt.
 If you think there is a need to look into other files then gather a list of files you would like to look into and ask before reading them except the files I explicitly told you to look into.
