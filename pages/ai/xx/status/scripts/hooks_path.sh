@@ -1,21 +1,16 @@
 #
-# Makes sure that core.hooksPath is not set in .git/config of the repository in the current directory.
-# Created to get rid of "hooksPath = .git/.sshhooks" left there by pages/ssh/sshh.sh: when it is set
-# git runs hooks ONLY from that directory and silently ignores .git/hooks.
+# Git runs hooks from .git/hooks. With core.hooksPath set (e.g. .git/.sshhooks by pages/ssh/sshh.sh) it ignores them.
 #
-# Default state is the setting not being there at all (then git uses .git/hooks).
-# Empty value is not the default, that is why the fix is --unset-all and not setting it to "".
+#   CHECK: core.hooksPath is not set in .git/config
+#   FIX:   git config --local --unset-all core.hooksPath (default is no setting at all, not an empty value)
 #
-# Any value is reported, also the one set by husky (.husky/_): removing that one switches husky off.
-# Only .git/config is checked and changed, value from global / system config is just printed after the fix.
+# - any value is ERROR, also the one of husky (.husky/_): the fix switches husky off
+# - value from global config is never changed, only printed
 #
-# Executed by pages/ai/xx/status/status.sh (contract is described in ../DESING_STATUS.md).
-#
-# Usage:
+# Called by ../status.sh, contract of scripts: ../DESING_STATUS.md
 #   cd /any/git/repository
-#   /bin/bash /path/to/hooks_path.sh --label   # one line: "ERROR ..." or "CORRECT ...", changes nothing
-#   /bin/bash /path/to/hooks_path.sh           # removes it from .git/config (safe to repeat), prints current state,
-#                                              # waits for a key (only in terminal). Exit 0: done, exit 1: error
+#   /bin/bash /path/to/hooks_path.sh --label   # prints "ERROR ..." or "CORRECT ...", changes nothing
+#   /bin/bash /path/to/hooks_path.sh           # fix, safe to repeat. Exit code 0 = done, 1 = error
 #
 
 GRAY=$'\033[38;5;244m'

@@ -10,7 +10,7 @@
  * then missing pieces are inserted to the text at these positions. Nothing existing is rewritten or removed.
  * It only ADDS - there is no modify / remove operation (add it here when needed).
  *
- * Created for "ai linkrepo" (pages/ai/xx/linkrepo/linkrepo_ide_patch/vscode.patch.sh), kept universal.
+ * Used by "ai status" (pages/ai/xx/status/scripts/vscode_settings.sh), kept universal.
  *
  * Usage:
  *   node bash/node/json/jsonInPlace.ts check file.json rules.json
@@ -65,7 +65,7 @@
  *       ["a"]               -> ["a", "__linked"]
  *
  *   (zero width space after ** in this comment only to not close it - real patterns don't have it)
- *   Real set of rules: pages/ai/xx/linkrepo/linkrepo_ide_patch/vscode.patch.rules.json
+ *   Real set of rules: pages/ai/xx/status/scripts/vscode_settings.rules.json
  *
  * Behaviour:
  *   - file doesn't exist or is empty: created with what the rules describe

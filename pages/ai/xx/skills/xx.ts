@@ -102,7 +102,6 @@ type Ctx = {
  *   ai skills -- "find SKILL.md"    # pages/ai/xx/skills/find-skill-md.sh
  *   ai skills -- search             # pages/ai/xx/skills/search.sh (+ search.ts)
  *   ai skills -- search tabs        # the same, starts with phrase "tabs"
- *   ai skills -- "tweak ~/.claude/settings.json" # pages/ai/xx/skills/tweak_claude_settings.sh
  *
  * "--" separates levels: "skills" in pages/ai/xx.ts forwards XX_REST (what is after "--") to this config.
  *
@@ -211,14 +210,6 @@ set -e
 ${run(`/bin/bash "${dir}/search.sh" "\${@}"`)}
 `,
       description: `search as you type through installed skills (global and local) by name and description, up/down to move, Enter prints path to SKILL.md  [args: [initial phrase]]`,
-    },
-
-    [`tweak ~/.claude/settings.json`]: {
-      command: `
-set -e
-${run(`/bin/bash "${dir}/tweak_claude_settings.sh" "\${@}"`)}
-`,
-      description: `add "<name>": "name-only" to "skillOverrides" of ~/.claude/settings.json for every skill in ~/.claude/skills, existing keys skipped, every change printed`,
     },
 
     ...setup,

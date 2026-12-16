@@ -1,21 +1,16 @@
 #
-# Makes sure that .git/.gitignore_local of the repository in the current directory has all lines listed in
-# add_gitignore.txt (next to this script). Created to have the same private ignore rules in every repository
-# which uses own gitignore instead of the global one (pages/ai/xx/git/gitignore_source.sh, "ai git -- 'gitignore source'").
+# Private ignore rules: the same set in every repository using .git/.gitignore_local.
 #
-# - add_gitignore.txt: one rule per line, lines are compared and added exactly as they are (also comments),
-#   empty lines are skipped. Empty file = nothing is required
-# - missing lines are appended at the end, nothing is ever removed or reordered
-# - .git/.gitignore_local is NOT created here: gitignore_source.sh creates it as a copy of the global gitignore
-#   and reuses existing one as is, so a file with only our lines would lose all the global rules
+#   CHECK: every line of add_gitignore.txt is in .git/.gitignore_local (exact match, empty lines skipped)
+#   FIX:   appends missing lines, nothing is removed or reordered
 #
-# Executed by pages/ai/xx/status/status.sh (contract is described in ../DESING_STATUS.md).
+# .git/.gitignore_local missing = ERROR, not created here: a file with only our lines would be reused by
+# pages/ai/xx/git/gitignore_source.sh, which normally creates it as a copy of the global gitignore.
 #
-# Usage:
+# Called by ../status.sh, contract of scripts: ../DESING_STATUS.md
 #   cd /any/git/repository
-#   /bin/bash /path/to/add_gitignore.sh --label   # one line: "ERROR ..." (even one line is missing) or "CORRECT ..."
-#   /bin/bash /path/to/add_gitignore.sh           # adds missing lines (safe to repeat), prints what was added,
-#                                                 # waits for a key (only in terminal). Exit 0: done, exit 1: error
+#   /bin/bash /path/to/add_gitignore.sh --label   # prints "ERROR ..." or "CORRECT ...", changes nothing
+#   /bin/bash /path/to/add_gitignore.sh           # fix, safe to repeat. Exit code 0 = done, 1 = error
 #
 
 GRAY=$'\033[38;5;244m'

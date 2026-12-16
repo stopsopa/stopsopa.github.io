@@ -17,7 +17,7 @@
 # Copy and change it (e.g. -maxdepth 3 for layout [group]/[repository] only)
 # and point WORKSPACE_DIR_LIST to the copy to get different list.
 #
-# Related: pages/ai/xx/linkrepo/linkrepo_ide_patch.sh - optional interactive step of linkrepo.sh.
+# Related: pages/ai/xx/linkrepo/linkrepo_gitignore_patch.sh - optional interactive step of linkrepo.sh.
 # Presence of that file next to linkrepo.sh is the switch which incorporates it into the flow:
 # exists -> linkrepo.sh runs it before the picker and waits until it exits,
 # missing (renamed, moved, deleted) -> silently skipped, flow continues like nothing happened.

@@ -1,7 +1,7 @@
 #
 # Makes sure directory __linked (repositories linked by "ai linkrepo") is ignored by git in CURRENT DIRECTORY.
-# Shared step of all scripts patching IDE (*.patch.sh next to this file), called at their beginning.
-# Separate file because it is not about any IDE: every patch needs the same. Design: ../linkrepo.md
+# Optional step executed by linkrepo.sh (next to this file) just before the picker, presence of this file is the switch.
+# Design: linkrepo.md
 #
 # Only directory __linked is ignored. __linked.json is not touched on purpose - it can be committed.
 #
@@ -17,10 +17,9 @@
 #
 # Usage:
 #   cd /any/project/directory
-#   /bin/bash /path/to/pages/ai/xx/linkrepo/linkrepo_ide_patch/add_to_gitignore.sh
+#   /bin/bash /path/to/pages/ai/xx/linkrepo/linkrepo_gitignore_patch.sh
 #
-#   from other patch script (in the same directory):
-#   /bin/bash "${_DIR}/add_to_gitignore.sh"
+#   ai linkrepo      # called automatically before the picker
 #
 GRAY=$'\033[38;5;244m'
 RED=$'\033[31m'
@@ -54,7 +53,7 @@ case ${_SHELL} in
 esac
 
 # needed only to reach the menu: bash/prompt/radio.sh
-_ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
+_ROOT="$(cd "${_DIR}/../../../.." && pwd)"
 
 _PWD="$(pwd)"
 

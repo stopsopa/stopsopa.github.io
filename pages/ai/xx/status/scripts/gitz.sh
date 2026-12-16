@@ -1,23 +1,19 @@
 #
-# Makes sure that gitz (https://github.com/stopsopa/gitz, files encrypted in git, plain in the working directory)
-# is set up in the repository in the current directory. Created because the setup doesn't come with a clone and
-# git says nothing when it is missing: files listed in gitz.sh are then stored plain by "git add".
+# gitz (https://github.com/stopsopa/gitz, files encrypted in git) is set up in this clone. The setup doesn't come
+# with a clone and without it "git add" silently stores files listed in gitz.sh as plain text.
 #
-# - "gitz status" decides: exit code 0 = CORRECT, anything else = ERROR
-# - "gitz init" is the fix. It repairs filters, attributes and hooks. It can't repair everything what status reports
-#   (e.g. the key is not in the ssh-agent, a file is stored plain already): that stays ERROR, the output says what to do
-# - repository without gitz.sh in the root is ERROR too, "gitz init" creates that file there (the label warns about it)
-# - removing core.hooksPath (hooks_path.sh) moves git back to .git/hooks, so hooks of gitz might be missing there:
-#   fix hooks_path.sh first, then this one
+#   CHECK: exit code of "gitz status"
+#   FIX:   "gitz init", then prints "gitz status"
 #
-# Executed by pages/ai/xx/status/status.sh (contract is described in ../DESING_STATUS.md).
-# WARNING: it has the same name as the list of files in root of repositories (gitz.sh), but it is not that file.
+# - repository without gitz.sh in its root = ERROR, the fix creates that file
+# - not everything is fixed by "gitz init" (key not in ssh-agent, file stored plain already): stays ERROR
+# - fix hooks_path.sh first: removing core.hooksPath changes the directory where hooks of gitz have to be
+# - not to be confused with gitz.sh in root of repositories, that one is the list of files
 #
-# Usage:
+# Called by ../status.sh, contract of scripts: ../DESING_STATUS.md
 #   cd /any/git/repository
-#   /bin/bash /path/to/scripts/gitz.sh --label   # one line: "ERROR ..." or "CORRECT ...", changes nothing
-#   /bin/bash /path/to/scripts/gitz.sh           # "gitz init" if needed (safe to repeat), prints "gitz status",
-#                                                # waits for a key (only in terminal). Exit 0: done, exit 1: error
+#   /bin/bash /path/to/gitz.sh --label   # prints "ERROR ..." or "CORRECT ...", changes nothing
+#   /bin/bash /path/to/gitz.sh           # fix, safe to repeat. Exit code 0 = done, 1 = error
 #
 
 RED=$'\033[31m'

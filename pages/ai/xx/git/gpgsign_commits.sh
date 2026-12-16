@@ -5,8 +5,8 @@
 # Works on the repository in current working directory ($(pwd)), script itself can live anywhere.
 # Leaf of the "ai" menu tree (see pages/ai/PROMPT.md): found through the config dir, works on cwd.
 #
-# Signing uses current git configuration (user.signingkey, gpg.format ...) - check it first with gpgsign.sh
-# (ai git "gpgsign status").
+# Signing uses current git configuration (user.signingkey, gpg.format ...) - check it first with
+# pages/ai/xx/status/scripts/gpgsign.sh (ai status, position "git gpgsign").
 #
 # WARNING: it rewrites history - all rewritten commits get new hashes.
 #   Force pushing it overrides history on the remote: other clones and open PRs based on old commits
@@ -160,7 +160,7 @@ Notes:
     are signed again (with your key), those not signed and not selected stay not signed
   - branch is not pushed, command to do it is printed at the end
   - previous state is kept in refs/original/
-  - check configuration of signing first: ai git "gpgsign status"
+  - check configuration of signing first: ai status (git gpgsign)
 
 EEE
       exit 0
@@ -214,7 +214,7 @@ ${SIGN_TEST}
 
   check configuration of signing:
 
-    ai git "gpgsign status"
+    ai status (position: git gpgsign)
 
 EEE
   exit 1

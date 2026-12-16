@@ -138,13 +138,6 @@ ${run(`/bin/bash "${dir}/git-coauthor-rewrite.sh" "\${@}"`)}
 `,
       description: `DANGER rewrites history: append string (e.g. Co-Authored-By) to commit messages of current branch, one or more strings picked from templates, range picked interactively (two hashes / range from list / checkboxes / all), list of commits + confirm first, nothing pushed  [args: [--force] [hash hash], string can come from stdin]`,
     },
-    [`gpgsign status`]: {
-      command: `
-${run(`/bin/bash "${dir}/gpgsign.sh"`)}
-`,
-      description: `check if gpgsign is configured`,
-    },
-
     [`gpgsign commits`]: {
       command: `
 ${run(`/bin/bash "${dir}/gpgsign_commits.sh" "\${@}"`)}

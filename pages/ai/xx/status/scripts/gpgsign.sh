@@ -1,7 +1,11 @@
 #
-# Read only check: is git configured to sign commits with ssh key (and will GitHub show them as "Verified").
-# Changes nothing - only reads configuration and reports. Works on $(pwd): inside of a git repository
-# local config of that repository is taken into account, outside only global / system config.
+# Commits are signed with ssh key and GitHub shows them as "Verified".
+#
+#   CHECK: steps below. --label does only the local ones (1 - 5 and 7): no network, no signature
+#   FIX:   only step 5, loads the key with ssh-add. For other failed steps it prints the command to run by hand,
+#          because they change global git config or the GitHub account
+#
+# Works on $(pwd): config of the repository is taken into account, outside of a repository only global / system one.
 #
 # The key to check is the public key built from two env vars defined globally in ~/.any_shell_common.sh:
 #   export SSH_KEYS="/Volumes/WINSCP/ssh/ssh"         # directory with ssh keys
@@ -15,6 +19,10 @@
 #    4. git config: gpg.format, user.signingkey, commit.gpgsign, tag.gpgsign
 #       - current value (and file it comes from) next to default value and value needed for signing
 #    5. private part of the key is loaded in ssh-agent
+#       not loaded -> ssh-add ${SSH_KEYS_DIR}/${DEFAULT_SSH_KEY} (might ask for passphrase) and the agent is checked again.
+#       Both env vars are required only then:
+#         export SSH_KEYS_DIR="/Volumes/WINSCP/ssh/ssh"   # directory with ssh keys
+#         export DEFAULT_SSH_KEY="stopsopa"               # name of the private key file in that directory
 #    6. test signature can be made with the key
 #    7. git config user.email is set
 #    8. allowed signers file (gpg.ssh.allowedSignersFile) - only a warning, not needed for signing,
@@ -24,14 +32,10 @@
 #   11. the key is registered on GitHub as SIGNING key
 #   12. git config user.email is a verified email of the GitHub account
 #
-# Usage:
-#
-#   /bin/bash pages/ai/xx/git/gpgsign.sh
-#   ai git "gpgsign status"
-#
-# Exit codes:
-#   0 - all steps passed (warnings possible)
-#   1 - a step failed, message says which one and why
+# Called by ../status.sh, contract of scripts: ../DESING_STATUS.md
+#   cd /any/git/repository
+#   /bin/bash /path/to/gpgsign.sh --label   # prints "ERROR ..." or "CORRECT ...", changes nothing
+#   /bin/bash /path/to/gpgsign.sh           # all steps. Exit code 0 = passed (warnings possible), 1 = a step failed
 #
 
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
@@ -57,6 +61,36 @@ case ${_SHELL} in
     ;;
 esac
 _PWD="$(pwd)"
+
+if [[ -n "${1}" && "${1}" != "--label" ]]; then
+
+  echo "${0} error: unknown argument \${1}=>${1}<, expected --label or nothing" >&2
+
+  exit 1
+fi
+
+if [[ "${1}" == "--label" ]]; then
+
+  if OUTPUT="$(GPGSIGN_QUICK="1" /bin/bash "${_DIR}/${_0}" < /dev/null 2>&1)"; then
+
+    echo "CORRECT git gpgsign: configured locally, pick to check GitHub too"
+  else
+
+    # message of the failed step without: name of the script, values (>...<) and the command which fixes it
+    REASON="$(sed -n "s/^${_0} error: //p" <<< "${OUTPUT}" | head -n 1 | sed -e 's/ - fix:.*$//' -e 's/ (see above)$//' -e 's/ \{0,1\}=\{0,1\}>[^<>=][^<]*<//g')"
+
+    HINT="pick to see the fix"
+
+    if [[ "${REASON}" == *"not loaded in ssh-agent" ]]; then
+
+      HINT="pick to load it"
+    fi
+
+    echo "ERROR   git gpgsign: ${REASON:-check failed}, ${HINT}"
+  fi
+
+  exit 0
+fi
 
 # Succeeds when version given as major (first argument) and minor (second argument)
 # is at least major (third argument) and minor (fourth argument).
@@ -110,6 +144,18 @@ ${RED}${BOLD}
 ${RESET}
 EEE
   fi
+
+  # the menu of status.sh covers the output, so it has to wait until the output is read
+  if [[ -t 0 ]]; then
+
+    printf '%s' "${GREEN}Press any key to continue...${RESET}"
+
+    IFS= read -r -s -n 1
+
+    echo ""
+  fi
+
+  exit "${CODE}"
 }
 
 trap final_status EXIT
@@ -278,6 +324,44 @@ if [[ "${AGENT_CODE}" == "2" ]]; then
     exit 1
 fi
 
+# the fix, never for --label
+if [[ "${AGENT_KEYS}" != *"${KEY_BLOB}"* && "${GPGSIGN_QUICK}" != "1" ]]; then
+
+    if [[ -z "${SSH_KEYS_DIR}" || -z "${DEFAULT_SSH_KEY}" ]]; then
+
+        echo "${_0} error: key is not loaded in ssh-agent and can't be loaded, both env vars have to be defined: SSH_KEYS_DIR=>${SSH_KEYS_DIR}<, DEFAULT_SSH_KEY=>${DEFAULT_SSH_KEY}<"
+
+        exit 1
+    fi
+
+    PRIVATE_KEY="${SSH_KEYS_DIR%/}/${DEFAULT_SSH_KEY}"
+
+    if [[ ! -f "${PRIVATE_KEY}" ]]; then
+
+        echo "${_0} error: key is not loaded in ssh-agent and can't be loaded, file \${SSH_KEYS_DIR}/\${DEFAULT_SSH_KEY}=>${PRIVATE_KEY}< doesn't exist"
+
+        exit 1
+    fi
+
+    echo "private part of the key is not loaded in ssh-agent, loading: ssh-add ${PRIVATE_KEY}"
+
+    if ! ssh-add "${PRIVATE_KEY}"; then
+
+        echo "${_0} error: ssh-add failed, PRIVATE_KEY=>${PRIVATE_KEY}<"
+
+        exit 1
+    fi
+
+    AGENT_KEYS="$(ssh-add -L 2>&1)"
+
+    if [[ "${AGENT_KEYS}" != *"${KEY_BLOB}"* ]]; then
+
+        echo "${_0} error: loaded key PRIVATE_KEY=>${PRIVATE_KEY}< is not the private part of >${KEY_FILE}<, check DEFAULT_SSH_KEY and GIT_GPGSIGN_PUBLIC_KEY"
+
+        exit 1
+    fi
+fi
+
 if [[ "${AGENT_KEYS}" != *"${KEY_BLOB}"* ]]; then
 
     echo "${_0} error: private part of the key >${KEY_FILE}< is not loaded in ssh-agent - fix: ssh-add <path to the private key>"
@@ -293,20 +377,24 @@ EEE
 
 # ---- 6: test signature
 
-SIGN_OUTPUT="$(echo "test" | ssh-keygen -Y sign -n git -f "${KEY_FILE}" 2>&1)"
+# skipped for --label: some agents ask for confirmation (touch id, password) on every signature
+if [[ "${GPGSIGN_QUICK}" != "1" ]]; then
 
-if [[ "${?}" != "0" ]]; then
+  SIGN_OUTPUT="$(echo "test" | ssh-keygen -Y sign -n git -f "${KEY_FILE}" 2>&1)"
+
+  if [[ "${?}" != "0" ]]; then
 
     echo "${_0} error: test signature with the key >${KEY_FILE}< failed: ${SIGN_OUTPUT}"
 
     exit 1
-fi
+  fi
 
-cat <<EEE
+  cat <<EEE
 
 6) test signature made with the key (ssh-keygen -Y sign)
 
 EEE
+fi
 
 # ---- 7: user.email
 
@@ -324,6 +412,12 @@ cat <<EEE
 7) git config user.email is set >${USER_EMAIL}< ($(git config --show-origin --get user.email | cut -f1))
 
 EEE
+
+# everything below is only a warning or needs network
+if [[ "${GPGSIGN_QUICK}" == "1" ]]; then
+
+  exit 0
+fi
 
 # ---- 8: allowed signers file (warning only)
 

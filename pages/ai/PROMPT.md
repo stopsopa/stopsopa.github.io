@@ -155,14 +155,15 @@ in cwd are prepared for what the leaf creates. Full design and reasons: `xx/link
 
 How `linkrepo.sh` applies them (picker mode only, before the picker, in this order):
 
-1. `linkrepo_ide_patch.sh` - detects IDE by env vars of its builtin terminal and runs
-   `linkrepo_ide_patch/[ide].patch.sh`. That one first runs shared `add_to_gitignore.sh` (`__linked` ignored by git),
-   then patches config of the IDE (vscode: `.vscode/settings.json` - search, watchers, git scan)
-2. `linkrepo_vite_patch.sh` - not behind IDE detection, runs always: every `vite.config.*` found in cwd and its
+1. `linkrepo_gitignore_patch.sh` - `__linked` has to be ignored by git, otherwise it is added to `./.gitignore`
+2. `linkrepo_vite_patch.sh` - every `vite.config.*` found in cwd and its
    subdirectories (`find`, skipping `node_modules`, `.git`, `.venv`, `__linked`) ->
    `server.watch.ignored` has to contain `'**/__linked/**', '**/build/**', '**/cdn/**'`
 
-Rules every patch follows (new patch has to keep them):
+Patch which makes sense on its own, not only together with the leaf, belongs to `ai status` instead
+(`xx/status/DESING_STATUS.md`): `.vscode/settings.json` ignoring `__linked` is there.
+
+Rules every patch of `linkrepo` follows (new patch has to keep them):
 
 - **presence of the file is the switch**: script exists next to `linkrepo.sh` = executed, renamed / removed = silently skipped
 - **check always, ask only when needed**: executed on every `ai linkrepo`. Nothing to patch (no such config in cwd)

@@ -1,6 +1,6 @@
 #
 # Patch for vite: optional step executed by pages/ai/xx/linkrepo/linkrepo.sh (ai linkrepo) just before the picker,
-# right after IDE patch (linkrepo_ide_patch.sh). Not related to any IDE - it runs always, whatever terminal is used.
+# right after linkrepo_gitignore_patch.sh. It runs always, whatever terminal is used.
 # Makes sure every vite config found in CURRENT DIRECTORY (directory where "ai linkrepo" was called)
 # and in its subdirectories has:
 #
@@ -10,7 +10,7 @@
 # follows symlinks, so without this it crawls all of them (node at 140% of cpu, gigabytes of memory, every request
 # waiting hundreds of ms). build/ and cdn/ are products of the build. Whole design: pages/ai/xx/linkrepo/linkrepo.md
 #
-# PRESENCE OF THIS FILE IS THE SWITCH (the same as for linkrepo_ide_patch.sh):
+# PRESENCE OF THIS FILE IS THE SWITCH (the same as for linkrepo_gitignore_patch.sh):
 #   file exists next to linkrepo.sh  -> linkrepo.sh runs it, waits until it exits, then continues to the picker
 #   file renamed / moved / deleted   -> linkrepo.sh continues like nothing happened
 #

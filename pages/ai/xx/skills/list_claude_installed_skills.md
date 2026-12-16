@@ -4,7 +4,7 @@
 
 # Skill = directory ~/.claude/skills/<name> with SKILL.md directly inside (symlinks are followed, -L).
 
-# Output is the list of <name>, the same list tweak_claude_settings.sh uses to fill "skillOverrides"
+# Output is the list of <name>, the same list pages/ai/xx/status/scripts/claude_skills_name_only.sh uses to fill "skillOverrides"
 
 # of ~/.claude/settings.json.
 

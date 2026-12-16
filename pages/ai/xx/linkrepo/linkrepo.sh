@@ -13,13 +13,14 @@
 #        env var WORKSPACE_DIR_LIST (path to custom script) if defined
 #        otherwise pages/ai/xx/linkrepo/linkrepo_find.sh (directories with .git in it, up to 3 levels deep)
 #      the script prints paths, one per line: absolute or relative to WORKSPACE_DIR
-#   2a. (picker only) OPTIONAL STEP: pages/ai/xx/linkrepo/linkrepo_ide_patch.sh
+#   2a. (picker only) OPTIONAL STEP: pages/ai/xx/linkrepo/linkrepo_gitignore_patch.sh
+#      Makes sure __linked is ignored by git in current directory (asks before adding it to ./.gitignore).
 #      Presence of that file next to this script is the switch which incorporates it into the flow:
 #        exists  -> executed interactively (terminal attached) before the picker,
 #                   this script waits until it exits and then continues (its exit code is ignored)
 #        missing (renamed, moved, deleted) -> silently skipped, flow continues like nothing happened
 #   2b. (picker only) OPTIONAL STEP: pages/ai/xx/linkrepo/linkrepo_vite_patch.sh
-#      The same switch (presence of the file), executed right after 2a, always - whatever IDE / terminal.
+#      The same switch (presence of the file), executed right after 2a.
 #      Every vite config found in current directory and its subdirectories (find, skipping node_modules,
 #      .git, .venv, __linked) -> makes sure server.watch.ignored has
 #      '**/__linked/**', '**/build/**', '**/cdn/**' (asks before adding what is missing). No vite config = one gray line
@@ -78,7 +79,8 @@
 #
 # Requires: node
 #
-# Design notes (for future work, also about IDE patching): pages/ai/xx/linkrepo/linkrepo.md
+# Design notes (for future work): pages/ai/xx/linkrepo/linkrepo.md
+# Settings of vscode ignoring __linked are not patched here, it is in "ai status": pages/ai/xx/status/scripts/vscode_settings.sh
 #
 export NODE_OPTIONS=
 
@@ -431,15 +433,14 @@ case "${MODE}" in
   *)
     # optional interactive step before the picker: presence of the file is the switch.
     # Missing file (renamed, moved) = silently skipped. Exit code is ignored - we always continue.
-    IDE_PATH_SCRIPT="${_DIR}/linkrepo_ide_patch.sh"
+    GITIGNORE_PATCH_SCRIPT="${_DIR}/linkrepo_gitignore_patch.sh"
 
-    if [[ -f "${IDE_PATH_SCRIPT}" ]]; then
+    if [[ -f "${GITIGNORE_PATCH_SCRIPT}" ]]; then
 
-      /bin/bash "${IDE_PATH_SCRIPT}"
+      /bin/bash "${GITIGNORE_PATCH_SCRIPT}"
     fi
 
-    # second optional step, the same switch: patch of vite config (server.watch.ignored), not related to any IDE
-    # so it is not behind IDE detection - it runs always. Exit code is ignored too.
+    # second optional step, the same switch: patch of vite config (server.watch.ignored). Exit code is ignored too.
     VITE_PATCH_SCRIPT="${_DIR}/linkrepo_vite_patch.sh"
 
     if [[ -f "${VITE_PATCH_SCRIPT}" ]]; then
