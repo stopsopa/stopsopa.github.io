@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>stopsopa.github.io</title>
+    <!--
+      URL breakdown: paste any url into the input and see which characters belong to which named part of it.
+
+      Why: it is hard to remember what exactly "host" vs "hostname", "path" vs "pathname" or "search" vs "query" cover.
+      The page draws brackets exactly between the letters of the url, the same way as the diagram in node.js docs:
+      https://nodejs.org/api/url.html#url-strings-and-url-objects
+
+        - above the input: properties of legacy url.parse()
+        - below the input: properties of WHATWG URL (new URL())
+        - hover (or keyboard focus) on a bracket or its label: that substring is shown in inverse video in the input
+        - click on a bracket or its label: value of that part is copied to the clipboard
+
+      Standalone on purpose: this page does NOT load /js/github.js (no header, footer, main.css, urlwizzard in
+      browser ...). All css and js of the feature is in this file, nothing is transpiled or bundled.
+      The only external file is /css/gcp-css.css (look of the input), themed here with its css variables.
+      Look: old green phosphor monitor (scanlines, glow) - only shades of green on dark background.
+
+      How it works:
+        1. the url is split by own parser (parse()), not by new URL(), because positions in the raw text are needed
+           and new URL() normalises the value (and throws for not absolute urls)
+        2. width of one character of the monospace font of the input is measured (measure())
+        3. every part gets a "lane" (distance from the input), see lanes()
+        4. lines are drawn in svg (one <path> per bracket + invisible fat <path> as hover / click area),
+           labels are html <button> positioned over the svg
+        5. text of the input is transparent, the visible text is .ub-mirror laid exactly over it:
+           this is the only way to show a part of the text of an <input> in another color
+    -->
+    <link rel="stylesheet" href="/css/gcp-css.css" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: #010402;
+      }
+
+      .ub {
+        --ub-bg: #031208;
+        --ub-dim: #1f8f45;
+        --ub-green: #33ff77;
+        --ub-bright: #b6ffcf;
+
+        /* theme of gcp-css.css */
+        --gcp-css-bg: var(--ub-bg);
+        --gcp-css-primary: var(--ub-green);
+        --gcp-css-border: var(--ub-dim);
+        --gcp-css-text: var(--ub-green);
+        --gcp-css-gray-text: var(--ub-dim);
+        /* the diagram below has to start right under the input */
+        --gcp-css-field-gap: 0px;
+
+        box-sizing: border-box;
+        min-height: 100vh;
+        padding: 24px;
+        display: flex;
+        align-items: center;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+        color: var(--ub-green);
+
+        .ub-screen {
+          position: relative;
+          box-sizing: border-box;
+          width: 100%;
+          padding: 28px 32px;
+          border-radius: 22px;
+          overflow: hidden;
+          background: radial-gradient(ellipse at center, #06200f 0%, var(--ub-bg) 70%);
+          box-shadow:
+            0 0 0 2px #0a2e16,
+            0 0 60px rgba(51, 255, 119, 0.18),
+            inset 0 0 90px rgba(0, 0, 0, 0.85);
+          text-shadow: 0 0 6px rgba(51, 255, 119, 0.55);
+          animation: ub-flicker 5s infinite;
+
+          /* scanlines, over everything, never catching the mouse */
+          &::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+            background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.28) 2px 3px);
+          }
+        }
+
+        .ub-header {
+          display: flex;
+          justify-content: space-between;
+          gap: 16px;
+          margin-bottom: 14px;
+          font-size: 14px;
+          letter-spacing: 1px;
+
+          a {
+            color: var(--ub-dim);
+            text-decoration: none;
+
+            &:hover,
+            &:focus-visible {
+              color: var(--ub-bright);
+              outline: none;
+            }
+          }
+        }
+
+        .ub-caption {
+          margin: 0;
+          font-size: 12px;
+          color: var(--ub-dim);
+        }
+
+        .ub-status {
+          margin-top: 14px;
+          min-height: 18px;
+          font-size: 13px;
+          white-space: pre;
+          overflow: hidden;
+          text-overflow: ellipsis;
+
+          &::after {
+            content: "█";
+            animation: ub-blink 1s steps(1) infinite;
+          }
+        }
+
+        /* long urls: the whole stage scrolls, the input itself never scrolls its text, so brackets stay aligned */
+        .ub-scroll {
+          overflow-x: auto;
+          padding: 6px 0;
+          scrollbar-color: var(--ub-dim) transparent;
+        }
+
+        .ub-stage {
+          min-width: 100%;
+        }
+
+        .input-wrapper {
+          position: relative;
+
+          input {
+            width: 100%;
+            box-sizing: border-box;
+            /* visible text is .ub-mirror, see the comment at the top of the file */
+            -webkit-text-fill-color: transparent;
+            caret-color: var(--ub-bright);
+
+            &::selection {
+              background: rgba(51, 255, 119, 0.35);
+            }
+          }
+        }
+
+        .ub-mirror {
+          position: absolute;
+          box-sizing: border-box;
+          display: flex;
+          align-items: center;
+          border: 0 solid transparent;
+          white-space: pre;
+          overflow: hidden;
+          pointer-events: none;
+          color: var(--ub-green);
+
+          mark {
+            background: var(--ub-green);
+            color: var(--ub-bg);
+            text-shadow: none;
+            box-shadow: 0 0 10px rgba(51, 255, 119, 0.8);
+          }
+        }
+
+        .ub-diagram {
+          position: relative;
+
+          svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            filter: drop-shadow(0 0 3px rgba(51, 255, 119, 0.6));
+          }
+
+          .ub-line {
+            fill: none;
+            stroke: var(--ub-dim);
+            stroke-width: 1.5;
+            pointer-events: none;
+          }
+
+          /* invisible fat line: easier to hit with the mouse than the 1.5px one */
+          .ub-hit {
+            fill: none;
+            stroke: transparent;
+            stroke-width: 9;
+            pointer-events: stroke;
+            cursor: pointer;
+          }
+
+          .ub-active .ub-line {
+            stroke: var(--ub-bright);
+            stroke-width: 2.5;
+          }
+        }
+
+        .ub-label {
+          position: absolute;
+          transform: translateX(-50%);
+          z-index: 1;
+          margin: 0;
+          padding: 0 4px;
+          border: 0;
+          border-radius: 0;
+          height: 16px;
+          min-height: 0;
+          font: inherit;
+          font-size: 12px;
+          line-height: 16px;
+          white-space: nowrap;
+          text-shadow: inherit;
+          /* background hides vertical lines of other brackets crossing the label */
+          background: var(--ub-bg);
+          color: var(--ub-green);
+          cursor: pointer;
+
+          &:focus-visible {
+            outline: none;
+          }
+
+          &.ub-active {
+            background: var(--ub-green);
+            color: var(--ub-bg);
+            text-shadow: none;
+          }
+        }
+
+        /* hidden element used only to measure width of characters */
+        .ub-measure {
+          position: absolute;
+          visibility: hidden;
+          white-space: pre;
+          left: -9999px;
+          top: 0;
+        }
+      }
+
+      @keyframes ub-blink {
+        50% {
+          opacity: 0;
+        }
+      }
+
+      @keyframes ub-flicker {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        48% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.94;
+        }
+        52% {
+          opacity: 1;
+        }
+        80% {
+          opacity: 0.98;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .ub .ub-screen,
+        .ub .ub-status::after {
+          animation: none;
+        }
+      }
+    </style>
+    <script type="module">
+      const EXAMPLE =
+        "https://usertes:pasword@sub.domain.co.uk:1025/curl?one=two&three=rour&q=89.67.167.34&dwa=trzy&one=three#hash_bang";
+
+      const SVG_NS = "http://www.w3.org/2000/svg";
+
+      // geometry of the diagram in px
+      const LANE = 24; // vertical distance between horizontal lines of two neighbour lanes
+      const STEM = 10; // height of vertical lines of the lane closest to the input
+      const LABEL = 18; // room for the label of the most distant lane
+      const LABEL_HEIGHT = 16; // keep in sync with .ub-label
+      const GAP_ABOVE = 12; // keeps brackets away from the floating label of the input
+      const GAP_BELOW = 4;
+      const LABEL_FONT_SIZE = 12; // keep in sync with .ub-label
+      const LABEL_PADDING = 8; // left + right padding of .ub-label
+
+      const STATUS_READY = "> ready. hover a part to highlight it, click to copy ";
+
+      /**
+       * Splits raw text of the url into parts.
+       * Returns { name: [start, end] } - indexes of characters in the given string, end exclusive.
+       * Parts which are not present in the url are not returned.
+       */
+      function parse(s) {
+        const n = s.length;
+        const parts = {};
+        let i = 0;
+        let hasAuthority = false;
+
+        const scheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.exec(s);
+
+        if (scheme) {
+          const len = scheme[0].length;
+          const rest = s.slice(len);
+
+          if (rest.startsWith("//")) {
+            parts.protocol = [0, len];
+            parts.slashes = [len, len + 2];
+            i = len + 2;
+            hasAuthority = true;
+          } else if (/^\d+([/?#]|$)/.test(rest)) {
+            // "localhost:8080/path" - it is host:port without protocol, not protocol "localhost:"
+            hasAuthority = true;
+          } else {
+            // mailto:..., javascript:... - protocol without authority
+            parts.protocol = [0, len];
+            i = len;
+          }
+        } else if (s.startsWith("//")) {
+          parts.slashes = [0, 2];
+          i = 2;
+          hasAuthority = true;
+        } else if (!/^[/?#.]/.test(s)) {
+          // "domain.com/path" - pasted without protocol
+          hasAuthority = true;
+        }
+
+        let pathStart = i;
+
+        if (hasAuthority) {
+          const found = s.slice(i).search(/[/?#]/);
+          const end = found > -1 ? i + found : n;
+          const at = s.lastIndexOf("@", end - 1);
+          let hostStart = i;
+
+          if (at >= i) {
+            parts.auth = [i, at];
+            const colon = s.indexOf(":", i);
+            if (colon > -1 && colon < at) {
+              parts.username = [i, colon];
+              parts.password = [colon + 1, at];
+            } else {
+              parts.username = [i, at];
+            }
+            hostStart = at + 1;
+          }
+
+          const host = s.slice(hostStart, end);
+          let portColon = -1;
+          if (host.startsWith("[")) {
+            // ipv6: [::1]:8080
+            const close = host.indexOf("]");
+            if (close > -1 && host[close + 1] === ":") {
+              portColon = close + 1;
+            }
+          } else {
+            portColon = host.lastIndexOf(":");
+          }
+
+          parts.host = [hostStart, end];
+          if (portColon > -1) {
+            parts.hostname = [hostStart, hostStart + portColon];
+            parts.port = [hostStart + portColon + 1, end];
+          } else {
+            parts.hostname = [hostStart, end];
+          }
+
+          pathStart = end;
+        }
+
+        const hashFound = s.indexOf("#", pathStart);
+        const hashStart = hashFound > -1 ? hashFound : n;
+        const queryFound = s.indexOf("?", pathStart);
+        const searchStart = queryFound > -1 && queryFound < hashStart ? queryFound : hashStart;
+
+        parts.pathname = [pathStart, searchStart];
+        parts.search = [searchStart, hashStart];
+        parts.query = [searchStart + 1, hashStart];
+        parts.path = [pathStart, hashStart];
+        parts.hash = [hashStart, n];
+        parts.href = [0, n];
+
+        for (const name of Object.keys(parts)) {
+          const [start, end] = parts[name];
+          if (end <= start) {
+            delete parts[name];
+          }
+        }
+
+        return parts;
+      }
+
+      // properties of legacy url.parse(), drawn above the input
+      function legacy(p, s) {
+        return pick(p, s, ["query", "search", "pathname", "path", "port", "hostname", "host", "auth", "slashes", "protocol", "hash", "href"]); // prettier-ignore
+      }
+
+      // properties of WHATWG URL, drawn below the input
+      function whatwg(p, s) {
+        const list = pick(p, s, ["protocol", "username", "password", "port", "hostname", "host", "pathname", "search", "hash"]); // prettier-ignore
+
+        // origin = protocol + host, without username and password: in the url these are two separate pieces,
+        // each one highlights itself, but both copy the whole origin
+        if (p.protocol && p.host) {
+          const end = p.slashes ? p.slashes[1] : p.protocol[1];
+          const value = s.slice(p.protocol[0], end) + s.slice(p.host[0], p.host[1]);
+          list.push({ name: "origin", start: p.protocol[0], end, value });
+          list.push({ name: "origin", start: p.host[0], end: p.host[1], value });
+        }
+
+        list.push({ name: "href", start: p.href[0], end: p.href[1], value: s });
+
+        return list;
+      }
+
+      function pick(p, s, names) {
+        return names
+          .filter((name) => p[name])
+          .map((name) => {
+            const [start, end] = p[name];
+            return { name, start, end, value: s.slice(start, end) };
+          });
+      }
+
+      /**
+       * Assigns lane (0 = closest to the input) to every part, so horizontal lines and labels never collide:
+       * shorter parts go first, every next part lands one lane further than the most distant already placed
+       * part it horizontally overlaps with. Horizontal extent of a part = its bracket or its label,
+       * whichever is wider (label of "port" might be wider than the port itself).
+       * Result: nested parts are closer to the input, wrapping parts (href) further.
+       */
+      function lanes(list, cw, lcw) {
+        const sorted = list
+          .map((item, index) => ({ ...item, index }))
+          .sort((a, b) => a.end - a.start - (b.end - b.start) || a.index - b.index);
+
+        const placed = [];
+
+        for (const item of sorted) {
+          const left = item.start * cw;
+          const right = item.end * cw;
+          const center = (left + right) / 2;
+          const half = (item.name.length * lcw + LABEL_PADDING) / 2;
+          item.a = Math.min(left, center - half);
+          item.b = Math.max(right, center + half);
+          item.lane = 0;
+
+          for (const other of placed) {
+            if (item.a < other.b && other.a < item.b) {
+              item.lane = Math.max(item.lane, other.lane + 1);
+            }
+          }
+
+          placed.push(item);
+        }
+
+        return placed;
+      }
+
+      const screen = document.querySelector(".ub-screen");
+      const input = document.querySelector("#ub-url");
+      const mirror = document.querySelector(".ub-mirror");
+      const stage = document.querySelector(".ub-stage");
+      const above = document.querySelector(".ub-above");
+      const below = document.querySelector(".ub-below");
+      const status = document.querySelector(".ub-status");
+      const measureEl = document.querySelector(".ub-measure");
+
+      // currently highlighted part: { item, group, button } or null
+      let active = null;
+
+      // width of one character for given font, measured on a long string to get sub pixel precision
+      function measure(font, fontSize) {
+        const count = 200;
+        measureEl.style.fontFamily = font.fontFamily;
+        measureEl.style.fontWeight = font.fontWeight;
+        measureEl.style.letterSpacing = font.letterSpacing;
+        measureEl.style.fontSize = fontSize;
+        measureEl.textContent = "0".repeat(count);
+        return measureEl.getBoundingClientRect().width / count;
+      }
+
+      // visible text of the input, with optional [start, end) range in inverse video
+      function renderMirror(range) {
+        const value = input.value;
+        mirror.textContent = "";
+
+        if (range) {
+          const mark = document.createElement("mark");
+          mark.textContent = value.slice(range.start, range.end);
+          mirror.append(value.slice(0, range.start), mark, value.slice(range.end));
+        } else {
+          mirror.append(value);
+        }
+      }
+
+      function setActive(entry) {
+        if (active) {
+          active.group.classList.remove("ub-active");
+          active.button.classList.remove("ub-active");
+        }
+
+        active = entry;
+
+        if (entry) {
+          entry.group.classList.add("ub-active");
+          entry.button.classList.add("ub-active");
+          renderMirror(entry.item);
+          status.textContent = `> ${entry.item.name} = ${entry.item.value} `;
+        } else {
+          renderMirror(null);
+          status.textContent = STATUS_READY;
+        }
+      }
+
+      async function copy(item) {
+        try {
+          await navigator.clipboard.writeText(item.value);
+          status.textContent = `> copied ${item.name}: ${item.value} `;
+        } catch (e) {
+          status.textContent = `> copy of ${item.name} failed: ${e.message} `;
+        }
+      }
+
+      function draw(container, list, { x0, cw, lcw, gap, isAbove, side }) {
+        const placed = lanes(list, cw, lcw);
+        container.textContent = "";
+
+        if (placed.length === 0) {
+          container.style.height = "0px";
+          return;
+        }
+
+        const maxLane = Math.max(...placed.map((item) => item.lane));
+        const height = gap + STEM + maxLane * LANE + LABEL;
+        container.style.height = `${height}px`;
+
+        const svg = document.createElementNS(SVG_NS, "svg");
+        container.append(svg);
+
+        for (const item of placed) {
+          const x1 = x0 + item.start * cw;
+          const x2 = x0 + item.end * cw;
+          const reach = STEM + item.lane * LANE;
+          // yInput: end of the bracket next to the input, yLine: its horizontal line
+          const yInput = isAbove ? height - gap : gap;
+          const yLine = isAbove ? yInput - reach : yInput + reach;
+          const d = `M ${x1} ${yInput} V ${yLine} H ${x2} V ${yInput}`;
+
+          const group = document.createElementNS(SVG_NS, "g");
+          const line = document.createElementNS(SVG_NS, "path");
+          line.setAttribute("class", "ub-line");
+          line.setAttribute("d", d);
+          const hit = document.createElementNS(SVG_NS, "path");
+          hit.setAttribute("class", "ub-hit");
+          hit.setAttribute("d", d);
+          group.append(line, hit);
+          svg.append(group);
+
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "ub-label no-gcp-css";
+          button.textContent = item.name;
+          button.dataset.testid = `urlbreakdown-${side}-${item.name}-${item.start}`;
+          button.style.left = `${(x1 + x2) / 2}px`;
+          button.style.top = `${isAbove ? yLine - LABEL_HEIGHT - 1 : yLine + 1}px`;
+          container.append(button);
+
+          const entry = { item, group, button };
+
+          for (const el of [hit, button]) {
+            el.addEventListener("pointerenter", () => setActive(entry));
+            el.addEventListener("pointerleave", () => setActive(null));
+            el.addEventListener("click", () => {
+              setActive(entry);
+              copy(item);
+            });
+          }
+          button.addEventListener("focus", () => setActive(entry));
+          button.addEventListener("blur", () => setActive(null));
+        }
+      }
+
+      function render() {
+        const value = input.value;
+        const style = getComputedStyle(input);
+        const cw = measure(style, style.fontSize);
+        const lcw = measure(style, `${LABEL_FONT_SIZE}px`);
+
+        const borderLeft = parseFloat(style.borderLeftWidth);
+        const borderRight = parseFloat(style.borderRightWidth);
+        const paddingLeft = parseFloat(style.paddingLeft);
+        const paddingRight = parseFloat(style.paddingRight);
+
+        // make the input wide enough to show the whole url without scrolling its text
+        const needed = borderLeft + paddingLeft + (value.length + 2) * cw + paddingRight + borderRight;
+        stage.style.minWidth = `${Math.ceil(needed)}px`;
+
+        // the mirror covers the input exactly, with the same box, so its text lands on the (transparent) text of the input
+        mirror.style.left = `${input.offsetLeft}px`;
+        mirror.style.top = `${input.offsetTop}px`;
+        mirror.style.width = `${input.offsetWidth}px`;
+        mirror.style.height = `${input.offsetHeight}px`;
+        mirror.style.borderLeftWidth = `${borderLeft}px`;
+        mirror.style.borderRightWidth = `${borderRight}px`;
+        mirror.style.paddingLeft = `${paddingLeft}px`;
+        mirror.style.paddingRight = `${paddingRight}px`;
+        mirror.style.fontFamily = style.fontFamily;
+        mirror.style.fontSize = style.fontSize;
+        mirror.style.fontWeight = style.fontWeight;
+        mirror.style.letterSpacing = style.letterSpacing;
+
+        const x0 = input.getBoundingClientRect().left - stage.getBoundingClientRect().left + borderLeft + paddingLeft;
+
+        const parts = value ? parse(value) : {};
+        const hasParts = Object.keys(parts).length > 0;
+
+        // old brackets are removed from the DOM, so nothing is highlighted any more
+        active = null;
+        renderMirror(null);
+        status.textContent = STATUS_READY;
+
+        draw(above, hasParts ? legacy(parts, value) : [], { x0, cw, lcw, gap: GAP_ABOVE, isAbove: true, side: "above" }); // prettier-ignore
+        draw(below, hasParts ? whatwg(parts, value) : [], { x0, cw, lcw, gap: GAP_BELOW, isAbove: false, side: "below" }); // prettier-ignore
+      }
+
+      input.addEventListener("input", () => {
+        const trimmed = input.value.trim();
+        if (trimmed !== input.value) {
+          input.value = trimmed;
+        }
+        render();
+      });
+
+      input.value = EXAMPLE;
+      render();
+
+      // font loaded later or resized window change the size of characters and of the input
+      new ResizeObserver(render).observe(input);
+      document.fonts.ready.then(render);
+    </script>
+  </head>
+  <body>
+    <div class="ub gcp-css">
+      <div class="ub-screen">
+        <div class="ub-header">
+          <span>&gt; URL BREAKDOWN</span>
+          <a href="/index.html" class="no-gcp-css" data-testid="urlbreakdown-index-link">[ index ]</a>
+        </div>
+        <p class="ub-caption no-gcp-css">▲ legacy url.parse()</p>
+        <div class="ub-scroll">
+          <div class="ub-stage">
+            <div class="ub-diagram ub-above" data-testid="urlbreakdown-above"></div>
+            <div class="input-wrapper">
+              <input
+                type="text"
+                id="ub-url"
+                name="url"
+                placeholder=" "
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                data-testid="urlbreakdown-input"
+              />
+              <label for="ub-url">Paste url here</label>
+              <div class="ub-mirror" aria-hidden="true" data-testid="urlbreakdown-mirror"></div>
+            </div>
+            <div class="ub-diagram ub-below" data-testid="urlbreakdown-below"></div>
+          </div>
+        </div>
+        <p class="ub-caption no-gcp-css">▼ WHATWG new URL()</p>
+        <div class="ub-status" aria-live="polite" data-testid="urlbreakdown-status"></div>
+      </div>
+      <span class="ub-measure" aria-hidden="true"></span>
+    </div>
+  </body>
+</html>
