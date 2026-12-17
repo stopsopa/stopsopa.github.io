@@ -32,6 +32,53 @@
     }
   }
 
+  /*
+    buttons in the header of a column of md files: one per state all its checkboxes can go to (2 or 4).
+    No labels (tooltip on hover, dark look: .agents_md_snippet_sync_hint of SnippetSync.css), squares
+    stuck side by side: pale, the current state in the primary color.
+    The wrapper has class "no-gcp-css": gcp-css styles every button of the modal and, as a closer @scope, it wins
+    with rules of the same specificity from here (width and colors were ignored without it).
+  */
+  .agents_md_add_to_projects_states {
+    display: inline-flex;
+    vertical-align: middle;
+
+    button {
+      box-sizing: border-box;
+      min-width: 0;
+      width: 16px;
+      height: 16px;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-left: 1px solid white;
+      border-radius: 0;
+      background: #dadce0;
+      box-shadow: none;
+      font-size: 0;
+      line-height: 0;
+      cursor: pointer;
+
+      &:first-of-type {
+        border-left: 0;
+        border-radius: 2px 0 0 2px;
+      }
+
+      &:last-of-type {
+        border-radius: 0 2px 2px 0;
+      }
+
+      &:hover {
+        background: #9aa0a6;
+      }
+
+      &.active {
+        background: #1a73e8;
+      }
+    }
+  }
+
   .agents_md_add_to_projects_listed {
     margin-left: 8px;
     font-size: 11px;

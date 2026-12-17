@@ -11,17 +11,27 @@
  * Steps:
  *   header: the title + [copy] [open in IDE] of the snippet right after it (FileLine.tsx), AGENTS_MD_STORAGE as the
  *      project (POST /agents_md/project/open {"snippet"})
- *   1. table of projects (one row per project, its md files one after another: checkbox + name each) with the fuzzy search of the
+ *   1. table of projects (one row per project, one column per distinct name of md file - AGENTS.md, CLAUDE.md ...:
+ *      checkbox + name) with the fuzzy search of the
  *      tab "Projects" above it (ProjectFilters.tsx - the same controls, own state, not in the url): the search
  *      only orders the table, the best first (POST /agents_md/project/search). md files which already list the
  *      snippet are marked "listed" and can't be selected.
+ *      Header of every md file column (no label, only the buttons): tiny buttons without labels stuck side by side (pale, the current state
+ *      in the primary color), one per state all its checkboxes can go to at once. What a button does: dark
+ *      tooltip on hover ("popover-react-tooltip" skill, no "title"):
+ *        [all] [none]                    - nothing was picked by hand, or all / none of them were
+ *        [picked] [inverse] [all] [none] - some (not all) were picked by hand: "picked" is that set,
+ *                                          "inverse" its opposite. Stays like that (also on "all" / "none"
+ *                                          set by a button) until a checkbox of that column is changed
+ *                                          by hand: then "picked" follows it, and when all or none are
+ *                                          checked by hand it is back to two buttons.
  *   2. "Add to N md files" (under the table) - POST /agents_md/snippet/add_to_projects (cmd "add_snippet" of matcher):
  *      body of the snippet appended at the end of every selected md file (not when it is already there), the
  *      snippet put on "snippets" of that md file in the json file of the project.
  *   3. the answer in another modal: one row per md file - project, md file + what happened, [copy] [open in IDE]
  *      at the line where the body is (FileLine.tsx). "Close" closes both.
  */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 
 import { Modal } from "../../../../../lib/popover/PopoverModal.tsx";
 
@@ -99,6 +109,13 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
+  // name of md file -> keys picked by hand in its column while some, but not all of them were checked
+  // ("picked" of the buttons in the header), no entry: two buttons only
+  const [picked, setPicked] = useState<Record<string, string[]>>({});
+
+  // prefix of ids of the tooltips of the buttons in the header
+  const tipId = useId();
+
   const [sending, setSending] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
@@ -114,6 +131,7 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
 
     setQuery(EMPTY_QUERY);
     setSelected(new Set());
+    setPicked({});
     setSending(false);
     setError(null);
     setDone(null);
@@ -171,7 +189,15 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
     }))
   );
 
-  function toggle(id: string) {
+  // distinct names of md files of all projects: one column each
+  const mdNames = [...new Set(rows.map((row) => row.md_file))].sort();
+
+  // keys of all md files with that name which can be selected
+  const selectable = (md_file: string) =>
+    rows.filter((row) => row.md_file === md_file && !row.listed).map((row) => key(row.project.name, row.md_file));
+
+  // checkbox changed by hand: "picked" of its column follows it, gone when all or none are checked
+  function toggle(id: string, md_file: string) {
     const next = new Set(selected);
 
     if (next.has(id)) {
@@ -181,6 +207,57 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
     }
 
     setSelected(next);
+
+    const keys = selectable(md_file);
+
+    const on = keys.filter((k) => next.has(k));
+
+    const { [md_file]: _, ...rest } = picked;
+
+    if (on.length > 0 && on.length < keys.length) {
+      setPicked({ ...rest, [md_file]: on });
+    } else {
+      setPicked(rest);
+    }
+  }
+
+  // button of the header: exactly `ids` checked in the column of that md file, "picked" stays
+  function setColumn(md_file: string, ids: string[]) {
+    const next = new Set(selected);
+
+    selectable(md_file).forEach((k) => next.delete(k));
+
+    ids.forEach((k) => next.add(k));
+
+    setSelected(next);
+  }
+
+  // states the column of that md file can go to: 2 (all, none) or 4 (+ picked, inverse)
+  function states(md_file: string) {
+    const keys = selectable(md_file);
+
+    const mine = (picked[md_file] ?? []).filter((k) => keys.includes(k));
+
+    const list = [
+      { id: "all", label: `check all ${keys.length}`, ids: keys },
+      { id: "none", label: "uncheck all", ids: [] as string[] },
+    ];
+
+    if (mine.length > 0 && mine.length < keys.length) {
+      const inverse = keys.filter((k) => !mine.includes(k));
+
+      list.unshift(
+        { id: "picked", label: `check only the ${mine.length} picked by hand`, ids: mine },
+        { id: "inverse", label: `check the opposite of picked by hand (${inverse.length})`, ids: inverse }
+      );
+    }
+
+    const on = keys.filter((k) => selected.has(k));
+
+    return list.map((state) => ({
+      ...state,
+      active: state.ids.length === on.length && state.ids.every((k) => selected.has(k)),
+    }));
   }
 
   async function add() {
@@ -265,12 +342,54 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
             <thead>
               <tr>
                 <th>project</th>
-                <th>md files</th>
+                {mdNames.map((md_file) => (
+                  <th key={md_file} data-testid={`agents-md-add-to-projects-column-${md_file}`}>
+                    {/* no label: the name of the md file is in every cell of the column and in the tooltips */}
+                    {selectable(md_file).length > 0 && (
+                      <span className="agents_md_add_to_projects_states no-gcp-css">
+                        {states(md_file).map((state) => {
+                          const id = `${tipId}-${md_file}-${state.id}`;
+
+                          const testid = `agents-md-add-to-projects-column-${md_file}-${state.id}`;
+
+                          const text = `${md_file}: ${state.label}${state.active ? " (current)" : ""}`;
+
+                          return (
+                            <React.Fragment key={state.id}>
+                              <button
+                                type="button"
+                                className={state.active ? "active" : ""}
+                                aria-pressed={state.active}
+                                aria-label={text}
+                                onClick={() => setColumn(md_file, state.ids)}
+                                data-testid={testid}
+                                {...{
+                                  popovertarget: id,
+                                  popovertargetaction: "show" as const,
+                                  "data-popover-hover": "",
+                                }}
+                              />
+                              <span
+                                id={id}
+                                data-popover
+                                className="top agents_md_snippet_sync_hint"
+                                data-testid={`${testid}-tip`}
+                                {...{ popover: "hint" }}
+                              >
+                                {text}
+                              </span>
+                            </React.Fragment>
+                          );
+                        })}
+                      </span>
+                    )}
+                  </th>
+                ))}
                 <th>score</th>
               </tr>
             </thead>
             <tbody>
-              {/* one row per project, its md files one after another: checkbox + name, never split between lines */}
+              {/* one row per project, one cell per distinct name of md file: checkbox + name, empty when the project has no such md file */}
               {projects
                 .filter((project) => project.md_files.length > 0)
                 .map((project) => (
@@ -278,18 +397,25 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
                     <td>
                       <Fuzzy text={project.name} query={query.name} kind="name" />
                     </td>
-                    <td>
-                      {project.md_files.map(({ md_file, snippets }) => {
-                        const id = key(project.name, md_file);
+                    {mdNames.map((name) => {
+                      const found = project.md_files.find((row) => row.md_file === name);
 
-                        // md file lists the snippet already: nothing to add
-                        const listed = snippets.includes(snippet ?? "");
+                      if (!found) {
+                        return <td key={name}></td>;
+                      }
 
-                        const testid = `agents-md-add-to-projects-row-${project.name}-${md_file}`;
+                      const { md_file, snippets } = found;
 
-                        return (
+                      const id = key(project.name, md_file);
+
+                      // md file lists the snippet already: nothing to add
+                      const listed = snippets.includes(snippet ?? "");
+
+                      const testid = `agents-md-add-to-projects-row-${project.name}-${md_file}`;
+
+                      return (
+                        <td key={name}>
                           <label
-                            key={id}
                             className={[
                               "agents_md_add_to_projects_md",
                               listed ? "listed" : "",
@@ -300,22 +426,22 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
                               type="checkbox"
                               checked={selected.has(id)}
                               disabled={listed}
-                              onChange={() => toggle(id)}
+                              onChange={() => toggle(id, md_file)}
                               aria-label={`add to ${md_file} of ${project.name}`}
                               data-testid={`${testid}-check`}
                             />
                             <Fuzzy text={md_file} query={query.md_files} kind="md_files" />
                             {listed && <span className="agents_md_add_to_projects_listed">listed</span>}
                           </label>
-                        );
-                      })}
-                    </td>
+                        </td>
+                      );
+                    })}
                     <td>{project.score ?? "-"}</td>
                   </tr>
                 ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={3}>no md files of projects</td>
+                  <td colSpan={mdNames.length + 2}>no md files of projects</td>
                 </tr>
               )}
             </tbody>
