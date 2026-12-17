@@ -9,7 +9,8 @@
 # Steps:
 #   1. find all pages/ai/xx/status/scripts/*.sh, sorted alphabetically
 #   2. call each with --label, it prints one line: "ERROR ..." or "CORRECT ..."
-#   3. show these lines as menu (bash/prompt/radio.sh), esc = end
+#   3. show these lines as menu (bash/prompt/radio.sh), esc = end.
+#      First position of the menu is always "reload": it runs nothing, just goes to 5
 #   4. run picked script without arguments (it applies the fix, prints the result and waits for a key)
 #   5. back to 2: all labels are calculated again
 #
@@ -69,6 +70,10 @@ if [[ -z "${LIST}" ]]; then
   exit 1
 fi
 
+# first position of the menu, not a script: picking it only calculates all labels again
+# (state of the repository might be changed outside of this menu, no need to restart it then)
+RELOAD="reload"
+
 # position (from 1) selected when the menu opens, after a fix: the one picked before
 POSITION="1"
 
@@ -117,14 +122,22 @@ while true; do
   fi
 
   # PROMPT_DELIMITER="": labels are shown as they are, not split on colon. Not zero exit code = esc
-  if ! PICKED="$(PROMPT_DELIMITER="" /bin/bash "${_ROOT}/bash/prompt/radio.sh" --list <(echo "${LABELS}") --preselected <(sed -n "${POSITION}p" <<< "${LABELS}"))"; then
+  MENU="${RELOAD}"$'\n'"${LABELS}"
+
+  if ! PICKED="$(PROMPT_DELIMITER="" /bin/bash "${_ROOT}/bash/prompt/radio.sh" --list <(echo "${MENU}") --preselected <(sed -n "${POSITION}p" <<< "${MENU}"))"; then
 
     exit 0
   fi
 
-  POSITION="$(grep -nxF -- "${PICKED}" <<< "${LABELS}" | cut -d: -f1)"
+  POSITION="$(grep -nxF -- "${PICKED}" <<< "${MENU}" | cut -d: -f1)"
 
-  # exit code is ignored: the script prints its errors itself, the new label shows the result
-  /bin/bash "$(sed -n "${POSITION}p" <<< "${LIST}")"
+  if [[ "${POSITION}" = "1" ]]; then
+
+    continue
+  fi
+
+  # exit code is ignored: the script prints its errors itself, the new label shows the result.
+  # -1: the menu has "reload" before the scripts
+  /bin/bash "$(sed -n "$((POSITION - 1))p" <<< "${LIST}")"
 
 done
