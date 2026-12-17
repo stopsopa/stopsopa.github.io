@@ -47,8 +47,22 @@ A typed message is always ignored.
 
 ### cmd+d
 
-Switch the marker at the end of the first line of the last commit message: no marker -> markers of the list in order ->
+Switch the marker in the first line of the last commit message: no marker -> markers of the list in order ->
 no marker. It works the same **no matter if the commit is pushed or not**.
+
+Place of the marker, first matching row wins:
+
+| first line                                                            | marker goes               | example                                  |
+| --------------------------------------------------------------------- | ------------------------- | ---------------------------------------- |
+| starts with header of Conventional Commits: `type:`, `type(scope):`, `type!:`, `type(scope)!:` | just after the header | `feat(ai): [no ci] add popover` |
+| anything else                                                         | the very beginning        | `[no ci] Merge branch 'a'`               |
+
+"After the first `:`" is not enough, so the header has to be: one word (letters), optional `(scope)`, optional `!`, then `:`
+followed by a space or the end of the line. Not a header, marker goes to the beginning: `fix the bug: details`
+(more words before `:`), `http://x.com is down` (no space after `:`), `Merge branch 'a'`, `Revert "feat: x"`.
+
+A marker at the end of the line (the place used in the past) is recognised too and moved to the new place.
+
 Only the message is changed, staged changes and notes stay. Markers are read by
 `.github/workflows/pipeline.yml` (skip tests, job for skills).
 
@@ -95,7 +109,7 @@ to replace it on remote: git push --force-with-lease
 ```
 
 ```
---amend (not pushed), only message: feat: add popover -> feat: add popover q
+--amend (not pushed), only message: feat: add popover -> feat: q add popover
 ```
 
 Under every report and every error or refusal, after an empty line, there is a list of all keys from the key bindings file of Sublime Merge.
@@ -172,7 +186,7 @@ to type the message or use `cmd+e`.
 }
 ```
 
-No `--commit`, so files are not touched: only the mark at the end of the first line of the last commit message is
+No `--commit`, so files are not touched: only the mark in the first line of the last commit message (after its `type(scope):` header) is
 switched to the next one from the list (`ai.md` or `list.md`), also when the commit is pushed.
 
 ### 3. `super+e` -> script, aggressive

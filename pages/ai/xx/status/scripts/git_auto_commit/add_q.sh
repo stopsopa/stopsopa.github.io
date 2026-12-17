@@ -23,9 +23,14 @@
 # Design of the whole flow (keys, hooks, notes): ADD_Q.md. Two modes:
 #
 # 1. --commit: commits staged changes, or adds them to the last commit when there are no notes
-# 2. no --commit: switches the marker at the end of the first line of the last commit message, every run = next state:
+# 2. no --commit: switches the marker in the first line of the last commit message, every run = next state:
 #
 #   no marker -> 1st marker of the list -> 2nd -> ... -> last one -> no marker
+#
+# - place of the marker: just after the header of Conventional Commits ("feat:", "fix(ai):", "feat(ai)!:"),
+#   "feat(ai): subject" -> "feat(ai): [no ci] subject"
+# - no such header (see PREFIX_REGEX): the very beginning of the line, "Merge branch 'a'" -> "[no ci] Merge branch 'a'"
+# - marker found at the end of the line (the place used in the past) is moved to the new place
 #
 # - own list of the project: section "# add_q" of ai.md in the root of the repository, one marker per item, e.g.:
 #
@@ -38,13 +43,13 @@
 #   the section is printed at the very end of the output
 # - only list items of the section are markers, other text and code blocks in it are ignored
 # - markers are used in the order of the list. Empty items, spaces around and repeated ones are ignored.
-#   The space between the message and the marker is added here
-# - the longest matching marker is the current one: "... q [skill]" is "q [skill]", not "[skill]"
-# - more markers in a row (e.g. "[skill] q", not in the list): the last one is the current one, all are replaced
+#   The spaces between the header, the marker and the message are added here
+# - the longest matching marker is the current one: "q [skill] ..." is "q [skill]", not "q"
+# - more markers in a row (e.g. "[skill] q", not in the list): the first one is the current one, all are replaced
 # - first line which is only a marker: goes from the last one straight to the 1st, it can't be empty
 # - .github/workflows/pipeline.yml reads markers from the message: " q" at its end or " q " anywhere skips tests,
 #   "[skill]" starts the job for skills. WARNING: " q" + new line is not recognised there, so when the message has
-#   more lines " q" alone doesn't skip tests (" q [skill]" does)
+#   more lines and the first one is only "feat: q" tests are not skipped ("feat: q subject" is fine)
 #
 # In this mode only the message is changed (git commit --amend --only): staged changes stay staged, notes stay.
 #
@@ -66,7 +71,7 @@
 # After success a short report on stdout says what was done, one of:
 #   new commit, message from notes: [first line]          + list of files
 #   --amend (not pushed), message stays: [first line]     + list of files
-#   --amend (not pushed), only message: [old] -> [new]
+#   --amend (not pushed), only message: [old] -> [new]     e.g. feat: add popover -> feat: q add popover
 # "(not pushed)" is "(even though pushed)" when that was the case, with the command to push it at the end
 # Empty lines of the output have one space: Sublime Merge doesn't show really empty ones
 # Under every report and every error: all keys registered in the key bindings file of Sublime Merge (KEYMAP), read from it every time
@@ -447,45 +452,109 @@ if [[ "${#MARKERS[@]}" = "0" ]]; then
   exit 1
 fi
 
-# sets FOUND: index of the longest marker at the end of SUBJECT, -1 = there is none
+# SUBJECT = PREFIX + BODY. PREFIX is the header of Conventional Commits: "feat:", "fix(ai):", "feat(ai)!:"
+# - only at the very beginning, and ":" has to be followed by a space or the end of the line
+# - anything else has no PREFIX and the marker goes to the very beginning: "Merge branch 'a'", "fix the bug: details"
+#   (words before ":"), "http://..." (no space after ":")
+# in a variable: bash 3.2 of macOS needs it for a regex with parentheses
+PREFIX_REGEX='^[a-zA-Z]+(\([^)]*\))?!?:( +|$)'
+PREFIX=""
+BODY="${SUBJECT}"
+
+if [[ "${SUBJECT}" =~ ${PREFIX_REGEX} ]]; then
+
+  PREFIX="${BASH_REMATCH[0]}"
+  BODY="${SUBJECT#"${PREFIX}"}"
+
+  # without spaces at the end
+  PREFIX="${PREFIX%"${PREFIX##*[! ]}"}"
+fi
+
+# $1 - start | end
+# sets FOUND: index of the longest marker on that side of BODY, -1 = there is none
 function find_marker {
 
   local I
   local LENGTH="0"
+  local MARKER
 
   FOUND="-1"
 
   for I in "${!MARKERS[@]}"; do
 
-    # space in front of both: matches also SUBJECT which is only a marker
-    if [[ " ${SUBJECT}" = *" ${MARKERS[${I}]}" && "${#MARKERS[${I}]}" -gt "${LENGTH}" ]]; then
+    MARKER="${MARKERS[${I}]}"
+
+    if [[ "${#MARKER}" -le "${LENGTH}" ]]; then
+
+      continue
+    fi
+
+    # space next to both: matches also BODY which is only a marker
+    if [[ ("${1}" = "start" && "${BODY} " = "${MARKER} "*) || ("${1}" = "end" && " ${BODY}" = *" ${MARKER}") ]]; then
 
       FOUND="${I}"
-      LENGTH="${#MARKERS[${I}]}"
+      LENGTH="${#MARKER}"
     fi
   done
 }
 
-find_marker
+# $1 - start | end
+# removes all markers in a row from that side of BODY
+# sets CURRENT (unless it is set already): index of the outermost removed one
+function strip_markers {
 
-NEXT="$((FOUND + 1))"
+  find_marker "${1}"
 
-while [[ "${FOUND}" != "-1" ]]; do
+  while [[ "${FOUND}" != "-1" ]]; do
 
-  SUBJECT="${SUBJECT%"${MARKERS[${FOUND}]}"}"
-  SUBJECT="${SUBJECT% }"
+    if [[ "${CURRENT}" = "-1" ]]; then
 
-  find_marker
-done
+      CURRENT="${FOUND}"
+    fi
 
-if [[ -z "${SUBJECT}" ]]; then
+    if [[ "${1}" = "start" ]]; then
+
+      BODY="${BODY#"${MARKERS[${FOUND}]}"}"
+      BODY="${BODY# }"
+    else
+
+      BODY="${BODY%"${MARKERS[${FOUND}]}"}"
+      BODY="${BODY% }"
+    fi
+
+    find_marker "${1}"
+  done
+}
+
+CURRENT="-1"
+
+strip_markers start
+
+# marker at the end: the place used before, it is moved to the beginning
+strip_markers end
+
+NEXT="$((CURRENT + 1))"
+
+MARKER=""
+
+if [[ -z "${PREFIX}${BODY}" ]]; then
 
   # only a marker: after the last one goes the 1st, empty message is not possible
-  SUBJECT="${MARKERS[$((NEXT % ${#MARKERS[@]}))]}"
+  MARKER="${MARKERS[$((NEXT % ${#MARKERS[@]}))]}"
 elif [[ "${NEXT}" -lt "${#MARKERS[@]}" ]]; then
 
-  SUBJECT="${SUBJECT} ${MARKERS[${NEXT}]}"
+  MARKER="${MARKERS[${NEXT}]}"
 fi
+
+SUBJECT=""
+
+for PART in "${PREFIX}" "${MARKER}" "${BODY}"; do
+
+  if [[ -n "${PART}" ]]; then
+
+    SUBJECT="${SUBJECT:+${SUBJECT} }${PART}"
+  fi
+done
 
 MESSAGE="${SUBJECT}${REST}"
 
