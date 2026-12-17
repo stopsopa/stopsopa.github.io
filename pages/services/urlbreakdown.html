@@ -30,6 +30,10 @@
            labels are html <button> positioned over the svg
         5. text of the input is transparent, the visible text is .ub-mirror laid exactly over it:
            this is the only way to show a part of the text of an <input> in another color
+        6. the screen is bulged like glass of old tv with svg filter (updateCurve()). The filter moves only pixels,
+           so mouse is handled by hand to hit what the user sees (see "pointer handling" in the script).
+           "[ flat ]" in the header switches the bulge off
+        7. successful copy is signalled by the animated box in the bottom right corner (.ub-toast)
     -->
     <link rel="stylesheet" href="/css/gcp-css.css" />
     <style>
@@ -63,20 +67,77 @@
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
         color: var(--ub-green);
 
+        /* the case of the tv: not distorted, the curved .ub-screen is inside of it */
+        .ub-tv {
+          position: relative;
+          width: 100%;
+          border-radius: 22px;
+          overflow: hidden;
+          background: #000000;
+          box-shadow:
+            0 0 0 2px #0a2e16,
+            0 0 60px rgba(51, 255, 119, 0.18);
+
+          /* cursor is set from js on .ub-tv, see "pointer handling" in the script */
+          * {
+            cursor: inherit !important;
+          }
+        }
+
+        .ub-toggle {
+          margin: 0;
+          padding: 0;
+          border: 0;
+          min-height: 0;
+          background: none;
+          font: inherit;
+          letter-spacing: inherit;
+          text-shadow: inherit;
+          color: var(--ub-dim);
+
+          &:hover,
+          &:focus-visible {
+            color: var(--ub-bright);
+            outline: none;
+          }
+        }
+
+        /* signal of successful copy, bottom right corner of the screen */
+        .ub-toast {
+          position: absolute;
+          right: 44px;
+          bottom: 30px;
+          z-index: 2;
+          padding: 4px 12px;
+          font-size: 14px;
+          letter-spacing: 2px;
+          background: var(--ub-green);
+          color: var(--ub-bg);
+          text-shadow: none;
+          box-shadow: 0 0 18px rgba(51, 255, 119, 0.9);
+          opacity: 0;
+          pointer-events: none;
+
+          &.ub-toast-show {
+            animation: ub-toast 1.4s ease-out;
+          }
+        }
+
         .ub-screen {
           position: relative;
           box-sizing: border-box;
           width: 100%;
-          padding: 28px 32px;
-          border-radius: 22px;
+          padding: 36px 44px;
           overflow: hidden;
           background: radial-gradient(ellipse at center, #06200f 0%, var(--ub-bg) 70%);
-          box-shadow:
-            0 0 0 2px #0a2e16,
-            0 0 60px rgba(51, 255, 119, 0.18),
-            inset 0 0 90px rgba(0, 0, 0, 0.85);
+          box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.85);
           text-shadow: 0 0 6px rgba(51, 255, 119, 0.55);
           animation: ub-flicker 5s infinite;
+
+          /* bulged glass of old tv: svg filter #ub-crt, built in js (updateCurve()) */
+          &.ub-curved {
+            filter: url(#ub-crt);
+          }
 
           /* scanlines, over everything, never catching the mouse */
           &::after {
@@ -96,6 +157,10 @@
           margin-bottom: 14px;
           font-size: 14px;
           letter-spacing: 1px;
+
+          .ub-title {
+            margin-right: auto;
+          }
 
           a {
             color: var(--ub-dim);
@@ -200,7 +265,6 @@
             stroke: transparent;
             stroke-width: 9;
             pointer-events: stroke;
-            cursor: pointer;
           }
 
           .ub-active .ub-line {
@@ -227,7 +291,6 @@
           /* background hides vertical lines of other brackets crossing the label */
           background: var(--ub-bg);
           color: var(--ub-green);
-          cursor: pointer;
 
           &:focus-visible {
             outline: none;
@@ -256,6 +319,30 @@
         }
       }
 
+      @keyframes ub-toast {
+        0% {
+          opacity: 0;
+          transform: scale(1.6);
+        }
+        12% {
+          opacity: 1;
+          transform: scale(1);
+        }
+        20%,
+        30% {
+          opacity: 0.3;
+        }
+        25%,
+        35%,
+        75% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+      }
+
       @keyframes ub-flicker {
         0%,
         100% {
@@ -276,6 +363,10 @@
       }
 
       @media (prefers-reduced-motion: reduce) {
+        .ub .ub-toast.ub-toast-show {
+          animation-timing-function: steps(1);
+        }
+
         .ub .ub-screen,
         .ub .ub-status::after {
           animation: none;
@@ -471,7 +562,25 @@
         return placed;
       }
 
+      // strength of the bulge of the screen: 0 = flat, see updateCurve()
+      const CURVE = 0.07;
+      const CURVE_MAP_SIZE = 256;
+
+      const tv = document.querySelector(".ub-tv");
       const screen = document.querySelector(".ub-screen");
+      const scroll = document.querySelector(".ub-scroll");
+      const toggle = document.querySelector(".ub-toggle");
+      const toast = document.querySelector(".ub-toast");
+      const crtImage = document.querySelector("#ub-crt feImage");
+      const crtDisplacement = document.querySelector("#ub-crt feDisplacementMap");
+
+      let curved = true;
+
+      // hover / click area or label (element) -> { item, group, button }, filled by draw()
+      const entries = new Map();
+
+      // geometry of the text of the input from the last render(): { cw, textLeft } (textLeft relative to the input)
+      let geometry = { cw: 1, textLeft: 0 };
       const input = document.querySelector("#ub-url");
       const mirror = document.querySelector(".ub-mirror");
       const stage = document.querySelector(".ub-stage");
@@ -531,6 +640,11 @@
         try {
           await navigator.clipboard.writeText(item.value);
           status.textContent = `> copied ${item.name}: ${item.value} `;
+          toast.textContent = `COPIED ${item.name}`;
+          // removing the class and forcing reflow restarts the animation when copying again before it ended
+          toast.classList.remove("ub-toast-show");
+          void toast.offsetWidth;
+          toast.classList.add("ub-toast-show");
         } catch (e) {
           status.textContent = `> copy of ${item.name} failed: ${e.message} `;
         }
@@ -582,18 +696,208 @@
 
           const entry = { item, group, button };
 
-          for (const el of [hit, button]) {
-            el.addEventListener("pointerenter", () => setActive(entry));
-            el.addEventListener("pointerleave", () => setActive(null));
-            el.addEventListener("click", () => {
-              setActive(entry);
-              copy(item);
-            });
-          }
+          // mouse is handled in one place for all elements, see "pointer handling" below
+          entries.set(hit, entry);
+          entries.set(button, entry);
+
           button.addEventListener("focus", () => setActive(entry));
           button.addEventListener("blur", () => setActive(null));
+          button.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              copy(item);
+            }
+          });
         }
       }
+
+      /**
+       * Bulge of the screen: svg filter with feDisplacementMap. Pixel drawn at position u (-1..1 from the center
+       * of the screen, r = distance from the center) shows content from u * (1 + CURVE * r^2): the picture
+       * shrinks more the further from the center, corners of the screen become empty (black).
+       * The displacement map (red = x shift, green = y shift) is generated here on small canvas and stretched
+       * by the filter over the whole screen. It depends on proportions of the screen: called again on resize.
+       */
+      function updateCurve() {
+        const width = screen.offsetWidth;
+        const height = screen.offsetHeight;
+        // biggest possible shift is in the corners (r^2 = 2), "scale" of the filter has to cover twice of it
+        const scale = 2 * CURVE * Math.max(width, height);
+
+        const canvas = document.createElement("canvas");
+        canvas.width = CURVE_MAP_SIZE;
+        canvas.height = CURVE_MAP_SIZE;
+        const ctx = canvas.getContext("2d");
+        const image = ctx.createImageData(CURVE_MAP_SIZE, CURVE_MAP_SIZE);
+
+        for (let y = 0; y < CURVE_MAP_SIZE; y += 1) {
+          for (let x = 0; x < CURVE_MAP_SIZE; x += 1) {
+            const ux = ((x + 0.5) / CURVE_MAP_SIZE) * 2 - 1;
+            const uy = ((y + 0.5) / CURVE_MAP_SIZE) * 2 - 1;
+            const r2 = ux * ux + uy * uy;
+            const dx = (width / 2) * ux * CURVE * r2;
+            const dy = (height / 2) * uy * CURVE * r2;
+            const i = (y * CURVE_MAP_SIZE + x) * 4;
+            image.data[i] = Math.round(255 * (0.5 + dx / scale));
+            image.data[i + 1] = Math.round(255 * (0.5 + dy / scale));
+            image.data[i + 2] = 0;
+            image.data[i + 3] = 255;
+          }
+        }
+
+        ctx.putImageData(image, 0, 0);
+
+        crtImage.setAttribute("href", canvas.toDataURL());
+        crtImage.setAttribute("width", width);
+        crtImage.setAttribute("height", height);
+        crtDisplacement.setAttribute("scale", scale);
+      }
+
+      /*
+        Pointer handling.
+
+        The filter moves only pixels: for the browser all elements are still in their not curved positions, so
+        native hover and click would hit a different place than the one the user sees under the cursor
+        (up to tens of px next to the edges of the screen). That is why mouse is handled here by hand:
+        position of the pointer is translated to the position of the content drawn there (sourcePoint(), the same
+        formula as in updateCurve()), the element is found with elementFromPoint() and hover, click, cursor and
+        caret / selection in the input are done from js. Native mouse reactions are blocked in capture phase.
+      */
+      function sourcePoint(e) {
+        if (!curved) {
+          return { x: e.clientX, y: e.clientY };
+        }
+
+        const rect = screen.getBoundingClientRect();
+        const ux = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        const uy = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+        const factor = 1 + CURVE * (ux * ux + uy * uy);
+
+        return {
+          x: rect.left + ((ux * factor + 1) / 2) * rect.width,
+          y: rect.top + ((uy * factor + 1) / 2) * rect.height,
+        };
+      }
+
+      function elementAt(e) {
+        const point = sourcePoint(e);
+        let el = document.elementFromPoint(point.x, point.y);
+        if (el && !tv.contains(el)) {
+          el = null;
+        }
+        // floating label lies over the input: it counts as the input
+        if (el && el.closest(".input-wrapper")) {
+          el = input;
+        }
+        return { point, el };
+      }
+
+      // index of the character of the input (position of the caret) for given x of the viewport
+      function charIndex(x) {
+        const left = input.getBoundingClientRect().left + geometry.textLeft;
+        const index = Math.round((x - left) / geometry.cw);
+        return Math.max(0, Math.min(input.value.length, index));
+      }
+
+      // index where selecting of text in the input with pressed mouse button started, null = not selecting
+      let selectionAnchor = null;
+
+      tv.addEventListener("pointermove", (e) => {
+        const { point, el } = elementAt(e);
+
+        if (selectionAnchor !== null) {
+          const index = charIndex(point.x);
+          input.setSelectionRange(Math.min(selectionAnchor, index), Math.max(selectionAnchor, index));
+          return;
+        }
+
+        const entry = entries.get(el) || null;
+        const current = active;
+        if (entry !== current) {
+          setActive(entry);
+        }
+
+        if (entry || (el && el.closest("a, .ub-toggle"))) {
+          tv.style.cursor = "pointer";
+        } else if (el === input) {
+          tv.style.cursor = "text";
+        } else {
+          tv.style.cursor = "default";
+        }
+      });
+
+      tv.addEventListener("pointerleave", () => {
+        if (selectionAnchor === null) {
+          setActive(null);
+        }
+      });
+
+      tv.addEventListener(
+        "mousedown",
+        (e) => {
+          // scrollbar of long url: leave it to the browser
+          if (e.target === scroll) {
+            return;
+          }
+
+          // blocks native focus and native placing of the caret (it would land in not curved position)
+          e.preventDefault();
+
+          const { point, el } = elementAt(e);
+
+          if (el === input) {
+            input.focus();
+            if (e.detail >= 2) {
+              input.select();
+            } else {
+              selectionAnchor = charIndex(point.x);
+              input.setSelectionRange(selectionAnchor, selectionAnchor);
+            }
+          } else {
+            input.blur();
+          }
+        },
+        true,
+      );
+
+      window.addEventListener("mouseup", () => {
+        selectionAnchor = null;
+      });
+
+      tv.addEventListener(
+        "click",
+        (e) => {
+          // not trusted = our own el.click() below: let it through to the element
+          // detail 0 = "click" made with keyboard (Enter on focused link / button): nothing to translate
+          if (!e.isTrusted || e.detail === 0) {
+            return;
+          }
+
+          e.preventDefault();
+          e.stopPropagation();
+
+          const { el } = elementAt(e);
+          const entry = entries.get(el);
+
+          if (entry) {
+            setActive(entry);
+            copy(entry.item);
+            return;
+          }
+
+          const clickable = el && el.closest("a, .ub-toggle");
+          if (clickable) {
+            clickable.click();
+          }
+        },
+        true,
+      );
+
+      toggle.addEventListener("click", () => {
+        curved = !curved;
+        screen.classList.toggle("ub-curved", curved);
+        toggle.textContent = curved ? "[ flat ]" : "[ curved ]";
+      });
 
       function render() {
         const value = input.value;
@@ -629,7 +933,10 @@
         const parts = value ? parse(value) : {};
         const hasParts = Object.keys(parts).length > 0;
 
+        geometry = { cw, textLeft: borderLeft + paddingLeft };
+
         // old brackets are removed from the DOM, so nothing is highlighted any more
+        entries.clear();
         active = null;
         renderMirror(null);
         status.textContent = STATUS_READY;
@@ -652,13 +959,16 @@
       // font loaded later or resized window change the size of characters and of the input
       new ResizeObserver(render).observe(input);
       document.fonts.ready.then(render);
+      new ResizeObserver(updateCurve).observe(screen);
     </script>
   </head>
   <body>
     <div class="ub gcp-css">
-      <div class="ub-screen">
+      <div class="ub-tv">
+      <div class="ub-screen ub-curved">
         <div class="ub-header">
-          <span>&gt; URL BREAKDOWN</span>
+          <span class="ub-title">&gt; URL BREAKDOWN</span>
+          <button type="button" class="ub-toggle no-gcp-css" data-testid="urlbreakdown-curve-toggle">[ flat ]</button>
           <a href="/index.html" class="no-gcp-css" data-testid="urlbreakdown-index-link">[ index ]</a>
         </div>
         <p class="ub-caption no-gcp-css">▲ legacy url.parse()</p>
@@ -684,7 +994,24 @@
         </div>
         <p class="ub-caption no-gcp-css">▼ WHATWG new URL()</p>
         <div class="ub-status" aria-live="polite" data-testid="urlbreakdown-status"></div>
+        <div class="ub-toast" aria-hidden="true" data-testid="urlbreakdown-toast"></div>
       </div>
+      </div>
+      <!-- filter of .ub-screen.ub-curved, its image and scale are set in updateCurve() -->
+      <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+        <filter
+          id="ub-crt"
+          x="0"
+          y="0"
+          width="100%"
+          height="100%"
+          primitiveUnits="userSpaceOnUse"
+          color-interpolation-filters="sRGB"
+        >
+          <feImage x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="0" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </svg>
       <span class="ub-measure" aria-hidden="true"></span>
     </div>
   </body>
