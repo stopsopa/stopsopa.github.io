@@ -16,3 +16,7 @@ Directory where to copy icon svg files in this project is `svg`
 - q
 - [skill]
 - q [skill]
+
+# gitignore_source.sh
+
+local
