@@ -61,7 +61,7 @@ function check {
 
   if [[ ! -d "$(pwd)/__linked" ]]; then
 
-    REASON="not needed, there is no directory __linked"
+    REASON="nothing to do, no directory ./__linked here to hide from vscode"
 
     return 0
   fi
@@ -78,7 +78,7 @@ function check {
 
   if [[ "${CODE}" = "0" ]]; then
 
-    REASON="__linked is ignored"
+    REASON="directory ./__linked is excluded from vscode search, file watchers and git scan"
 
     return 0
   fi
@@ -93,10 +93,10 @@ function check {
 
   if [[ -f "${SETTINGS}" ]]; then
 
-    REASON="__linked is not fully ignored, pick to add rules"
+    REASON="directory ./__linked is not excluded from vscode search, file watchers or git scan, pick to add rules"
   else
 
-    REASON="doesn't exist, pick to create it with rules ignoring __linked"
+    REASON="doesn't exist, pick to create it with rules excluding ./__linked from vscode search, file watchers and git scan"
   fi
 
   return 1
