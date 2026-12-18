@@ -74,7 +74,9 @@
 #   --amend (not pushed), only message: [old] -> [new]     e.g. feat: add popover -> feat: q add popover
 # "(not pushed)" is "(even though pushed)" when that was the case, with the command to push it at the end
 # Empty lines of the output have one space: Sublime Merge doesn't show really empty ones
-# Under every report and every error: all keys registered in the key bindings file of Sublime Merge (KEYMAP), read from it every time
+# Under every report and every error: list of keys of Sublime Merge, the first code block of section "# help" of ADD_Q.md
+#
+#   /bin/bash /path/to/add_q.sh --help     # only that list, nothing is changed. Works also outside of a repository
 #
 
 # (
@@ -100,7 +102,8 @@ esac
 
 LIST="${_DIR}/list.md"
 
-KEYMAP="${HOME}/Library/Application Support/Sublime Merge/Packages/User/Default (OSX).sublime-keymap"
+# list of keys printed under every output and by --help comes from its section "# help"
+HELP="${_DIR}/ADD_Q.md"
 
 # Sublime Merge started from the Dock doesn't have it in PATH and hooks of gitz fail then
 export PATH="${HOME}/.gitz:${PATH}"
@@ -195,92 +198,55 @@ function report_options {
   echo "EEE"
 }
 
-# prints "cmd+s   what it does" for every binding. No file (other computer) = nothing is printed
-function report_keys {
+# prints the list of keys: content of the first code block of section "# help" of ADD_Q.md (HELP), which is
+# the only place where that text is defined. No file or no such section = nothing is printed
+# - an empty line is printed above it
+# - empty lines of the block are printed with one space (Sublime Merge doesn't show really empty ones),
+#   the ones at its end are skipped
+function report_help {
 
-  local KEYS
-  local COMMAND
-  local MARK
-  local MARKS="''"
+  local TEXT
 
-  if [[ ! -f "${KEYMAP}" ]]; then
+  if [[ ! -f "${HELP}" ]]; then
 
     return 0
   fi
 
-  for MARK in "${MARKERS[@]}"; do
-
-    MARKS="${MARKS}, '${MARK}'"
-  done
-
-  # the file in one line, then one line per binding: "keys<tab>command arguments", the same ones only once
-  tr '\n\t' '  ' < "${KEYMAP}" | awk '
-    {
-      count = split($0, bindings, /"keys" *: */)
-
-      for (i = 2; i <= count; i++) {
-
-        binding = bindings[i]
-
-        keys = binding
-        sub(/\].*/, "", keys)
-        gsub(/[\[" ]/, "", keys)
-        gsub(/,/, ", ", keys)
-        gsub(/super/, "cmd", keys)
-
-        command = binding
-        sub(/.*"command" *: *"/, "", command)
-        sub(/".*/, "", command)
-
-        argv = ""
-
-        if (binding ~ /"argv" *:/) {
-
-          argv = binding
-          sub(/.*"argv" *: *\[/, "", argv)
-          sub(/\].*/, "", argv)
-          gsub(/[",]/, " ", argv)
-          gsub(/ +/, " ", argv)
-          sub(/ $/, "", argv)
-        }
-
-        line = keys "\t" command argv
-
-        if (!(line in seen)) {
-
-          seen[line] = 1
-          print line
-        }
+  TEXT="$(awk '
+    { line = $0; sub(/[ \t\r]+$/, "", line) }
+    line ~ /^[ \t]*(```|~~~)/ {
+      if (block) { exit }
+      if (inside) { block = 1 } else { code = !code }
+      next
+    }
+    block {
+      lines[++count] = line
+      if (line != "") { last = count }
+      next
+    }
+    code { next }
+    line ~ /^#+[ \t]/ {
+      if (inside) { exit }
+      heading = line
+      sub(/^#+[ \t]+/, "", heading)
+      inside = (heading == "help")
+    }
+    END {
+      for (i = 1; i <= last; i++) {
+        print (lines[i] == "" ? " " : lines[i])
       }
     }
-  ' | while IFS=$'\t' read -r KEYS COMMAND; do
+  ' "${HELP}")"
 
-    case "${COMMAND}" in
-      "git add-q --commit")
+  if [[ -z "${TEXT}" ]]; then
 
-        COMMAND="use note .git/__commits/<branch>, --amend if not pushed and .git/__commits/<branch> is not there
-stops when no .git/__commits/<branch> and pushed
-(LENIENT MODE - avoiding push --force)"
-        ;;
-      "git add-q --commit --rewrite-even-when-commit-pushed")
+    return 0
+  fi
 
-        COMMAND="use .git/__commits/<branch>, if it doesn't exist then --amend
-(AGGRESSIVE MODE)"
-        ;;
-      "git add-q")
-
-        COMMAND="rotate marks ${MARKS} (always, also when pushed)"
-        ;;
-      "commit")
-
-        # cmd+s with a typed message, done by Sublime Merge: not worth a line
-        continue
-        ;;
-    esac
-
-    # empty line above every key. Next lines of the description start under the first one: 8 characters of the key + space
-    printf ' \n%-8s %s\n' "${KEYS}" "${COMMAND//$'\n'/$'\n'         }"
-  done
+  cat <<EEE
+ 
+${TEXT}
+EEE
 }
 
 # always, however the script ends: under a report on stdout, under an error on stderr. Exit code stays
@@ -288,11 +254,11 @@ function finish {
 
   if [[ "${?}" = "0" ]]; then
 
-    report_keys
+    report_help
     report_options
   else
 
-    report_keys >&2
+    report_help >&2
     report_options >&2
   fi
 }
@@ -309,13 +275,22 @@ while [[ "${#}" -gt 0 ]]; do
 
       COMMIT="1"
       ;;
+    --help)
+
+      # only the help: without the trap it would be printed twice
+      trap - EXIT
+
+      report_help
+
+      exit 0
+      ;;
     --rewrite-even-when-commit-pushed)
 
       REWRITE_PUSHED="1"
       ;;
     *)
 
-      echo "${0} error: unknown argument \${1}=>${1}<, expected --commit or --rewrite-even-when-commit-pushed" >&2
+      echo "${0} error: unknown argument \${1}=>${1}<, expected --commit, --rewrite-even-when-commit-pushed or --help" >&2
 
       exit 1
       ;;

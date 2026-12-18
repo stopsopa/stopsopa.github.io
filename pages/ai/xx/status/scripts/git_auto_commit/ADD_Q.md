@@ -118,9 +118,9 @@ to replace it on remote: git push --force-with-lease
 --amend (not pushed), only message: feat: add popover -> feat: q add popover
 ```
 
-Under every report and every error or refusal, after an empty line, there is a list of all keys from the key bindings file of Sublime Merge.
-It is read from the file every time, so a new key appears there by itself. Commands of `add_q.sh` have descriptions in
-function `report_keys`, other ones are printed as they are. Built-in `commit` (typed message) is left out.
+Under every report and every error or refusal, after an empty line, there is a list of keys of Sublime Merge.
+It is not defined in the script: function `report_help` of `add_q.sh` prints the first code block of section `# help`
+at the end of this file, read every time. `git add-q --help` (`/bin/bash add_q.sh --help`) prints only that list.
 
 Errors and refusals go to stderr, exit code `1`. A commit with a typed message is made by Sublime Merge, not by the script,
 so there is no such report.
@@ -299,6 +299,16 @@ never run. Other keys (`cmd+e`, `cmd+d`, `cmd+u`) don't look at the message box,
 - `cmd+s` replaced "stash", `cmd+e` "use selection for find", `cmd+d` "select next occurrence" and `cmd+u` "soft undo" of Sublime Merge. In its merge tool the keys work as before
 
 # help
+
+The first code block of this section is the source of truth for the list of keys: `add_q.sh` prints it under every
+output and for `--help` (function `report_help`). Nothing of it is hardcoded in the script.
+
+**Always update that block when `SublimeMergeConfig` changes** (key added, removed, changed or bound to another command)
+and when the list of marks in `list.md` changes (line of `cmd+d`). Nothing generates it, so a key missing here
+is missing in the output too.
+
+Rules: one key = first line `key + description`, next lines of the description indented under it, an empty line between keys.
+Text outside of the block (like this one) and next code blocks of the section are not printed.
 
 ```
 cmd+s    use note .git/__commits/<branch>, --amend if not pushed and .git/__commits/<branch> is not there
