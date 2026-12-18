@@ -30,7 +30,9 @@
          the styles of the text and marks them green with the number of their order (hint only, lists are
          not changed)
       5. "Copy" puts the converted text in the clipboard
-      6. "Reset" clears the text (both textareas, ?t= and ?f= in the url), selected styles stay
+      6. "Detect" makes "Selected" exactly the styles guessed by detect() for the text in the url and moves that
+         text to the right side, so the left one shows it decoded
+      7. "Reset" clears everything: the text, selected styles and the whole state in the url
 
       Tooltips of the buttons: class gcp-tooltip of gcp-css.css shown with native popover="hint" + interestfor
       (polyfill from jsdelivr for browsers without interestfor).
@@ -207,6 +209,15 @@
         <button
           type="button"
           class="secondary"
+          id="strike_detect"
+          data-testid="strike-detect"
+          interestfor="strike_detect_tip"
+        >
+          Detect
+        </button>
+        <button
+          type="button"
+          class="secondary"
           id="strike_reset"
           data-testid="strike-reset"
           interestfor="strike_reset_tip"
@@ -215,14 +226,17 @@
         </button>
         <span id="strike_copy_tip" popover="hint" class="gcp-tooltip">Copy converted text (right side) to clipboard</span>
         <span id="strike_reset_tip" popover="hint" class="gcp-tooltip"
-          >Clear text on both sides and in the url, selected styles stay</span
+          >Clear everything: text on both sides, selected styles and the url</span
+        >
+        <span id="strike_detect_tip" popover="hint" class="gcp-tooltip"
+          >Guess the styles the text is written in and make them the selected ones (others are unselected)</span
         >
         <p>
           Not a font: every character gets Unicode combining marks appended, so the result is plain text you can
           paste anywhere. Drag styles to "Selected" (or click them): they are applied from top to bottom, the more
           of them, the less readable the text. Type on either side, the other one follows. The side you typed on
           last (green border) is saved in the url, so the link restores it. After paste the styles the text seems to
-          be written in turn green, numbered in the order they were applied.
+          be written in turn green, numbered in the order they were applied: "Detect" selects exactly those.
         </p>
       </div>
       <div class="input-wrapper">
@@ -290,6 +304,7 @@
       const result = document.querySelector("#strike_result");
       const copy = document.querySelector("#strike_copy");
       const reset = document.querySelector("#strike_reset");
+      const detectButton = document.querySelector("#strike_detect");
       const actions = document.querySelector(".strike_actions");
       const selected = document.querySelector("#strike_selected");
       const available = document.querySelector("#strike_available");
@@ -473,11 +488,25 @@
         }
       });
 
-      // null = back to default: key removed from the url. Selected styles are not touched.
+      // null = back to default: key removed from the url. Everything is cleared, also selected styles.
       reset.addEventListener("click", () => {
-        store.setParams({ text: null, side: null });
+        store.setParams({ text: null, side: null, styles: null });
         hint([]);
         source.focus();
+      });
+
+      // "Detect": unlike the green hint, this one changes the lists. "Selected" becomes exactly what detect()
+      // guessed for the text kept in the url (nothing recognised = nothing selected).
+      // When something was recognised the text is an encoded one, so it is moved to the right side (it stays
+      // as it is, the left side shows it decoded) - no matter on which side it was pasted.
+      detectButton.addEventListener("click", () => {
+        const guess = detect(store.getParams().text);
+        const updates = { styles: guess.map((style) => style.id) };
+        if (guess.length > 0) updates.side = "r";
+        store.setParams(updates);
+        hint(guess);
+        detectButton.textContent = guess.length > 0 ? `Detected ${guess.length}` : "Nothing detected";
+        setTimeout(() => (detectButton.textContent = "Detect"), 1200);
       });
 
       copy.addEventListener("click", async () => {
