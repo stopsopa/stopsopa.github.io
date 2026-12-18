@@ -3,6 +3,9 @@
  *
  *   const bridge = AceBridge.of(element);   // the same instance for the same element: markers are kept in it
  *   bridge.setContent(text);                // element.value = text (no "input" event, cursor kept for the same text)
+ *                                           // new text: nothing selected after it (Ace selects all on assigning)
+ *   bridge.getCursorLine();                 // 1-based line of the cursor, undefined until the component is ready
+ *   bridge.setCursorLine(12);               // cursor to the beginning of line 12, nothing selected
  *   bridge.onChange((text) => { ... });     // "input" of the element: fired by the component for edits of the user only
  *   bridge.highlight([[3, 7]], { reveal: true });
  *   bridge.getAce();                        // native Ace (cursor, selection ...), null until the component is ready
@@ -84,7 +87,44 @@ export class AceBridge implements ContentBridge {
   }
 
   setContent(text: string): void {
+    // the same text: nothing (also no clearing of the selection - the user may be selecting while typing)
+    if (text === this.element.value) {
+      return;
+    }
+
     this.element.value = text;
+
+    // assigning .value leaves the whole text selected. Second time in a timeout: in case <ace-editor> applies the
+    // value (and selects it) after this call
+    const unselect = () => this.getAce()?.clearSelection();
+
+    unselect();
+
+    setTimeout(unselect, 0);
+  }
+
+  getCursorLine(): number | undefined {
+    const ace = this.getAce();
+
+    return ace ? ace.getCursorPosition().row + 1 : undefined;
+  }
+
+  setCursorLine(line: number): void {
+    // second time in a timeout: in case <ace-editor> moves the cursor after a .value assigned just before
+    const place = () => {
+      const ace = this.getAce();
+
+      if (ace) {
+        // row is 0-based, clamped to the first / last line of the document
+        ace.moveCursorTo(Math.max(1, Math.min(line, ace.session.getLength())) - 1, 0);
+
+        ace.clearSelection();
+      }
+    };
+
+    place();
+
+    setTimeout(place, 0);
   }
 
   getContent(): string {

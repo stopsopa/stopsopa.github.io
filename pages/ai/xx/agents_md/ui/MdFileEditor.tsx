@@ -50,7 +50,8 @@
  * Two tabs (<Tabs> of pages/tabs/Tabs.tsx) above the editor: "edit" - the <ace-editor>, "preview" - content of the
  * editor rendered as markdown by <zero-md> (the same component as pages/services/markdown/index.html). Both stay
  * mounted. Both are used only through ContentBridge (bridge/ContentBridge.ts): AceBridge / MarkdownBridge -
- * setContent / getContent / onChange / highlight. Only cursor things use native Ace (getAce() of AceBridge).
+ * setContent / getContent / onChange / highlight / getCursorLine / setCursorLine. Only revealCursor() uses native Ace
+ * (getAce() of AceBridge).
  * "highlight" of the box "Matching snippets" marks lines in both (showLines()): exact lines in the editor, blocks
  * touched by them in the preview.
  *
@@ -451,16 +452,8 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
 
       if (deleting) {
         // saved first, shown after: in this mode the editor always has what is on the disk
-        if (editor.current) {
-          ace()?.setContent(content);
-
-          // assigning .value leaves the whole text selected. Second time in a timeout: the same reason as in onApply
-          const unselect = () => ace()?.getAce()?.clearSelection();
-
-          unselect();
-
-          setTimeout(unselect, 0);
-        }
+        // setContent of AceBridge also clears the selection Ace makes when the text is assigned
+        ace()?.setContent(content);
 
         deleting.onChanged();
       } else if (snippets !== null) {
@@ -758,23 +751,10 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
           /**
            * After "insert" of a snippet: cursor to the given line (1-based), so the next "insert" lands right
            * under the previous one. Assigning .value leaves the cursor in a place of no use.
-           * Second time in a timeout: in case <ace-editor> moves the cursor after .value was assigned.
+           * setCursorLine of AceBridge places it also once more in a timeout (in case <ace-editor> moves it).
            */
           if (line !== undefined) {
-            const place = () => {
-              const native = ace()?.getAce();
-
-              if (native) {
-                // row is 0-based, clamped to the last line of the document
-                native.moveCursorTo(Math.min(line, native.session.getLength()) - 1, 0);
-
-                native.clearSelection();
-              }
-            };
-
-            place();
-
-            setTimeout(place, 0);
+            ace()?.setCursorLine(line);
           }
 
           // assigning .value doesn't fire "input"
@@ -787,12 +767,8 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
         stored={stored}
         // list changed (snippet added / removed / found by matcher): "Save" becomes active when it differs from the json
         onSnippets={setSnippets}
-        // "insert" of a snippet: above the line of the cursor. getAce(): native Ace, null until initialised
-        getLine={() => {
-          const native = ace()?.getAce();
-
-          return native ? native.getCursorPosition().row + 1 : undefined;
-        }}
+        // "insert" of a snippet: above the line of the cursor. undefined until the editor is initialised
+        getLine={() => ace()?.getCursorLine()}
         // hover over a row of the box: lines of the match of that snippet marked in the editor
         onShow={showLines}
         // "insert" with "insert now": the page goes to the cursor of the editor first, the snippet is put there a moment later

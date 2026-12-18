@@ -327,7 +327,10 @@ function InterfaceOverview() {
             <td>
               <code>setContent(text: string): void</code>
             </td>
-            <td>replaces the whole content, never fires onChange, the same text again: nothing happens</td>
+            <td>
+              replaces the whole content, never fires onChange, the same text again: nothing happens.{" "}
+              <code>AceBridge</code>: nothing selected after it (Ace selects all on assigning)
+            </td>
           </tr>
           <tr>
             <td>
@@ -350,6 +353,24 @@ function InterfaceOverview() {
             <td>
               marks ranges of lines, replaces the previous ones (<code>[]</code>: nothing). Lines exactly as matcher
               reports them. <code>{"{ reveal: true }"}</code>: scrolls to the first one when it is not on the screen
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <code>getCursorLine(): number | undefined</code>
+            </td>
+            <td>
+              line of the cursor, 1-based. <code>undefined</code>: not ready yet, or no cursor at all (
+              <code>MarkdownBridge</code>: always)
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <code>setCursorLine(line: number): void</code>
+            </td>
+            <td>
+              cursor to the beginning of the line (clamped to the document), nothing selected.{" "}
+              <code>MarkdownBridge</code>: nothing happens
             </td>
           </tr>
         </tbody>
@@ -405,7 +426,11 @@ function InterfaceOverview() {
             <td>
               <code>AceBridge</code>
             </td>
-            <td>native Ace (cursor, selection), null until the component is ready</td>
+            <td>
+              native Ace, null until the component is ready. Only for what is Ace's alone: scrolling to the cursor,
+              following its moves (<code>revealCursor()</code> of <code>MdFileEditor.tsx</code> /{" "}
+              <code>SnippetEditor.tsx</code>)
+            </td>
           </tr>
           <tr>
             <td>

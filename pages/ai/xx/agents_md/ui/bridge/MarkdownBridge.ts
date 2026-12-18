@@ -171,6 +171,13 @@ export class MarkdownBridge implements ContentBridge {
     return () => {};
   }
 
+  // rendered markdown has no cursor
+  getCursorLine(): number | undefined {
+    return undefined;
+  }
+
+  setCursorLine(_line: number): void {}
+
   highlight(ranges: LineRange[], options: HighlightOptions = {}): void {
     this.ranges = validRanges(ranges);
 

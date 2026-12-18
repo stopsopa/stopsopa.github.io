@@ -655,7 +655,9 @@ code, quote, setext heading, html block, reference link).
 `bridge/ContentBridge.ts`: one interface of the two components which show content - `<ace-editor>`
 (`bridge/AceBridge.ts`) and `<zero-md>` (`bridge/MarkdownBridge.ts`). The logic of the UI talks to them only through
 it: `setContent(text)`, `getContent()`, `onChange(listener)` (edits of the user, never for `setContent`; markdown:
-never) and `highlight(ranges, { reveal })`. `XBridge.of(element)` gives the same instance for an element.
+never), `highlight(ranges, { reveal })`, `getCursorLine()` / `setCursorLine(line)` (1-based; markdown has no cursor:
+`undefined` / nothing). `XBridge.of(element)` gives the same instance for an element. `setContent` of `AceBridge` leaves
+nothing selected (Ace selects all on assigning).
 
 - `highlight` takes lines exactly as matcher reports them (`similarity_start`, `similarity_end`: 1-based, inclusive).
   Ace marks those lines (marker `agents_md_line_mark`). Markdown has no lines: it marks every top level block
@@ -665,8 +667,8 @@ never) and `highlight(ranges, { reveal })`. `XBridge.of(element)` gives the same
   top level block in `div.agents-md-block[data-agents-md-lines="first-last"]`, `display: contents`). Lines of blocks:
   `blockLines()` of `bridge/markdownBlocks.ts` (tests: `bridge/markdownBlocks.test.ts`). Don't load zero-md with
   `?register` in `index.html`: the plain element knows nothing about lines.
-- used by `MdFileEditor.tsx` (tab "Project") and `SnippetEditor.tsx` (form of a snippet). Things only Ace has
-  (cursor, selection) through `getAce()` of `AceBridge`
+- used by `MdFileEditor.tsx` (tab "Project") and `SnippetEditor.tsx` (form of a snippet). Only what is Ace's alone
+  goes through `getAce()` of `AceBridge`: scrolling to the cursor and following its moves (`revealCursor()` of both)
 
 ### Save sequence
 

@@ -18,6 +18,8 @@
  *   bridge.highlight([[3, 7], [12, 12]]);                // lines as matcher reports them, 1-based, inclusive
  *   bridge.highlight([[3, 7]], { reveal: true });        // + scroll to it when it is not on the screen
  *   bridge.highlight([]);                                // nothing marked
+ *   bridge.getCursorLine();                              // 12 - line of the cursor, undefined: no cursor (markdown)
+ *   bridge.setCursorLine(12);                            // cursor to the beginning of line 12, nothing selected
  *
  * Tried in isolation in the tab "Lab", block "Interface" (BridgeLab.tsx).
  */
@@ -49,6 +51,18 @@ export interface ContentBridge {
    * View only implementation (MarkdownBridge) never calls it.
    */
   onChange(listener: (text: string) => void): () => void;
+
+  /**
+   * Line of the cursor, 1-based (the same numbering as highlight()). undefined: no cursor - the component is not
+   * ready yet, or it has no cursor at all (MarkdownBridge, always undefined)
+   */
+  getCursorLine(): number | undefined;
+
+  /**
+   * Cursor to the beginning of the line (1-based, clamped to the last line), nothing selected.
+   * No cursor (MarkdownBridge, component not ready): nothing happens
+   */
+  setCursorLine(line: number): void;
 
   /**
    * Marks the given ranges of lines, replacing what was marked before ([] = nothing marked). Ranges stay marked
