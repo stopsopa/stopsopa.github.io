@@ -9,10 +9,11 @@
  * Pure functions, no DOM, no imports: the file is only transpiled (not bundled) to strikethrough.js right next
  * to it (see block "strikethrough text generator" in /transpile.ignore) and that file is loaded by the browser.
  *
- *   import { STYLES, encode, decode } from "./strikethrough.js";
+ *   import { STYLES, encode, decode, detect } from "./strikethrough.js";
  *
  *   encode("ab\nc", STYLES[2]); // "a͟b͟\nc͟"
  *   decode("a͟b͟\nc͟", STYLES[2]); // "ab\nc"
+ *   detect(encode("ab\nc", STYLES[2])); // STYLES[2], null when not certain
  */
 
 export type Style = {
@@ -43,6 +44,32 @@ const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
  */
 export function decode(text: string, style: Style): string {
   return text.replaceAll(style.mark, "");
+}
+
+/**
+ * detect("a͟b͟\nc͟") -> STYLES[2], detect("abc") -> null
+ * Guess of the style a text was encoded with, used to preselect the style after paste. Only a helper:
+ * it counts marks of every style and returns the winner only when it is clearly one style, otherwise null:
+ *   - no marks, or just one (single mark is more likely a diacritic than an encoded text)
+ *   - mixed styles: the second most frequent mark has more than half of the count of the first
+ *   - marks on less than half of the visible characters (text with diacritics, not an encoded one)
+ */
+export function detect(text: string): Style | null {
+  const counted = STYLES.map((style) => ({ style, count: text.split(style.mark).length - 1 })).sort(
+    (a, b) => b.count - a.count
+  );
+  const [first, second] = counted;
+
+  if (first.count < 2) return null;
+  if (second.count * 2 > first.count) return null;
+
+  let visible = 0;
+  for (const { segment } of segmenter.segment(text)) {
+    if (segment.trim() !== "") visible += 1;
+  }
+  if (first.count * 2 < visible) return null;
+
+  return first.style;
 }
 
 /**

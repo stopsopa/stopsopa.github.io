@@ -11,17 +11,19 @@
       under the preceding one), e.g. U+0336 (COMBINING LONG STROKE OVERLAY). So the result is plain text and can be
       pasted anywhere where no formatting is available (chats, commit messages, form fields).
 
-      Conversion itself (list STYLES, encode(), decode()) lives in ./strikethrough.ts. Styles replicate https://www.piliapp.com/cool-text/strikethrough-text/ :
+      Conversion itself (list STYLES, encode(), decode(), detect()) lives in ./strikethrough.ts. Styles replicate https://www.piliapp.com/cool-text/strikethrough-text/ :
       strike-through U+0336, slash U+0337, underline U+035F, double underline U+0347, dotted line U+0324,
       wave line U+0330. The two overlay styles also get the mark in front of every line, like on that page.
 
       Self contained page: deliberately without /js/github.js (no header, TOC, ACE), it uses the full viewport.
 
-      1. state is the text of the left textarea (?t=..., compressed with lz-string) and the style (?s=...),
-         both kept in the url, so a link to the page carries them
-      2. on every change the right textarea gets the converted text
-      3. it works the other way around too: text typed / pasted on the right goes to the left with the marks
-         of the selected style removed (so the radio has to match the style of the pasted text)
+      1. state kept in the url, so a link to the page carries it: the text (?t=..., compressed with lz-string),
+         the side it was typed on (?f=r for the right one, left is default) and the style (?s=...).
+         The text is stored exactly as typed on that side: the textarea holding it has the green border
+      2. typed on the left: the right textarea gets the converted text
+      3. typed / pasted on the right: the left one gets it with the marks of the selected style removed
+         (so the radio has to match the style of the pasted text). After paste on any side detect() guesses
+         the style of the text and selects its radio, when it is certain
       4. "Copy" puts the converted text in the clipboard
       5. "Reset" clears the text (both textareas and ?t= in the url), the selected style stays
 
@@ -58,9 +60,25 @@
             resize: none;
             box-sizing: border-box;
           }
+
+          /* the textarea whose text is the one kept in the url (colors of gcp-css changed with its variables) */
+          &.strike_in_url {
+            --gcp-css-border: #188038;
+            --gcp-css-primary: #188038;
+            --gcp-css-gray-text: #188038;
+
+            textarea {
+              box-shadow: 0 0 0 1px #188038;
+            }
+          }
         }
         .strike_actions {
+          max-width: 230px;
+
           button {
+            margin-top: 16px;
+          }
+          p {
             margin-top: 16px;
           }
         }
@@ -91,6 +109,11 @@
         <span id="strike_reset_tip" popover="hint" class="gcp-tooltip"
           >Clear text on both sides and in the url, selected style stays</span
         >
+        <p>
+          Not a font: every character gets a Unicode combining mark appended, so the result is plain text you can
+          paste anywhere. Type on either side, the other one follows. The side you typed on last (green border) is
+          saved in the url, so the link restores it.
+        </p>
       </div>
       <div class="input-wrapper">
         <textarea id="strike_source" data-testid="strike-source" placeholder=" " autofocus></textarea>
@@ -108,7 +131,7 @@
       import { createQueryParams } from "/lib/queryparams/core/queryParams.js";
       import { createLocationStore } from "/lib/queryparams/core/locationStore.js";
       // transpiled from ./strikethrough.ts
-      import { STYLES, encode, decode } from "./strikethrough.js";
+      import { STYLES, encode, decode, detect } from "./strikethrough.js";
 
       const qp = createQueryParams({
         text: {
@@ -120,6 +143,16 @@
             const text = LZString.decompressFromEncodedURIComponent(value);
             if (typeof text !== "string" || text === "") throw new Error("not lz-string");
             return text;
+          },
+        },
+        // which textarea the text in the url comes from: "l" = left (plain text), "r" = right (text with marks)
+        side: {
+          default: "l",
+          key: "f",
+          encode: (value) => value,
+          decode: (value) => {
+            if (value === "r") return value;
+            throw new Error("unknown side");
           },
         },
         style: {
@@ -153,26 +186,39 @@
 
       // url -> controls
       function render() {
-        const { text, style } = store.getParams();
-        if (source.value !== text) source.value = text; // do not move the caret while typing
+        const { text, side, style } = store.getParams();
+        const isRight = side === "r";
+        // the side kept in the url gets the text as it is, the other one is calculated from it
+        const sourceValue = isRight ? decode(text, currentStyle()) : text;
+        const resultValue = isRight ? text : encode(text, currentStyle());
+        // assigning the same value again would move the caret while typing
+        if (source.value !== sourceValue) source.value = sourceValue;
+        if (result.value !== resultValue) result.value = resultValue;
         styles.querySelector(`[value="${style}"]`).checked = true;
-        // not while the user types on the right: rewriting the value would move the caret, it is normalised on blur
-        if (document.activeElement !== result) result.value = encode(text, currentStyle());
+        source.parentElement.classList.toggle("strike_in_url", !isRight);
+        result.parentElement.classList.toggle("strike_in_url", isRight);
       }
       store.subscribe(render);
       render();
 
-      // controls -> url
-      source.addEventListener("input", () => store.setParam("text", source.value));
+      // controls -> url: the textarea typed in last is the one memorised
+      // After paste (or drop) on any side the style is guessed from the whole text of that textarea and the radio
+      // follows it. detect() returns null when not certain: then the radio stays as it is.
+      function typed(textarea, side, event) {
+        const updates = { text: textarea.value, side };
+        if (event.inputType === "insertFromPaste" || event.inputType === "insertFromDrop") {
+          const style = detect(textarea.value);
+          if (style) updates.style = style.id;
+        }
+        store.setParams(updates);
+      }
+      source.addEventListener("input", (event) => typed(source, "l", event));
+      result.addEventListener("input", (event) => typed(result, "r", event));
       styles.addEventListener("change", (event) => store.setParam("style", event.target.value));
-
-      // the other way around: right -> left
-      result.addEventListener("input", () => store.setParam("text", decode(result.value, currentStyle())));
-      result.addEventListener("blur", render);
 
       // null = back to default: key removed from the url. Style is not touched.
       reset.addEventListener("click", () => {
-        store.setParam("text", null);
+        store.setParams({ text: null, side: null });
         source.focus();
       });
 
