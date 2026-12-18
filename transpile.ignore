@@ -125,6 +125,15 @@ pages/services/strikethrough/*
 !pages/services/strikethrough/strikethrough.ts
 # --- END: strikethrough text generator ---
 
+# --- BEGIN: fonts side by side comparison ---
+# Transpile only pages/services/font_compare/font_compare.ts -> font_compare.js (right next to it),
+# loaded by pages/services/font_compare/index.html.
+# Relies on 'pages/*' and on '!pages/services/' + 'pages/services/*' from the blocks above.
+!pages/services/font_compare/
+pages/services/font_compare/*
+!pages/services/font_compare/font_compare.ts
+# --- END: fonts side by side comparison ---
+
 root.ts
 es.ts
 bash/socket/*

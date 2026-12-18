@@ -105,6 +105,7 @@ pages/queryparams/core/locationStore.js
 pages/queryparams/core/queryParams.js
 pages/services/analog_time_planner/url_state.js
 pages/services/ascii/index.js
+pages/services/font_compare/font_compare.js
 pages/services/generator/index.js
 pages/services/google_drive_application_data_explorer/google_drive_application_data_explorer.entry.js
 pages/services/google_drive_application_data_explorer/index.js

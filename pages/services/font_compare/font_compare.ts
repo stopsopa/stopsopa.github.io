@@ -179,7 +179,7 @@ const sections: Section[] = [
         .map(
           (w) =>
             `<div class="fc-line" style="font-weight: ${w}">${w} ${PANGRAM}</div>` +
-            `<div class="fc-line" style="font-weight: ${w}; font-style: italic">${w} italic ${PANGRAM}</div>`,
+            `<div class="fc-line" style="font-weight: ${w}; font-style: italic">${w} italic ${PANGRAM}</div>`
         )
         .join(""),
   },
@@ -312,7 +312,7 @@ Second line.</textarea>
       <ul class="fc-files">
         ${FILES.map(
           (file, i) =>
-            `<li data-fc-file="${file}" data-testid="fc-file-${s}-${i}"><span>${file}</span><button type="button" data-fc-file-more aria-label="Actions" data-testid="fc-file-more-${s}-${i}">⋯</button></li>`,
+            `<li data-fc-file="${file}" data-testid="fc-file-${s}-${i}"><span>${file}</span><button type="button" data-fc-file-more aria-label="Actions" data-testid="fc-file-more-${s}-${i}">⋯</button></li>`
         ).join("")}
       </ul>
       <div class="fc-log" data-fc-file-log data-testid="fc-file-log-${s}"></div>
@@ -366,7 +366,8 @@ Second line.</textarea>
   {
     // content is set in apply() every time the font of the side changes
     title: "How to integrate this font",
-    html: (s) => `<ace-editor id="fc-integrate-${s}" lang="html" readonly data-testid="fc-integrate-${s}"></ace-editor>`,
+    html: (s) =>
+      `<ace-editor id="fc-integrate-${s}" lang="html" readonly data-testid="fc-integrate-${s}"></ace-editor>`,
   },
 ];
 
@@ -398,7 +399,7 @@ function render() {
         <section class="fc-row">
           <div class="fc-title">${section.title}</div>
           ${SIDES.map((s) => `<div class="fc-cell fc-cell-${s}" data-fc-side="${s}">${section.html(s)}</div>`).join("")}
-        </section>`,
+        </section>`
     )
     .join("");
 }
@@ -690,18 +691,18 @@ function writeClassesCss() {
   style.textContent =
     markers +
     fonts
-    .map((font) => {
-      const cls = fontClass(font);
-      const features = font.features || "normal";
-      return (
-        `.${cls} { font-family: ${fontFamily(font)}; font-feature-settings: ${features}; }\n` +
-        // back to the font of body (--fc-body-font, "Body font" in the bar) or to the browser default.
-        // initial, not revert: revert on a div is "inherit from the parent", it would switch nothing off
-        `.no${cls} { font-family: var(--fc-body-font, initial); font-feature-settings: var(--fc-body-features, initial); }\n` +
-        `.${cls} :is(input, button, select, textarea) { font-family: inherit; font-feature-settings: inherit; }`
-      );
-    })
-    .join("\n");
+      .map((font) => {
+        const cls = fontClass(font);
+        const features = font.features || "normal";
+        return (
+          `.${cls} { font-family: ${fontFamily(font)}; font-feature-settings: ${features}; }\n` +
+          // back to the font of body (--fc-body-font, "Body font" in the bar) or to the browser default.
+          // initial, not revert: revert on a div is "inherit from the parent", it would switch nothing off
+          `.no${cls} { font-family: var(--fc-body-font, initial); font-feature-settings: var(--fc-body-features, initial); }\n` +
+          `.${cls} :is(input, button, select, textarea) { font-family: inherit; font-feature-settings: inherit; }`
+        );
+      })
+      .join("\n");
 }
 
 /**
@@ -846,7 +847,7 @@ function showCities(input: HTMLInputElement) {
       const li = document.createElement("li");
       li.textContent = text;
       return li;
-    }),
+    })
   );
   list.togglePopover(items.length > 0);
 }
