@@ -1,6 +1,8 @@
 # files
 
-[main config](~/Library/Application Support/Sublime Merge/Packages/User/Default (OSX).sublime-keymap)
+file SublimeMergeConfig is hardlink to "~/Library/Application Support/Sublime Merge/Packages/User/Default (OSX).sublime-keymap" which is link to main sublime merge config
+So when I ask you to work on SublimeMergeConfig think of it as config for sublime merge because it is that.
+
 
 # Commit notes: cmd+s, cmd+e, cmd+d, cmd+u
 
@@ -295,3 +297,25 @@ never run. Other keys (`cmd+e`, `cmd+d`, `cmd+u`) don't look at the message box,
   That is why message `.` typed by hand (or `ai commit`) without notes ends with `Create commit message manually`
 - "Pushed" = the commit is on any remote branch known locally (`git branch -r --contains HEAD`)
 - `cmd+s` replaced "stash", `cmd+e` "use selection for find", `cmd+d` "select next occurrence" and `cmd+u` "soft undo" of Sublime Merge. In its merge tool the keys work as before
+
+# help
+
+```
+cmd+s    use note .git/__commits/<branch>, --amend if not pushed and .git/__commits/<branch> is not there
+         stops when no .git/__commits/<branch> and pushed
+         (LENIENT MODE - avoiding push --force)
+ 
+cmd+d    rotate marks '', '[no ci]', 'q', '[skill]', 'q [skill]' (always, also when pushed)
+ 
+cmd+e    use .git/__commits/<branch>, if it doesn't exist then --amend
+         (AGGRESSIVE MODE)
+ 
+cmd+a    git add .
+ 
+cmd+g    git push
+ 
+cmd+n    git commit -m [no ci
+ 
+cmd+y    git pull
+
+```
