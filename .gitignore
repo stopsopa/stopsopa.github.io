@@ -68,6 +68,8 @@ lib/popover/modal.js
 lib/popover/popover-react.d.js
 lib/popover/popover.d.js
 lib/popover/popover.js
+lib/queryparams/core/locationStore.d.js
+lib/queryparams/core/queryParams.d.js
 libs/drag_v2.js
 libs/drag.js
 pages/bookmarklets/gmail/extract.js
@@ -110,6 +112,7 @@ pages/services/jsdelivr/entries.js
 pages/services/jsdelivr/index.js
 pages/services/map_points/map_points.entry.js
 pages/services/maps_apple_to_google/convert.js
+pages/services/strikethrough/strikethrough.js
 pages/services/xor.js
 pages/typescript/node/lib.js
 pages/typescript/node/transform-types.js

@@ -11,7 +11,7 @@
       under the preceding one), e.g. U+0336 (COMBINING LONG STROKE OVERLAY). So the result is plain text and can be
       pasted anywhere where no formatting is available (chats, commit messages, form fields).
 
-      Styles (list STYLES in the script) replicate https://www.piliapp.com/cool-text/strikethrough-text/ :
+      Conversion itself (list STYLES, encode(), decode()) lives in ./strikethrough.ts. Styles replicate https://www.piliapp.com/cool-text/strikethrough-text/ :
       strike-through U+0336, slash U+0337, underline U+035F, double underline U+0347, dotted line U+0324,
       wave line U+0330. The two overlay styles also get the mark in front of every line, like on that page.
 
@@ -28,7 +28,7 @@
       Tooltips of the buttons: class gcp-tooltip of gcp-css.css shown with native popover="hint" + interestfor
       (polyfill from jsdelivr for browsers without interestfor).
 
-      External files: /css/gcp-css.css (look of the fields and the button), /lib/queryparams (state in the url),
+      External files: ./strikethrough.js (transpiled from ./strikethrough.ts), /css/gcp-css.css (look of the fields and the button), /lib/queryparams (state in the url),
       lz-string from esm.sh.
     -->
     <link rel="stylesheet" href="/css/gcp-css.css" />
@@ -107,16 +107,8 @@
       import LZString from "https://esm.sh/lz-string@1.5.0";
       import { createQueryParams } from "/lib/queryparams/core/queryParams.js";
       import { createLocationStore } from "/lib/queryparams/core/locationStore.js";
-
-      // id: value in the url (?s=), prefix: mark also in front of every line (data-prefix="1" on the replicated page)
-      const STYLES = [
-        { id: "st", label: "Strike-through", mark: "\u0336", prefix: true },
-        { id: "sl", label: "Slash symbol", mark: "\u0337", prefix: true },
-        { id: "u", label: "Underline", mark: "\u035f", prefix: false },
-        { id: "d", label: "Double underline", mark: "\u0347", prefix: false },
-        { id: "o", label: "Dotted line", mark: "\u0324", prefix: false },
-        { id: "w", label: "Wave line", mark: "\u0330", prefix: false },
-      ];
+      // transpiled from ./strikethrough.ts
+      import { STYLES, encode, decode } from "./strikethrough.js";
 
       const qp = createQueryParams({
         text: {
@@ -156,41 +148,8 @@
           `<label for="strike_style_${style.id}">${style.label}</label>`,
       ).join("");
 
-      const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-
-      /**
-       * unstrike("a͟b͟", STYLES[2]) -> "ab"
-       * Only the mark of the given style is removed: marks of other styles might be a legitimate part of the text
-       * (U+0324 and U+0330 are used as diacritics in some languages).
-       */
-      function unstrike(text, style) {
-        return text.replaceAll(style.mark, "");
-      }
 
       const currentStyle = () => STYLES.find((item) => item.id === store.getParams().style);
-
-      /**
-       * strike("ab\nc", STYLES[2]) -> "a͟b͟\nc͟"
-       * Mark goes after a whole grapheme (emoji built from several code points stays in one piece).
-       * Line breaks are left alone. Marks of that style already present are removed first,
-       * so pasting converted text doesn't double them.
-       */
-      function strike(text, style) {
-        const clean = unstrike(text, style);
-        let out = "";
-        let lineStart = true;
-        for (const { segment } of segmenter.segment(clean)) {
-          if (segment === "\n" || segment === "\r" || segment === "\r\n") {
-            out += segment;
-            lineStart = true;
-          } else {
-            if (lineStart && style.prefix) out += style.mark;
-            out += segment + style.mark;
-            lineStart = false;
-          }
-        }
-        return out;
-      }
 
       // url -> controls
       function render() {
@@ -198,7 +157,7 @@
         if (source.value !== text) source.value = text; // do not move the caret while typing
         styles.querySelector(`[value="${style}"]`).checked = true;
         // not while the user types on the right: rewriting the value would move the caret, it is normalised on blur
-        if (document.activeElement !== result) result.value = strike(text, currentStyle());
+        if (document.activeElement !== result) result.value = encode(text, currentStyle());
       }
       store.subscribe(render);
       render();
@@ -208,7 +167,7 @@
       styles.addEventListener("change", (event) => store.setParam("style", event.target.value));
 
       // the other way around: right -> left
-      result.addEventListener("input", () => store.setParam("text", unstrike(result.value, currentStyle())));
+      result.addEventListener("input", () => store.setParam("text", decode(result.value, currentStyle())));
       result.addEventListener("blur", render);
 
       // null = back to default: key removed from the url. Style is not touched.

@@ -116,6 +116,15 @@ pages/queryparams/*
 !pages/queryparams/core/
 # --- END: jsdelivr link generator ---
 
+# --- BEGIN: strikethrough text generator ---
+# Transpile only pages/services/strikethrough/strikethrough.ts -> strikethrough.js (right next to it),
+# loaded by pages/services/strikethrough/index.html.
+# Relies on 'pages/*' and on '!pages/services/' + 'pages/services/*' from the blocks above.
+!pages/services/strikethrough/
+pages/services/strikethrough/*
+!pages/services/strikethrough/strikethrough.ts
+# --- END: strikethrough text generator ---
+
 root.ts
 es.ts
 bash/socket/*

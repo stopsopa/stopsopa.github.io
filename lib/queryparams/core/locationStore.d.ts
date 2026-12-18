@@ -1,5 +1,12 @@
 // GENERATED from locationStore.ts by scripts/transpile.ts - do not edit, edit the .ts file
-import type { CtxArg, ParamUpdates, QueryLocation, QueryParams, ReadableURLSearchParams, ReadonlyValues } from "./queryParams.js";
+import type {
+  CtxArg,
+  ParamUpdates,
+  QueryLocation,
+  QueryParams,
+  ReadableURLSearchParams,
+  ReadonlyValues,
+} from "./queryParams.js";
 /**
  * Tells all stores and onLocationChange() listeners that the url might have changed.
  * Needed only after changing the url with something which is not this library (history.pushState of
@@ -67,24 +74,24 @@ export declare function createHashLocation(): QueryLocation;
  */
 export declare function createMemoryLocation(initial?: string): QueryLocation;
 export type LocationStore<C> = {
-    /**
-     * Decoded + typed values from the current url, defaults filled in.
-     * Returns THE SAME object as long as the governed part of the url is the same. Read only.
-     */
-    getParams: () => ReadonlyValues<C>;
-    /** only the params different than default */
-    getDiff: () => Partial<ReadonlyValues<C>>;
-    /** only the keys governed by this store, in the order of the config */
-    getSearchParams: () => ReadableURLSearchParams;
-    /** null = back to default */
-    setParam: <K extends keyof C>(name: K, value: ParamUpdates<C>[K]) => void;
-    setParams: (updates: ParamUpdates<C>) => void;
-    /** removes all keys governed by this store from the url (e.g. when an instance of a component is deleted) */
-    remove: () => void;
-    /** listener is called only when the part of the url governed by this store changes */
-    subscribe: (listener: (params: ReadonlyValues<C>) => void) => () => void;
-    /** removes all listeners */
-    destroy: () => void;
+  /**
+   * Decoded + typed values from the current url, defaults filled in.
+   * Returns THE SAME object as long as the governed part of the url is the same. Read only.
+   */
+  getParams: () => ReadonlyValues<C>;
+  /** only the params different than default */
+  getDiff: () => Partial<ReadonlyValues<C>>;
+  /** only the keys governed by this store, in the order of the config */
+  getSearchParams: () => ReadableURLSearchParams;
+  /** null = back to default */
+  setParam: <K extends keyof C>(name: K, value: ParamUpdates<C>[K]) => void;
+  setParams: (updates: ParamUpdates<C>) => void;
+  /** removes all keys governed by this store from the url (e.g. when an instance of a component is deleted) */
+  remove: () => void;
+  /** listener is called only when the part of the url governed by this store changes */
+  subscribe: (listener: (params: ReadonlyValues<C>) => void) => () => void;
+  /** removes all listeners */
+  destroy: () => void;
 };
 /**
  * createLocationStore(qp)        config without key function
@@ -97,4 +104,7 @@ export type LocationStore<C> = {
  * another place in the options of the config: createQueryParams(config, keyFn, { location }) -
  * see browserLocation / createHashLocation() / createMemoryLocation() above.
  */
-export declare function createLocationStore<C, Ctx = undefined>(queryParams: QueryParams<C, Ctx>, ...ctxArg: CtxArg<Ctx>): LocationStore<C>;
+export declare function createLocationStore<C, Ctx = undefined>(
+  queryParams: QueryParams<C, Ctx>,
+  ...ctxArg: CtxArg<Ctx>
+): LocationStore<C>;
