@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>stopsopa.github.io</title>
+    <!--
+      Strikethrough text generator: text typed on the left is shown on the right as S̶t̶r̶u̶c̶k̶.
+
+      It is not a font. Every visible character gets a Unicode combining character appended (drawn over or
+      under the preceding one), e.g. U+0336 (COMBINING LONG STROKE OVERLAY). So the result is plain text and can be
+      pasted anywhere where no formatting is available (chats, commit messages, form fields).
+
+      Styles (list STYLES in the script) replicate https://www.piliapp.com/cool-text/strikethrough-text/ :
+      strike-through U+0336, slash U+0337, underline U+035F, double underline U+0347, dotted line U+0324,
+      wave line U+0330. The two overlay styles also get the mark in front of every line, like on that page.
+
+      Self contained page: deliberately without /js/github.js (no header, TOC, ACE), it uses the full viewport.
+
+      1. state is the text of the left textarea (?t=..., compressed with lz-string) and the style (?s=...),
+         both kept in the url, so a link to the page carries them
+      2. on every change the right textarea gets the converted text
+      3. "Copy" puts the converted text in the clipboard
+
+      External files: /css/gcp-css.css (look of the fields and the button), /lib/queryparams (state in the url),
+      lz-string from esm.sh.
+    -->
+    <link rel="stylesheet" href="/css/gcp-css.css" />
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        font-family: "Open Sans", Arial, sans-serif;
+        box-sizing: border-box;
+        padding: 16px;
+      }
+      .strike_page {
+        --gcp-css-field-gap: 0px;
+        display: grid;
+        grid-template-columns: auto 1fr 1fr;
+        gap: 12px 16px;
+        height: 100%;
+
+        .input-wrapper {
+          min-height: 0;
+
+          textarea {
+            height: 100%;
+            resize: none;
+            box-sizing: border-box;
+          }
+        }
+        .strike_actions {
+          button {
+            margin-top: 16px;
+          }
+        }
+      }
+      @media (max-width: 700px) {
+        .strike_page {
+          grid-template-columns: 1fr;
+          grid-template-rows: auto 1fr 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="gcp-css strike_page">
+      <div class="strike_actions">
+        <div class="radio-wrapper" id="strike_styles"></div>
+        <button type="button" id="strike_copy" data-testid="strike-copy">Copy</button>
+      </div>
+      <div class="input-wrapper">
+        <textarea id="strike_source" data-testid="strike-source" placeholder=" " autofocus></textarea>
+        <label for="strike_source">Type text here</label>
+      </div>
+      <div class="input-wrapper">
+        <textarea id="strike_result" data-testid="strike-result" placeholder=" " readonly></textarea>
+        <label for="strike_result">Result</label>
+      </div>
+    </div>
+
+    <script type="module">
+      import LZString from "https://esm.sh/lz-string@1.5.0";
+      import { createQueryParams } from "/lib/queryparams/core/queryParams.js";
+      import { createLocationStore } from "/lib/queryparams/core/locationStore.js";
+
+      // id: value in the url (?s=), prefix: mark also in front of every line (data-prefix="1" on the replicated page)
+      const STYLES = [
+        { id: "st", label: "Strike-through", mark: "\u0336", prefix: true },
+        { id: "sl", label: "Slash symbol", mark: "\u0337", prefix: true },
+        { id: "u", label: "Underline", mark: "\u035f", prefix: false },
+        { id: "d", label: "Double underline", mark: "\u0347", prefix: false },
+        { id: "o", label: "Dotted line", mark: "\u0324", prefix: false },
+        { id: "w", label: "Wave line", mark: "\u0330", prefix: false },
+      ];
+
+      const ALL_MARKS = new RegExp(`[${STYLES.map((style) => style.mark).join("")}]`, "g");
+
+      const qp = createQueryParams({
+        text: {
+          default: "",
+          key: "t",
+          fastChanging: true,
+          encode: (value) => LZString.compressToEncodedURIComponent(value),
+          decode: (value) => {
+            const text = LZString.decompressFromEncodedURIComponent(value);
+            if (typeof text !== "string" || text === "") throw new Error("not lz-string");
+            return text;
+          },
+        },
+        style: {
+          default: STYLES[0].id,
+          key: "s",
+          encode: (value) => value,
+          decode: (value) => {
+            if (STYLES.some((style) => style.id === value)) return value;
+            throw new Error("unknown style");
+          },
+        },
+      });
+
+      const store = createLocationStore(qp);
+
+      const source = document.querySelector("#strike_source");
+      const result = document.querySelector("#strike_result");
+      const copy = document.querySelector("#strike_copy");
+      const styles = document.querySelector("#strike_styles");
+
+      // flat input + label pairs, as gcp-css radio-wrapper expects
+      styles.innerHTML = STYLES.map(
+        (style) =>
+          `<input type="radio" name="strike_style" id="strike_style_${style.id}" value="${style.id}" data-testid="strike-style-${style.id}" />` +
+          `<label for="strike_style_${style.id}">${style.label}</label>`,
+      ).join("");
+
+      const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+      /**
+       * strike("ab\nc", STYLES[2]) -> "a͟b͟\nc͟"
+       * Mark goes after a whole grapheme (emoji built from several code points stays in one piece).
+       * Line breaks are left alone. Marks of all styles already present are removed first,
+       * so pasting converted text doesn't double them and switching style of pasted text works.
+       */
+      function strike(text, style) {
+        const clean = text.replace(ALL_MARKS, "");
+        let out = "";
+        let lineStart = true;
+        for (const { segment } of segmenter.segment(clean)) {
+          if (segment === "\n" || segment === "\r" || segment === "\r\n") {
+            out += segment;
+            lineStart = true;
+          } else {
+            if (lineStart && style.prefix) out += style.mark;
+            out += segment + style.mark;
+            lineStart = false;
+          }
+        }
+        return out;
+      }
+
+      // url -> controls
+      function render() {
+        const { text, style } = store.getParams();
+        if (source.value !== text) source.value = text; // do not move the caret while typing
+        styles.querySelector(`[value="${style}"]`).checked = true;
+        result.value = strike(
+          text,
+          STYLES.find((item) => item.id === style),
+        );
+      }
+      store.subscribe(render);
+      render();
+
+      // controls -> url
+      source.addEventListener("input", () => store.setParam("text", source.value));
+      styles.addEventListener("change", (event) => store.setParam("style", event.target.value));
+
+      copy.addEventListener("click", async () => {
+        await navigator.clipboard.writeText(result.value);
+        copy.textContent = "Copied";
+        setTimeout(() => (copy.textContent = "Copy"), 1200);
+      });
+    </script>
+  </body>
+</html>
