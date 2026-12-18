@@ -364,12 +364,14 @@
         pasted = data ? data.getData("text") : null;
       }
       function typed(textarea, side) {
+        // The url first: hint() renders from the url, called before this it would put the old text back
+        // into the textarea and the pasted one would be lost.
+        store.setParams({ text: textarea.value, side });
         if (pasted !== null) {
           const guess = detect(pasted);
           hint(guess.length > 0 ? guess : detect(textarea.value));
           pasted = null;
         }
-        store.setParams({ text: textarea.value, side });
       }
       for (const [textarea, side] of [
         [source, "l"],

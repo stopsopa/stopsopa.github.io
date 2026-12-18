@@ -38,12 +38,9 @@ export const STYLES: Style[] = [
   { id: "o", label: "Dotted line", mark: "\u0324", prefix: false },
   { id: "w", label: "Wave line", mark: "\u0330", prefix: false },
   /*
-   * Beyond the replicated page. Only marks from the basic "Combining Diacritical Marks" block (U+0300 - U+036F),
-   * which practically every font draws properly, and which are not common diacritics of real languages
-   * (so decode() and detect() are not confused by ordinary text). Deliberately not added:
-   *   - enclosing marks and arrows (U+20D0 - U+20F0): missing or misplaced in many fonts
-   *   - tilde / dot / diaeresis above, dot below (U+0303, U+0307, U+0308, U+0323): real diacritics
-   *   - double tilde / breve / macron above (U+0360, U+035D, U+035E): join two characters, uneven look
+   * Beyond the replicated page, group 1: marks from the basic "Combining Diacritical Marks" block
+   * (U+0300 - U+036F) which practically every font draws properly and which are not common diacritics of real
+   * languages (so decode() and detect() are not confused by ordinary text). The safe ones.
    */
   { id: "ss", label: "Short strike-through", mark: "\u0335", prefix: true },
   { id: "ls", label: "Long slash", mark: "\u0338", prefix: true },
@@ -53,7 +50,133 @@ export const STYLES: Style[] = [
   { id: "ov", label: "Overline", mark: "\u0305", prefix: false },
   { id: "do", label: "Double overline", mark: "\u033f", prefix: false },
   { id: "x", label: "Crosses above", mark: "\u033d", prefix: false },
+  /*
+   * Group 2: all the other combining marks worth having ("as many as possible"), see extra() for their ids.
+   * Less safe than everything above, know what you pick:
+   *   - "above" and "below" contain real diacritics (acute, tilde, diaeresis, cedilla, dot below ...):
+   *     decode() with such style removes them also from ordinary text written with separate (decomposed)
+   *     accents. Letters with built in accent (one code point, the usual case) are not touched
+   *   - "over two characters" marks join a character with the next one, the look is uneven
+   *   - "symbols" (U+20D0 - U+20F0, U+0488, U+0489) are missing or misplaced in many fonts
+   * Not added: U+0345 (changes with letter case), letters above (U+0363 - U+036F) and marks from blocks
+   * hardly any font has (U+1AB0 - U+1AFF, U+1DC0 - U+1DFF).
+   */
+  // above
+  extra(0x0300, "Grave above"),
+  extra(0x0301, "Acute above"),
+  extra(0x0302, "Circumflex above"),
+  extra(0x0303, "Tilde above"),
+  extra(0x0304, "Macron above"),
+  extra(0x0306, "Breve above"),
+  extra(0x0307, "Dot above"),
+  extra(0x0308, "Two dots above"),
+  extra(0x0309, "Hook above"),
+  extra(0x030a, "Ring above"),
+  extra(0x030b, "Double acute above"),
+  extra(0x030c, "Caron above"),
+  extra(0x030d, "Vertical line above"),
+  extra(0x030e, "Double vertical line above"),
+  extra(0x030f, "Double grave above"),
+  extra(0x0310, "Candrabindu above"),
+  extra(0x0311, "Inverted breve above"),
+  extra(0x0312, "Turned comma above"),
+  extra(0x0313, "Comma above"),
+  extra(0x0314, "Reversed comma above"),
+  extra(0x0315, "Comma above right"),
+  extra(0x031a, "Left angle above"),
+  extra(0x033e, "Vertical tilde above"),
+  extra(0x0342, "Perispomeni above"),
+  extra(0x0346, "Bridge above"),
+  extra(0x034a, "Not tilde above"),
+  extra(0x034b, "Homothetic above"),
+  extra(0x034c, "Almost equal above"),
+  extra(0x0350, "Right arrowhead above"),
+  extra(0x0351, "Left half ring above"),
+  extra(0x0352, "Fermata above"),
+  extra(0x0357, "Right half ring above"),
+  extra(0x0358, "Dot above right"),
+  extra(0x035b, "Zigzag above"),
+  // below
+  extra(0x0316, "Grave below"),
+  extra(0x0317, "Acute below"),
+  extra(0x0318, "Left tack below"),
+  extra(0x0319, "Right tack below"),
+  extra(0x031c, "Left half ring below"),
+  extra(0x031d, "Up tack below"),
+  extra(0x031e, "Down tack below"),
+  extra(0x031f, "Plus below"),
+  extra(0x0320, "Minus below"),
+  extra(0x0321, "Palatalized hook below"),
+  extra(0x0322, "Retroflex hook below"),
+  extra(0x0323, "Dot below"),
+  extra(0x0325, "Ring below"),
+  extra(0x0326, "Comma below"),
+  extra(0x0327, "Cedilla"),
+  extra(0x0328, "Ogonek"),
+  extra(0x0329, "Vertical line below"),
+  extra(0x032a, "Bridge below"),
+  extra(0x032b, "Inverted double arch below"),
+  extra(0x032c, "Caron below"),
+  extra(0x032d, "Circumflex below"),
+  extra(0x032e, "Breve below"),
+  extra(0x032f, "Inverted breve below"),
+  extra(0x0331, "Macron below"),
+  extra(0x0339, "Right half ring below"),
+  extra(0x033a, "Inverted bridge below"),
+  extra(0x033b, "Square below"),
+  extra(0x033c, "Seagull below"),
+  extra(0x0348, "Double vertical line below"),
+  extra(0x0349, "Left angle below"),
+  extra(0x034d, "Left right arrow below"),
+  extra(0x034e, "Up arrow below"),
+  extra(0x0353, "X below"),
+  extra(0x0354, "Left arrowhead below"),
+  extra(0x0355, "Right arrowhead below"),
+  extra(0x0356, "Right and up arrowhead below"),
+  extra(0x0359, "Asterisk below"),
+  extra(0x035a, "Double ring below"),
+  // over two characters
+  extra(0x035c, "Double breve below"),
+  extra(0x035d, "Double breve above"),
+  extra(0x035e, "Double macron above"),
+  extra(0x0360, "Double tilde above"),
+  extra(0x0361, "Double inverted breve above"),
+  extra(0x0362, "Double right arrow below"),
+  // symbols
+  extra(0x20d2, "Long vertical line overlay", true),
+  extra(0x20d3, "Short vertical line overlay", true),
+  extra(0x20e5, "Backslash overlay", true),
+  extra(0x20e6, "Double vertical stroke overlay", true),
+  extra(0x20ea, "Left arrow overlay", true),
+  extra(0x20eb, "Long double slash overlay", true),
+  extra(0x20d6, "Left arrow above"),
+  extra(0x20d7, "Right arrow above"),
+  extra(0x20e1, "Left right arrow above"),
+  extra(0x20db, "Three dots above"),
+  extra(0x20dc, "Four dots above"),
+  extra(0x20e9, "Wide bridge above"),
+  extra(0x20f0, "Asterisk above"),
+  extra(0x20e8, "Three dots below"),
+  extra(0x20ee, "Left arrow below"),
+  extra(0x20ef, "Right arrow below"),
+  extra(0x20dd, "Enclosing circle"),
+  extra(0x20de, "Enclosing square"),
+  extra(0x20df, "Enclosing diamond"),
+  extra(0x20e0, "Enclosing prohibition sign"),
+  extra(0x20e3, "Enclosing keycap"),
+  extra(0x20e4, "Enclosing triangle"),
+  extra(0x0488, "Enclosing dots (Cyrillic hundred thousands)"),
+  extra(0x0489, "Enclosing commas (Cyrillic millions)"),
 ];
+
+/**
+ * extra(0x0303, "Tilde above") -> { id: "303", label: "Tilde above", mark: "\u0303", prefix: false }
+ * Style of the group 2 of STYLES. Its id is the hex code of the mark: unique without inventing a short name
+ * for a hundred of marks, and it can't collide with the ids written by hand above (those have no digits).
+ */
+function extra(code: number, label: string, prefix = false): Style {
+  return { id: code.toString(16), label, mark: String.fromCodePoint(code), prefix };
+}
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
