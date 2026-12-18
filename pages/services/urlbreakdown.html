@@ -11,14 +11,18 @@
       The page draws brackets exactly between the letters of the url, the same way as the diagram in node.js docs:
       https://nodejs.org/api/url.html#url-strings-and-url-objects
 
-        - above the input: properties of legacy url.parse()
-        - below the input: properties of WHATWG URL (new URL())
+        - every part is drawn one time, above or below the input (see PARTS in the script), no matter if it is
+          a property of legacy url.parse(), of WHATWG URL (new URL()) or of both
         - hover (or keyboard focus) on a bracket or its label: that substring is shown in inverse video in the input
+          and the status line says which of the two apis has that property
         - click on a bracket or its label: value of that part is copied to the clipboard
+        - the url from the input is kept in the query string of the page (?u=...), so the page can be shared
+        - the link under the status line fills the input with the example url (EXAMPLE in the script)
 
       Standalone on purpose: this page does NOT load /js/github.js (no header, footer, main.css, urlwizzard in
       browser ...). All css and js of the feature is in this file, nothing is transpiled or bundled.
-      The only external file is /css/gcp-css.css (look of the input), themed here with its css variables.
+      External files: /css/gcp-css.css (look of the input), themed here with its css variables,
+      and /lib/queryparams/core/*.js (state in the query string, see `queryparams-vanilla` skill).
       Look: old green phosphor monitor (scanlines, glow) - only shades of green on dark background.
 
       How it works:
@@ -81,6 +85,10 @@
           box-shadow:
             0 0 0 2px #0a2e16,
             0 0 60px rgba(51, 255, 119, 0.18);
+          /* Flicker is here and not on .ub-screen on purpose: animation on the element with the svg filter
+             (or on anything inside of it) makes the browser calculate the whole filter again for every frame,
+             which keeps cpu / gpu busy all the time. Here it is only opacity of already drawn picture. */
+          animation: ub-flicker 5s infinite;
 
           /* cursor is set from js on .ub-tv, see "pointer handling" in the script */
           * {
@@ -136,7 +144,6 @@
           background: radial-gradient(ellipse at center, #06200f 0%, var(--ub-bg) 70%);
           box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.85);
           text-shadow: 0 0 6px rgba(51, 255, 119, 0.55);
-          animation: ub-flicker 5s infinite;
 
           /* bulged glass of old tv: svg filter #ub-crt, built in js (updateCurve()) */
           &.ub-curved {
@@ -178,12 +185,6 @@
           }
         }
 
-        .ub-caption {
-          margin: 0;
-          font-size: calc(12px * var(--ub-s));
-          color: var(--ub-dim);
-        }
-
         .ub-status {
           margin-top: 14px;
           min-height: calc(18px * var(--ub-s));
@@ -195,6 +196,24 @@
           &::after {
             content: "█";
             animation: ub-blink 1s steps(1) infinite;
+          }
+        }
+
+        /* link filling the input with the example url, its text and href are set in js */
+        .ub-example {
+          display: block;
+          margin-top: calc(6px * var(--ub-s));
+          font-size: calc(13px * var(--ub-s));
+          white-space: pre;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          color: var(--ub-dim);
+          text-decoration: none;
+
+          &:hover,
+          &:focus-visible {
+            color: var(--ub-bright);
+            outline: none;
           }
         }
 
@@ -269,6 +288,11 @@
             stroke: transparent;
             stroke-width: calc(9px * var(--ub-s));
             pointer-events: stroke;
+          }
+
+          /* connects pieces of a part which is not one continuous substring of the url (origin) */
+          .ub-gap {
+            stroke-dasharray: calc(2px * var(--ub-s)) calc(5px * var(--ub-s));
           }
 
           .ub-active .ub-line {
@@ -371,15 +395,25 @@
           animation-timing-function: steps(1);
         }
 
-        .ub .ub-screen,
+        .ub .ub-tv,
         .ub .ub-status::after {
           animation: none;
         }
       }
     </style>
     <script type="module">
-      const EXAMPLE =
-        "https://usertes:pasword@sub.domain.co.uk:1025/curl?one=two&three=rour&q=89.67.167.34&dwa=trzy&one=three#hash_bang";
+      import { createQueryParams } from "/lib/queryparams/core/queryParams.js";
+      import { createLocationStore } from "/lib/queryparams/core/locationStore.js";
+
+      // The only place with the example url: change it here.
+      // It is the link under the status line (click fills the input) and the reference length for the zoom of empty page.
+      const EXAMPLE = "https://user:password@sub.domain.co.uk:1025/curl?one=two&three=four#hash_bang";
+
+      // the url from the input lives in the query string of the page: ?u=...
+      const qp = createQueryParams({
+        url: { default: "", key: "u", fastChanging: true, encode: (value) => value, decode: (value) => value },
+      });
+      const store = createLocationStore(qp);
 
       const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -507,36 +541,58 @@
         return parts;
       }
 
-      // properties of legacy url.parse(), drawn above the input
-      function legacy(p, s) {
-        return pick(p, s, ["query", "search", "pathname", "path", "port", "hostname", "host", "auth", "slashes", "protocol", "hash", "href"]); // prettier-ignore
-      }
+      const LEGACY = "url.parse()";
+      const WHATWG = "new URL()";
+      const BOTH = `${LEGACY} + ${WHATWG}`;
 
-      // properties of WHATWG URL, drawn below the input
-      function whatwg(p, s) {
-        const list = pick(p, s, ["protocol", "username", "password", "port", "hostname", "host", "pathname", "search", "hash"]); // prettier-ignore
+      /**
+       * All parts, each drawn one time. "api" says which api has such property (shown in the status line).
+       * "above" is the side of the input the part is drawn on. Picked by hand to use both sides evenly and to keep
+       * the number of lanes low (nothing breaks when parts of one side overlap: lanes() moves them further):
+       *   above: the smallest pieces, then "path" and "href" wrapping them
+       *   below: pieces wrapping or filling gaps between the ones above (auth = username:password,
+       *          host = hostname:port, pathname + search = path), then "origin"
+       */
+      const PARTS = [
+        { name: "protocol", above: true, api: BOTH },
+        { name: "username", above: true, api: WHATWG },
+        { name: "password", above: true, api: WHATWG },
+        { name: "hostname", above: true, api: BOTH },
+        { name: "port", above: true, api: BOTH },
+        { name: "query", above: true, api: LEGACY },
+        { name: "hash", above: true, api: BOTH },
+        { name: "path", above: true, api: LEGACY },
+        { name: "href", above: true, api: BOTH },
+        { name: "slashes", above: false, api: LEGACY },
+        { name: "auth", above: false, api: LEGACY },
+        { name: "host", above: false, api: BOTH },
+        { name: "pathname", above: false, api: BOTH },
+        { name: "search", above: false, api: BOTH },
+        { name: "origin", above: false, api: WHATWG },
+      ];
 
-        // origin = protocol + host, without username and password: in the url these are two separate pieces,
-        // each one highlights itself, but both copy the whole origin
-        if (p.protocol && p.host) {
-          const end = p.slashes ? p.slashes[1] : p.protocol[1];
-          const value = s.slice(p.protocol[0], end) + s.slice(p.host[0], p.host[1]);
-          list.push({ name: "origin", start: p.protocol[0], end, value });
-          list.push({ name: "origin", start: p.host[0], end: p.host[1], value });
+      // list of parts present in the url: PARTS + position and value of each
+      function breakdown(p, s) {
+        const list = [];
+
+        for (const part of PARTS) {
+          if (part.name === "origin") {
+            // origin = protocol + host, without username and password: in the url these are two separate pieces.
+            // Still one part with one label: "ranges" are its pieces (two brackets joined with dotted line),
+            // start - end is the room it takes in the diagram
+            if (p.protocol && p.host) {
+              const end = p.slashes ? p.slashes[1] : p.protocol[1];
+              const value = s.slice(p.protocol[0], end) + s.slice(p.host[0], p.host[1]);
+              const ranges = p.auth ? [[p.protocol[0], end], p.host] : [[p.protocol[0], p.host[1]]];
+              list.push({ ...part, start: p.protocol[0], end: p.host[1], value, ranges });
+            }
+          } else if (p[part.name]) {
+            const [start, end] = p[part.name];
+            list.push({ ...part, start, end, value: s.slice(start, end) });
+          }
         }
 
-        list.push({ name: "href", start: p.href[0], end: p.href[1], value: s });
-
         return list;
-      }
-
-      function pick(p, s, names) {
-        return names
-          .filter((name) => p[name])
-          .map((name) => {
-            const [start, end] = p[name];
-            return { name, start, end, value: s.slice(start, end) };
-          });
       }
 
       /**
@@ -600,6 +656,7 @@
       const above = document.querySelector(".ub-above");
       const below = document.querySelector(".ub-below");
       const status = document.querySelector(".ub-status");
+      const example = document.querySelector(".ub-example");
       const measureEl = document.querySelector(".ub-measure");
 
       // currently highlighted part: { item, group, button } or null
@@ -616,18 +673,25 @@
         return measureEl.getBoundingClientRect().width / count;
       }
 
-      // visible text of the input, with optional [start, end) range in inverse video
-      function renderMirror(range) {
+      // pieces of the part in the text of the url: [[start, end], ...], end exclusive
+      function rangesOf(item) {
+        return item.ranges || [[item.start, item.end]];
+      }
+
+      // visible text of the input, with optional part (see breakdown()) shown in inverse video
+      function renderMirror(item) {
         const value = input.value;
         mirror.textContent = "";
+        let position = 0;
 
-        if (range) {
+        for (const [start, end] of item ? rangesOf(item) : []) {
           const mark = document.createElement("mark");
-          mark.textContent = value.slice(range.start, range.end);
-          mirror.append(value.slice(0, range.start), mark, value.slice(range.end));
-        } else {
-          mirror.append(value);
+          mark.textContent = value.slice(start, end);
+          mirror.append(value.slice(position, start), mark);
+          position = end;
         }
+
+        mirror.append(value.slice(position));
       }
 
       function setActive(entry) {
@@ -642,7 +706,7 @@
           entry.group.classList.add("ub-active");
           entry.button.classList.add("ub-active");
           renderMirror(entry.item);
-          status.textContent = `> ${entry.item.name} = ${entry.item.value} `;
+          status.textContent = `> ${entry.item.name} = ${entry.item.value}   [${entry.item.api}] `;
         } else {
           renderMirror(null);
           status.textContent = STATUS_READY;
@@ -686,7 +750,16 @@
           // yInput: end of the bracket next to the input, yLine: its horizontal line
           const yInput = isAbove ? height - gap : gap;
           const yLine = isAbove ? yInput - reach : yInput + reach;
-          const d = `M ${x1} ${yInput} V ${yLine} H ${x2} V ${yInput}`;
+          const ranges = rangesOf(item);
+          // one bracket per piece of the part
+          const d = ranges
+            .map(([start, end]) => `M ${x0 + start * cw} ${yInput} V ${yLine} H ${x0 + end * cw} V ${yInput}`)
+            .join(" ");
+          // dotted lines joining the pieces, empty when the part is one piece
+          const dGap = ranges
+            .slice(1)
+            .map(([start], i) => `M ${x0 + ranges[i][1] * cw} ${yLine} H ${x0 + start * cw}`)
+            .join(" ");
 
           const group = document.createElementNS(SVG_NS, "g");
           const line = document.createElementNS(SVG_NS, "path");
@@ -694,8 +767,14 @@
           line.setAttribute("d", d);
           const hit = document.createElementNS(SVG_NS, "path");
           hit.setAttribute("class", "ub-hit");
-          hit.setAttribute("d", d);
+          hit.setAttribute("d", `${d} ${dGap}`);
           group.append(line, hit);
+          if (dGap) {
+            const gap = document.createElementNS(SVG_NS, "path");
+            gap.setAttribute("class", "ub-line ub-gap");
+            gap.setAttribute("d", dGap);
+            group.append(gap);
+          }
           svg.append(group);
 
           const button = document.createElement("button");
@@ -962,7 +1041,10 @@
         // width of one character for zoom = 1
         const cw = measure(style, "16px");
 
-        setZoom((scroll.clientWidth - sides) / ((input.value.length + 2) * cw));
+        // empty input: zoom as if the example was there, so its link under the status line fits too
+        const length = input.value.length || EXAMPLE.length;
+
+        setZoom((scroll.clientWidth - sides) / ((length + 2) * cw));
         layout();
 
         const maxHeight = window.innerHeight - 2 * PAGE_MARGIN;
@@ -1005,8 +1087,7 @@
 
         const x0 = input.getBoundingClientRect().left - stage.getBoundingClientRect().left + borderLeft + paddingLeft;
 
-        const parts = value ? parse(value) : {};
-        const hasParts = Object.keys(parts).length > 0;
+        const list = value ? breakdown(parse(value), value) : [];
 
         geometry = { cw, textLeft: borderLeft + paddingLeft };
 
@@ -1016,8 +1097,8 @@
         renderMirror(null);
         status.textContent = STATUS_READY;
 
-        draw(above, hasParts ? legacy(parts, value) : [], { x0, cw, lcw, gap: GAP_ABOVE * zoom, isAbove: true, side: "above" }); // prettier-ignore
-        draw(below, hasParts ? whatwg(parts, value) : [], { x0, cw, lcw, gap: GAP_BELOW * zoom, isAbove: false, side: "below" }); // prettier-ignore
+        draw(above, list.filter((item) => item.above), { x0, cw, lcw, gap: GAP_ABOVE * zoom, isAbove: true, side: "above" }); // prettier-ignore
+        draw(below, list.filter((item) => !item.above), { x0, cw, lcw, gap: GAP_BELOW * zoom, isAbove: false, side: "below" }); // prettier-ignore
       }
 
       input.addEventListener("input", () => {
@@ -1025,10 +1106,26 @@
         if (trimmed !== input.value) {
           input.value = trimmed;
         }
+        store.setParam("url", trimmed);
         render();
       });
 
-      input.value = EXAMPLE;
+      // query string -> input: click on the example link, back / forward of the browser
+      store.subscribe(({ url }) => {
+        if (input.value !== url) {
+          input.value = url;
+          render();
+        }
+      });
+
+      example.textContent = `> example: ${EXAMPLE}`;
+      example.href = `?${qp.apply("", { url: EXAMPLE })}`;
+      example.addEventListener("click", (e) => {
+        e.preventDefault();
+        store.setParam("url", EXAMPLE);
+      });
+
+      input.value = store.getParams().url;
       render();
 
       // font loaded later or resized window change the size of characters and of the input
@@ -1047,7 +1144,6 @@
           <button type="button" class="ub-toggle no-gcp-css" data-testid="urlbreakdown-curve-toggle">[ flat ]</button>
           <a href="/index.html" class="no-gcp-css" data-testid="urlbreakdown-index-link">[ index ]</a>
         </div>
-        <p class="ub-caption no-gcp-css">▲ legacy url.parse()</p>
         <div class="ub-scroll">
           <div class="ub-stage">
             <div class="ub-diagram ub-above" data-testid="urlbreakdown-above"></div>
@@ -1068,8 +1164,8 @@
             <div class="ub-diagram ub-below" data-testid="urlbreakdown-below"></div>
           </div>
         </div>
-        <p class="ub-caption no-gcp-css">▼ WHATWG new URL()</p>
         <div class="ub-status" aria-live="polite" data-testid="urlbreakdown-status"></div>
+        <a class="ub-example no-gcp-css" data-testid="urlbreakdown-example-link"></a>
         <div class="ub-toast" aria-hidden="true" data-testid="urlbreakdown-toast"></div>
       </div>
       </div>
