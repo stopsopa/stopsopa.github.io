@@ -146,3 +146,8 @@ transpile_prettier_pipe_old.js
 skills/bash-tests/test.sh
 skills_search_other_too/bash-tests/test.sh
 
+pages/ai/xx/status/scripts/git_auto_commit/SublimeMergeConfig
+cdn/textarea-resize/textareaResize.js
+cdn/textarea-resize/textareaResize.ts
+cdn/textarea-resize/addCss.js
+cdn/textarea-resize/addCss.ts
