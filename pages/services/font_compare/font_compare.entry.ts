@@ -498,7 +498,7 @@ function integration(font: FontRecord | undefined): string {
   if (font.features) {
     const list = font.features.split(/\s*,\s*/).join(",\n      ");
     on = `\n    font-feature-settings:\n      ${list};`;
-    off = `\n    font-feature-settings: revert;`;
+    off = `\n    font-feature-settings: initial;`;
   }
 
   const style = `<style>
@@ -507,7 +507,12 @@ function integration(font: FontRecord | undefined): string {
   }
 
   .no${cls} {
-    font-family: revert;${off}
+    /*
+      initial = default font of the browser.
+      Not "revert": on an element without font in the browser stylesheet (div, span, p...) revert
+      means "inherit from the parent", so the font of .${cls} would stay.
+    */
+    font-family: initial;${off}
   }
 
   /* form controls don't inherit the font (and its features) by default */
@@ -584,7 +589,8 @@ function writeClassesCss() {
       const features = font.features || "normal";
       return (
         `.${cls} { font-family: ${fontFamily(font)}; font-feature-settings: ${features}; }\n` +
-        `.no${cls} { font-family: revert; font-feature-settings: revert; }\n` +
+        // initial, not revert: revert on a div is "inherit from the parent", it would switch nothing off
+        `.no${cls} { font-family: initial; font-feature-settings: initial; }\n` +
         `.${cls} :is(input, button, select, textarea) { font-family: inherit; font-feature-settings: inherit; }`
       );
     })

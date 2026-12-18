@@ -171,8 +171,9 @@ popover-modal:not(:defined) {
   the demo has to start from the default font to show the class switching the font on.
 */
 .fc-classdemo {
-  font-family: revert;
-  font-feature-settings: revert;
+  /* initial, not revert: revert on a div means "inherit from the parent" = font of the column stays */
+  font-family: initial;
+  font-feature-settings: initial;
 
   .fc-classdemo-box {
     margin-top: 8px;
