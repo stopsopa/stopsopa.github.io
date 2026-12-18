@@ -8,6 +8,7 @@
     />
 
     <title>stopsopa.github.io</title>
+    <script src="https://stopsopa.github.io/alert-webcomponent/alert-box.js"></script>
     <style>
       .pre {
         margin-top: 10px;
@@ -47,6 +48,16 @@
       <!-- <div class="inside" style="max-width: none; padding-left: 80px; padding-right: 30px;"> -->
       <div class="inside">
         <div class="cards">
+          <alert-box type="note" alert="What is this demo">
+            <code>handleCheckboxFixed</code> binds one delegated <code>change</code> listener to the form for a
+            <strong>fixed</strong> set of checkboxes, each registered under a unique key with a css selector.
+            <ul>
+              <li>On every change it calls back with an object like <code>{ a: false, b: true, c: true }</code>, shown in "values" below (newest on top).</li>
+              <li>It can set default checked state from js (here a: off, b: on, c: on, overriding the html), unless <code>dontSetDefaultValues</code>.</li>
+              <li><code>onLoad: true</code> fires the callback once on start, so the initial state is logged immediately.</li>
+              <li>It does not cope with checkboxes added later, see <code>handleCheckboxDynamic</code> for that.</li>
+            </ul>
+          </alert-box>
           <h2>Index</h2>
           <script type="editor" data-lang="sh">
 
@@ -54,9 +65,9 @@
 
             urlwizzard.schema://urlwizzard.hostnegotiated/viewer.html?file=%2Fpages%2Fhtml%2Fcheckbox%2FhandleCheckboxFixed%2FhandleCheckboxFixed.js
 
-                wget urlwizzard.schema://urlwizzard.hostnegotiated/pages/html/checkbox/handleCheckboxFixed%2FhandleCheckboxFixed.ts
+                wget urlwizzard.schema://urlwizzard.hostnegotiated/pages/html/checkbox/handleCheckboxFixed/handleCheckboxFixed.ts
 
-                wget urlwizzard.schema://urlwizzard.hostnegotiated/pages/html/checkbox/handleCheckboxFixed%2FhandleCheckboxFixed.js
+                wget urlwizzard.schema://urlwizzard.hostnegotiated/pages/html/checkbox/handleCheckboxFixed/handleCheckboxFixed.js
 
             urlwizzard.schema://urlwizzard.hostnegotiated/viewer.html?file=%2Fpages%2Fhtml%2Fcheckbox%2FhandleCheckboxFixed%2Findex.ts
           </script>

@@ -8,6 +8,7 @@
     />
 
     <title>stopsopa.github.io</title>
+    <script src="https://stopsopa.github.io/alert-webcomponent/alert-box.js"></script>
     <style>
       .pre {
         margin-top: 10px;
@@ -69,6 +70,19 @@
           <a href="javascript:location.href=location.href.split('?')[0]">off</a>
           <br />
           <a href="javascript:location.search=''">off v2</a>
+          <alert-box type="note" alert="What is this page">
+            Test bench for <code>handleInput</code> (<code>handleInput.ts</code>): a helper that watches text inputs inside
+            a form with one delegated listener on the form.
+            <ul>
+              <li>The four checkboxes below choose which events are listened to; every toggle re-binds the form.</li>
+              <li>Edit, add or remove text inputs in the form: every received event is logged in the panels at the bottom.</li>
+              <li><code>?onLoad</code> fires the handler once for every input already on the page.</li>
+              <li>
+                <code>?observeMutations</code> fires a synthetic <code>mutation</code> event when an input is added or removed.
+              </li>
+              <li>Links "off" / "off v2" drop the flags.</li>
+            </ul>
+          </alert-box>
           <h2>Index</h2>
           <script type="editor" data-lang="sh">
 
