@@ -8,6 +8,9 @@
  *   A ~> B     relative symlink    (file, or directory when path A ends with "/")
  *   A ~~> B    absolute symlink    (file, or directory when path A ends with "/")
  *
+ * "?" right after the arrow ("->?", "~>?", "~~>?") makes the pair optional: skipped when path A doesn't exist
+ * (path A which is only on some machines, e.g. config of an application not installed in CI).
+ *
  * Full documentation (config format, rules for every arrow, options, examples) lives in ONE place - the help page:
  *   NODE_OPTIONS= node bash/hardlink/hardlink.ts --help          (text is in showHelp() below)
  *
@@ -59,8 +62,12 @@ export interface ParsedPair {
   rawB: string;
   resolvedA: string;
   resolvedB: string;
-  // arrow as written in config.md: "->", "~>" or "~~>"
+  // arrow as written in config.md: "->", "~>" or "~~>", with "?" at the end when the pair is optional
   arrow: string;
+  // true when the arrow ends with "?" ("->?", "~>?", "~~>?"): missing path A is not an error, the pair is skipped
+  optional: boolean;
+  // set by validation phase: optional pair and path A doesn't exist - nothing is checked nor done for it
+  skipped?: boolean;
   // kind of link derived from the arrow
   kind: LinkKind;
   // true when path A ends with "/" - path A is declared to be a directory (allowed only for symlinks)
@@ -111,6 +118,7 @@ Arrows (spaces around the arrow are required):
 - \`->\` hardlink (files only)
 - \`~>\` relative symlink (file or directory)
 - \`~~>\` absolute symlink (file or directory)
+- \`?\` right after the arrow (\`->?\`, \`~>?\`, \`~~>?\`): optional pair, skipped when SOURCE doesn't exist
 - directories have to end with / in SOURCE
 
 <!-- prettier-ignore-start -->
@@ -171,6 +179,9 @@ Arrows (kind of link is always explicit):
   A -> B      hardlink           B is another name of file A (same inode). Files only, same filesystem only.
   A ~> B      relative symlink   B is a symlink with path to A relative to the directory of B.
   A ~~> B     absolute symlink   B is a symlink with absolute path to A.
+
+  "?" right after the arrow (A ->? B, A ~>? B, A ~~>? B) makes the pair optional: it is skipped when path A
+  doesn't exist. See "Optional pair" below.
 
 File or directory (explicit too - decided by the end of path A, checked against the disk):
   path A without "/" at the end   A has to be a regular file
@@ -282,6 +293,14 @@ Delete (--delete):
   Validation first (nothing is removed when it fails): B is a real directory (remove it manually), B is the
   same file as A (it would remove the source), parent of B is not writable -> error.
   B which doesn't exist is fine ("Nothing to delete"). Run without --delete afterwards to link everything again.
+
+Optional pair (->?, ~>?, ~~>?):
+  For path A which exists only on some machines (e.g. config of an application which is not installed in CI).
+  - A exists: exactly like the arrow without "?" - the same checks, the same errors.
+  - A doesn't exist: the pair is skipped ("Skipped"), it is not an error. Path B is not checked and not touched,
+    whatever is there (also with --aggressive).
+  - With --gitignore path B of a skipped pair is still added, so gitignore is the same on every machine.
+  - --unlink and --delete work like for the arrow without "?" (they never require path A).
 
 Other safety nets:
   - The same path B used by two pairs with different path A or different arrow -> error.
@@ -1136,6 +1155,7 @@ const BLOCK_END = "<!-- prettier-ignore-end -->";
  *   ->   hardlink
  *   ~>   relative symlink (target relative to the directory of B)
  *   ~~>  absolute symlink
+ * "?" right after the arrow ("->?", "~>?", "~~>?"): optional pair, see ParsedPair.optional.
  * Only syntax is handled here - what is allowed for which arrow is checked in validation phase.
  *
  * Pairs are accepted only inside of <!-- prettier-ignore-start --> ... <!-- prettier-ignore-end --> blocks
@@ -1178,8 +1198,8 @@ export function parseConfigFile(content: string, baseDir: string): ParsedPair[] 
       }
       continue;
     }
-    // Match: left \s+(->|~>|~~>)\s+ right
-    const match = trimmed.match(/^(.*?)\s+(->|~>|~~>)\s+(.*)$/);
+    // Match: left \s+(->|~>|~~>)(\?)?\s+ right
+    const match = trimmed.match(/^(.*?)\s+(->|~>|~~>)(\?)?\s+(.*)$/);
     if (match) {
       if (blockOpenedAt === 0) {
         blockErrors.push(`line ${lineNumber}: pair outside of the block: ${trimmed}`);
@@ -1187,8 +1207,9 @@ export function parseConfigFile(content: string, baseDir: string): ParsedPair[] 
       }
 
       const rawA = extractPathString(match[1]);
-      const arrow = match[2];
-      const rawB = extractPathString(match[3]);
+      const optional = match[3] === "?";
+      const arrow = `${match[2]}${optional ? "?" : ""}`;
+      const rawB = extractPathString(match[4]);
 
       const expandedA = expandHome(rawA);
       const expandedB = expandHome(rawB);
@@ -1196,7 +1217,7 @@ export function parseConfigFile(content: string, baseDir: string): ParsedPair[] 
       const resolvedA = path.resolve(baseDir, expandedA);
       const resolvedB = path.resolve(baseDir, expandedB);
 
-      const kind = ARROWS[arrow];
+      const kind = ARROWS[match[2]];
 
       // path A ending with "/" declares a directory (path.resolve above already stripped that "/")
       const isDir = rawA.endsWith("/");
@@ -1216,6 +1237,7 @@ export function parseConfigFile(content: string, baseDir: string): ParsedPair[] 
         resolvedA,
         resolvedB,
         arrow,
+        optional,
         kind,
         isDir,
         symlinkTarget,
@@ -1437,12 +1459,18 @@ export async function run(args: string[]): Promise<void> {
     // hardlink pair ("->")           - checks in the order described in PLAN.md live in validateFilePair()
     // symlink pair ("~>" or "~~>")   - path B has to be (or become) a symlink to file/directory A
     //   --aggressive: path B which is in the way is not an error, the reason why it will be replaced lands in pair.overwritten
-    const pairError = isHardlink
-      ? validateFilePair(pair, options.aggressive)
-      : validateSymlinkPair(pair, options.aggressive);
-    if (pairError !== null) {
-      errors.push(pairError);
-      continue;
+    if (pair.optional && !fs.existsSync(pair.resolvedA)) {
+      // optional pair ("->?", "~>?", "~~>?") and nothing under path A: not an error, the pair is skipped.
+      // Path B is not checked (and never touched), only its entry for gitignore is still added below
+      pair.skipped = true;
+    } else {
+      const pairError = isHardlink
+        ? validateFilePair(pair, options.aggressive)
+        : validateSymlinkPair(pair, options.aggressive);
+      if (pairError !== null) {
+        errors.push(pairError);
+        continue;
+      }
     }
 
     // - with --gitignore: path B has to be inside of the directory of gitignore file
@@ -1467,6 +1495,11 @@ export async function run(args: string[]): Promise<void> {
   // # execution phase
   for (const pair of pairs) {
     console.log(`\n${pair.rawLine}`);
+
+    if (pair.skipped) {
+      console.log(`   Skipped: optional pair ("${pair.arrow}"), path A does not exist: "${pair.resolvedA}"`);
+      continue;
+    }
 
     try {
       const changed =

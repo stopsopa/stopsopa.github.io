@@ -153,6 +153,9 @@ echo "${REVERSE}tests/041/test.sh${RESET}"
 echo "${REVERSE}tests/042/test.sh${RESET}"
 /bin/bash "${_DIR}/tests/042/test.sh"
 
+echo "${REVERSE}tests/043/test.sh${RESET}"
+/bin/bash "${_DIR}/tests/043/test.sh"
+
 cat <<EEE
 
     🎉 All hardlink tests passed!

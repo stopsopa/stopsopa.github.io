@@ -75,6 +75,20 @@ NODE_OPTIONS= node bash/hardlink/hardlink.ts --help
 - hardlink to a directory is not possible - use `~>` or `~~>`
 - relative symlink: path to A relative to the directory of B
 
+### Optional pair: `->?`, `~>?`, `~~>?`
+
+`?` glued to the end of the arrow: the pair is skipped (line `Skipped: optional pair ...`, not an error) when path A
+doesn't exist. For path A which is only on some machines, e.g. config of an application which is not installed in CI:
+
+```
+~/Library/Application Support/Tool/config.json ->? ./tool_config.json
+```
+
+- path A exists: exactly like the arrow without `?`, the same checks and errors
+- path A missing: path B is not checked and not touched (also with `--aggressive`), but with `--gitignore` it is
+  still added, so gitignore is the same on every machine
+- use it only for such pairs: ordinary arrow reports missing path A, which is what catches a typo in the path
+
 ## Usage
 
 ```
@@ -120,7 +134,7 @@ any markdown here (but not pairs)
 <!-- prettier-ignore-end -->
 ```
 
-- one pair per line, spaces around the arrow are required
+- one pair per line, spaces around the arrow are required (`?` of an optional pair belongs to the arrow: `A ->? B`)
 - path: plain, in quotes (spaces in path) or markdown link `[label](path)`; `~` is the home directory
 - **pairs have to be inside of `<!-- prettier-ignore-start -->` ... `<!-- prettier-ignore-end -->`**
   (any number of blocks) - otherwise prettier escapes `*` and `_` in paths.

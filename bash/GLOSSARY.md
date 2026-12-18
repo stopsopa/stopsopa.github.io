@@ -61,7 +61,7 @@ descriptions so an AI pass can fill them in afterwards.
 - [gitwormhole/pull.sh](gitwormhole/pull.sh): Scripts for syncing changes across git worktrees or branches.
 - [gitwormhole/push.sh](gitwormhole/push.sh): Scripts for syncing changes across git worktrees or branches.
 - [grepP.sh](grepP.sh): Wrapper for grep with Perl-compatible regular expressions (grep -P).
-- [hardlink/hardlink.sh](hardlink/hardlink.sh): Pure bash port (bash 3.2 compatible, no node) of hardlink/hardlink.ts - the same config format, options, messages and test suite: links path B to path A for every "A -> B" (hardlink), "A ~> B" (relative symlink), "A ~~> B" (absolute symlink) pair from a markdown config, with --pwd, --gitignore, --unlink and --template.
+- [hardlink/hardlink.sh](hardlink/hardlink.sh): Pure bash port (bash 3.2 compatible, no node) of hardlink/hardlink.ts - the same config format, options, messages and test suite: links path B to path A for every "A -> B" (hardlink), "A ~> B" (relative symlink), "A ~~> B" (absolute symlink) pair from a markdown config, with --pwd, --gitignore, --unlink and --template. "?" after the arrow ("A ->? B") = optional pair, skipped when path A doesn't exist.
 - [headtail.sh](headtail.sh): Displays beginning and ending lines of files or stream output.
 - [inarray.sh](inarray.sh): Checks if an item exists within a bash array.
 - [isMac.sh](isMac.sh): Checks if current operating system is macOS.
@@ -159,7 +159,7 @@ descriptions so an AI pass can fill them in afterwards.
 
 - [fs/sync_via_ssh/sync.sh](fs/sync_via_ssh/sync.sh): Live-syncs a machine directory to a remote host: sources the machine's scripts/.env.sh, runs hostwall check, then pipes recursive fswatch events (ignoring .git/node_modules) through transform.ts, filter-gitignored.ts (.syncignore) and sync.ts.
 
-- [hardlink/hardlink.ts](hardlink/hardlink.ts): Reads a markdown config of path pairs with explicit arrow ("A -> B" hardlink, "A ~> B" relative symlink, "A ~~> B" absolute symlink; directory = path A ending with "/", symlinks only) and, after strict validation (existence, readability, same filesystem, matching content), links B to A; optional --pwd base dir and --gitignore to register B paths between "# hardlink.ts" markers.
+- [hardlink/hardlink.ts](hardlink/hardlink.ts): Reads a markdown config of path pairs with explicit arrow ("A -> B" hardlink, "A ~> B" relative symlink, "A ~~> B" absolute symlink; directory = path A ending with "/", symlinks only) and, after strict validation (existence, readability, same filesystem, matching content), links B to A; optional --pwd base dir and --gitignore to register B paths between "# hardlink.ts" markers. "?" after the arrow ("A ->? B") = optional pair, skipped when path A doesn't exist (e.g. in CI).
 - [pwd_fix.sh](pwd_fix.sh): Codemod reading file paths from stdin: in each script whose $_SHELL case block repeats _PWD="$(pwd)" inside the zsh/sh/\* branches, removes those lines and emits a single \_PWD="$(pwd)" after esac, reporting updated files.
 
 - [file/fuzzyMultiple.ts](file/fuzzyMultiple.ts): Multiple choice version (checkboxes) of file/fuzzy.ts, sibling of prompt/checkbox.sh: list given with `--list <(...)` (not through stdin), drawn on /dev/tty, Tab ticks rows, Ctrl+T toggles all rows matching the search, Ctrl+R unticks all, Enter prints ticked values to stdout in order of the list (nothing ticked = empty output, exit 0; Esc = exit 1). `--preselected <(...)` ticks given values from the start.

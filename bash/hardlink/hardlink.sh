@@ -12,6 +12,9 @@
 #   A ~> B     relative symlink    (file, or directory when path A ends with "/")
 #   A ~~> B    absolute symlink    (file, or directory when path A ends with "/")
 #
+# "?" right after the arrow ("->?", "~>?", "~~>?") makes the pair optional: skipped when path A doesn't exist
+# (path A which is only on some machines, e.g. config of an application not installed in CI).
+#
 # Usage (full documentation is the help page, text is in show_help() below):
 #
 #   /bin/bash bash/hardlink/hardlink.sh --help
@@ -347,6 +350,9 @@ Arrows (kind of link is always explicit):
   A ~> B      relative symlink   B is a symlink with path to A relative to the directory of B.
   A ~~> B     absolute symlink   B is a symlink with absolute path to A.
 
+  "?" right after the arrow (A ->? B, A ~>? B, A ~~>? B) makes the pair optional: it is skipped when path A
+  doesn't exist. See "Optional pair" below.
+
 File or directory (explicit too - decided by the end of path A, checked against the disk):
   path A without "/" at the end   A has to be a regular file
   path A with "/" at the end      A has to be a directory (only with ~> and ~~>)
@@ -458,6 +464,14 @@ Delete (--delete):
   same file as A (it would remove the source), parent of B is not writable -> error.
   B which doesn't exist is fine ("Nothing to delete"). Run without --delete afterwards to link everything again.
 
+Optional pair (->?, ~>?, ~~>?):
+  For path A which exists only on some machines (e.g. config of an application which is not installed in CI).
+  - A exists: exactly like the arrow without "?" - the same checks, the same errors.
+  - A doesn't exist: the pair is skipped ("Skipped"), it is not an error. Path B is not checked and not touched,
+    whatever is there (also with --aggressive).
+  - With --gitignore path B of a skipped pair is still added, so gitignore is the same on every machine.
+  - --unlink and --delete work like for the arrow without "?" (they never require path A).
+
 Other safety nets:
   - The same path B used by two pairs with different path A or different arrow -> error.
 
@@ -497,6 +511,7 @@ Arrows (spaces around the arrow are required):
 - `->` hardlink (files only)
 - `~>` relative symlink (file or directory)
 - `~~>` absolute symlink (file or directory)
+- `?` right after the arrow (`->?`, `~>?`, `~~>?`): optional pair, skipped when SOURCE doesn't exist
 - directories have to end with / in SOURCE
 
 <!-- prettier-ignore-start -->
@@ -689,7 +704,8 @@ P_RAW_A=()  # path A as written in config.md
 P_RAW_B=()  # path B as written in config.md
 P_RES_A=()  # absolute path A
 P_RES_B=()  # absolute path B
-P_ARROW=()  # arrow as written in config.md: "->", "~>" or "~~>"
+P_ARROW=()  # arrow as written in config.md: "->", "~>" or "~~>", with "?" at the end when the pair is optional
+P_OPTIONAL=() # "1" when the arrow ends with "?" ("->?", "~>?", "~~>?"): missing path A is not an error, the pair is skipped
 P_KIND=()   # kind of link derived from the arrow: hardlink | symlink-relative | symlink-absolute
 P_IS_DIR=() # "1" when path A ends with "/" - path A is declared to be a directory (allowed only for symlinks)
 P_TARGET=() # only for symlink pairs: what symlink B should contain (relative or absolute path to A)
@@ -723,6 +739,7 @@ function extract_path {
 # Returns 1 when the line is not a pair, otherwise raw tokens in PAIR_A, PAIR_ARROW, PAIR_B.
 #   a.txt -> b.txt           PAIR_A="a.txt"  PAIR_ARROW="->"  PAIR_B="b.txt"
 #   a ~> b -> c              PAIR_A="a"      PAIR_ARROW="~>"  PAIR_B="b -> c"
+#   a.txt ->? b.txt          PAIR_A="a.txt"  PAIR_ARROW="->?" PAIR_B="b.txt"    (optional pair)
 #   a->b    /    a ->b       not a pair (no whitespaces around the arrow)
 function split_pair {
   local REST="${1}"
@@ -744,6 +761,9 @@ function split_pair {
       "->"[[:space:]]*) PAIR_ARROW="->" ;;
       "~>"[[:space:]]*) PAIR_ARROW="~>" ;;
       "~~>"[[:space:]]*) PAIR_ARROW="~~>" ;;
+      "->?"[[:space:]]*) PAIR_ARROW="->?" ;;
+      "~>?"[[:space:]]*) PAIR_ARROW="~>?" ;;
+      "~~>?"[[:space:]]*) PAIR_ARROW="~~>?" ;;
     esac
 
     if [[ -n "${PAIR_ARROW}" ]]; then
@@ -767,6 +787,7 @@ function split_pair {
 #   ->   hardlink
 #   ~>   relative symlink (target relative to the directory of B)
 #   ~~>  absolute symlink
+# "?" right after the arrow ("->?", "~>?", "~~>?"): optional pair, see P_OPTIONAL.
 # Only syntax is handled here - what is allowed for which arrow is checked in validation phase.
 #
 # Pairs are accepted only inside of <!-- prettier-ignore-start --> ... <!-- prettier-ignore-end --> blocks
@@ -792,6 +813,7 @@ function parse_config_file {
   local RES_A
   local RES_B
   local KIND
+  local OPTIONAL
   local IS_DIR
   local TARGET
   local MSG
@@ -854,7 +876,12 @@ function parse_config_file {
 
       # symlink content: absolute path to A ("~~>"), or path to A relative to the directory of B ("~>")
       TARGET=""
-      case "${PAIR_ARROW}" in
+      OPTIONAL="0"
+      if [[ "${PAIR_ARROW}" == *"?" ]]; then
+        OPTIONAL="1"
+      fi
+      # the arrow without "?"
+      case "${PAIR_ARROW%"?"}" in
         "->")
           KIND="hardlink"
           ;;
@@ -876,6 +903,7 @@ function parse_config_file {
       P_RES_A+=("${RES_A}")
       P_RES_B+=("${RES_B}")
       P_ARROW+=("${PAIR_ARROW}")
+      P_OPTIONAL+=("${OPTIONAL}")
       P_KIND+=("${KIND}")
       P_IS_DIR+=("${IS_DIR}")
       P_TARGET+=("${TARGET}")
@@ -903,6 +931,7 @@ function load_pair {
   RES_A="${P_RES_A[${1}]}"
   RES_B="${P_RES_B[${1}]}"
   ARROW="${P_ARROW[${1}]}"
+  OPTIONAL="${P_OPTIONAL[${1}]}"
   KIND="${P_KIND[${1}]}"
   IS_DIR="${P_IS_DIR[${1}]}"
   TARGET="${P_TARGET[${1}]}"
@@ -1844,6 +1873,9 @@ ERRORS=()
 # only with --aggressive: what was wrong with path B of the pair with the same index (it will be replaced), "" when nothing
 P_OVERWRITTEN=()
 
+# "1" for optional pair of the same index when path A doesn't exist - nothing is checked nor done for it
+P_SKIPPED=()
+
 # entries for gitignore are computed here (not after execution phase),
 # so path B which gitignore can't reach is reported before anything is changed
 GITIGNORE_ENTRIES=()
@@ -1857,6 +1889,7 @@ for ((I = 0; I < ${#P_LINE[@]}; I++)); do
   load_pair "${I}"
 
   P_OVERWRITTEN[${I}]=""
+  P_SKIPPED[${I}]=""
 
   LABEL_B="Symlink B"
   if [[ "${KIND}" == "hardlink" ]]; then
@@ -1883,16 +1916,22 @@ for ((I = 0; I < ${#P_LINE[@]}; I++)); do
   # hardlink pair ("->")           - checks in the order described in PLAN.md live in validate_file_pair()
   # symlink pair ("~>" or "~~>")   - path B has to be (or become) a symlink to file/directory A
   #   --aggressive: path B which is in the way is not an error, the reason why it will be replaced lands in V_OVERWRITTEN
-  if [[ "${KIND}" == "hardlink" ]]; then
-    validate_file_pair
+  if [[ "${OPTIONAL}" == "1" && ! -e "${RES_A}" ]]; then
+    # optional pair ("->?", "~>?", "~~>?") and nothing under path A: not an error, the pair is skipped.
+    # Path B is not checked (and never touched), only its entry for gitignore is still added below
+    P_SKIPPED[${I}]="1"
   else
-    validate_symlink_pair
+    if [[ "${KIND}" == "hardlink" ]]; then
+      validate_file_pair
+    else
+      validate_symlink_pair
+    fi
+    if [[ -n "${V_ERR}" ]]; then
+      ERRORS+=("${V_ERR}")
+      continue
+    fi
+    P_OVERWRITTEN[${I}]="${V_OVERWRITTEN}"
   fi
-  if [[ -n "${V_ERR}" ]]; then
-    ERRORS+=("${V_ERR}")
-    continue
-  fi
-  P_OVERWRITTEN[${I}]="${V_OVERWRITTEN}"
 
   # - with --gitignore: path B has to be inside of the directory of gitignore file
   if [[ -n "${RESOLVED_GITIGNORE}" ]]; then
@@ -1917,6 +1956,11 @@ for ((I = 0; I < ${#P_LINE[@]}; I++)); do
   load_pair "${I}"
 
   printf '\n%s\n' "${RAW_LINE}"
+
+  if [[ "${P_SKIPPED[${I}]}" == "1" ]]; then
+    printf '%s\n' "   Skipped: optional pair (\"${ARROW}\"), path A does not exist: \"${RES_A}\""
+    continue
+  fi
 
   EXEC_ERR=""
   if [[ "${KIND}" == "hardlink" ]]; then
