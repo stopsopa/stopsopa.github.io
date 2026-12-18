@@ -118,11 +118,11 @@ cat <<EEE
 
 /bin/bash bash/hardlink/hardlink.sh --help
 
-/bin/bash bash/hardlink/hardlink.sh hardlink.md --gitignore .gitignore
+/bin/bash bash/hardlink/hardlink.sh hardlink.md --gitignore .gitignore --aggressive
 
 EEE
 
-/bin/bash bash/hardlink/hardlink.sh hardlink.md --gitignore .gitignore
+/bin/bash bash/hardlink/hardlink.sh hardlink.md --gitignore .gitignore --aggressive
 `,
       description: `create all links listed in hardlink.md (e.g. files in /cdn directory) and add them to .gitignore, build.sh does the same`,
       confirm: false,

@@ -16,6 +16,7 @@ Arrows (spaces around the arrow are required):
 
 <!-- prettier-ignore-start -->
 [bash/test.sh](bash/test.sh) -> skills_search_other_too/bash-tests/test.sh
+[Sublime Merge config](~/Library/Application Support/Sublime Merge/Packages/User/Default (OSX).sublime-keymap) -> [SublimeMergeConfig](pages/ai/xx/status/scripts/git_auto_commit/SublimeMergeConfig)
 skills_search_other_too/textarea-resize/textareaResize.js -> cdn/textarea-resize/textareaResize.js
 skills_search_other_too/textarea-resize/textareaResize.ts -> cdn/textarea-resize/textareaResize.ts
 skills_search_other_too/textarea-resize/addCss.js -> cdn/textarea-resize/addCss.js
