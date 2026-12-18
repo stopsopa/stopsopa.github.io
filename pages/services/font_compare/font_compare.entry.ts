@@ -47,8 +47,8 @@ import "./font_compare.css";
 
 type FontRecord = {
   family: string;
-  // url of css with @font-face rules (CDN)
-  css?: string;
+  // url of css with @font-face rules (CDN), or list of urls when the CDN has one css per weight / style
+  css?: string | string[];
   // local directory fonts/<dir>/ with font.css, used when there is no "css"
   dir?: string;
   // value for css font-feature-settings, e.g. "zero", "ss01"
@@ -456,16 +456,32 @@ function fontClass(font: FontRecord): string {
   );
 }
 
+/**
+ * Urls of css files of the font: "css" of the record (one or many) or font.css of local directory.
+ * Empty for native fonts.
+ */
+function fontCssUrls(font: FontRecord): string[] {
+  if (font.css) {
+    return Array.isArray(font.css) ? font.css : [font.css];
+  }
+  if (font.dir) {
+    return [new URL(`fonts/${font.dir}/font.css`, location.href).href];
+  }
+  return [];
+}
+
 function loadFontCss(font: FontRecord) {
-  const id = `fc-font-css-${fontId(font)}`;
-  if (fontSource(font) === "native" || document.getElementById(id)) {
+  const cls = `fc-font-css-${fontId(font)}`;
+  if (document.querySelector(`link.${cls}`)) {
     return;
   }
-  const link = document.createElement("link");
-  link.id = id;
-  link.rel = "stylesheet";
-  link.href = font.css || new URL(`fonts/${font.dir}/font.css`, location.href).href;
-  document.head.append(link);
+  for (const href of fontCssUrls(font)) {
+    const link = document.createElement("link");
+    link.className = cls;
+    link.rel = "stylesheet";
+    link.href = href;
+    document.head.append(link);
+  }
 }
 
 /**
@@ -517,8 +533,10 @@ function integrationLoad(font: FontRecord): string {
   }
 
   if (source === "cdn") {
-    const css = font.css as string;
-    const origin = new URL(css).origin;
+    const urls = fontCssUrls(font);
+    const origin = new URL(urls[0]).origin;
+    const links = urls.map((url) => `<link rel="stylesheet" href="${url}" />`).join("\n");
+    const imports = urls.map((url) => `@import url("${url}");`).join("\n  ");
     let preconnect = `<link rel="preconnect" href="${origin}" />`;
     if (origin === "https://fonts.googleapis.com") {
       preconnect += `\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />`;
@@ -527,11 +545,11 @@ function integrationLoad(font: FontRecord): string {
   ${font.family}: loaded from CDN. In <head>.
   Only rel="stylesheet" loads something (css with @font-face, font files are fetched from there).
   rel="preconnect" loads nothing: optional hint to open connections to the CDN earlier.
-  Alternative to the rel="stylesheet" line only, at the top of a css file (slower, the browser finds it later):
-  @import url("${css}");
+  Alternative to the rel="stylesheet" lines only, at the top of a css file (slower, the browser finds it later):
+  ${imports}
 -->
 ${preconnect}
-<link rel="stylesheet" href="${css}" />`;
+${links}`;
   }
 
   const path = new URL(`fonts/${font.dir}/font.css`, location.href).pathname;

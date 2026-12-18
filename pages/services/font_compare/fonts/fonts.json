@@ -18,6 +18,18 @@
     "features": "\"liga\" 1, \"calt\" 1, \"zero\", \"ss01\""
   },
   {
+    "family": "OpenDyslexic",
+    "name": "OpenDyslexic (dyslexia friendly)",
+    "class": "opendyslexic",
+    "fallback": "sans-serif",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@fontsource/opendyslexic/400.css",
+      "https://cdn.jsdelivr.net/npm/@fontsource/opendyslexic/400-italic.css",
+      "https://cdn.jsdelivr.net/npm/@fontsource/opendyslexic/700.css",
+      "https://cdn.jsdelivr.net/npm/@fontsource/opendyslexic/700-italic.css"
+    ]
+  },
+  {
     "family": "Roboto Slab",
     "class": "roboto_slab",
     "fallback": "serif",

@@ -33,7 +33,7 @@ The page doesn't load `/js/github.js` on purpose (its css would set the font of 
 | field      | required | meaning                                                                                              |
 | ---------- | -------- | ---------------------------------------------------------------------------------------------------- |
 | `family`   | yes      | exactly the `font-family` name declared by the css of the font (or name of the installed font). Used as `font-family: "<family>"`. A css generic keyword (`system-ui`, `serif`, `monospace`...) is allowed and is not quoted |
-| `css`      | no       | url of a stylesheet with `@font-face` rules on a CDN                                                 |
+| `css`      | no       | url of a stylesheet with `@font-face` rules on a CDN. Array of urls when the CDN has one css per weight / style (fontsource on jsdelivr: `.../npm/@fontsource/<font>/400.css`, `700.css`, `400-italic.css`; don't use jsdelivr `/combine/`: relative urls of font files in these css break) |
 | `dir`      | no       | name of directory `fonts/<dir>/` in this project, with `font.css`. Used only when there is no `css` |
 | `name`     | no       | label on the list, default: `family`                                                                 |
 | `fallback` | no       | appended as is after the font: `"Inter var", Inter, sans-serif`. Usually one generic family, can be a list. Used for missing glyphs and when the font is not available |
@@ -168,6 +168,7 @@ format of the record changes.
 
 - native: system-ui, Arial, Helvetica, Verdana, Tahoma, Trebuchet MS, Times New Roman, Georgia, Courier New, Comic Sans (family `Comic Sans MS`)
 - CDN (rsms.me): Inter
+- CDN (jsdelivr, fontsource): OpenDyslexic (dyslexia friendly; only weights 400 and 700, normal + italic)
 - CDN (Google Fonts): Roboto Slab, IBM Plex Mono, JetBrains Mono
 - local: none
 
