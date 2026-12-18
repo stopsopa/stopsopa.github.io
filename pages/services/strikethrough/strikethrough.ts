@@ -11,9 +11,13 @@
  *
  *   import { STYLES, encode, decode, detect } from "./strikethrough.js";
  *
- *   encode("ab\nc", STYLES[2]); // "a͟b͟\nc͟"
- *   decode("a͟b͟\nc͟", STYLES[2]); // "ab\nc"
- *   detect(encode("ab\nc", STYLES[2])); // STYLES[2], null when not certain
+ * All three functions work with a LIST of styles: a text can be encoded with several styles at once.
+ * Tests: ./strikethrough.test.ts (/bin/bash test__node.sh pages/services/strikethrough/strikethrough.test.ts)
+ *
+ *   const styles = [STYLES[2], STYLES[0]];
+ *   const encoded = encode("ab\nc", styles); // styles applied from the first to the last
+ *   decode(encoded, styles); // "ab\nc", styles undone from the last to the first
+ *   detect(encoded); // [STYLES[2], STYLES[0]], [] when nothing recognised
  */
 
 export type Style = {
@@ -54,48 +58,92 @@ export const STYLES: Style[] = [
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 /**
- * decode("a͟b͟", STYLES[2]) -> "ab"
- * Only the mark of the given style is removed: marks of other styles might be a legitimate part of the text
+ * decode(encode("ab", [STYLES[2], STYLES[3]]), [STYLES[2], STYLES[3]]) -> "ab"
+ * Undoes encode() called with the same list: styles are taken from the last one to the first one.
+ * Only the marks of the given styles are removed: marks of other styles might be a legitimate part of the text
  * (U+0324 and U+0330 are used as diacritics in some languages).
  */
-export function decode(text: string, style: Style): string {
-  return text.replaceAll(style.mark, "");
+export function decode(text: string, styles: Style[]): string {
+  let out = text;
+  for (const style of [...styles].reverse()) {
+    out = out.replaceAll(style.mark, "");
+  }
+  return out;
 }
 
 /**
- * detect("a͟b͟\nc͟") -> STYLES[2], detect("abc") -> null
- * Guess of the style a text was encoded with, used to preselect the style after paste. Only a helper:
- * it counts marks of every style and returns the winner only when it is clearly one style, otherwise null:
- *   - no marks, or just one (single mark is more likely a diacritic than an encoded text)
- *   - mixed styles: the second most frequent mark has more than half of the count of the first
- *   - marks on less than half of the visible characters (text with diacritics, not an encoded one)
+ * detect(encode("abc", [STYLES[2], STYLES[3]])) -> [STYLES[2], STYLES[3]], detect("abc") -> []
+ * Guess of the list of styles a text was encoded with, in the order they were applied, so the result can be
+ * given straight to decode(). Only a helper, it is allowed to be wrong and it prefers to say nothing:
+ * a style is reported only when
+ *   - its mark is there at least twice (single mark is more likely a diacritic than an encoded text)
+ *   - its mark is on at least half of the visible characters (otherwise: text with diacritics, not an encoded one)
+ * Empty list = nothing recognised.
+ *
+ * Order: every pass of encode() appends its mark after the marks of the previous passes, so the style applied
+ * first is the closest to the letter. Styles are sorted by average position of their mark behind the letter.
+ * (Text which went through Unicode normalisation might have the marks reordered: the list of styles is then
+ * still right, their order might not be. It doesn't matter for decode().)
  */
-export function detect(text: string): Style | null {
-  const counted = STYLES.map((style) => ({ style, count: text.split(style.mark).length - 1 })).sort(
-    (a, b) => b.count - a.count
-  );
-  const [first, second] = counted;
-
-  if (first.count < 2) return null;
-  if (second.count * 2 > first.count) return null;
+export function detect(text: string): Style[] {
+  const byMark = new Map(STYLES.map((style) => [style.mark, style]));
+  const stats = new Map(STYLES.map((style) => [style, { count: 0, positions: 0, positioned: 0 }]));
 
   let visible = 0;
   for (const { segment } of segmenter.segment(text)) {
     if (segment.trim() !== "") visible += 1;
-  }
-  if (first.count * 2 < visible) return null;
 
-  return first.style;
+    const chars = [...segment];
+    // mark standing alone (the one put in front of a line) says nothing about the order
+    const hasLetter = !byMark.has(chars[0]);
+    chars.forEach((char, index) => {
+      const style = byMark.get(char);
+      if (style) {
+        const stat = stats.get(style)!;
+        stat.count += 1;
+        if (hasLetter) {
+          stat.positions += index;
+          stat.positioned += 1;
+        }
+      }
+    });
+  }
+
+  const average = (style: Style) => {
+    const stat = stats.get(style)!;
+    return stat.positioned > 0 ? stat.positions / stat.positioned : 0;
+  };
+
+  return STYLES.filter((style) => {
+    const { count } = stats.get(style)!;
+    return count >= 2 && count * 2 >= visible;
+  }).sort((a, b) => average(a) - average(b));
 }
 
 /**
- * encode("ab\nc", STYLES[2]) -> "a͟b͟\nc͟"
- * Mark goes after a whole grapheme (emoji built from several code points stays in one piece).
- * Line breaks are left alone. Marks of that style already present are removed first,
- * so encoding already encoded text doesn't double them.
+ * encode("ab\nc", [STYLES[2]]) -> "a͟b͟\nc͟"
+ * encode("ab", [STYLES[2], STYLES[3]]) -> "a͇͟b͇͟"
+ * Styles are applied one after another, from the first one to the last one: every next one works on the
+ * result of the previous one. Empty list = text returned as it is.
+ * Marks of all given styles already present in the text are removed first, so encoding already encoded text
+ * gives the same text, nothing is doubled.
  */
-export function encode(text: string, style: Style): string {
-  const clean = decode(text, style);
+export function encode(text: string, styles: Style[]): string {
+  let out = decode(text, styles);
+  for (const style of styles) {
+    out = encodeOne(out, style);
+  }
+  return out;
+}
+
+/**
+ * One pass of encode().
+ * Mark goes after a whole grapheme (emoji built from several code points stays in one piece, marks of
+ * previous passes belong to the grapheme too). Line breaks are left alone. Marks of that style already present
+ * are removed first, so encoding already encoded text doesn't double them.
+ */
+function encodeOne(text: string, style: Style): string {
+  const clean = text.replaceAll(style.mark, "");
   let out = "";
   let lineStart = true;
   for (const { segment } of segmenter.segment(clean)) {

@@ -39,6 +39,7 @@ TESTS=(
   "js/jsdelivr/githubUrl.test.ts"
   "js/jsdelivr/combine.test.ts"
   "pages/services/jsdelivr/entries.test.ts"
+  "pages/services/strikethrough/strikethrough.test.ts"
 )
 
 if [[ "${1}" = "--help" ]]; then

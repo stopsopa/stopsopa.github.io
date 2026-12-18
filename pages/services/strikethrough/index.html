@@ -10,22 +10,27 @@
       It is not a font. Every visible character gets a Unicode combining character appended (drawn over or
       under the preceding one), e.g. U+0336 (COMBINING LONG STROKE OVERLAY). So the result is plain text and can be
       pasted anywhere where no formatting is available (chats, commit messages, form fields).
+      Several styles can be used at once (one after another): the more of them, the less readable the text.
 
-      Conversion itself (list STYLES, encode(), decode(), detect()) lives in ./strikethrough.ts. Styles replicate https://www.piliapp.com/cool-text/strikethrough-text/ :
-      strike-through U+0336, slash U+0337, underline U+035F, double underline U+0347, dotted line U+0324,
-      wave line U+0330. The two overlay styles also get the mark in front of every line, like on that page.
+      Conversion itself (list STYLES, encode(), decode(), detect()) lives in ./strikethrough.ts, tests in
+      ./strikethrough.test.ts. First six styles replicate https://www.piliapp.com/cool-text/strikethrough-text/
 
       Self contained page: deliberately without /js/github.js (no header, TOC, ACE), it uses the full viewport.
 
-      1. state kept in the url, so a link to the page carries it: the text (?t=..., compressed with lz-string),
-         the side it was typed on (?f=r for the right one, left is default) and the style (?s=...).
+      1. styles are picked by moving them from the list "Available" to the list "Selected": drag and drop, or
+         click / Enter (also the only way on touch screens, where native drag and drop doesn't work).
+         Order of "Selected" (changed by dragging) is the order of encoding: from top to bottom
+      2. state kept in the url, so a link to the page carries it, in this order: selected styles (?s=u.st, ids
+         joined with a dot, first to see which encoding the link holds), the side the text was typed on (?f=r for
+         the right one, left is default) and the text as the last one (?t=..., compressed with lz-string).
          The text is stored exactly as typed on that side: the textarea holding it has the green border
-      2. typed on the left: the right textarea gets the converted text
-      3. typed / pasted on the right: the left one gets it with the marks of the selected style removed
-         (so the radio has to match the style of the pasted text). After paste on any side detect() guesses
-         the style of the text and selects its radio, when it is certain
-      4. "Copy" puts the converted text in the clipboard
-      5. "Reset" clears the text (both textareas and ?t= in the url), the selected style stays
+      3. typed on the left: the right textarea gets the converted text
+      4. typed / pasted on the right: the left one gets it with the marks of the selected styles removed
+         (so "Selected" has to match the styles of the pasted text). After paste on any side detect() guesses
+         the styles of the text and marks them green with the number of their order (hint only, lists are
+         not changed)
+      5. "Copy" puts the converted text in the clipboard
+      6. "Reset" clears the text (both textareas, ?t= and ?f= in the url), selected styles stay
 
       Tooltips of the buttons: class gcp-tooltip of gcp-css.css shown with native popover="hint" + interestfor
       (polyfill from jsdelivr for browsers without interestfor).
@@ -47,6 +52,7 @@
       }
       .strike_page {
         --gcp-css-field-gap: 0px;
+        --strike-green: #188038;
         display: grid;
         grid-template-columns: auto 1fr 1fr;
         gap: 12px 16px;
@@ -63,17 +69,23 @@
 
           /* the textarea whose text is the one kept in the url (colors of gcp-css changed with its variables) */
           &.strike_in_url {
-            --gcp-css-border: #188038;
-            --gcp-css-primary: #188038;
-            --gcp-css-gray-text: #188038;
+            --gcp-css-border: var(--strike-green);
+            --gcp-css-primary: var(--strike-green);
+            --gcp-css-gray-text: var(--strike-green);
 
             textarea {
-              box-shadow: 0 0 0 1px #188038;
+              box-shadow: 0 0 0 1px var(--strike-green);
             }
           }
         }
         .strike_actions {
-          max-width: 230px;
+          width: 230px;
+          min-height: 0;
+          overflow-y: auto;
+
+          h2 {
+            margin: 0 0 6px;
+          }
 
           button {
             margin-top: 16px;
@@ -82,11 +94,94 @@
             margin-top: 16px;
           }
         }
+
+        /* "Selected" and "Available": targets of drag and drop */
+        .strike_list {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          min-height: 34px;
+          margin-bottom: 14px;
+          padding: 4px;
+          border: 1px dashed #99999b;
+          border-radius: 4px;
+
+          &:empty::before {
+            content: attr(data-empty);
+            padding: 6px 4px;
+            font-size: 12px;
+            color: #5f6368;
+          }
+
+          /* a style is dragged over this list */
+          &.strike_over {
+            border-color: var(--strike-green);
+            background: #e6f4ea;
+          }
+
+          /* the dragged style will land at the end of the list */
+          &.strike_drop_end {
+            box-shadow: 0 3px 0 var(--strike-green);
+          }
+        }
+
+        .strike_item {
+          display: flex;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 5px 8px;
+          border: 1px solid #dadce0;
+          border-radius: 4px;
+          background: #ffffff;
+          font-size: 14px;
+          cursor: grab;
+          user-select: none;
+
+          &:hover,
+          &:focus-visible {
+            border-color: #1a73e8;
+            outline: none;
+          }
+
+          &.strike_dragging {
+            opacity: 0.4;
+          }
+
+          /* the dragged style will land above this one */
+          &.strike_drop_before {
+            box-shadow: 0 -3px 0 var(--strike-green);
+          }
+
+          /* style the pasted text seems to be written in (hint only), data-detected = its order */
+          &.strike_detected {
+            border-color: var(--strike-green);
+            color: var(--strike-green);
+            font-weight: bold;
+
+            &::after {
+              content: attr(data-detected);
+              flex: none;
+              align-self: center;
+              min-width: 16px;
+              border-radius: 8px;
+              font-size: 11px;
+              line-height: 16px;
+              text-align: center;
+              background: var(--strike-green);
+              color: #ffffff;
+            }
+          }
+        }
       }
       @media (max-width: 700px) {
         .strike_page {
           grid-template-columns: 1fr;
           grid-template-rows: auto 1fr 1fr;
+
+          .strike_actions {
+            width: auto;
+            max-height: 45vh;
+          }
         }
       }
     </style>
@@ -94,7 +189,20 @@
   <body>
     <div class="gcp-css strike_page">
       <div class="strike_actions">
-        <div class="radio-wrapper" id="strike_styles"></div>
+        <h2>Selected (applied top to bottom)</h2>
+        <div
+          class="strike_list"
+          id="strike_selected"
+          data-testid="strike-selected"
+          data-empty="Drag styles here or click them"
+        ></div>
+        <h2>Available</h2>
+        <div
+          class="strike_list"
+          id="strike_available"
+          data-testid="strike-available"
+          data-empty="All styles are selected"
+        ></div>
         <button type="button" id="strike_copy" data-testid="strike-copy" interestfor="strike_copy_tip">Copy</button>
         <button
           type="button"
@@ -107,12 +215,14 @@
         </button>
         <span id="strike_copy_tip" popover="hint" class="gcp-tooltip">Copy converted text (right side) to clipboard</span>
         <span id="strike_reset_tip" popover="hint" class="gcp-tooltip"
-          >Clear text on both sides and in the url, selected style stays</span
+          >Clear text on both sides and in the url, selected styles stay</span
         >
         <p>
-          Not a font: every character gets a Unicode combining mark appended, so the result is plain text you can
-          paste anywhere. Type on either side, the other one follows. The side you typed on last (green border) is
-          saved in the url, so the link restores it.
+          Not a font: every character gets Unicode combining marks appended, so the result is plain text you can
+          paste anywhere. Drag styles to "Selected" (or click them): they are applied from top to bottom, the more
+          of them, the less readable the text. Type on either side, the other one follows. The side you typed on
+          last (green border) is saved in the url, so the link restores it. After paste the styles the text seems to
+          be written in turn green, numbered in the order they were applied.
         </p>
       </div>
       <div class="input-wrapper">
@@ -133,16 +243,22 @@
       // transpiled from ./strikethrough.ts
       import { STYLES, encode, decode, detect } from "./strikethrough.js";
 
+      // type of the data of a dragged style: custom, so dropping it on a textarea does nothing
+      const DRAG_TYPE = "application/x-strike-style";
+
+      // Order of the params here is their order in the url: styles first (visible at the beginning of the link),
+      // the long compressed text last.
       const qp = createQueryParams({
-        text: {
-          default: "",
-          key: "t",
-          fastChanging: true,
-          encode: (value) => LZString.compressToEncodedURIComponent(value),
+        // ids of selected styles, in the order of encoding
+        styles: {
+          default: [],
+          key: "s",
+          encode: (value) => value.join("."),
           decode: (value) => {
-            const text = LZString.decompressFromEncodedURIComponent(value);
-            if (typeof text !== "string" || text === "") throw new Error("not lz-string");
-            return text;
+            const ids = value.split(".");
+            const known = ids.every((id) => STYLES.some((style) => style.id === id));
+            if (known && new Set(ids).size === ids.length) return ids;
+            throw new Error("unknown or repeated style");
           },
         },
         // which textarea the text in the url comes from: "l" = left (plain text), "r" = right (text with marks)
@@ -155,13 +271,15 @@
             throw new Error("unknown side");
           },
         },
-        style: {
-          default: STYLES[0].id,
-          key: "s",
-          encode: (value) => value,
+        text: {
+          default: "",
+          key: "t",
+          fastChanging: true,
+          encode: (value) => LZString.compressToEncodedURIComponent(value),
           decode: (value) => {
-            if (STYLES.some((style) => style.id === value)) return value;
-            throw new Error("unknown style");
+            const text = LZString.decompressFromEncodedURIComponent(value);
+            if (typeof text !== "string" || text === "") throw new Error("not lz-string");
+            return text;
           },
         },
       });
@@ -172,53 +290,191 @@
       const result = document.querySelector("#strike_result");
       const copy = document.querySelector("#strike_copy");
       const reset = document.querySelector("#strike_reset");
-      const styles = document.querySelector("#strike_styles");
+      const actions = document.querySelector(".strike_actions");
+      const selected = document.querySelector("#strike_selected");
+      const available = document.querySelector("#strike_available");
 
-      // flat input + label pairs, as gcp-css radio-wrapper expects
-      styles.innerHTML = STYLES.map(
-        (style) =>
-          `<input type="radio" name="strike_style" id="strike_style_${style.id}" value="${style.id}" data-testid="strike-style-${style.id}" />` +
-          `<label for="strike_style_${style.id}">${style.label}</label>`,
-      ).join("");
+      const byId = (id) => STYLES.find((item) => item.id === id);
+      const currentStyles = () => store.getParams().styles.map(byId);
 
+      // ids of styles guessed by detect() for the last pasted text, in the order they were applied (hint)
+      let detected = [];
+      // what the two lists currently show: they are rebuilt only when it changes, not on every typed letter
+      let listsShown = null;
 
-      const currentStyle = () => STYLES.find((item) => item.id === store.getParams().style);
+      function createItem(style) {
+        const item = document.createElement("div");
+        item.className = "strike_item";
+        item.draggable = true;
+        item.tabIndex = 0;
+        item.setAttribute("role", "button");
+        item.dataset.id = style.id;
+        item.dataset.testid = `strike-style-${style.id}`;
+        // label is written in its own style: it is its own preview
+        item.textContent = encode(style.label, [style]);
+        const order = detected.indexOf(style.id);
+        if (order > -1) {
+          item.classList.add("strike_detected");
+          item.dataset.detected = order + 1;
+        }
+        return item;
+      }
+
+      function renderLists(ids) {
+        const key = `${ids.join(".")}|${detected.join(".")}`;
+        if (key === listsShown) return;
+        listsShown = key;
+        selected.replaceChildren(...ids.map((id) => createItem(byId(id))));
+        available.replaceChildren(...STYLES.filter((style) => !ids.includes(style.id)).map(createItem));
+      }
 
       // url -> controls
       function render() {
-        const { text, side, style } = store.getParams();
+        const { text, side, styles } = store.getParams();
         const isRight = side === "r";
         // the side kept in the url gets the text as it is, the other one is calculated from it
-        const sourceValue = isRight ? decode(text, currentStyle()) : text;
-        const resultValue = isRight ? text : encode(text, currentStyle());
+        const sourceValue = isRight ? decode(text, currentStyles()) : text;
+        const resultValue = isRight ? text : encode(text, currentStyles());
         // assigning the same value again would move the caret while typing
         if (source.value !== sourceValue) source.value = sourceValue;
         if (result.value !== resultValue) result.value = resultValue;
-        styles.querySelector(`[value="${style}"]`).checked = true;
+        renderLists(styles);
         source.parentElement.classList.toggle("strike_in_url", !isRight);
         result.parentElement.classList.toggle("strike_in_url", isRight);
       }
-      store.subscribe(render);
-      render();
 
-      // controls -> url: the textarea typed in last is the one memorised
-      // After paste (or drop) on any side the style is guessed from the whole text of that textarea and the radio
-      // follows it. detect() returns null when not certain: then the radio stays as it is.
-      function typed(textarea, side, event) {
-        const updates = { text: textarea.value, side };
-        if (event.inputType === "insertFromPaste" || event.inputType === "insertFromDrop") {
-          const style = detect(textarea.value);
-          if (style) updates.style = style.id;
-        }
-        store.setParams(updates);
+      // After paste (or drop) on any side the styles of the text are guessed and marked green in the lists.
+      // Only a hint: the lists are not changed, the user decides.
+      function hint(styles) {
+        detected = styles.map((style) => style.id);
+        render();
       }
-      source.addEventListener("input", (event) => typed(source, "l", event));
-      result.addEventListener("input", (event) => typed(result, "r", event));
-      styles.addEventListener("change", (event) => store.setParam("style", event.target.value));
 
-      // null = back to default: key removed from the url. Style is not touched.
+      store.subscribe(render);
+      // first render, with the hint for the text which came with the link
+      hint(detect(store.getParams().text));
+
+      // controls -> url: the textarea typed in last is the one memorised.
+      // Styles are guessed from the pasted piece itself ("paste" / "drop" event, which comes before "input"), not
+      // from the whole textarea: encoded text pasted next to a longer plain one would not be recognised (too few
+      // marks). The whole textarea is only the fallback. detect() returns empty list when not certain.
+      let pasted = null;
+      function remember(event) {
+        const data = event.clipboardData || event.dataTransfer;
+        pasted = data ? data.getData("text") : null;
+      }
+      function typed(textarea, side) {
+        if (pasted !== null) {
+          const guess = detect(pasted);
+          hint(guess.length > 0 ? guess : detect(textarea.value));
+          pasted = null;
+        }
+        store.setParams({ text: textarea.value, side });
+      }
+      for (const [textarea, side] of [
+        [source, "l"],
+        [result, "r"],
+      ]) {
+        textarea.addEventListener("paste", remember);
+        textarea.addEventListener("drop", remember);
+        textarea.addEventListener("input", () => typed(textarea, side));
+      }
+
+      /*
+        Lists of styles: native html drag and drop + click.
+          - dropped on "Selected": the style lands above the item under the cursor (or at the end)
+          - dropped on "Available": the style is removed from selected (order of "Available" is fixed)
+          - click / Enter / space on a style: moves it to the other list (added at the end of "Selected")
+      */
+      let dragged = null; // id of the style being dragged
+
+      function clearDropMarks() {
+        for (const list of [selected, available]) list.classList.remove("strike_over", "strike_drop_end");
+        for (const item of actions.querySelectorAll(".strike_drop_before")) item.classList.remove("strike_drop_before");
+      }
+
+      // item of "Selected" above which the dragged style would land, null = at the end
+      function itemBelowCursor(event) {
+        for (const item of selected.querySelectorAll(".strike_item")) {
+          if (item.dataset.id === dragged) continue;
+          const rect = item.getBoundingClientRect();
+          if (event.clientY < rect.top + rect.height / 2) return item;
+        }
+        return null;
+      }
+
+      function toggle(id) {
+        const ids = store.getParams().styles;
+        store.setParam("styles", ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]);
+      }
+
+      actions.addEventListener("dragstart", (event) => {
+        const item = event.target.closest(".strike_item");
+        if (!item) return;
+        dragged = item.dataset.id;
+        event.dataTransfer.setData(DRAG_TYPE, dragged);
+        event.dataTransfer.effectAllowed = "move";
+        item.classList.add("strike_dragging");
+      });
+
+      actions.addEventListener("dragend", () => {
+        dragged = null;
+        clearDropMarks();
+        for (const item of actions.querySelectorAll(".strike_dragging")) item.classList.remove("strike_dragging");
+      });
+
+      for (const list of [selected, available]) {
+        list.addEventListener("dragover", (event) => {
+          if (dragged === null) return;
+          // without it the browser doesn't allow the drop
+          event.preventDefault();
+          clearDropMarks();
+          list.classList.add("strike_over");
+          if (list === selected) {
+            const below = itemBelowCursor(event);
+            if (below) {
+              below.classList.add("strike_drop_before");
+            } else {
+              list.classList.add("strike_drop_end");
+            }
+          }
+        });
+
+        list.addEventListener("dragleave", (event) => {
+          if (!list.contains(event.relatedTarget)) clearDropMarks();
+        });
+
+        list.addEventListener("drop", (event) => {
+          if (dragged === null) return;
+          event.preventDefault();
+          const ids = store.getParams().styles.filter((id) => id !== dragged);
+          if (list === selected) {
+            const below = itemBelowCursor(event);
+            const index = below ? ids.indexOf(below.dataset.id) : ids.length;
+            ids.splice(index, 0, dragged);
+          }
+          clearDropMarks();
+          store.setParam("styles", ids);
+        });
+      }
+
+      actions.addEventListener("click", (event) => {
+        const item = event.target.closest(".strike_item");
+        if (item) toggle(item.dataset.id);
+      });
+
+      actions.addEventListener("keydown", (event) => {
+        const item = event.target.closest(".strike_item");
+        if (item && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          toggle(item.dataset.id);
+        }
+      });
+
+      // null = back to default: key removed from the url. Selected styles are not touched.
       reset.addEventListener("click", () => {
         store.setParams({ text: null, side: null });
+        hint([]);
         source.focus();
       });
 
