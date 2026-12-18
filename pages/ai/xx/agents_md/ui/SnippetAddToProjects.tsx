@@ -1,12 +1,22 @@
 /**
- * Modal ("popover-react-modal-dialog" skill) which adds one snippet to many md files of projects at once.
- * Opened by "add to projects" of a row of the tab "Snippets" (SearchTab.tsx).
+ * Modal ("popover-react-modal-dialog" skill) which adds one snippet to many md files of projects at once - or,
+ * in the mode "detach", takes it out of them (the snippet itself stays in the library).
+ * Opened by "add to projects" / "detach from projects" of a row of the tab "Snippets" (SearchTab.tsx).
  *
  *   <SnippetAddToProjects
  *     snippet={adding}                   // path of the snippet, null: closed
  *     onClose={() => setAdding(null)}
  *     onAdded={() => reload()}           // something was written (the report may still be opened)
  *   />
+ *
+ *   <SnippetAddToProjects mode="detach" snippet={detaching} onClose={...} onAdded={...} />
+ *
+ * Mode "detach" - the same modal, the same controls, with these differences:
+ *   - only projects which list the snippet are in the table, and of them only md files which list it (taken from
+ *     "md_files[].snippets" of the answer of POST /agents_md/project/search - no endpoint of its own)
+ *   - "Detach from N md files" - POST /agents_md/snippet/remove_from_projects (cmd "remove_snippet" of matcher):
+ *     body of the snippet cut out of every selected md file, the snippet taken off "snippets" of that md file
+ *   - data-testid: "agents-md-detach-from-projects..." instead of "agents-md-add-to-projects..."
  *
  * Steps:
  *   header: the title + [copy] [open in IDE] of the snippet right after it (FileLine.tsx), AGENTS_MD_STORAGE as the
@@ -48,7 +58,9 @@ import { DEFAULT_PROJECT_PRIORITY } from "./urlState.ts";
 import "./SnippetAddToProjects.css";
 
 type Props = {
-  // path of the snippet to add, null: the modal is closed
+  // "add" (default): append the snippet to md files, "detach": cut it out of md files which list it
+  mode?: "add" | "detach";
+  // path of the snippet to add / detach, null: the modal is closed
   snippet: string | null;
   onClose: () => void;
   // called after the request: md files / json files of projects may have changed
@@ -61,12 +73,15 @@ export type AddedMdFile = {
   md_file: string;
   project_dir_abs: string;
   md_file_abs: string;
-  result: "added" | "already" | "missing" | "error";
-  // lines of the body in the md file (1-based, inclusive), null: "missing" / "error"
+  // "added" / "already": add, "removed" / "not_found": detach (../matcher/MATCHER.md "remove_snippet")
+  result: "added" | "already" | "removed" | "not_found" | "missing" | "error";
+  // lines of the body in the md file (1-based, inclusive; detach: before it was removed), null: "missing" / "error"
   start: number | null;
   end: number | null;
-  // the snippet was put on "snippets" of the md file by this request
-  listed: boolean;
+  // add: the snippet was put on "snippets" of the md file by this request
+  listed?: boolean;
+  // detach: the snippet was taken off "snippets" of the md file by this request
+  unlisted?: boolean;
   error: string | null;
 };
 
@@ -92,12 +107,19 @@ const key = (project: string, md_file: string) => `${project}\u0000${md_file}`;
 const RESULT: Record<AddedMdFile["result"], string> = {
   added: "added",
   already: "already there (only listed)",
+  removed: "removed",
+  not_found: "body not in the md file (only taken off the list)",
   missing: "md file doesn't exist",
   error: "error",
 };
 
-export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Props) {
+export default function SnippetAddToProjects({ mode = "add", snippet, onClose, onAdded }: Props) {
   const open = snippet !== null;
+
+  const detach = mode === "detach";
+
+  // prefix of every data-testid of the modal
+  const prefix = detach ? "agents-md-detach-from-projects" : "agents-md-add-to-projects";
 
   const [query, setQuery] = useState<ProjectQuery>(EMPTY_QUERY);
 
@@ -180,21 +202,29 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
   ]);
 
   // one row per md file of every valid project, in the order of the search
-  const rows = projects.flatMap((project) =>
-    project.md_files.map((row) => ({
-      project,
-      md_file: row.md_file,
-      // md file lists the snippet already: nothing to add
-      listed: row.snippets.includes(snippet ?? ""),
-    }))
-  );
+  // detach: only md files which list the snippet
+  const rows = projects
+    .flatMap((project) =>
+      project.md_files.map((row) => ({
+        project,
+        md_file: row.md_file,
+        // md file lists the snippet already: nothing to add / something to detach
+        listed: row.snippets.includes(snippet ?? ""),
+      }))
+    )
+    .filter((row) => !detach || row.listed);
+
+  // projects of the table. detach: only the ones which list the snippet
+  const shown = projects.filter((project) => rows.some((row) => row.project === project));
 
   // distinct names of md files of all projects: one column each
   const mdNames = [...new Set(rows.map((row) => row.md_file))].sort();
 
   // keys of all md files with that name which can be selected
   const selectable = (md_file: string) =>
-    rows.filter((row) => row.md_file === md_file && !row.listed).map((row) => key(row.project.name, row.md_file));
+    rows
+      .filter((row) => row.md_file === md_file && row.listed === detach)
+      .map((row) => key(row.project.name, row.md_file));
 
   // checkbox changed by hand: "picked" of its column follows it, gone when all or none are checked
   function toggle(id: string, md_file: string) {
@@ -269,7 +299,11 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
         .filter((row) => selected.has(key(row.project.name, row.md_file)))
         .map((row) => ({ project: row.project.name, md_file: row.md_file }));
 
-      setDone(await api<AddToProjectsResponse>("POST", "/snippet/add_to_projects", { snippet, targets }));
+      const path = detach ? "/snippet/remove_from_projects" : "/snippet/add_to_projects";
+
+      const json = await api<AddToProjectsResponse>("POST", path, { snippet, targets });
+
+      setDone(json);
 
       onAdded();
     } catch (e) {
@@ -286,7 +320,7 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
         onClose={onClose}
         header={
           <>
-            Add snippet to projects: {snippet ?? ""}
+            {detach ? "Detach snippet from projects" : "Add snippet to projects"}: {snippet ?? ""}
             {/*
               right after the title (not pushed to the "x"): [copy] [open in IDE] of the snippet (<FileLine
               input={false}>, ../CONTEXT.md "Presenting files"), AGENTS_MD_STORAGE as the project
@@ -296,7 +330,7 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
                 <FileLine
                   value={snippet}
                   label={`snippet ${snippet}`}
-                  testid="agents-md-add-to-projects-open"
+                  testid={`${prefix}-open`}
                   open={{ snippet }}
                   input={false}
                 />
@@ -308,14 +342,14 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
         lightDismiss={false}
         animation="fade"
         {...{ class: "gcp-css" }}
-        data-testid="agents-md-add-to-projects"
+        data-testid={`${prefix}`}
         footer={
           <>
             <button
               type="button"
               className="secondary"
               onClick={onClose}
-              data-testid="agents-md-add-to-projects-cancel"
+              data-testid={`${prefix}-cancel`}
             >
               Cancel
             </button>
@@ -323,9 +357,10 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
               type="button"
               onClick={add}
               disabled={selected.size === 0 || sending}
-              data-testid="agents-md-add-to-projects-add"
+              data-testid={`${prefix}-add`}
             >
-              {sending ? "Adding..." : `Add to ${selected.size} md file(s)`}
+              {detach && (sending ? "Detaching..." : `Detach from ${selected.size} md file(s)`)}
+              {!detach && (sending ? "Adding..." : `Add to ${selected.size} md file(s)`)}
             </button>
           </>
         }
@@ -335,22 +370,22 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
             value={query}
             onChange={(field, value) => setQuery((current) => ({ ...current, [field]: value }))}
             allSnippets={allSnippets}
-            testid="agents-md-add-to-projects-search"
+            testid={`${prefix}-search`}
           />
 
-          <table className="agents_md_table agents_md_table_pretty" data-testid="agents-md-add-to-projects-table">
+          <table className="agents_md_table agents_md_table_pretty" data-testid={`${prefix}-table`}>
             <thead>
               <tr>
                 <th>project</th>
                 {mdNames.map((md_file) => (
-                  <th key={md_file} data-testid={`agents-md-add-to-projects-column-${md_file}`}>
+                  <th key={md_file} data-testid={`${prefix}-column-${md_file}`}>
                     {/* no label: the name of the md file is in every cell of the column and in the tooltips */}
                     {selectable(md_file).length > 0 && (
                       <span className="agents_md_add_to_projects_states no-gcp-css">
                         {states(md_file).map((state) => {
                           const id = `${tipId}-${md_file}-${state.id}`;
 
-                          const testid = `agents-md-add-to-projects-column-${md_file}-${state.id}`;
+                          const testid = `${prefix}-column-${md_file}-${state.id}`;
 
                           const text = `${md_file}: ${state.label}${state.active ? " (current)" : ""}`;
 
@@ -390,7 +425,7 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
             </thead>
             <tbody>
               {/* one row per project, one cell per distinct name of md file: checkbox + name, empty when the project has no such md file */}
-              {projects
+              {shown
                 .filter((project) => project.md_files.length > 0)
                 .map((project) => (
                   <tr key={project.name}>
@@ -400,7 +435,8 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
                     {mdNames.map((name) => {
                       const found = project.md_files.find((row) => row.md_file === name);
 
-                      if (!found) {
+                      // detach: an md file which doesn't list the snippet is not shown at all
+                      if (!found || (detach && !found.snippets.includes(snippet ?? ""))) {
                         return <td key={name}></td>;
                       }
 
@@ -408,10 +444,10 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
 
                       const id = key(project.name, md_file);
 
-                      // md file lists the snippet already: nothing to add
-                      const listed = snippets.includes(snippet ?? "");
+                      // md file lists the snippet already: nothing to add (detach: every shown one does)
+                      const listed = !detach && snippets.includes(snippet ?? "");
 
-                      const testid = `agents-md-add-to-projects-row-${project.name}-${md_file}`;
+                      const testid = `${prefix}-row-${project.name}-${md_file}`;
 
                       return (
                         <td key={name}>
@@ -427,7 +463,7 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
                               checked={selected.has(id)}
                               disabled={listed}
                               onChange={() => toggle(id, md_file)}
-                              aria-label={`add to ${md_file} of ${project.name}`}
+                              aria-label={`${detach ? "detach from" : "add to"} ${md_file} of ${project.name}`}
                               data-testid={`${testid}-check`}
                             />
                             <Fuzzy text={md_file} query={query.md_files} kind="md_files" />
@@ -441,14 +477,16 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
                 ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={mdNames.length + 2}>no md files of projects</td>
+                  <td colSpan={mdNames.length + 2} data-testid={`${prefix}-empty`}>
+                    {detach ? "No project uses this snippet" : "no md files of projects"}
+                  </td>
                 </tr>
               )}
             </tbody>
           </table>
 
           {error && (
-            <pre className="agents_md_error" data-testid="agents-md-add-to-projects-error">
+            <pre className="agents_md_error" data-testid={`${prefix}-error`}>
               {error}
             </pre>
           )}
@@ -459,14 +497,14 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
       <Modal
         open={open && done !== null}
         onClose={onClose}
-        header={`Snippet added: ${snippet ?? ""}`}
+        header={`${detach ? "Snippet detached" : "Snippet added"}: ${snippet ?? ""}`}
         width="1100px"
         lightDismiss={false}
         animation="fade"
         {...{ class: "gcp-css" }}
-        data-testid="agents-md-add-to-projects-report"
+        data-testid={`${prefix}-report`}
         footer={
-          <button type="button" onClick={onClose} data-testid="agents-md-add-to-projects-report-close">
+          <button type="button" onClick={onClose} data-testid={`${prefix}-report-close`}>
             Close
           </button>
         }
@@ -481,7 +519,7 @@ export default function SnippetAddToProjects({ snippet, onClose, onAdded }: Prop
           </thead>
           <tbody>
             {done?.md_files.map((row) => {
-              const testid = `agents-md-add-to-projects-report-${row.project}-${row.md_file}`;
+              const testid = `${prefix}-report-${row.project}-${row.md_file}`;
 
               return (
                 <tr key={key(row.project, row.md_file)} className={row.result} data-testid={testid}>

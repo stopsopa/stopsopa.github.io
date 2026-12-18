@@ -88,6 +88,27 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
      snippet later from projects which were not here) stay in the modal (`agents-md-snippet-delete-done`) until
      "Close" (`agents-md-snippet-delete-close`). Nothing listed the snippet: the modal closes at once.
      The table is reloaded as soon as the snippet is gone
+- buttons of a row have **icons only** (`Icons.tsx`, source of icons: `/ai.md` "stopsopa-icon"), in this order:
+  edit, clone, add to projects, detach from projects, delete. What a button does: one shared dark tooltip above
+  the hovered one (`agents-md-search-action-tip`, `popover-react-tooltip` skill) + `aria-label`. Class
+  `agents_md_search_icon` (`SearchTab.css`).
+- "add to projects" of a row (`agents-md-search-add-to-projects-${snippet}`) opens the modal
+  `SnippetAddToProjects.tsx` (`agents-md-add-to-projects`): table of projects, one column per distinct name of md
+  file with checkboxes, search of the tab "Projects" above it, "Add to N md file(s)"
+  (`POST /agents_md/snippet/add_to_projects`), then the report in a second modal.
+- "detach from projects" of a row (`agents-md-search-detach-from-projects-${snippet}`) opens **the same modal in the
+  mode "detach"** (`<SnippetAddToProjects mode="detach">`, every `data-testid` starts with
+  `agents-md-detach-from-projects` instead of `agents-md-add-to-projects`): the snippet is taken out of md files of
+  projects, **the snippet itself stays in the library**.
+  - the table has only projects which list the snippet, and of them only md files which list it. Taken in the
+    browser from `md_files[].snippets` of the answer of `POST /agents_md/project/search` - no endpoint of its own.
+    Nothing lists it: "No project uses this snippet" (`agents-md-detach-from-projects-empty`)
+  - the same controls as in "add": filters, a checkbox per md file, buttons all / none / picked / inverse in the
+    header of every column
+  - "Detach from N md file(s)" (`agents-md-detach-from-projects-add`): `POST /agents_md/snippet/remove_from_projects`
+    (cmd `remove_snippet` of matcher) - body cut out of every picked md file, the snippet taken off its `snippets`
+  - report in the second modal (`agents-md-detach-from-projects-report`): "removed" / "body not in the md file
+    (only taken off the list)" / "md file doesn't exist" / error, `[copy] [open in IDE]` at the line where the body was
 - at the very top of the tab, above the sub tabs, one row: "New snippet" (`agents-md-search-new`), "Refresh"
   (`agents-md-search-refresh`) and the checkbox "Not in sync". "Refresh": the same search again, so the
   table and its "not in sync" flags show the current state after something changed outside of the tab (md file of

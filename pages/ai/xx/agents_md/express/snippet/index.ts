@@ -13,6 +13,7 @@
  *   GET    /agents_md/snippet/paths    suggestions of "file"    paths.ts
  *
  *   POST   /agents_md/snippet/add_to_projects   append to md files of projects + list it (matcher)  addToProjects.ts
+ *   POST   /agents_md/snippet/remove_from_projects   cut out of md files of projects + unlist it (matcher)  removeFromProjects.ts
  *
  * Shared logic: ../lib/snippetFile.ts. Documented in ../ENDPOINTS.md
  */
@@ -27,6 +28,7 @@ import tags from "./tags.ts";
 import dirs from "./dirs.ts";
 import paths from "./paths.ts";
 import addToProjects from "./addToProjects.ts";
+import removeFromProjects from "./removeFromProjects.ts";
 
 const router = express.Router({ caseSensitive: true, strict: true });
 
@@ -47,5 +49,7 @@ router.get("/snippet/dirs", dirs);
 router.get("/snippet/paths", paths);
 
 router.post("/snippet/add_to_projects", addToProjects);
+
+router.post("/snippet/remove_from_projects", removeFromProjects);
 
 export default router;

@@ -456,7 +456,7 @@ fn replace_lines(content: &str, start: usize, end: usize, new: &[String]) -> Str
  *   empty line (or the beginning of the file) above and an empty line below -> the one below goes too
  *   snippet at the very end of the file, empty line above                   -> the one above goes too
  */
-fn removal_range(md_lines: &[&str], start: usize, end: usize) -> (usize, usize) {
+pub(crate) fn removal_range(md_lines: &[&str], start: usize, end: usize) -> (usize, usize) {
     let blank = |line: usize| md_lines.get(line - 1).is_some_and(|text| text.trim().is_empty());
 
     let above = start == 1 || blank(start - 1);
@@ -471,7 +471,7 @@ fn removal_range(md_lines: &[&str], start: usize, end: usize) -> (usize, usize) 
 }
 
 // content of the md file without lines start - end (1-based, inclusive), the rest stays byte for byte
-fn remove_lines(content: &str, start: usize, end: usize) -> String {
+pub(crate) fn remove_lines(content: &str, start: usize, end: usize) -> String {
     content
         .split_inclusive('\n')
         .enumerate()

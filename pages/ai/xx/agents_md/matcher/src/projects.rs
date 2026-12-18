@@ -411,6 +411,75 @@ impl Projects {
     }
 
     /**
+     * Snippet taken off "snippets" of one md file of one project (cmd "remove_snippet", remove_snippet.rs) - the
+     * reverse of list_snippet(), the same way: read again first, written whole, then the memory.
+     *
+     *   projects.unlist_snippet("github.com:a__b.git", "AGENTS.md", "css/a.md")
+     *     -> Ok(true)  taken off and written
+     *        Ok(false) it was not on the list: nothing written
+     *        Err(..)   no such (valid) project / md file, the json file can't be written
+     */
+    pub fn unlist_snippet(&mut self, name: &str, md_file: &str, snippet: &str) -> Result<bool, String> {
+        let dir = match &self.dir {
+            Some(dir) => dir.clone(),
+            None => return Err("env var AGENTS_MD_STORAGE was not set when the matcher process started".to_string()),
+        };
+
+        self.refresh(name);
+
+        let project = match self.entries.get(name) {
+            Some(Ok(project)) => project,
+            Some(Err(message)) => return Err(message.clone()),
+            None => return Err(format!("project >{}< doesn't exist", name)),
+        };
+
+        let row = match project.md_files.iter().find(|row| row.md_file == md_file) {
+            Some(row) => row,
+            None => return Err(format!("project >{}< has no md file >{}< in its md_files", name, md_file)),
+        };
+
+        if !row.snippets.iter().any(|s| s == snippet) {
+            return Ok(false);
+        }
+
+        let updated = Project {
+            project_dir: project.project_dir.clone(),
+            md_files: project
+                .md_files
+                .iter()
+                .map(|row| MdFile {
+                    md_file: row.md_file.clone(),
+                    snippets: row
+                        .snippets
+                        .iter()
+                        .filter(|s| row.md_file != md_file || s.as_str() != snippet)
+                        .cloned()
+                        .collect(),
+                })
+                .collect(),
+            open_command: project.open_command.clone(),
+            deleted: false,
+        };
+
+        let content = encode(&updated);
+
+        fs::write(dir.join(format!("{}.json", name)), &content).map_err(|e| {
+            let message = format!("project >{}< - can't write json file ({})", name, e);
+
+            log(&format!("error: {}", message));
+
+            message
+        })?;
+
+        log(&format!("project >{}<: snippet {} taken off the list of {}", name, snippet, md_file));
+
+        self.raw.insert(name.to_string(), content);
+        self.entries.insert(name.to_string(), Ok(updated));
+
+        Ok(true)
+    }
+
+    /**
      * Json file of one project read from the disk right now - also of a deleted one, which is not in memory.
      *
      *   let mut project = projects.read("github.com:a__b.git")?;

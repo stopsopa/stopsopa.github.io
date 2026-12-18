@@ -221,6 +221,8 @@ with `new_file`: the second delivery answers `409` / `404` although the first on
 | `match`               | `file`, `min_similarity`, `snippets`                    | `md_file`, `list`                                             |
 | `compare`             | `old`, `new`                                            | `similarity`, `new_in_old`, `old_in_new`                      |
 | `update_from_snippet` | `snippet`, `project`, `md_file`, `old`, `new`, `dryrun` | `result`, `similarity`, `start`, `end`, `diff`, ...           |
+| `add_snippet`         | `snippet`, `targets`                                    | `snippet`, `threshold`, `md_files`                            |
+| `remove_snippet`      | `snippet`, `targets`                                    | `snippet`, `threshold`, `md_files`                            |
 | `projects`            | -                                                       | `threshold`, `projects`                                       |
 | `project`             | `name`                                                  | `threshold`, `project`                                        |
 | `project_delete`      | `name`, `dryrun`                                        | `name`, `dryrun`, `deleted`, `remaining`                      |
@@ -694,6 +696,39 @@ not there yet - `"listed": true`). A failed write of the json file: `"error"`.
 `start` / `end`: lines of the body in the md file (1-based, inclusive), `null` for `"missing"` / `"error"`.
 `400`: no / not valid snippet, empty body, no / wrong `targets` - nothing is written. No report, no journal: nothing
 is replaced, only added.
+
+### remove_snippet
+
+```json
+{
+  "cmd": "remove_snippet",
+  "snippet": "css/nesting.md",
+  "targets": [{ "project": "github.com:stopsopa__play-app.git", "md_file": "AGENTS.md" }]
+}
+```
+
+**One snippet detached from many md files of projects, the snippet itself stays in the library**
+(`src/remove_snippet.rs`) - the reverse of `add_snippet`. Button "detach from projects" of the tab "Snippets" of the
+UI, through `POST /agents_md/snippet/remove_from_projects` of express. For every target, in order:
+
+1. project registered, md file in its `md_files`, directory of the project exists and is the git repository of the
+   project (remote `origin`) - otherwise `"error"`, nothing is touched
+2. md file doesn't exist: `"missing"`, there is nothing to cut out
+3. body of the snippet found in the md file (exact, or similarity >= `similarity_threshold_percentage` of
+   `config.json`): its lines are removed, with one of the empty lines around it when it had them on both sides (as in
+   the remove mode of `update_from_snippet`; the file is written whole: temporary file + rename): `"removed"`
+4. body not in the md file (also: the snippet is invalid - no body to look for): `"not_found"`, the md file is not
+   written
+
+`"missing"`, `"removed"` and `"not_found"`: the snippet is taken off `snippets` of that md file in the json file of
+the project (when it was there - `"unlisted": true`). A failed write of the json file: `"error"`.
+
+Differences from `delete` with `propagate`: the file of the snippet is not removed, only the given md files are
+touched (not every one which lists it), the project doesn't have to be in sync, no report and no journal.
+
+Answer: as `add_snippet`, with `result` above and `unlisted` instead of `listed`. `start` / `end`: lines the body had
+in the md file before it was removed (1-based, inclusive), `null` unless `"removed"`.
+`400`: no `snippet`, snippet not in the library, no / wrong `targets` - nothing is written.
 
 ### Empty directories
 

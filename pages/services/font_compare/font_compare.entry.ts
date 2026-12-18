@@ -1,0 +1,533 @@
+/**
+ * Side by side comparison of two fonts (pages/services/font_compare/index.html).
+ *
+ * Why: to judge a font it has to be seen in real UI (headings, text, forms, menus, dialogs), not only in
+ * a pangram, and next to the alternative. The page renders the same set of canonical UI elements twice,
+ * in two columns, and each column gets the font chosen in the fixed bar at the top.
+ * Default for both columns is "no font": nothing is applied and the default font of the browser is visible.
+ *
+ * Bundled by esbuild to /dist/font_compare.entry.bundle.(js|css) (SERVICES_RULES.md, imports mode).
+ *
+ * Adding a font (no change in this file needed):
+ *   1. create directory fonts/<dir>/ with font files and font.css with @font-face rules
+ *      (urls relative to font.css)
+ *   2. add one record to fonts/fonts.json:
+ *        { "dir": "<dir>", "family": "<font-family from font.css>", "name": "optional label", "fallback": "optional generic family" }
+ *   3. reload the page or press "reload list"
+ *
+ * How it works:
+ *   1. every section is rendered twice (side "a" and "b") from one template, ids get the side as suffix
+ *   2. fonts/fonts.json is fetched (no cache) and both <select> are filled
+ *   3. choosing a font loads fonts/<dir>/font.css (once) and sets --fc-font-a / --fc-font-b on <html>,
+ *      "no font" removes the variable (see font_compare.css)
+ *   4. the choice is kept in the url: ?a=<dir>&b=<dir>
+ *   5. popovers and modals are children of their column in the DOM, so they inherit its font even though
+ *      they are displayed in the top layer
+ */
+import "../../../css/gcp-css.css";
+import "../../../lib/popover/popover.css";
+import "../../../lib/popover/popover.ts";
+import "../../../lib/popover/modal.ts";
+import "./font_compare.css";
+
+type FontRecord = {
+  dir: string;
+  family: string;
+  name?: string;
+  fallback?: string;
+};
+
+type Side = "a" | "b";
+
+type Section = {
+  title: string;
+  html: (s: Side) => string;
+};
+
+type SourcePopover = HTMLElement & { showPopover(options?: { source?: HTMLElement }): void };
+
+const NONE = "none";
+
+const SIDES: Side[] = ["a", "b"];
+
+const PANGRAM = "The quick brown fox jumps over the lazy dog";
+
+const CITIES = [
+  "Amsterdam",
+  "Barcelona",
+  "Berlin",
+  "Gdańsk",
+  "Kraków",
+  "Lisbon",
+  "London",
+  "Los Angeles",
+  "Łódź",
+  "München",
+  "New York",
+  "Paris",
+  "Poznań",
+  "Prague",
+  "Reykjavík",
+  "São Paulo",
+  "Tokyo",
+  "Toronto",
+  "Wrocław",
+  "Zürich",
+];
+
+const FILES = ["report_2026.pdf", "photo_0142.jpg", "invoice-Q4.xlsx"];
+
+function calendar(s: Side): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  // monday first
+  const offset = (new Date(year, month, 1).getDay() + 6) % 7;
+  const days = new Date(year, month + 1, 0).getDate();
+  const head = now.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  let cells = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<span>${d}</span>`).join("");
+  cells += "<i></i>".repeat(offset);
+  for (let d = 1; d <= days; d += 1) {
+    const value = `${year}-${pad(month + 1)}-${pad(d)}`;
+    const today = d === now.getDate() ? ` class="fc-today"` : "";
+    cells += `<button type="button"${today} data-fc-date="${value}" data-testid="fc-date-${s}-${d}">${d}</button>`;
+  }
+
+  return `<div class="fc-calendar-head">${head}</div><div class="fc-calendar-grid">${cells}</div>`;
+}
+
+const sections: Section[] = [
+  {
+    title: "Your text (editable, synced between sides)",
+    html: (s) =>
+      `<div class="fc-editable" contenteditable="plaintext-only" data-fc-sync data-testid="fc-editable-${s}">Type anything here. Zażółć gęślą jaźń. 0123456789</div>`,
+  },
+  {
+    title: "Headings",
+    html: () => `
+      <h1>Heading 1 - ${PANGRAM}</h1>
+      <h2>Heading 2 - ${PANGRAM}</h2>
+      <h3>Heading 3 - ${PANGRAM}</h3>
+      <h4>Heading 4 - ${PANGRAM}</h4>
+      <h5>Heading 5 - ${PANGRAM}</h5>
+      <h6>Heading 6 - ${PANGRAM}</h6>`,
+  },
+  {
+    title: "Text",
+    html: () => `
+      <p>
+        Typography is the art and technique of arranging type to make written language <strong>legible,
+        readable and appealing</strong> when displayed. The arrangement of type involves selecting typefaces,
+        point sizes, line lengths, <em>line spacing, letter spacing</em> and spaces between pairs of letters.
+        See <a href="#" data-fc-noop>the documentation</a> for details, <small>small print included</small>.
+      </p>
+      <p>
+        On 18.12.2026 at 17:54 the order #40218 for 1,299.00 EUR (approx. $1,412.57) was shipped to
+        "Kraków, ul. Długa 7/12" - tracking: RR123456789PL. Questions? Call +48 600 100 200.
+      </p>
+      <blockquote>"Type is a beautiful group of letters, not a group of beautiful letters." - Matthew Carter</blockquote>
+      <ul>
+        <li>Unordered item one</li>
+        <li>Unordered item two with <strong>bold</strong> and <em>italic</em></li>
+      </ul>
+      <ol>
+        <li>Ordered item one</li>
+        <li>Ordered item two</li>
+      </ol>`,
+  },
+  {
+    title: "Weights",
+    html: () =>
+      [100, 200, 300, 400, 500, 600, 700, 800, 900]
+        .map(
+          (w) =>
+            `<div class="fc-line" style="font-weight: ${w}">${w} ${PANGRAM}</div>` +
+            `<div class="fc-line" style="font-weight: ${w}; font-style: italic">${w} italic ${PANGRAM}</div>`,
+        )
+        .join(""),
+  },
+  {
+    title: "Sizes",
+    html: () =>
+      [10, 11, 12, 13, 14, 16, 18, 20, 24, 32, 48]
+        .map((px) => `<div class="fc-line" style="font-size: ${px}px">${px}px ${PANGRAM}</div>`)
+        .join(""),
+  },
+  {
+    title: "Glyphs",
+    html: () => `
+      <div class="fc-glyphs">
+        <div>ABCDEFGHIJKLMNOPQRSTUVWXYZ</div>
+        <div>abcdefghijklmnopqrstuvwxyz</div>
+        <div>0123456789</div>
+        <div>.,:;!? '" () [] {} &lt;&gt; / \\ | @ # $ % ^ &amp; * _ - + = ~ \`</div>
+        <div>Il1| O0o rn m cl d 5S 2Z 8B</div>
+        <div>ąćęłńóśźż ĄĆĘŁŃÓŚŹŻ äöüß éèêë ñ ç å ø</div>
+        <div>-> => != === &lt;= >= :: // /* */ ...</div>
+      </div>`,
+  },
+  {
+    title: "Table",
+    html: () => `
+      <table>
+        <thead>
+          <tr><th>Invoice</th><th>Customer</th><th>Date</th><th class="fc-num">Amount</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>INV-00118</td><td>Acme Sp. z o.o.</td><td>2026-11-30</td><td class="fc-num">1,111.11</td></tr>
+          <tr><td>INV-00119</td><td>Müller GmbH</td><td>2026-12-01</td><td class="fc-num">98,765.43</td></tr>
+          <tr><td>INV-00120</td><td>Łukasz Żółw</td><td>2026-12-18</td><td class="fc-num">40.00</td></tr>
+        </tbody>
+      </table>`,
+  },
+  {
+    title: "Form (gcp-css)",
+    html: (s) => `
+      <form class="gcp-css" data-fc-form data-testid="fc-form-${s}">
+        <h2>Project</h2>
+        <p>Details of the new project. See the <a href="#" data-fc-noop>documentation</a>.</p>
+
+        <div class="input-wrapper">
+          <input type="text" id="fc-name-${s}" placeholder=" " value="my-project-01" aria-describedby="fc-name-${s}-helper" data-testid="fc-name-${s}" />
+          <label for="fc-name-${s}">Project name *</label>
+          <div class="helper-text" id="fc-name-${s}-helper">Lowercase letters and digits</div>
+        </div>
+
+        <div class="input-wrapper" data-error>
+          <input type="email" id="fc-email-${s}" placeholder=" " value="john.doe@" aria-invalid="true" aria-describedby="fc-email-${s}-error" data-testid="fc-email-${s}" />
+          <label for="fc-email-${s}">Email</label>
+          <div class="error" id="fc-email-${s}-error">Enter a valid email address</div>
+        </div>
+
+        <div class="input-wrapper">
+          <select id="fc-type-${s}" data-testid="fc-type-${s}">
+            <option value="" selected></option>
+            <option value="compute">Compute Engine</option>
+            <option value="storage">Cloud Storage</option>
+          </select>
+          <label for="fc-type-${s}">Resource type</label>
+        </div>
+
+        <div class="input-wrapper">
+          <textarea id="fc-desc-${s}" placeholder=" " rows="3" data-testid="fc-desc-${s}">Multiline description of the project.
+Second line.</textarea>
+          <label for="fc-desc-${s}">Description</label>
+        </div>
+
+        <div class="radio-wrapper">
+          <input type="radio" id="fc-plan-standard-${s}" name="fc-plan-${s}" checked data-testid="fc-plan-standard-${s}" />
+          <label for="fc-plan-standard-${s}">Standard plan</label>
+          <div class="helper-text">Basic compute resources.</div>
+
+          <input type="radio" id="fc-plan-advanced-${s}" name="fc-plan-${s}" data-testid="fc-plan-advanced-${s}" />
+          <label for="fc-plan-advanced-${s}">Advanced plan</label>
+          <div class="helper-text">For data-intensive workloads.</div>
+        </div>
+
+        <div class="checkbox-wrapper">
+          <input type="checkbox" id="fc-agree-${s}" data-testid="fc-agree-${s}" />
+          <label for="fc-agree-${s}">I agree to the terms and conditions</label>
+        </div>
+
+        <button type="submit" data-testid="fc-submit-${s}">Create</button>
+        <button type="button" class="secondary" data-testid="fc-cancel-${s}">Cancel</button>
+        <button type="button" disabled data-testid="fc-disabled-${s}">Disabled</button>
+      </form>`,
+  },
+  {
+    title: "Hamburger menu (nested)",
+    html: (s) => `
+      <button type="button" class="fc-burger" popovertarget="fc-nav-${s}" aria-label="Menu" data-testid="fc-burger-${s}"><span></span><span></span><span></span></button>
+      <ul id="fc-nav-${s}" class="fc-menu bottom-left" popover data-popover data-fc-nav>
+        <li><a href="#" data-testid="fc-nav-${s}-home">Home</a></li>
+        <li popovertarget="fc-nav-products-${s}" tabindex="0" data-testid="fc-nav-${s}-products">
+          Products
+          <ul id="fc-nav-products-${s}" class="fc-menu right-top" popover data-popover>
+            <li><a href="#" data-testid="fc-nav-${s}-compute">Compute</a></li>
+            <li popovertarget="fc-nav-storage-${s}" tabindex="0" data-testid="fc-nav-${s}-storage">
+              Storage
+              <ul id="fc-nav-storage-${s}" class="fc-menu right-top" popover data-popover>
+                <li><a href="#" data-testid="fc-nav-${s}-buckets">Buckets</a></li>
+                <li><a href="#" data-testid="fc-nav-${s}-archive">Archive</a></li>
+              </ul>
+            </li>
+          </ul>
+        </li>
+        <li><a href="#" data-testid="fc-nav-${s}-pricing">Pricing</a></li>
+        <li><a href="#" data-testid="fc-nav-${s}-contact">Contact</a></li>
+      </ul>`,
+  },
+  {
+    title: "Context menu (right click on a row or press ⋯)",
+    html: (s) => `
+      <ul class="fc-files">
+        ${FILES.map(
+          (file, i) =>
+            `<li data-fc-file="${file}" data-testid="fc-file-${s}-${i}"><span>${file}</span><button type="button" data-fc-file-more aria-label="Actions" data-testid="fc-file-more-${s}-${i}">⋯</button></li>`,
+        ).join("")}
+      </ul>
+      <div class="fc-log" data-fc-file-log data-testid="fc-file-log-${s}"></div>
+      <ul id="fc-file-menu-${s}" class="fc-menu bottom-left" popover data-popover data-fc-file-menu>
+        <li><button type="button" data-fc-action="Open" data-testid="fc-file-open-${s}">Open</button></li>
+        <li><button type="button" data-fc-action="Rename" data-testid="fc-file-rename-${s}">Rename</button></li>
+        <li><button type="button" data-fc-action="Duplicate" data-testid="fc-file-duplicate-${s}">Duplicate</button></li>
+        <li><button type="button" data-fc-action="Delete" data-testid="fc-file-delete-${s}">Delete</button></li>
+      </ul>`,
+  },
+  {
+    title: "Combobox list (type to filter)",
+    html: (s) => `
+      <div class="gcp-css input-wrapper" style="max-width: 320px">
+        <input type="text" id="fc-city-${s}" placeholder=" " autocomplete="off" style="anchor-name: --fc-city-${s}" data-fc-city data-testid="fc-city-${s}" />
+        <label for="fc-city-${s}">City</label>
+      </div>
+      <ul id="fc-city-list-${s}" class="fc-menu fc-city-list bottom-left" popover data-popover style="position-anchor: --fc-city-${s}" data-fc-city-list data-testid="fc-city-list-${s}"></ul>`,
+  },
+  {
+    title: "Picker (calendar)",
+    html: (s) => `
+      <div class="fc-inline">
+        <div class="gcp-css input-wrapper">
+          <input type="text" id="fc-date-${s}" placeholder=" " readonly style="anchor-name: --fc-date-${s}" data-fc-date-input data-testid="fc-date-${s}" />
+          <label for="fc-date-${s}">Date</label>
+        </div>
+        <button type="button" class="fc-pick-open" popovertarget="fc-date-picker-${s}" aria-label="Choose a date" data-testid="fc-date-open-${s}">📅</button>
+      </div>
+      <div id="fc-date-picker-${s}" class="fc-pop fc-calendar bottom-left" popover data-popover style="position-anchor: --fc-date-${s}" data-fc-date-picker>
+        ${calendar(s)}
+      </div>`,
+  },
+  {
+    title: "Modal dialog",
+    html: (s) => `
+      <div class="gcp-css">
+        <button type="button" popovertarget="fc-modal-${s}" data-testid="fc-modal-open-${s}">Delete the file</button>
+      </div>
+      <popover-modal id="fc-modal-${s}" class="gcp-css" header="Delete the file?" width="440px" animation="fade" light-dismiss>
+        <p>File "report_2026.pdf" (1.4 MB) will be removed permanently. This can not be undone.</p>
+        <button slot="footer" class="secondary" popovertarget="fc-modal-${s}" popovertargetaction="hide" data-testid="fc-modal-cancel-${s}">Cancel</button>
+        <button slot="footer" popovertarget="fc-modal-${s}" popovertargetaction="hide" data-testid="fc-modal-delete-${s}">Delete</button>
+      </popover-modal>`,
+  },
+];
+
+const root = document.documentElement;
+const main = document.getElementById("fc-main") as HTMLElement;
+const status = document.getElementById("fc-status") as HTMLElement;
+const selects: Record<Side, HTMLSelectElement> = {
+  a: document.getElementById("fc-font-a") as HTMLSelectElement,
+  b: document.getElementById("fc-font-b") as HTMLSelectElement,
+};
+
+let fonts: FontRecord[] = [];
+
+function render() {
+  main.innerHTML = sections
+    .map(
+      (section) => `
+        <section class="fc-row">
+          <div class="fc-title">${section.title}</div>
+          ${SIDES.map((s) => `<div class="fc-cell fc-cell-${s}" data-fc-side="${s}">${section.html(s)}</div>`).join("")}
+        </section>`,
+    )
+    .join("");
+}
+
+/**
+ * The same block on the same side of the page, e.g. the menu belonging to the clicked row
+ */
+function inCell<T extends HTMLElement>(from: Element, selector: string): T {
+  const cell = from.closest(".fc-cell") as HTMLElement;
+  return cell.querySelector(selector) as T;
+}
+
+function loadFontCss(font: FontRecord) {
+  const id = `fc-font-css-${font.dir}`;
+  if (document.getElementById(id)) {
+    return;
+  }
+  const link = document.createElement("link");
+  link.id = id;
+  link.rel = "stylesheet";
+  link.href = new URL(`fonts/${font.dir}/font.css`, location.href).href;
+  document.head.append(link);
+}
+
+function writeUrl() {
+  const url = new URL(location.href);
+  for (const s of SIDES) {
+    const value = selects[s].value;
+    if (value === NONE) {
+      url.searchParams.delete(s);
+    } else {
+      url.searchParams.set(s, value);
+    }
+  }
+  history.replaceState(null, "", url);
+}
+
+function apply(side: Side, dir: string | null) {
+  const font = fonts.find((f) => f.dir === dir);
+  const prop = `--fc-font-${side}`;
+  if (font) {
+    loadFontCss(font);
+    const family = `"${font.family}"`;
+    const value = font.fallback ? `${family}, ${font.fallback}` : family;
+    root.style.setProperty(prop, value);
+    selects[side].value = font.dir;
+  } else {
+    root.style.removeProperty(prop);
+    selects[side].value = NONE;
+  }
+}
+
+/**
+ * Fetches fonts/fonts.json and rebuilds both lists, the current choice (or the one from the url) is kept
+ */
+async function loadFonts() {
+  const params = new URLSearchParams(location.search);
+  const wanted: Record<Side, string | null> = {
+    a: selects.a.value || params.get("a"),
+    b: selects.b.value || params.get("b"),
+  };
+
+  status.textContent = "";
+  try {
+    const res = await fetch(new URL("fonts/fonts.json", location.href), { cache: "no-store" });
+    if (!res.ok) {
+      throw new Error(`status ${res.status}`);
+    }
+    const json = await res.json();
+    fonts = json as FontRecord[];
+  } catch (e) {
+    fonts = [];
+    status.textContent = `fonts/fonts.json: ${(e as Error).message}`;
+  }
+
+  for (const s of SIDES) {
+    const none = new Option("no font (browser default)", NONE);
+    const options = fonts.map((font) => new Option(font.name || font.family, font.dir));
+    selects[s].replaceChildren(none, ...options);
+    apply(s, wanted[s]);
+  }
+  writeUrl();
+}
+
+function showCities(input: HTMLInputElement) {
+  const list = inCell<HTMLElement>(input, "[data-fc-city-list]");
+  const needle = input.value.trim().toLowerCase();
+  const items = CITIES.filter((city) => city.toLowerCase().includes(needle));
+  list.replaceChildren(
+    ...items.map((text) => {
+      const li = document.createElement("li");
+      li.textContent = text;
+      return li;
+    }),
+  );
+  list.togglePopover(items.length > 0);
+}
+
+function openFileMenu(row: HTMLElement, source: HTMLElement) {
+  const menu = inCell<SourcePopover>(row, "[data-fc-file-menu]");
+  menu.dataset.fcFile = row.dataset.fcFile;
+  menu.hidePopover();
+  menu.showPopover({ source });
+}
+
+function bind() {
+  for (const s of SIDES) {
+    selects[s].addEventListener("change", () => {
+      apply(s, selects[s].value);
+      writeUrl();
+    });
+  }
+
+  (document.getElementById("fc-swap") as HTMLElement).addEventListener("click", () => {
+    const a = selects.a.value;
+    const b = selects.b.value;
+    apply("a", b);
+    apply("b", a);
+    writeUrl();
+  });
+
+  (document.getElementById("fc-reload") as HTMLElement).addEventListener("click", loadFonts);
+
+  main.addEventListener("submit", (e) => e.preventDefault());
+
+  main.addEventListener("input", (e) => {
+    const target = e.target as HTMLElement;
+
+    if (target.matches("[data-fc-sync]")) {
+      for (const other of main.querySelectorAll("[data-fc-sync]")) {
+        if (other !== target) {
+          other.textContent = target.textContent;
+        }
+      }
+      return;
+    }
+
+    if (target.matches("[data-fc-city]")) {
+      showCities(target as HTMLInputElement);
+    }
+  });
+
+  main.addEventListener("contextmenu", (e) => {
+    const row = (e.target as HTMLElement).closest<HTMLElement>("[data-fc-file]");
+    if (!row) {
+      return;
+    }
+    e.preventDefault();
+    openFileMenu(row, row);
+  });
+
+  main.addEventListener("click", (e) => {
+    const target = e.target as HTMLElement;
+
+    if (target.closest("[data-fc-noop], [data-fc-nav] a")) {
+      e.preventDefault();
+    }
+
+    // hamburger: a click on a link closes the whole tree
+    const navLink = target.closest("[data-fc-nav] a");
+    if (navLink) {
+      (navLink.closest("[data-fc-nav]") as HTMLElement).hidePopover();
+      return;
+    }
+
+    // context menu: visible button for keyboard / touch users
+    const more = target.closest<HTMLElement>("[data-fc-file-more]");
+    if (more) {
+      openFileMenu(more.closest("[data-fc-file]") as HTMLElement, more);
+      return;
+    }
+
+    const action = target.closest<HTMLElement>("[data-fc-action]");
+    if (action) {
+      const menu = action.closest("[data-fc-file-menu]") as HTMLElement;
+      inCell(menu, "[data-fc-file-log]").textContent = `${action.dataset.fcAction}: ${menu.dataset.fcFile}`;
+      menu.hidePopover();
+      return;
+    }
+
+    const city = target.closest("[data-fc-city-list] li");
+    if (city) {
+      const list = city.closest("[data-fc-city-list]") as HTMLElement;
+      inCell<HTMLInputElement>(list, "[data-fc-city]").value = city.textContent || "";
+      list.hidePopover();
+      return;
+    }
+
+    const date = target.closest<HTMLElement>("[data-fc-date]");
+    if (date) {
+      const picker = date.closest("[data-fc-date-picker]") as HTMLElement;
+      inCell<HTMLInputElement>(picker, "[data-fc-date-input]").value = date.dataset.fcDate || "";
+      picker.hidePopover();
+    }
+  });
+}
+
+render();
+bind();
+loadFonts();

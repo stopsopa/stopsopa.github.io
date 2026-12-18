@@ -72,6 +72,7 @@
  */
 
 mod add_snippet;
+mod remove_snippet;
 mod clock;
 mod config;
 mod crud;

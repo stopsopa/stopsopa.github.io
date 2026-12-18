@@ -13,6 +13,7 @@
      pages/services/jsdelivr/index.html   <link rel="stylesheet" href="/css/gcp-css.css" />
      url.html   <link rel="stylesheet" href="/css/gcp-css.css" />
      pages/services/urlbreakdown.html   <link rel="stylesheet" href="/css/gcp-css.css" />
+     pages/services/font_compare/font_compare.entry.ts   import "../../../css/gcp-css.css" (bundled to /dist)
 
    How to use it in this project:
      - static file, served as it is from /css/gcp-css.css. Link it with <link> in the html of

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>stopsopa.github.io</title>
+    <!--
+      Side by side comparison of two fonts. Standalone page: no /js/github.js on purpose (its css would set
+      the font of the page). All logic: font_compare.entry.ts, list of fonts: fonts/fonts.json
+    -->
+    <link rel="stylesheet" href="/dist/font_compare.entry.bundle.css" />
+  </head>
+  <body>
+    <header class="fc-bar gcp-css">
+      <div class="input-wrapper">
+        <select id="fc-font-a" data-testid="fc-font-a"></select>
+        <label for="fc-font-a">Left font</label>
+      </div>
+      <div class="fc-bar-mid">
+        <button type="button" class="secondary" id="fc-swap" data-testid="fc-swap">⇄ swap</button>
+        <button type="button" class="secondary" id="fc-reload" data-testid="fc-reload">↻ reload list</button>
+        <button type="button" class="secondary" popovertarget="fc-howto" data-testid="fc-howto-open">
+          + add font
+        </button>
+        <span id="fc-status" class="fc-status" data-testid="fc-status"></span>
+      </div>
+      <div class="input-wrapper">
+        <select id="fc-font-b" data-testid="fc-font-b"></select>
+        <label for="fc-font-b">Right font</label>
+      </div>
+    </header>
+
+    <main id="fc-main" class="fc-main"></main>
+
+    <popover-modal id="fc-howto" class="gcp-css fc-howto" header="Add new font" width="640px" animation="fade">
+      <p>1. Create directory with font files and <code>font.css</code> declaring them:</p>
+      <pre>
+pages/services/font_compare/fonts/my-font/
+  font.css            &lt;- @font-face rules, url("./file.woff2") relative to it
+  regular.woff2       &lt;- any number of files, any names
+  bold.woff2</pre
+      >
+      <p>2. Add one record to <code>pages/services/font_compare/fonts/fonts.json</code>:</p>
+      <pre>{ "dir": "my-font", "family": "My Font", "fallback": "sans-serif" }</pre>
+      <p>
+        <code>dir</code> - name of the directory, <code>family</code> - exactly the <code>font-family</code> used in
+        font.css, <code>name</code> (optional) - label on the list, <code>fallback</code> (optional) - generic family
+        used for missing glyphs.
+      </p>
+      <p>3. Press "reload list" (or reload the page) - the font is on both lists.</p>
+      <button slot="footer" popovertarget="fc-howto" popovertargetaction="hide" data-testid="fc-howto-close">
+        Close
+      </button>
+    </popover-modal>
+
+    <script src="/dist/font_compare.entry.bundle.js"></script>
+  </body>
+</html>

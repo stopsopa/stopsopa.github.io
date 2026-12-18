@@ -1,0 +1,5 @@
+[
+  { "dir": "inter", "family": "Inter", "fallback": "sans-serif" },
+  { "dir": "roboto-slab", "family": "Roboto Slab", "fallback": "serif" },
+  { "dir": "jetbrains-mono", "family": "JetBrains Mono", "fallback": "monospace" }
+]

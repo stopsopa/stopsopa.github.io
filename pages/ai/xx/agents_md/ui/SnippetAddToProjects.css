@@ -1,6 +1,7 @@
 /*
   SnippetAddToProjects.tsx: modal "add to projects" of the tab "Snippets" - table of md files of projects with
   checkboxes (filters above it: ProjectFilters.tsx, SearchTab.css) and the modal with the report of the add.
+  The same modal in the mode "detach" ("detach from projects"): the same classes.
   Buttons and inputs are styled by gcp-css, tables by .agents_md_table_pretty (agents_md.entry.css).
 */
 .agents_md_add_to_projects {
@@ -99,7 +100,8 @@
     color: #5f6368;
   }
 
-  tr.added .result {
+  tr.added .result,
+  tr.removed .result {
     color: #188038;
   }
 

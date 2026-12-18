@@ -319,6 +319,36 @@
       font-size: 11px;
       line-height: 16px;
     }
+
+    /*
+      buttons with an icon only (Icons.tsx, label in the tooltip): squares, the "edit" link is drawn the same way.
+      The class twice: has to win with the rules of the link above and of the small screens (agents_md.entry.css).
+    */
+    .agents_md_search_icon.agents_md_search_icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: auto;
+      margin: 0 0 0 3px;
+      padding: 3px;
+      vertical-align: middle;
+      text-decoration: none;
+
+      svg {
+        display: block;
+        width: 16px;
+        height: 16px;
+      }
+    }
+
+    a.agents_md_search_icon.agents_md_search_icon {
+      border-radius: 4px;
+
+      &:hover {
+        background: #e8f0fe;
+        text-decoration: none;
+      }
+    }
   }
 }
 

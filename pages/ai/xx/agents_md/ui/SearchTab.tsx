@@ -22,6 +22,9 @@
  *    is also removed from md files and lists of those projects).
  *    "add to projects" opens the modal SnippetAddToProjects.tsx: md files of projects to pick (checkboxes, search of
  *    the tab "Projects"), the body of the snippet is appended to them and the snippet put on their lists.
+ *    "detach from projects" opens the same modal in the mode "detach": only md files of projects which list the
+ *    snippet, its body is cut out of the picked ones and the snippet taken off their lists (the snippet stays).
+ *    These buttons have icons only (Icons.tsx), what each does is in its tooltip and "aria-label".
  *    After every change the search is executed again.
  * 5. hover over a cell of the column "snippet": full body of that snippet in a tooltip on the right of the cell
  *    ("popover-react-tooltip" skill, files in /lib/popover, loaded in agents_md.entry.tsx).
@@ -67,6 +70,8 @@ import SnippetDelete from "./SnippetDelete.tsx";
 import SnippetAddToProjects from "./SnippetAddToProjects.tsx";
 
 import FileLine from "./FileLine.tsx";
+
+import { AddToProjectsIcon, CloneIcon, DetachIcon, EditIcon, TrashIcon } from "./Icons.tsx";
 
 import { useSearchParams, listPaths } from "./urlState.ts";
 
@@ -263,6 +268,23 @@ export default function SearchTab({ allTags, onTags }: Props) {
   // "add to projects" of a row: the snippet of the modal SnippetAddToProjects.tsx, null: closed
   const [adding, setAdding] = useState<string | null>(null);
 
+  // "detach from projects" of a row: the snippet of the same modal in the mode "detach", null: closed
+  const [detaching, setDetaching] = useState<string | null>(null);
+
+  // buttons of a row have icons only: one dark tooltip above the hovered one says what it does
+  // ("popover-react-tooltip" skill, no "title"), filled on hover
+  const actionTipId = useId();
+
+  const [actionTip, setActionTip] = useState("");
+
+  const actionHint = (text: string) => ({
+    popoverTarget: actionTipId,
+    "data-popover-hover": "",
+    "aria-describedby": actionTipId,
+    onMouseEnter: () => setActionTip(text),
+    onFocus: () => setActionTip(text),
+  });
+
   // "delete" of a row: the snippet the modal SnippetDelete.tsx asks about (it is also the confirmation), null: closed
   const [removing, setRemoving] = useState<string | null>(null);
 
@@ -393,6 +415,28 @@ export default function SearchTab({ allTags, onTags }: Props) {
       */}
       <SnippetAddToProjects snippet={adding} onClose={() => setAdding(null)} onAdded={() => setReload(reload + 1)} />
 
+      {/*
+        "detach from projects" of a row: the same modal in the mode "detach" - only md files of projects which list
+        the snippet, its body is cut out of the picked ones and the snippet taken off their lists. The snippet stays
+      */}
+      <SnippetAddToProjects
+        mode="detach"
+        snippet={detaching}
+        onClose={() => setDetaching(null)}
+        onAdded={() => setReload(reload + 1)}
+      />
+
+      {/* tooltip of the buttons of a row (icons only): what the hovered one does */}
+      <span
+        id={actionTipId}
+        data-popover
+        className="top agents_md_snippet_sync_hint"
+        data-testid="agents-md-search-action-tip"
+        {...{ popover: "hint" }}
+      >
+        {actionTip}
+      </span>
+
       {error && (
         <pre className="agents_md_error" data-testid="agents-md-search-error">
           {error}
@@ -485,7 +529,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
                   */}
                   <a
                     href={editUrl(item.snippet)}
-                    className="agents_md_search_edit"
+                    className="agents_md_search_edit agents_md_search_icon"
                     onClick={(e) => {
                       if (!e.metaKey && !e.ctrlKey && !e.shiftKey) {
                         e.preventDefault();
@@ -493,34 +537,52 @@ export default function SearchTab({ allTags, onTags }: Props) {
                         setEditing({ mode: "edit", file: item.snippet });
                       }
                     }}
+                    aria-label="edit"
                     data-testid={`agents-md-search-edit-${item.snippet}`}
                     data-no-link-popup=""
+                    {...actionHint("edit")}
                   >
-                    edit
+                    <EditIcon />
                   </a>
                   <button
                     type="button"
-                    className="secondary"
+                    className="secondary agents_md_search_icon"
                     onClick={() => setEditing({ mode: "clone", file: item.snippet })}
+                    aria-label="clone"
                     data-testid={`agents-md-search-clone-${item.snippet}`}
+                    {...actionHint("clone")}
                   >
-                    clone
+                    <CloneIcon />
                   </button>
                   <button
                     type="button"
-                    className="secondary"
+                    className="secondary agents_md_search_icon"
                     onClick={() => setAdding(item.snippet)}
+                    aria-label="add to projects"
                     data-testid={`agents-md-search-add-to-projects-${item.snippet}`}
+                    {...actionHint("add to projects")}
                   >
-                    add to projects
+                    <AddToProjectsIcon />
                   </button>
                   <button
                     type="button"
-                    className="secondary"
-                    onClick={() => setRemoving(item.snippet)}
-                    data-testid={`agents-md-search-delete-${item.snippet}`}
+                    className="secondary agents_md_search_icon"
+                    onClick={() => setDetaching(item.snippet)}
+                    aria-label="detach from projects"
+                    data-testid={`agents-md-search-detach-from-projects-${item.snippet}`}
+                    {...actionHint("detach from projects (the snippet stays in the library)")}
                   >
-                    delete
+                    <DetachIcon />
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary agents_md_search_icon"
+                    onClick={() => setRemoving(item.snippet)}
+                    aria-label="delete"
+                    data-testid={`agents-md-search-delete-${item.snippet}`}
+                    {...actionHint("delete")}
+                  >
+                    <TrashIcon />
                   </button>
                 </td>
               </tr>

@@ -69,7 +69,7 @@ impl Outcome {
 }
 
 // where the body is in the md file (exact first, then the algorithm of cmd "match"), None: not there
-fn find(content: &str, body: &[String], threshold: usize) -> Option<(usize, usize)> {
+pub(crate) fn find(content: &str, body: &[String], threshold: usize) -> Option<(usize, usize)> {
     let md_lines: Vec<&str> = content.lines().collect();
 
     if content.trim().is_empty() {
