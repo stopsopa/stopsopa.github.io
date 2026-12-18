@@ -138,11 +138,14 @@ format of the record changes.
    The last rule is required: the browser stylesheet sets `font` on controls, which also resets
    `font-feature-settings` (without it Inter in inputs has zero without the slash).
 
-5. "Body font" dropdown in the bar (native fonts only, default "browser default", url `?body=<id>`): `applyBody()`
-   sets `--fc-body-font` on `<html>`, `body { font-family: var(--fc-body-font) }`. It is the font of everything
-   outside of the font classes and the font `.no<class>` goes back to
-   (`font-family: var(--fc-body-font, initial)`). The integration snippet shows the same pattern with
-   `--font-default`: css has no value meaning "font which was outside", the page font must be in a variable.
+5. "Body font" dropdown in the bar (any font of the registry - native, CDN or local - independent from the two
+   sides, default "browser default", url `?body=<id>`): `applyBody()` loads the css of the font and sets
+   `--fc-body-font` / `--fc-body-features` on `<html>`, `body { font-family: var(--fc-body-font); ... }`.
+   It is the font of everything outside of the font classes (a side with "no class" shows it) and the font
+   `.no<class>` goes back to (`font-family: var(--fc-body-font, initial)`, the same for features).
+   The integration snippet shows the same pattern with `--font-default` / `--font-default-features` and the
+   `<link>` of both fonts: css has no value meaning "font which was outside", the page font must be in variables.
+   Chrome of the tool (`.fc-bar`, `.fc-title`, `.fc-howto`) is not affected by the body font.
 
 ## Rules which are easy to break
 

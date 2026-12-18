@@ -11,6 +11,7 @@
 body {
   /* "Body font" of the bar, not defined: declaration is invalid = default font of the browser */
   font-family: var(--fc-body-font);
+  font-feature-settings: var(--fc-body-features);
   margin: 0;
   background: #fff;
   color: #202124;
@@ -35,6 +36,8 @@ popover-modal:not(:defined) {
   border-bottom: 1px solid #dadce0;
   box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
   font-family: system-ui, sans-serif;
+  /* chrome of the tool: not affected by "Body font" */
+  font-feature-settings: normal;
   --gcp-css-field-gap: 0px;
 
   .input-wrapper {
@@ -183,7 +186,7 @@ popover-modal:not(:defined) {
     initial, not revert: revert on a div means "inherit from the parent" = font of the column stays
   */
   font-family: var(--fc-body-font, initial);
-  font-feature-settings: initial;
+  font-feature-settings: var(--fc-body-features, initial);
 
   .fc-classdemo-box {
     margin-top: 8px;
