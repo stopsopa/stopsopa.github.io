@@ -20,7 +20,13 @@
       1. state is the text of the left textarea (?t=..., compressed with lz-string) and the style (?s=...),
          both kept in the url, so a link to the page carries them
       2. on every change the right textarea gets the converted text
-      3. "Copy" puts the converted text in the clipboard
+      3. it works the other way around too: text typed / pasted on the right goes to the left with the marks
+         of the selected style removed (so the radio has to match the style of the pasted text)
+      4. "Copy" puts the converted text in the clipboard
+      5. "Reset" clears the text (both textareas and ?t= in the url), the selected style stays
+
+      Tooltips of the buttons: class gcp-tooltip of gcp-css.css shown with native popover="hint" + interestfor
+      (polyfill from jsdelivr for browsers without interestfor).
 
       External files: /css/gcp-css.css (look of the fields and the button), /lib/queryparams (state in the url),
       lz-string from esm.sh.
@@ -71,18 +77,32 @@
     <div class="gcp-css strike_page">
       <div class="strike_actions">
         <div class="radio-wrapper" id="strike_styles"></div>
-        <button type="button" id="strike_copy" data-testid="strike-copy">Copy</button>
+        <button type="button" id="strike_copy" data-testid="strike-copy" interestfor="strike_copy_tip">Copy</button>
+        <button
+          type="button"
+          class="secondary"
+          id="strike_reset"
+          data-testid="strike-reset"
+          interestfor="strike_reset_tip"
+        >
+          Reset
+        </button>
+        <span id="strike_copy_tip" popover="hint" class="gcp-tooltip">Copy converted text (right side) to clipboard</span>
+        <span id="strike_reset_tip" popover="hint" class="gcp-tooltip"
+          >Clear text on both sides and in the url, selected style stays</span
+        >
       </div>
       <div class="input-wrapper">
         <textarea id="strike_source" data-testid="strike-source" placeholder=" " autofocus></textarea>
         <label for="strike_source">Type text here</label>
       </div>
       <div class="input-wrapper">
-        <textarea id="strike_result" data-testid="strike-result" placeholder=" " readonly></textarea>
+        <textarea id="strike_result" data-testid="strike-result" placeholder=" "></textarea>
         <label for="strike_result">Result</label>
       </div>
     </div>
 
+    <script type="module" src="https://cdn.jsdelivr.net/npm/interestfor/src/interestfor.min.js"></script>
     <script type="module">
       import LZString from "https://esm.sh/lz-string@1.5.0";
       import { createQueryParams } from "/lib/queryparams/core/queryParams.js";
@@ -97,8 +117,6 @@
         { id: "o", label: "Dotted line", mark: "\u0324", prefix: false },
         { id: "w", label: "Wave line", mark: "\u0330", prefix: false },
       ];
-
-      const ALL_MARKS = new RegExp(`[${STYLES.map((style) => style.mark).join("")}]`, "g");
 
       const qp = createQueryParams({
         text: {
@@ -128,6 +146,7 @@
       const source = document.querySelector("#strike_source");
       const result = document.querySelector("#strike_result");
       const copy = document.querySelector("#strike_copy");
+      const reset = document.querySelector("#strike_reset");
       const styles = document.querySelector("#strike_styles");
 
       // flat input + label pairs, as gcp-css radio-wrapper expects
@@ -140,13 +159,24 @@
       const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
       /**
+       * unstrike("a͟b͟", STYLES[2]) -> "ab"
+       * Only the mark of the given style is removed: marks of other styles might be a legitimate part of the text
+       * (U+0324 and U+0330 are used as diacritics in some languages).
+       */
+      function unstrike(text, style) {
+        return text.replaceAll(style.mark, "");
+      }
+
+      const currentStyle = () => STYLES.find((item) => item.id === store.getParams().style);
+
+      /**
        * strike("ab\nc", STYLES[2]) -> "a͟b͟\nc͟"
        * Mark goes after a whole grapheme (emoji built from several code points stays in one piece).
-       * Line breaks are left alone. Marks of all styles already present are removed first,
-       * so pasting converted text doesn't double them and switching style of pasted text works.
+       * Line breaks are left alone. Marks of that style already present are removed first,
+       * so pasting converted text doesn't double them.
        */
       function strike(text, style) {
-        const clean = text.replace(ALL_MARKS, "");
+        const clean = unstrike(text, style);
         let out = "";
         let lineStart = true;
         for (const { segment } of segmenter.segment(clean)) {
@@ -167,10 +197,8 @@
         const { text, style } = store.getParams();
         if (source.value !== text) source.value = text; // do not move the caret while typing
         styles.querySelector(`[value="${style}"]`).checked = true;
-        result.value = strike(
-          text,
-          STYLES.find((item) => item.id === style),
-        );
+        // not while the user types on the right: rewriting the value would move the caret, it is normalised on blur
+        if (document.activeElement !== result) result.value = strike(text, currentStyle());
       }
       store.subscribe(render);
       render();
@@ -178,6 +206,16 @@
       // controls -> url
       source.addEventListener("input", () => store.setParam("text", source.value));
       styles.addEventListener("change", (event) => store.setParam("style", event.target.value));
+
+      // the other way around: right -> left
+      result.addEventListener("input", () => store.setParam("text", unstrike(result.value, currentStyle())));
+      result.addEventListener("blur", render);
+
+      // null = back to default: key removed from the url. Style is not touched.
+      reset.addEventListener("click", () => {
+        store.setParam("text", null);
+        source.focus();
+      });
 
       copy.addEventListener("click", async () => {
         await navigator.clipboard.writeText(result.value);
