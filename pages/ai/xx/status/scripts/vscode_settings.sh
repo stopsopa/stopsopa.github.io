@@ -1,10 +1,20 @@
 #
 # ./__linked (whole other repositories linked by "ai linkrepo") is ignored by vscode: search, file watchers, git scan.
+# And by git itself: otherwise symlinks to other repositories would be committed.
 #
 #   CHECK: directory ./__linked doesn't exist (nothing to ignore, settings are not even read),
 #          or .vscode/settings.json has everything from vscode_settings.rules.json
-#   FIX:   adds what is missing in place (bash/node/json/jsonInPlace.ts, comments stay), creates the file if needed
+#          and "git check-ignore -q __linked" returns 0
+#   FIX:   1. not ignored by git: menu (bash/prompt/radio.sh) with gitignore files used here
+#             (bash/git/list-gitignores.sh), "/__linked/" is added at the end of the picked one. esc = skip
+#          2. adds to .vscode/settings.json what is missing in place (bash/node/json/jsonInPlace.ts, comments stay),
+#             creates the file if needed
 #
+# - git part asks git, it doesn't read gitignore files: it doesn't matter in which of them the rule is.
+#   Skipped when cwd is not a git repository
+# - .gitignore of the root of the repository is on the menu also when it doesn't exist yet (it is created then)
+# - without terminal the menu returns its first position: that .gitignore
+# - still not ignored after the rule is added = something from __linked is tracked already: git rm -r --cached __linked
 # - "files.exclude" is not used on purpose: the directory has to stay visible in explorer
 # - not covered: language server of TypeScript, add __linked to "exclude" of tsconfig.json by hand
 # - forks of vscode (antigravity, cursor ...) read the same file
@@ -49,6 +59,10 @@ SUBJECT=".vscode/settings.json"
 SETTINGS="$(pwd)/.vscode/settings.json"
 
 TOOL="${_ROOT}/bash/node/json/jsonInPlace.ts"
+
+LIST_GITIGNORES="${_ROOT}/bash/git/list-gitignores.sh"
+
+RADIO="${_ROOT}/bash/prompt/radio.sh"
 
 RULES="${_DIR}/vscode_settings.rules.json"
 
@@ -102,6 +116,98 @@ function check {
   return 1
 }
 
+# sets GIT_REASON (empty = git part doesn't apply here), returns 0 = as expected, 1 = fix is needed
+function check_git {
+
+  GIT_REASON=""
+
+  if [[ ! -d "$(pwd)/__linked" ]]; then
+
+    return 0
+  fi
+
+  if ! git rev-parse --show-toplevel > /dev/null 2>&1; then
+
+    return 0
+  fi
+
+  if git check-ignore -q __linked 2> /dev/null; then
+
+    GIT_REASON="ignored by git"
+
+    return 0
+  fi
+
+  GIT_REASON="not ignored by git"
+
+  return 1
+}
+
+# asks in which gitignore file the rule should land and adds it there
+function fix_git {
+
+  local TOPLEVEL
+  local LOCAL
+  local LIST
+  local PICKED
+  local RULE
+
+  TOPLEVEL="$(git rev-parse --show-toplevel)"
+
+  LOCAL="${TOPLEVEL}/.gitignore"
+
+  LIST="$(/bin/bash "${LIST_GITIGNORES}")"
+
+  # has to be possible to pick also when it doesn't exist yet
+  if ! grep -qxF -- "${LOCAL}" <<< "${LIST}"; then
+
+    LIST="${LOCAL}"$'\n'"${LIST}"
+  fi
+
+  # not in the root of the repository: the rule is anchored, it needs the path from the root
+  RULE="/$(git rev-parse --show-prefix)__linked/"
+
+  cat <<EEE
+
+directory ./__linked is not ignored by git
+pick the file where the rule ${RULE} will be added (esc = skip):
+
+EEE
+
+  # PROMPT_DELIMITER="": paths are shown as they are, not split on colon. Not zero exit code = esc
+  if ! PICKED="$(PROMPT_DELIMITER="" /bin/bash "${RADIO}" --list <(echo "${LIST}"))"; then
+
+    echo "__linked: skipped, nothing added to any gitignore file"
+
+    return 0
+  fi
+
+  # no new line at the end of the file: the rule would be glued to its last line
+  if [[ -s "${PICKED}" && -n "$(tail -c 1 "${PICKED}")" ]]; then
+
+    echo "" >> "${PICKED}" || fail "can't write PICKED=>${PICKED}<"
+  fi
+
+  echo "${RULE}" >> "${PICKED}" || fail "can't write PICKED=>${PICKED}<"
+
+  echo "${GREEN}__linked: rule ${RULE} added to ${PICKED}${RESET}"
+
+  if [[ "${PICKED}" = "${LOCAL}" ]]; then
+
+    echo "chore(git): ignore __linked in .gitignore" | /bin/bash "${APPEND_COMMIT}" --if-changed "${PICKED}" || true
+  fi
+
+  if ! git check-ignore -q __linked 2> /dev/null; then
+
+    cat <<EEE >&2
+${RED}
+__linked: still not ignored by git, probably something from it is tracked already, try:
+  git rm -r --cached __linked
+${RESET}
+EEE
+  fi
+}
+
 # the menu of status.sh covers the output, so it has to wait until the output is read
 function pause {
 
@@ -127,15 +233,35 @@ function fail {
 case "${1}" in
   --label)
 
-    if check; then
+    check
+    CODE="${?}"
 
-      echo "CORRECT ${SUBJECT}: ${REASON}"
-    else
+    check_git
+    GIT_CODE="${?}"
+
+    if [[ "${CODE}" = "0" && "${GIT_CODE}" = "0" ]]; then
+
+      echo "CORRECT ${SUBJECT}: ${REASON}${GIT_REASON:+, and ${GIT_REASON}}"
+    elif [[ "${CODE}" = "0" ]]; then
+
+      echo "ERROR   ${SUBJECT}: is fine, but directory ./__linked is ${GIT_REASON}, pick to choose gitignore file for the rule"
+    elif [[ "${GIT_CODE}" = "0" ]]; then
 
       echo "ERROR   ${SUBJECT}: ${REASON}"
+    else
+
+      echo "ERROR   ${SUBJECT}: ${REASON}; also ${GIT_REASON}"
     fi
     ;;
   "")
+
+    # first: the rest might end with an error (settings which can't be parsed) and this part doesn't depend on it
+    if ! check_git; then
+
+      fix_git
+
+      echo ""
+    fi
 
     check
     CODE="${?}"
