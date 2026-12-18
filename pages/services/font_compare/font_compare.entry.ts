@@ -8,31 +8,49 @@
  *
  * Bundled by esbuild to /dist/font_compare.entry.bundle.(js|css) (SERVICES_RULES.md, imports mode).
  *
- * Adding a font (no change in this file needed):
- *   1. create directory fonts/<dir>/ with font files and font.css with @font-face rules
- *      (urls relative to font.css)
- *   2. add one record to fonts/fonts.json:
- *        { "dir": "<dir>", "family": "<font-family from font.css>", "name": "optional label", "fallback": "optional generic family" }
- *   3. reload the page or press "reload list"
+ * Adding a font (no change in this file needed) = one record in fonts/fonts.json, then reload the page
+ * or press "reload list":
+ *   - from CDN (preferred, no files in the project):
+ *       { "family": "<font-family declared by that css>", "css": "https://fonts.googleapis.com/css2?family=..." }
+ *   - from local files (fonts not available on any CDN, e.g. commercial ones): create directory
+ *     fonts/<dir>/ with font files and font.css with @font-face rules (urls relative to font.css):
+ *       { "family": "<font-family from font.css>", "dir": "<dir>" }
+ *   - native (installed with the operating system, nothing is loaded): no "css" and no "dir":
+ *       { "family": "Georgia" }
+ *     Generic keywords (system-ui, serif, ...) are allowed as "family" too.
+ *   - the lists are grouped by that source: "Native" / "CDN" / "Local files"
+ *   - optional in all: "name" (label on the list), "fallback" (families used after the font),
+ *     "features" (value for font-feature-settings), "class" (css class in the integration snippet)
+ *   Id of the font (value in the url) is "dir" when given, otherwise slug of "family".
  *
  * How it works:
  *   1. every section is rendered twice (side "a" and "b") from one template, ids get the side as suffix
  *   2. fonts/fonts.json is fetched (no cache) and both <select> are filled
- *   3. choosing a font loads fonts/<dir>/font.css (once) and sets --fc-font-a / --fc-font-b on <html>,
+ *   3. choosing a font loads its css - "css" url or fonts/<dir>/font.css - (once) and sets --fc-font-a / --fc-font-b on <html>,
  *      "no font" removes the variable (see font_compare.css)
+ *      and the last section of the side (<ace-editor>, loaded in index.html) shows html needed to use
+ *      that font on another page
  *   4. the choice is kept in the url: ?a=<dir>&b=<dir>
  *   5. popovers and modals are children of their column in the DOM, so they inherit its font even though
  *      they are displayed in the top layer
  */
-import "../../../css/gcp-css.css";
+// /css/gcp-css.css is not imported here on purpose: it must not go through esbuild (see its top comment),
+// index.html loads it with <link>
 import "../../../lib/popover/popover.css";
 import "../../../lib/popover/popover.ts";
 import "../../../lib/popover/modal.ts";
 import "./font_compare.css";
 
 type FontRecord = {
-  dir: string;
   family: string;
+  // url of css with @font-face rules (CDN)
+  css?: string;
+  // local directory fonts/<dir>/ with font.css, used when there is no "css"
+  dir?: string;
+  // value for css font-feature-settings, e.g. "zero", "ss01"
+  features?: string;
+  // css class in the integration snippet, default: made from "family" (see fontClass())
+  class?: string;
   name?: string;
   fallback?: string;
 };
@@ -311,6 +329,11 @@ Second line.</textarea>
         <button slot="footer" popovertarget="fc-modal-${s}" popovertargetaction="hide" data-testid="fc-modal-delete-${s}">Delete</button>
       </popover-modal>`,
   },
+  {
+    // content is set in apply() every time the font of the side changes
+    title: "How to integrate this font",
+    html: (s) => `<ace-editor id="fc-integrate-${s}" lang="html" readonly data-testid="fc-integrate-${s}"></ace-editor>`,
+  },
 ];
 
 const root = document.documentElement;
@@ -343,15 +366,73 @@ function inCell<T extends HTMLElement>(from: Element, selector: string): T {
   return cell.querySelector(selector) as T;
 }
 
+function fontId(font: FontRecord): string {
+  return (
+    font.dir ||
+    font.family
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+  );
+}
+
+type Source = "native" | "cdn" | "local";
+
+const SOURCES: { source: Source; label: string }[] = [
+  { source: "native", label: "Native (nothing loaded)" },
+  { source: "cdn", label: "Loaded from CDN" },
+  { source: "local", label: "Loaded from local files" },
+];
+
+// css keywords, must not be quoted in font-family
+const GENERIC = [
+  "serif",
+  "sans-serif",
+  "monospace",
+  "cursive",
+  "fantasy",
+  "system-ui",
+  "ui-serif",
+  "ui-sans-serif",
+  "ui-monospace",
+  "ui-rounded",
+  "math",
+  "emoji",
+];
+
+function fontSource(font: FontRecord): Source {
+  if (font.css) {
+    return "cdn";
+  }
+  if (font.dir) {
+    return "local";
+  }
+  return "native";
+}
+
+/**
+ * Css class used in the integration snippet: "class" of the record or family in lowercase with "_"
+ * in place of other characters: IBM Plex Mono -> ibm_plex_mono
+ */
+function fontClass(font: FontRecord): string {
+  return (
+    font.class ||
+    font.family
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_|_$/g, "")
+  );
+}
+
 function loadFontCss(font: FontRecord) {
-  const id = `fc-font-css-${font.dir}`;
-  if (document.getElementById(id)) {
+  const id = `fc-font-css-${fontId(font)}`;
+  if (fontSource(font) === "native" || document.getElementById(id)) {
     return;
   }
   const link = document.createElement("link");
   link.id = id;
   link.rel = "stylesheet";
-  link.href = new URL(`fonts/${font.dir}/font.css`, location.href).href;
+  link.href = font.css || new URL(`fonts/${font.dir}/font.css`, location.href).href;
   document.head.append(link);
 }
 
@@ -368,19 +449,104 @@ function writeUrl() {
   history.replaceState(null, "", url);
 }
 
-function apply(side: Side, dir: string | null) {
-  const font = fonts.find((f) => f.dir === dir);
+/**
+ * Value for css font-family, e.g. "Inter", sans-serif
+ */
+function fontFamily(font: FontRecord): string {
+  const family = GENERIC.includes(font.family) ? font.family : `"${font.family}"`;
+  return font.fallback ? `${family}, ${font.fallback}` : family;
+}
+
+/**
+ * Html snippet shown in the editor under the column: what to put on a page to use the font
+ */
+function integration(font: FontRecord | undefined): string {
+  if (!font) {
+    return `<!-- no font selected: default font of the browser, nothing to integrate -->`;
+  }
+
+  // not applied globally: one class switches the font on, "no" + class switches it off for a child
+  const cls = fontClass(font);
+  let on = "";
+  let off = "";
+  if (font.features) {
+    const list = font.features.split(/\s*,\s*/).join(",\n      ");
+    on = `\n    font-feature-settings:\n      ${list};`;
+    off = `\n    font-feature-settings: revert;`;
+  }
+
+  const style = `<style>
+  .${cls} {
+    font-family: ${fontFamily(font)};${on}
+  }
+
+  .no${cls} {
+    font-family: revert;${off}
+  }
+</style>
+
+<div class="${cls}">
+  ${font.name || font.family}
+  <div class="no${cls}">default font of the browser again</div>
+</div>`;
+
+  const source = fontSource(font);
+
+  if (source === "native") {
+    return `<!--
+  ${font.family}: native font, installed with the operating system. Nothing to load.
+  Not installed on given device: the next family from the list is used.
+-->
+${style}`;
+  }
+
+  if (source === "cdn") {
+    const css = font.css as string;
+    const origin = new URL(css).origin;
+    let preconnect = `<link rel="preconnect" href="${origin}" />`;
+    if (origin === "https://fonts.googleapis.com") {
+      preconnect += `\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />`;
+    }
+    return `<!-- ${font.family}: loaded from CDN. In <head>: -->
+${preconnect}
+<link rel="stylesheet" href="${css}" />
+
+<!-- or instead of <link>, at the top of a css file: @import url("${css}"); -->
+
+${style}`;
+  }
+
+  const path = new URL(`fonts/${font.dir}/font.css`, location.href).pathname;
+  return `<!--
+  ${font.family}: loaded from local files.
+  Copy the directory with font.css and font files to your project. In <head>:
+-->
+<link rel="stylesheet" href="${path}" />
+
+${style}`;
+}
+
+function apply(side: Side, id: string | null) {
+  const font = fonts.find((f) => fontId(f) === id);
   const prop = `--fc-font-${side}`;
+  const propFeatures = `--fc-features-${side}`;
   if (font) {
     loadFontCss(font);
-    const family = `"${font.family}"`;
-    const value = font.fallback ? `${family}, ${font.fallback}` : family;
-    root.style.setProperty(prop, value);
-    selects[side].value = font.dir;
+    root.style.setProperty(prop, fontFamily(font));
+    selects[side].value = fontId(font);
   } else {
     root.style.removeProperty(prop);
     selects[side].value = NONE;
   }
+  if (font?.features) {
+    root.style.setProperty(propFeatures, font.features);
+  } else {
+    root.style.removeProperty(propFeatures);
+  }
+
+  // assigning value is safe also before <ace-editor> is initialized
+  const editor = document.getElementById(`fc-integrate-${side}`) as HTMLElement & { value: string };
+  editor.value = integration(font);
 }
 
 /**
@@ -408,8 +574,17 @@ async function loadFonts() {
 
   for (const s of SIDES) {
     const none = new Option("no font (browser default)", NONE);
-    const options = fonts.map((font) => new Option(font.name || font.family, font.dir));
-    selects[s].replaceChildren(none, ...options);
+    const groups: HTMLOptGroupElement[] = [];
+    for (const { source, label } of SOURCES) {
+      const list = fonts.filter((font) => fontSource(font) === source);
+      if (list.length > 0) {
+        const group = document.createElement("optgroup");
+        group.label = label;
+        group.append(...list.map((font) => new Option(font.name || font.family, fontId(font))));
+        groups.push(group);
+      }
+    }
+    selects[s].replaceChildren(none, ...groups);
     apply(s, wanted[s]);
   }
   writeUrl();

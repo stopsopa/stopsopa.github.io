@@ -91,9 +91,15 @@ popover-modal:not(:defined) {
   padding: 16px 24px 24px;
   overflow-wrap: anywhere;
 
-  /* the modal has own font by default: take the font of the side instead */
-  --modal-font: inherit;
-  --modal-title-font: inherit;
+  /*
+    The modal has own font by default: take only the family from the side, sizes of the modal stay.
+    Done with ::part and not with --modal-font: the variable is a whole "font" shorthand,
+    "inherit" there would also drop size and line height of the title.
+  */
+  popover-modal::part(dialog),
+  popover-modal::part(header) {
+    font-family: inherit;
+  }
 
   /* controls don't inherit the font by default */
   :is(input, button, select, textarea) {
@@ -123,13 +129,16 @@ popover-modal:not(:defined) {
   }
 }
 
+/* --fc-features-*: optional "features" of the font from fonts.json, not defined = normal */
 .fc-cell-a {
   font-family: var(--fc-font-a);
+  font-feature-settings: var(--fc-features-a);
   border-right: 1px solid #dadce0;
 }
 
 .fc-cell-b {
   font-family: var(--fc-font-b);
+  font-feature-settings: var(--fc-features-b);
 }
 
 .fc-editable {

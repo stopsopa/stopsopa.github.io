@@ -1,5 +1,37 @@
 [
-  { "dir": "inter", "family": "Inter", "fallback": "sans-serif" },
-  { "dir": "roboto-slab", "family": "Roboto Slab", "fallback": "serif" },
-  { "dir": "jetbrains-mono", "family": "JetBrains Mono", "fallback": "monospace" }
+  { "family": "system-ui", "class": "system_ui", "name": "system-ui (font of the operating system)" },
+  { "family": "Arial", "class": "arial", "fallback": "sans-serif" },
+  { "family": "Helvetica", "class": "helvetica", "fallback": "sans-serif" },
+  { "family": "Verdana", "class": "verdana", "fallback": "sans-serif" },
+  { "family": "Tahoma", "class": "tahoma", "fallback": "sans-serif" },
+  { "family": "Trebuchet MS", "class": "trebuchet_ms", "fallback": "sans-serif" },
+  { "family": "Times New Roman", "class": "times_new_roman", "fallback": "serif" },
+  { "family": "Georgia", "class": "georgia", "fallback": "serif" },
+  { "family": "Courier New", "class": "courier_new", "fallback": "monospace" },
+  {
+    "family": "Inter var",
+    "name": "Inter",
+    "class": "inter",
+    "fallback": "Inter, sans-serif",
+    "css": "https://rsms.me/inter/inter.css",
+    "features": "\"liga\" 1, \"calt\" 1, \"zero\", \"ss01\""
+  },
+  {
+    "family": "Roboto Slab",
+    "class": "roboto_slab",
+    "fallback": "serif",
+    "css": "https://fonts.googleapis.com/css2?family=Roboto+Slab:wght@100..900&display=swap"
+  },
+  {
+    "family": "IBM Plex Mono",
+    "class": "ibm_plex_mono",
+    "fallback": "monospace",
+    "css": "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700&display=swap"
+  },
+  {
+    "family": "JetBrains Mono",
+    "class": "jetbrains_mono",
+    "fallback": "monospace",
+    "css": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&display=swap"
+  }
 ]

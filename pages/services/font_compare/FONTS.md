@@ -1,0 +1,158 @@
+# font_compare: how fonts are registered and applied
+
+Context for an AI (or human) starting a new conversation about this service, mainly about **adding fonts**.
+Read this file first, then only the files it points to. Usually `fonts/fonts.json` is the only file to edit.
+
+## What the service is
+
+`pages/services/font_compare/index.html` - two fonts compared side by side. The same set of UI samples
+(headings, text, weights, sizes, glyphs, table, gcp-css form, hamburger menu, context menu, combobox, picker,
+modal dialog) is rendered twice, in two columns. A fixed bar at the top has one dropdown per column.
+Default of both dropdowns is "no font (browser default)": nothing is applied.
+
+## Files
+
+| file                                 | role                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------ |
+| `fonts/fonts.json`                   | **registry of fonts**, one record per font. The only file to edit to add a font      |
+| `fonts/<dir>/font.css` + font files  | only for fonts served from this project ("local"), see below. None exists at the moment |
+| `font_compare.entry.ts`              | all logic. Bundled by esbuild to `/dist/font_compare.entry.bundle.js` (+ `.css`)      |
+| `font_compare.css`                   | styles of the page, imported by the entry. All classes have prefix `fc-`             |
+| `index.html`                         | top bar, "add font" help modal, loads the bundle, `/css/gcp-css.css` and `<ace-editor>` |
+
+The page doesn't load `/js/github.js` on purpose (its css would set the font of the page).
+
+## Record in fonts/fonts.json
+
+`fonts.json` is an array. Order in the array = order on the lists (inside of each group).
+
+```json
+{ "family": "Inter", "fallback": "sans-serif", "css": "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap" }
+```
+
+| field      | required | meaning                                                                                              |
+| ---------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `family`   | yes      | exactly the `font-family` name declared by the css of the font (or name of the installed font). Used as `font-family: "<family>"`. A css generic keyword (`system-ui`, `serif`, `monospace`...) is allowed and is not quoted |
+| `css`      | no       | url of a stylesheet with `@font-face` rules on a CDN                                                 |
+| `dir`      | no       | name of directory `fonts/<dir>/` in this project, with `font.css`. Used only when there is no `css` |
+| `name`     | no       | label on the list, default: `family`                                                                 |
+| `fallback` | no       | appended as is after the font: `"Inter var", Inter, sans-serif`. Usually one generic family, can be a list. Used for missing glyphs and when the font is not available |
+| `features` | no       | value for css `font-feature-settings` (e.g. `"zero", "ss01"`), applied to the column through `--fc-features-a` / `--fc-features-b` and shown in the integration snippet |
+| `class`    | no       | css class used in the integration snippet. Default: `family` in lowercase, every other character replaced by `_` (`IBM Plex Mono` -> `ibm_plex_mono`). Convention: **write it explicitly in every record** (the default is only a safety net), `Inter var` has `inter` |
+
+Integration snippet (last section of each column) never applies the font globally: class `.<class>` switches the font
+(and `features`) on, `.no<class>` reverts it for a child element (`.inter` / `.nointer`).
+
+Inter is the example of a font with own configuration: loaded from its author's CDN (`https://rsms.me/inter/inter.css`,
+not Google Fonts), family `Inter var` (variable) with static `Inter` as fallback, and `features`
+`"liga" 1, "calt" 1, "zero", "ss01"`. Its id is `inter-var`.
+
+The source of the font is derived from the record, there is no field for it:
+
+| record has        | source   | group on the list           | what is loaded                          |
+| ----------------- | -------- | --------------------------- | --------------------------------------- |
+| `css`             | `cdn`    | "Loaded from CDN"           | `<link rel="stylesheet" href="<css>">`  |
+| `dir` (no `css`)  | `local`  | "Loaded from local files"   | `<link>` to `fonts/<dir>/font.css`      |
+| neither           | `native` | "Native (nothing loaded)"   | nothing, the font must be installed in the operating system |
+
+Id of a font = `dir` when given, otherwise slug of `family` (lowercase, everything except `a-z0-9` replaced
+by `-`): `IBM Plex Mono` -> `ibm-plex-mono`. The id is the value of the `<option>` and is used in the url
+(`?a=<id>&b=<id>`, `a` = left column, `b` = right). Ids must be unique: don't register
+the same family twice (the first record with given id wins, the second can't be selected).
+
+## Adding a font
+
+Preferred order: CDN, then native, local only when there is no other way.
+
+### 1. From CDN (preferred)
+
+One record, no files. Any url which returns css with `@font-face` works; Google Fonts `css2` is used so far:
+
+- variable font, with italic: `family=Inter:ital,wght@0,100..900;1,100..900`
+- variable font, no italic: `family=Roboto+Slab:wght@100..900`
+- static font: every weight listed, `ital,wght` pairs sorted: `family=IBM+Plex+Mono:ital,wght@0,100;0,200;...;1,100;1,200;...`
+- spaces in the family are `+`, always end with `&display=swap`
+- request all weights and italics the font has: the page shows weights 100-900, normal and italic. A missing weight
+  is not an error, the browser picks the closest one or fakes it (worth knowing when judging the font)
+- an axis range or weight the font doesn't have makes Google answer with 400 and the font silently doesn't load,
+  so check what the family really offers (https://fonts.google.com) before writing the url
+
+### 2. Native
+
+Font installed with the operating system, nothing is loaded:
+
+```json
+{ "family": "Georgia", "fallback": "serif" }
+```
+
+When the font is not installed on the device the `fallback` is shown **without any warning** (Helvetica on Windows,
+Tahoma on Linux...), so the column can show a different font than the label says. Keep this group short and
+limited to fonts present on most platforms.
+
+### 3. Local files
+
+For fonts which are on no CDN (commercial, custom):
+
+```
+fonts/my-font/
+  font.css         <- @font-face rules, url("./regular.woff2") relative to font.css
+  regular.woff2    <- any number of files, any names, woff2 preferred
+```
+
+```json
+{ "family": "My Font", "dir": "my-font", "fallback": "sans-serif" }
+```
+
+`font.css` starts with a comment: what the font is, where the files come from, that it is registered in
+`../fonts.json`. Before committing a commercial font check its license: this repository is deployed to public
+GitHub Pages, so committed files are publicly downloadable.
+
+### After adding
+
+Reload the page or press "reload list" in the top bar (`fonts.json` is fetched with `cache: "no-store"`).
+No code change, no build step for `fonts.json` (it is fetched at runtime, not bundled).
+The help modal in `index.html` ("+ add font") repeats these instructions for humans - keep it in sync when the
+format of the record changes.
+
+## How a font gets applied (font_compare.entry.ts)
+
+1. `render()` builds every section twice from one template; ids, anchor names and `data-testid` get the side as
+   suffix (`-a`, `-b`). Cells: `.fc-cell.fc-cell-a` / `.fc-cell.fc-cell-b`.
+2. `loadFonts()` fetches `fonts/fonts.json`, fills both `<select>` (`<optgroup>` per source) and applies the font
+   from the current selection or from the url.
+3. `apply(side, id)`:
+   - `loadFontCss()` adds the `<link>` of the font to `<head>` once (nothing for native),
+   - sets css variable `--fc-font-a` / `--fc-font-b` on `<html>` to the value of `fontFamily()`
+     (`"Inter var", Inter, sans-serif`); "no font" removes the variable. The same with `features` and
+     `--fc-features-a` / `--fc-features-b`,
+   - writes html from `integration()` to the read only `<ace-editor id="fc-integrate-<side>">` in the last section
+     ("How to integrate this font"): `<link>` / preconnect / `@import` for CDN, `font-family` rule for all.
+4. `font_compare.css`: `.fc-cell-a { font-family: var(--fc-font-a) }`. With the variable not defined the declaration
+   is invalid and the column inherits the default font of the browser - that is the "no font" mode.
+
+## Rules which are easy to break
+
+- **Nothing may set `font-family` on the compared content** except the two variables. Only the chrome of the tool
+  (`.fc-bar`, `.fc-title`, `.fc-howto`) has fixed `system-ui`.
+- Popovers and modals are DOM children of their column, so they inherit its font although they are displayed in the
+  top layer. Keep new samples inside of the cell.
+- `<popover-modal>` has own font: the family is taken from the column with
+  `popover-modal::part(dialog), popover-modal::part(header) { font-family: inherit }`, not with `--modal-font`
+  (that variable is a whole `font` shorthand, `inherit` there drops the sizes of the modal too).
+- `/css/gcp-css.css` is loaded with `<link>` in `index.html` and **must not be imported in the entry**: it uses
+  `@scope` and nesting and breaks when it goes through esbuild (see the comment at its top).
+- Shared libraries are imported from `lib/popover/` (`popover.css`, `popover.ts`, `modal.ts`), not copied.
+- `fonts/fonts.json` and `font.css` paths are resolved relative to the url of the page, the service works only from
+  `pages/services/font_compare/index.html`.
+
+## Registered now
+
+- native: system-ui, Arial, Helvetica, Verdana, Tahoma, Trebuchet MS, Times New Roman, Georgia, Courier New
+- CDN (rsms.me): Inter
+- CDN (Google Fonts): Roboto Slab, IBM Plex Mono, JetBrains Mono
+- local: none
+
+Not registered: **Berkeley Mono** - commercial font (U.S. Graphics), on no public CDN. Needs licensed files from the
+owner of the project added as a local font, and a license which allows public hosting.
+
+`fonts/fonts.json` is the source of truth, update this list when it changes.
