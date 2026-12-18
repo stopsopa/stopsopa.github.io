@@ -85,10 +85,27 @@
           box-shadow:
             0 0 0 2px #0a2e16,
             0 0 60px rgba(51, 255, 119, 0.18);
-          /* Flicker is here and not on .ub-screen on purpose: animation on the element with the svg filter
-             (or on anything inside of it) makes the browser calculate the whole filter again for every frame,
-             which keeps cpu / gpu busy all the time. Here it is only opacity of already drawn picture. */
-          animation: ub-flicker 5s infinite;
+
+          /* Flicker: black layer over the screen, own compositor layer (will-change), shown for a moment by
+             class ub-flicker set from js (see flicker() in the script).
+             Not an animation of .ub-screen (or of its parents) on purpose: animation on the element with the svg
+             filter or on anything inside of it makes the browser calculate the whole filter again for every
+             frame, which keeps cpu / gpu busy all the time. This way the picture of the screen is drawn once
+             and nothing on the page repaints when idle. */
+          &::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 20;
+            pointer-events: none;
+            background: #000000;
+            opacity: 0;
+            will-change: opacity;
+          }
+
+          &.ub-flicker::after {
+            opacity: 0.06;
+          }
 
           /* cursor is set from js on .ub-tv, see "pointer handling" in the script */
           * {
@@ -193,9 +210,13 @@
           overflow: hidden;
           text-overflow: ellipsis;
 
+          /* blinking cursor: class ub-cursor-off is toggled from js, see blink() in the script */
           &::after {
             content: "█";
-            animation: ub-blink 1s steps(1) infinite;
+          }
+
+          &.ub-cursor-off::after {
+            opacity: 0;
           }
         }
 
@@ -341,12 +362,6 @@
         }
       }
 
-      @keyframes ub-blink {
-        50% {
-          opacity: 0;
-        }
-      }
-
       @keyframes ub-toast {
         0% {
           opacity: 0;
@@ -371,33 +386,9 @@
         }
       }
 
-      @keyframes ub-flicker {
-        0%,
-        100% {
-          opacity: 1;
-        }
-        48% {
-          opacity: 1;
-        }
-        50% {
-          opacity: 0.94;
-        }
-        52% {
-          opacity: 1;
-        }
-        80% {
-          opacity: 0.98;
-        }
-      }
-
       @media (prefers-reduced-motion: reduce) {
         .ub .ub-toast.ub-toast-show {
           animation-timing-function: steps(1);
-        }
-
-        .ub .ub-tv,
-        .ub .ub-status::after {
-          animation: none;
         }
       }
     </style>
@@ -1019,6 +1010,40 @@
         screen.classList.toggle("ub-curved", curved);
         toggle.textContent = curved ? "[ flat ]" : "[ curved ]";
       });
+
+      /*
+        Flicker of the screen: short darkening every few seconds. Timer and not css animation on purpose:
+        running css animation (also one which changes nothing for most of its time) makes the browser produce
+        a new frame 60 times a second for ever. Measured in Chrome, 5 seconds of idle page: 301 frames with
+        the animation, 0 without. This way frames are produced only for the flicker itself.
+      */
+      const FLICKER_EVERY = 5000; // ms, average
+      const FLICKER_TIME = 90; // ms
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+      function flicker() {
+        if (!reducedMotion.matches && !document.hidden) {
+          tv.classList.add("ub-flicker");
+          setTimeout(() => tv.classList.remove("ub-flicker"), FLICKER_TIME);
+        }
+        setTimeout(flicker, FLICKER_EVERY * (0.6 + Math.random() * 0.8));
+      }
+
+      setTimeout(flicker, FLICKER_EVERY);
+
+      /*
+        Blinking cursor of the status line. Also timer and not css animation, for the same reason as flicker().
+        Every blink repaints the screen through the curve filter. Measured in Chrome (1800 x 1148, retina):
+        about 10ms of work per blink, so 2 blinks a second are cheap.
+      */
+      const BLINK_TIME = 500; // ms
+
+      function blink() {
+        const canBlink = !reducedMotion.matches && !document.hidden;
+        status.classList.toggle("ub-cursor-off", canBlink && !status.classList.contains("ub-cursor-off"));
+      }
+
+      setInterval(blink, BLINK_TIME);
 
       function setZoom(value) {
         zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, value));
