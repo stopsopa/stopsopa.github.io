@@ -58,6 +58,10 @@
         --gcp-css-gray-text: var(--ub-dim);
         /* the diagram below has to start right under the input */
         --gcp-css-field-gap: 0px;
+        /* zoom of everything on the screen, set from js (render()) to use the available space */
+        --ub-s: 1;
+        --gcp-css-font-size: calc(16px * var(--ub-s));
+        --gcp-css-small-font-size: calc(12px * var(--ub-s));
 
         box-sizing: border-box;
         min-height: 100vh;
@@ -109,7 +113,7 @@
           bottom: 30px;
           z-index: 2;
           padding: 4px 12px;
-          font-size: 14px;
+          font-size: calc(14px * var(--ub-s));
           letter-spacing: 2px;
           background: var(--ub-green);
           color: var(--ub-bg);
@@ -155,7 +159,7 @@
           justify-content: space-between;
           gap: 16px;
           margin-bottom: 14px;
-          font-size: 14px;
+          font-size: calc(14px * var(--ub-s));
           letter-spacing: 1px;
 
           .ub-title {
@@ -176,14 +180,14 @@
 
         .ub-caption {
           margin: 0;
-          font-size: 12px;
+          font-size: calc(12px * var(--ub-s));
           color: var(--ub-dim);
         }
 
         .ub-status {
           margin-top: 14px;
-          min-height: 18px;
-          font-size: 13px;
+          min-height: calc(18px * var(--ub-s));
+          font-size: calc(13px * var(--ub-s));
           white-space: pre;
           overflow: hidden;
           text-overflow: ellipsis;
@@ -255,7 +259,7 @@
           .ub-line {
             fill: none;
             stroke: var(--ub-dim);
-            stroke-width: 1.5;
+            stroke-width: calc(1.2px * var(--ub-s));
             pointer-events: none;
           }
 
@@ -263,13 +267,13 @@
           .ub-hit {
             fill: none;
             stroke: transparent;
-            stroke-width: 9;
+            stroke-width: calc(9px * var(--ub-s));
             pointer-events: stroke;
           }
 
           .ub-active .ub-line {
             stroke: var(--ub-bright);
-            stroke-width: 2.5;
+            stroke-width: calc(2.2px * var(--ub-s));
           }
         }
 
@@ -278,14 +282,14 @@
           transform: translateX(-50%);
           z-index: 1;
           margin: 0;
-          padding: 0 4px;
+          padding: 0 calc(4px * var(--ub-s));
           border: 0;
           border-radius: 0;
-          height: 16px;
+          height: calc(16px * var(--ub-s));
           min-height: 0;
           font: inherit;
-          font-size: 12px;
-          line-height: 16px;
+          font-size: calc(12px * var(--ub-s));
+          line-height: calc(16px * var(--ub-s));
           white-space: nowrap;
           text-shadow: inherit;
           /* background hides vertical lines of other brackets crossing the label */
@@ -379,7 +383,15 @@
 
       const SVG_NS = "http://www.w3.org/2000/svg";
 
-      // geometry of the diagram in px
+      // limits of the zoom (css variable --ub-s), see render()
+      const ZOOM_MIN = 1;
+      const ZOOM_MAX = 3;
+      const PAGE_MARGIN = 24; // keep in sync with padding of .ub
+
+      // current zoom: all sizes below are multiplied by it
+      let zoom = 1;
+
+      // geometry of the diagram in px, for zoom = 1
       const LANE = 24; // vertical distance between horizontal lines of two neighbour lanes
       const STEM = 10; // height of vertical lines of the lane closest to the input
       const LABEL = 18; // room for the label of the most distant lane
@@ -545,7 +557,7 @@
           const left = item.start * cw;
           const right = item.end * cw;
           const center = (left + right) / 2;
-          const half = (item.name.length * lcw + LABEL_PADDING) / 2;
+          const half = (item.name.length * lcw + LABEL_PADDING * zoom) / 2;
           item.a = Math.min(left, center - half);
           item.b = Math.max(right, center + half);
           item.lane = 0;
@@ -571,8 +583,9 @@
       const scroll = document.querySelector(".ub-scroll");
       const toggle = document.querySelector(".ub-toggle");
       const toast = document.querySelector(".ub-toast");
-      const crtImage = document.querySelector("#ub-crt feImage");
-      const crtDisplacement = document.querySelector("#ub-crt feDisplacementMap");
+      const root = document.querySelector(".ub");
+      const crtImages = document.querySelectorAll("#ub-crt feImage");
+      const crtPasses = document.querySelectorAll("#ub-crt feDisplacementMap");
 
       let curved = true;
 
@@ -660,7 +673,7 @@
         }
 
         const maxLane = Math.max(...placed.map((item) => item.lane));
-        const height = gap + STEM + maxLane * LANE + LABEL;
+        const height = gap + (STEM + maxLane * LANE + LABEL) * zoom;
         container.style.height = `${height}px`;
 
         const svg = document.createElementNS(SVG_NS, "svg");
@@ -669,7 +682,7 @@
         for (const item of placed) {
           const x1 = x0 + item.start * cw;
           const x2 = x0 + item.end * cw;
-          const reach = STEM + item.lane * LANE;
+          const reach = (STEM + item.lane * LANE) * zoom;
           // yInput: end of the bracket next to the input, yLine: its horizontal line
           const yInput = isAbove ? height - gap : gap;
           const yLine = isAbove ? yInput - reach : yInput + reach;
@@ -691,7 +704,7 @@
           button.textContent = item.name;
           button.dataset.testid = `urlbreakdown-${side}-${item.name}-${item.start}`;
           button.style.left = `${(x1 + x2) / 2}px`;
-          button.style.top = `${isAbove ? yLine - LABEL_HEIGHT - 1 : yLine + 1}px`;
+          button.style.top = `${isAbove ? yLine - (LABEL_HEIGHT + 1) * zoom : yLine + zoom}px`;
           container.append(button);
 
           const entry = { item, group, button };
@@ -715,42 +728,66 @@
        * Bulge of the screen: svg filter with feDisplacementMap. Pixel drawn at position u (-1..1 from the center
        * of the screen, r = distance from the center) shows content from u * (1 + CURVE * r^2): the picture
        * shrinks more the further from the center, corners of the screen become empty (black).
-       * The displacement map (red = x shift, green = y shift) is generated here on small canvas and stretched
-       * by the filter over the whole screen. It depends on proportions of the screen: called again on resize.
+       * The displacement maps are generated here on small canvas and stretched by the filter over the whole
+       * screen. They depend on proportions of the screen: called again on resize.
+       *
+       * Precision: a map has only 256 levels per channel, on wide screen one level of horizontal shift is more
+       * than 1px, which tears letters and lines. So the shift is done in 3 passes, each with the smallest
+       * possible range:
+       *   1 + 2: horizontal, half of the shift each, from two channels (red, green) rounded differently:
+       *          together they give twice more levels
+       *   3:     vertical (green of the second map), with own, much smaller range
+       * Blue = 128 is the "no shift" channel for the other axis of every pass.
+       * Every pass reads the result of the previous one, so the final shift is a little bigger than the formula
+       * above. Doesn't matter for the look, but sourcePoint() has to repeat exactly the same passes.
        */
       function updateCurve() {
         const width = screen.offsetWidth;
         const height = screen.offsetHeight;
         // biggest possible shift is in the corners (r^2 = 2), "scale" of the filter has to cover twice of it
-        const scale = 2 * CURVE * Math.max(width, height);
+        const scaleX = 2 * CURVE * width;
+        const scaleY = 2 * CURVE * height;
 
-        const canvas = document.createElement("canvas");
-        canvas.width = CURVE_MAP_SIZE;
-        canvas.height = CURVE_MAP_SIZE;
-        const ctx = canvas.getContext("2d");
-        const image = ctx.createImageData(CURVE_MAP_SIZE, CURVE_MAP_SIZE);
+        const map = (fill) => {
+          const canvas = document.createElement("canvas");
+          canvas.width = CURVE_MAP_SIZE;
+          canvas.height = CURVE_MAP_SIZE;
+          const ctx = canvas.getContext("2d");
+          const image = ctx.createImageData(CURVE_MAP_SIZE, CURVE_MAP_SIZE);
 
-        for (let y = 0; y < CURVE_MAP_SIZE; y += 1) {
-          for (let x = 0; x < CURVE_MAP_SIZE; x += 1) {
-            const ux = ((x + 0.5) / CURVE_MAP_SIZE) * 2 - 1;
-            const uy = ((y + 0.5) / CURVE_MAP_SIZE) * 2 - 1;
-            const r2 = ux * ux + uy * uy;
-            const dx = (width / 2) * ux * CURVE * r2;
-            const dy = (height / 2) * uy * CURVE * r2;
-            const i = (y * CURVE_MAP_SIZE + x) * 4;
-            image.data[i] = Math.round(255 * (0.5 + dx / scale));
-            image.data[i + 1] = Math.round(255 * (0.5 + dy / scale));
-            image.data[i + 2] = 0;
-            image.data[i + 3] = 255;
+          for (let y = 0; y < CURVE_MAP_SIZE; y += 1) {
+            for (let x = 0; x < CURVE_MAP_SIZE; x += 1) {
+              const ux = ((x + 0.5) / CURVE_MAP_SIZE) * 2 - 1;
+              const uy = ((y + 0.5) / CURVE_MAP_SIZE) * 2 - 1;
+              const [r, g] = fill(ux, uy, ux * ux + uy * uy);
+              const i = (y * CURVE_MAP_SIZE + x) * 4;
+              image.data[i] = r;
+              image.data[i + 1] = g;
+              image.data[i + 2] = 128;
+              image.data[i + 3] = 255;
+            }
           }
+
+          ctx.putImageData(image, 0, 0);
+          return canvas.toDataURL();
+        };
+
+        const mapX = map((ux, uy, r2) => {
+          // (width / 2) * ux * CURVE * r2 px, as a level 0..255 of scaleX
+          const level = 255 * (0.5 + (ux * r2) / 4);
+          return [Math.floor(level + 0.25), Math.floor(level + 0.75)];
+        });
+        const mapY = map((ux, uy, r2) => [128, Math.round(255 * (0.5 + (uy * r2) / 4))]);
+
+        crtImages[0].setAttribute("href", mapX);
+        crtImages[1].setAttribute("href", mapY);
+        for (const image of crtImages) {
+          image.setAttribute("width", width);
+          image.setAttribute("height", height);
         }
-
-        ctx.putImageData(image, 0, 0);
-
-        crtImage.setAttribute("href", canvas.toDataURL());
-        crtImage.setAttribute("width", width);
-        crtImage.setAttribute("height", height);
-        crtDisplacement.setAttribute("scale", scale);
+        crtPasses[0].setAttribute("scale", scaleX / 2);
+        crtPasses[1].setAttribute("scale", scaleX / 2);
+        crtPasses[2].setAttribute("scale", scaleY);
       }
 
       /*
@@ -771,11 +808,16 @@
         const rect = screen.getBoundingClientRect();
         const ux = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         const uy = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-        const factor = 1 + CURVE * (ux * ux + uy * uy);
+
+        // the same 3 passes as in the filter, in reversed order: vertical, then two horizontal halves
+        const half = (x, y) => (x * CURVE * (x * x + y * y)) / 2;
+        const y = uy + uy * CURVE * (ux * ux + uy * uy);
+        const x1 = ux + half(ux, y);
+        const x2 = x1 + half(x1, y);
 
         return {
-          x: rect.left + ((ux * factor + 1) / 2) * rect.width,
-          y: rect.top + ((uy * factor + 1) / 2) * rect.height,
+          x: rect.left + ((x2 + 1) / 2) * rect.width,
+          y: rect.top + ((y + 1) / 2) * rect.height,
         };
       }
 
@@ -899,11 +941,43 @@
         toggle.textContent = curved ? "[ flat ]" : "[ curved ]";
       });
 
+      function setZoom(value) {
+        zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, value));
+        root.style.setProperty("--ub-s", zoom);
+      }
+
+      /**
+       * Picks the zoom and draws everything:
+       *   1. the biggest zoom with which the whole url still fits in the width of the screen
+       *   2. when the screen is then taller than the window: reduced proportionally
+       * Short url is limited by ZOOM_MAX, long one by ZOOM_MIN (then the stage scrolls horizontally).
+       */
       function render() {
+        const style = getComputedStyle(input);
+        const sides =
+          parseFloat(style.borderLeftWidth) +
+          parseFloat(style.paddingLeft) +
+          parseFloat(style.paddingRight) +
+          parseFloat(style.borderRightWidth);
+        // width of one character for zoom = 1
+        const cw = measure(style, "16px");
+
+        setZoom((scroll.clientWidth - sides) / ((input.value.length + 2) * cw));
+        layout();
+
+        const maxHeight = window.innerHeight - 2 * PAGE_MARGIN;
+        const height = tv.offsetHeight;
+        if (height > maxHeight && zoom > ZOOM_MIN) {
+          setZoom((zoom * maxHeight) / height);
+          layout();
+        }
+      }
+
+      function layout() {
         const value = input.value;
         const style = getComputedStyle(input);
         const cw = measure(style, style.fontSize);
-        const lcw = measure(style, `${LABEL_FONT_SIZE}px`);
+        const lcw = measure(style, `${LABEL_FONT_SIZE * zoom}px`);
 
         const borderLeft = parseFloat(style.borderLeftWidth);
         const borderRight = parseFloat(style.borderRightWidth);
@@ -911,7 +985,8 @@
         const paddingRight = parseFloat(style.paddingRight);
 
         // make the input wide enough to show the whole url without scrolling its text
-        const needed = borderLeft + paddingLeft + (value.length + 2) * cw + paddingRight + borderRight;
+        // (+ 1.5 character here, + 2 in render(): the difference keeps rounding from showing the scrollbar)
+        const needed = borderLeft + paddingLeft + (value.length + 1.5) * cw + paddingRight + borderRight;
         stage.style.minWidth = `${Math.ceil(needed)}px`;
 
         // the mirror covers the input exactly, with the same box, so its text lands on the (transparent) text of the input
@@ -941,8 +1016,8 @@
         renderMirror(null);
         status.textContent = STATUS_READY;
 
-        draw(above, hasParts ? legacy(parts, value) : [], { x0, cw, lcw, gap: GAP_ABOVE, isAbove: true, side: "above" }); // prettier-ignore
-        draw(below, hasParts ? whatwg(parts, value) : [], { x0, cw, lcw, gap: GAP_BELOW, isAbove: false, side: "below" }); // prettier-ignore
+        draw(above, hasParts ? legacy(parts, value) : [], { x0, cw, lcw, gap: GAP_ABOVE * zoom, isAbove: true, side: "above" }); // prettier-ignore
+        draw(below, hasParts ? whatwg(parts, value) : [], { x0, cw, lcw, gap: GAP_BELOW * zoom, isAbove: false, side: "below" }); // prettier-ignore
       }
 
       input.addEventListener("input", () => {
@@ -959,6 +1034,7 @@
       // font loaded later or resized window change the size of characters and of the input
       new ResizeObserver(render).observe(input);
       document.fonts.ready.then(render);
+      window.addEventListener("resize", render);
       new ResizeObserver(updateCurve).observe(screen);
     </script>
   </head>
@@ -1008,8 +1084,11 @@
           primitiveUnits="userSpaceOnUse"
           color-interpolation-filters="sRGB"
         >
-          <feImage x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map" />
-          <feDisplacementMap in="SourceGraphic" in2="map" scale="0" xChannelSelector="R" yChannelSelector="G" />
+          <feImage x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="mapX" />
+          <feImage x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="mapY" />
+          <feDisplacementMap in="SourceGraphic" in2="mapX" scale="0" xChannelSelector="R" yChannelSelector="B" result="x1" />
+          <feDisplacementMap in="x1" in2="mapX" scale="0" xChannelSelector="G" yChannelSelector="B" result="x2" />
+          <feDisplacementMap in="x2" in2="mapY" scale="0" xChannelSelector="R" yChannelSelector="G" />
         </filter>
       </svg>
       <span class="ub-measure" aria-hidden="true"></span>
