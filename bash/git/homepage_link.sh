@@ -4,9 +4,12 @@
 #
 # Why: "xx help" prints that link, and key cmd+h of Sublime Merge opens it (SublimeMergeConfig, more in
 # pages/ai/xx/status/scripts/git_auto_commit/ADD_Q.md). Keys of Sublime Merge can run only git commands,
-# so the key needs a global alias:
+# so the key defines an alias just for that one call (nothing is needed in ~/.gitconfig):
 #
-#   git config --global alias.homepage '!/bin/bash "/Users/szdz/Workspace/SPECIAL_web/SPECIAL_web/bash/git/homepage_link.sh" --open'
+#   git -c 'alias.homepage=!/bin/bash ~/Workspace/SPECIAL_web/SPECIAL_web/bash/git/homepage_link.sh --open' homepage
+#
+# "~" is expanded by the shell running the alias, so it can't be in quotes. $HOME in that place gave "/Workspace/...":
+# the shell spun by Sublime Merge has no HOME, see "Shell of Sublime Merge has no HOME" in ADD_Q.md
 #
 # Works on the repository of current directory:
 #   cd /any/git/repository

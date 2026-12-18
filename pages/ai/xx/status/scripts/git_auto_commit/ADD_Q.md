@@ -149,11 +149,11 @@ Don't pull before that, it brings the old version of the commit back. Scripts ne
   ```sh
   git config --global alias.add-q '!/bin/bash "/Users/szdz/Workspace/SPECIAL_web/SPECIAL_web/pages/ai/xx/status/scripts/git_auto_commit/add_q.sh"'
   ```
-- global alias for `cmd+h`, script `bash/git/homepage_link.sh` (link to the repository worked out from url of remote `origin`):
-  ```sh
-  git config --global alias.homepage '!/bin/bash "/Users/szdz/Workspace/SPECIAL_web/SPECIAL_web/bash/git/homepage_link.sh" --open'
-  ```
-  `cmd+h` is "Hide Sublime Merge" of macOS - not confirmed yet that the binding wins over it
+- `cmd+h` runs `bash/git/homepage_link.sh --open` (link to the repository worked out from url of remote `origin`).
+  No global alias: the alias is defined in `argv` of the binding itself, `git -c 'alias.homepage=!/bin/bash ~/.../homepage_link.sh --open' homepage`.
+  Home directory is `~`, expanded by the shell running the alias, for that it can't be in quotes (so no spaces in the path).
+  `$HOME` in that place gave `/Workspace/...`: see "Shell of Sublime Merge has no HOME" below
+  The binding wins over "Hide Sublime Merge" of macOS, the window is not hidden
 - keys: `~/Library/Application Support/Sublime Merge/Packages/User/Default (OSX).sublime-keymap`.
   Every object of it is described below
 
@@ -295,6 +295,28 @@ message is ever ignored, check them first.
 
 Order in the file matters: both `commit` bindings have to stay below the one with the script. Moved above it they would
 never run. Other keys (`cmd+e`, `cmd+d`, `cmd+u`) don't look at the message box, so one binding is enough.
+
+## Shell of Sublime Merge has no HOME
+
+Commands of the keys are not run in a shell like the one of a terminal: Sublime Merge spins its own, different one,
+and env var `HOME` is not there (empty). So `$HOME/Workspace/...` in a binding or in a script becomes `/Workspace/...`:
+
+```
+/bin/bash: /Workspace/SPECIAL_web/SPECIAL_web/bash/git/homepage_link.sh: No such file or directory
+```
+
+Fix, added to `~/.any_shell_common.sh`, the file which is run for every type of shell:
+
+```sh
+if [ "${HOME}" = "" ]; then
+  # in sublime merge for example there is no HOME env var
+  export HOME="~"
+fi
+```
+
+`~` in the snippet above stands for the real absolute path of the home directory (`/Users/<user>`), written this way only
+to not have the name of the user in this file. In the real file it has to be the absolute path: `~` in quotes is not
+expanded, and without quotes it is expanded from `HOME`, which is the thing missing.
 
 ## Good to know
 
