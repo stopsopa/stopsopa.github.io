@@ -1,3 +1,7 @@
+# files
+
+[main config](~/Library/Application Support/Sublime Merge/Packages/User/Default (OSX).sublime-keymap)
+
 # Commit notes: cmd+s, cmd+e, cmd+d, cmd+u
 
 How commits are made from Sublime Merge without typing the message. While working, AI (or a human) writes the message

@@ -116,8 +116,9 @@ ${enter}
 set -e
 cat <<EEE
 
-/bin/bash bash/hardlink/hardlink.sh hardlink.md --gitignore .gitignore
 /bin/bash bash/hardlink/hardlink.sh --help
+
+/bin/bash bash/hardlink/hardlink.sh hardlink.md --gitignore .gitignore
 
 EEE
 
