@@ -141,6 +141,34 @@ popover-modal:not(:defined) {
   font-feature-settings: var(--fc-features-b);
 }
 
+/*
+  Demo of the classes from the integration snippet (.inter / .nointer ..., css generated in
+  font_compare.entry.ts writeClassesCss()). The only place which resets the font of the column on purpose:
+  the demo has to start from the default font to show the class switching the font on.
+*/
+.fc-classdemo {
+  font-family: revert;
+  font-feature-settings: revert;
+
+  .fc-classdemo-box {
+    margin-top: 8px;
+    padding: 8px 12px;
+    border: 1px solid #dadce0;
+    border-left: 4px solid #1a73e8;
+    border-radius: 4px;
+
+    > code {
+      color: #5f6368;
+      font-size: 12px;
+    }
+
+    > p {
+      margin: 4px 0;
+      font-size: 18px;
+    }
+  }
+}
+
 .fc-editable {
   min-height: 3em;
   padding: 8px;

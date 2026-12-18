@@ -42,6 +42,10 @@ The page doesn't load `/js/github.js` on purpose (its css would set the font of 
 
 Integration snippet (last section of each column) never applies the font globally: class `.<class>` switches the font
 (and `features`) on, `.no<class>` reverts it for a child element (`.inter` / `.nointer`).
+The section above the snippet ("Font switched on with a class...") shows these classes working: nested boxes
+no class -> `.<class>` -> `.no<class>` -> `.<class>`. Real css of the classes of all fonts is generated from
+`fonts.json` by `writeClassesCss()` into `<style id="fc-classes-css">`, so the classes are global on this page:
+`class` must be a valid css class name and must not start with `fc-`.
 
 Inter is the example of a font with own configuration: loaded from its author's CDN (`https://rsms.me/inter/inter.css`,
 not Google Fonts), family `Inter var` (variable) with static `Inter` as fallback, and `features`
@@ -132,7 +136,8 @@ format of the record changes.
 
 ## Rules which are easy to break
 
-- **Nothing may set `font-family` on the compared content** except the two variables. Only the chrome of the tool
+- **Nothing may set `font-family` on the compared content** except the two variables (one deliberate exception:
+  `.fc-classdemo` reverts the font, to show a class switching it on). Only the chrome of the tool
   (`.fc-bar`, `.fc-title`, `.fc-howto`) has fixed `system-ui`.
 - Popovers and modals are DOM children of their column, so they inherit its font although they are displayed in the
   top layer. Keep new samples inside of the cell.

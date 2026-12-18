@@ -95,6 +95,15 @@ const CITIES = [
 
 const FILES = ["report_2026.pdf", "photo_0142.jpg", "invoice-Q4.xlsx"];
 
+/**
+ * Today as YYYY-MM-DD in local time, initial value of the date field
+ */
+function today(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 function calendar(s: Side): string {
   const now = new Date();
   const year = now.getFullYear();
@@ -221,8 +230,8 @@ const sections: Section[] = [
 
         <div class="input-wrapper">
           <select id="fc-type-${s}" data-testid="fc-type-${s}">
-            <option value="" selected></option>
-            <option value="compute">Compute Engine</option>
+            <option value=""></option>
+            <option value="compute" selected>Compute Engine</option>
             <option value="storage">Cloud Storage</option>
           </select>
           <label for="fc-type-${s}">Resource type</label>
@@ -298,7 +307,7 @@ Second line.</textarea>
     title: "Combobox list (type to filter)",
     html: (s) => `
       <div class="gcp-css input-wrapper" style="max-width: 320px">
-        <input type="text" id="fc-city-${s}" placeholder=" " autocomplete="off" style="anchor-name: --fc-city-${s}" data-fc-city data-testid="fc-city-${s}" />
+        <input type="text" id="fc-city-${s}" placeholder=" " value="Kraków" autocomplete="off" style="anchor-name: --fc-city-${s}" data-fc-city data-testid="fc-city-${s}" />
         <label for="fc-city-${s}">City</label>
       </div>
       <ul id="fc-city-list-${s}" class="fc-menu fc-city-list bottom-left" popover data-popover style="position-anchor: --fc-city-${s}" data-fc-city-list data-testid="fc-city-list-${s}"></ul>`,
@@ -308,7 +317,7 @@ Second line.</textarea>
     html: (s) => `
       <div class="fc-inline">
         <div class="gcp-css input-wrapper">
-          <input type="text" id="fc-date-${s}" placeholder=" " readonly style="anchor-name: --fc-date-${s}" data-fc-date-input data-testid="fc-date-${s}" />
+          <input type="text" id="fc-date-${s}" placeholder=" " value="${today()}" readonly style="anchor-name: --fc-date-${s}" data-fc-date-input data-testid="fc-date-${s}" />
           <label for="fc-date-${s}">Date</label>
         </div>
         <button type="button" class="fc-pick-open" popovertarget="fc-date-picker-${s}" aria-label="Choose a date" data-testid="fc-date-open-${s}">📅</button>
@@ -328,6 +337,11 @@ Second line.</textarea>
         <button slot="footer" class="secondary" popovertarget="fc-modal-${s}" popovertargetaction="hide" data-testid="fc-modal-cancel-${s}">Cancel</button>
         <button slot="footer" popovertarget="fc-modal-${s}" popovertargetaction="hide" data-testid="fc-modal-delete-${s}">Delete</button>
       </popover-modal>`,
+  },
+  {
+    // content is set in apply() every time the font of the side changes
+    title: "Font switched on with a class, off with no + class (classes from the snippet below)",
+    html: (s) => `<div class="fc-classdemo" id="fc-classdemo-${s}" data-testid="fc-classdemo-${s}"></div>`,
   },
   {
     // content is set in apply() every time the font of the side changes
@@ -507,11 +521,19 @@ ${style}`;
     if (origin === "https://fonts.googleapis.com") {
       preconnect += `\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />`;
     }
-    return `<!-- ${font.family}: loaded from CDN. In <head>: -->
+    return `<!--
+  ${font.family}: loaded from CDN. In <head>.
+  Only rel="stylesheet" loads something (css with @font-face, font files are fetched from there).
+  rel="preconnect" loads nothing: optional hint to open connections to the CDN earlier.
+-->
 ${preconnect}
 <link rel="stylesheet" href="${css}" />
 
-<!-- or instead of <link>, at the top of a css file: @import url("${css}"); -->
+<!--
+  Alternative to the rel="stylesheet" line only (preconnect lines can stay), at the top of a css file,
+  slower - the browser finds it later:
+  @import url("${css}");
+-->
 
 ${style}`;
   }
@@ -524,6 +546,58 @@ ${style}`;
 <link rel="stylesheet" href="${path}" />
 
 ${style}`;
+}
+
+/**
+ * Real css of the classes shown in the integration snippets (.inter / .nointer ...) for all fonts,
+ * used by the "switched on with a class" section. Rebuilt after every load of fonts.json.
+ */
+function writeClassesCss() {
+  const id = "fc-classes-css";
+  let style = document.getElementById(id);
+  if (!style) {
+    style = document.createElement("style");
+    style.id = id;
+    document.head.append(style);
+  }
+  style.textContent = fonts
+    .map((font) => {
+      const cls = fontClass(font);
+      const features = font.features || "normal";
+      return (
+        `.${cls} { font-family: ${fontFamily(font)}; font-feature-settings: ${features}; }\n` +
+        `.no${cls} { font-family: revert; font-feature-settings: revert; }`
+      );
+    })
+    .join("\n");
+}
+
+/**
+ * Nested boxes: outside of the class -> class -> no + class -> class again
+ */
+function classDemo(font: FontRecord | undefined): string {
+  if (!font) {
+    return `<div class="fc-classdemo-box"><code>no font selected</code><p>${PANGRAM} 0123456789</p></div>`;
+  }
+  const cls = fontClass(font);
+  const text = `<p>${PANGRAM} 0123456789</p>`;
+  return `
+    <div class="fc-classdemo-box">
+      <code>no class: default font of the browser</code>
+      ${text}
+      <div class="fc-classdemo-box ${cls}">
+        <code>&lt;div class="${cls}"&gt;</code>
+        ${text}
+        <div class="fc-classdemo-box no${cls}">
+          <code>&lt;div class="no${cls}"&gt;</code>
+          ${text}
+          <div class="fc-classdemo-box ${cls}">
+            <code>&lt;div class="${cls}"&gt;</code>
+            ${text}
+          </div>
+        </div>
+      </div>
+    </div>`;
 }
 
 function apply(side: Side, id: string | null) {
@@ -547,6 +621,8 @@ function apply(side: Side, id: string | null) {
   // assigning value is safe also before <ace-editor> is initialized
   const editor = document.getElementById(`fc-integrate-${side}`) as HTMLElement & { value: string };
   editor.value = integration(font);
+
+  (document.getElementById(`fc-classdemo-${side}`) as HTMLElement).innerHTML = classDemo(font);
 }
 
 /**
@@ -571,6 +647,8 @@ async function loadFonts() {
     fonts = [];
     status.textContent = `fonts/fonts.json: ${(e as Error).message}`;
   }
+
+  writeClassesCss();
 
   for (const s of SIDES) {
     const none = new Option("no font (browser default)", NONE);
