@@ -6,7 +6,9 @@
  * in two columns, and each column gets the font chosen in the fixed bar at the top.
  * Default for both columns is "no font": nothing is applied and the default font of the browser is visible.
  *
- * Bundled by esbuild to /dist/font_compare.entry.bundle.(js|css) (SERVICES_RULES.md, imports mode).
+ * Flat mode (SERVICES_RULES.md): not bundled, only transpiled to font_compare.js next to this file, index.html
+ * loads it as a module. So imports below are native browser imports: they point to already transpiled *.js
+ * files of the project, and css is loaded with <link> in index.html.
  *
  * Adding a font (no change in this file needed) = one record in fonts/fonts.json, then reload the page
  * or press "reload list":
@@ -34,16 +36,16 @@
  *   3a. "Body font" in the bar (any font of the registry, independent from the sides) sets the font of
  *      <body> through --fc-body-font / --fc-body-features:
  *      it is what columns without a font show and what the disabling classes (.nointer ...) go back to
- *   4. the choice is kept in the url: ?a=<id>&b=<id>&body=<id>
+ *   4. the choice is kept in the url (lib/queryparams, the url is the only copy of that state):
+ *      ?a=<id>&b=<id>&p=<id>, p = body font ("page"), p=none = default font of the browser
  *   5. popovers and modals are children of their column in the DOM, so they inherit its font even though
  *      they are displayed in the top layer
  */
-// /css/gcp-css.css is not imported here on purpose: it must not go through esbuild (see its top comment),
-// index.html loads it with <link>
-import "../../../lib/popover/popover.css";
-import "../../../lib/popover/popover.ts";
-import "../../../lib/popover/modal.ts";
-import "./font_compare.css";
+// popovertarget on any element (rows of the hamburger menu) and the <popover-modal> element
+import "../../../lib/popover/popover.js";
+import "../../../lib/popover/modal.js";
+import { createQueryParams } from "../../../lib/queryparams/core/queryParams.js";
+import { createLocationStore } from "../../../lib/queryparams/core/locationStore.js";
 
 type FontRecord = {
   family: string;
@@ -378,6 +380,17 @@ const bodySelect = document.getElementById("fc-font-body") as HTMLSelectElement;
 
 let fonts: FontRecord[] = [];
 
+// State in the url. Values are ids of fonts, validated against fonts.json in update(): unknown id = no font.
+const qp = createQueryParams({
+  a: { default: NONE, key: "a", encode: (v) => v, decode: (v) => v },
+  b: { default: NONE, key: "b", encode: (v) => v, decode: (v) => v },
+  // "" = font of the record with "defaultBody" (known only after fonts.json is loaded),
+  // so "browser default" has to be explicit: p=none
+  body: { default: "", key: "p", encode: (v) => v, decode: (v) => v },
+});
+
+const store = createLocationStore(qp);
+
 function render() {
   main.innerHTML = sections
     .map(
@@ -492,23 +505,16 @@ function defaultBodyId(): string {
   return font ? fontId(font) : NONE;
 }
 
-function writeUrl() {
-  const url = new URL(location.href);
+/**
+ * url -> page: body font first (apply() of a side reads it), then both sides.
+ * Called after fonts.json is loaded and on every change of the url (also back / forward).
+ */
+function update() {
+  const params = store.getParams();
+  applyBody(params.body || defaultBodyId());
   for (const s of SIDES) {
-    const value = selects[s].value;
-    if (value === NONE) {
-      url.searchParams.delete(s);
-    } else {
-      url.searchParams.set(s, value);
-    }
+    apply(s, params[s]);
   }
-  // no parameter = default body font, so "browser default" has to be explicit: body=none
-  if (bodySelect.value === defaultBodyId()) {
-    url.searchParams.delete("body");
-  } else {
-    url.searchParams.set("body", bodySelect.value);
-  }
-  history.replaceState(null, "", url);
 }
 
 /**
@@ -806,17 +812,9 @@ function fontOptions(noneLabel: string): HTMLElement[] {
 }
 
 /**
- * Fetches fonts/fonts.json and rebuilds both lists, the current choice (or the one from the url) is kept
+ * Fetches fonts/fonts.json and rebuilds the lists, the choice from the url is applied again
  */
 async function loadFonts() {
-  const params = new URLSearchParams(location.search);
-  const wanted: Record<Side, string | null> = {
-    a: selects.a.value || params.get("a"),
-    b: selects.b.value || params.get("b"),
-  };
-  // current choice, then url, then (after fonts.json is loaded) the default body font
-  const wantedBody = bodySelect.value || params.get("body");
-
   status.textContent = "";
   try {
     const res = await fetch(new URL("fonts/fonts.json", location.href), { cache: "no-store" });
@@ -832,15 +830,11 @@ async function loadFonts() {
 
   writeClassesCss();
 
-  // before the sides: apply() of a side reads the body font
   bodySelect.replaceChildren(...fontOptions("browser default"));
-  applyBody(wantedBody || defaultBodyId());
-
   for (const s of SIDES) {
     selects[s].replaceChildren(...fontOptions("no class (font of body)"));
-    apply(s, wanted[s]);
   }
-  writeUrl();
+  update();
 }
 
 function showCities(input: HTMLInputElement) {
@@ -865,27 +859,22 @@ function openFileMenu(row: HTMLElement, source: HTMLElement) {
 }
 
 function bind() {
+  // controls only change the url, update() (subscribed below) brings the page to that state
+  store.subscribe(update);
+
   for (const s of SIDES) {
-    selects[s].addEventListener("change", () => {
-      apply(s, selects[s].value);
-      writeUrl();
-    });
+    selects[s].addEventListener("change", () => store.setParam(s, selects[s].value));
   }
 
   bodySelect.addEventListener("change", () => {
-    applyBody(bodySelect.value);
-    for (const s of SIDES) {
-      apply(s, selects[s].value);
-    }
-    writeUrl();
+    // default body font is not kept in the url (null = key removed)
+    const isDefault = bodySelect.value === defaultBodyId();
+    store.setParam("body", isDefault ? null : bodySelect.value);
   });
 
   (document.getElementById("fc-swap") as HTMLElement).addEventListener("click", () => {
-    const a = selects.a.value;
-    const b = selects.b.value;
-    apply("a", b);
-    apply("b", a);
-    writeUrl();
+    const params = store.getParams();
+    store.setParams({ a: params.b, b: params.a });
   });
 
   (document.getElementById("fc-reload") as HTMLElement).addEventListener("click", loadFonts);

@@ -1,8 +1,8 @@
 /*
-  Styles of pages/services/font_compare (imported in font_compare.entry.ts).
+  Styles of pages/services/font_compare (loaded with <link> in index.html).
 
   Important: nothing here sets font-family on the compared content. Each cell of a side gets its font only from
-  the class of the font (.inter, .jetbrains_mono ...) added by font_compare.entry.ts, css of these classes is
+  the class of the font (.inter, .jetbrains_mono ...) added by font_compare.ts, css of these classes is
   generated there from fonts/fonts.json. No class = default font of the browser = "no font" mode.
   Only the chrome of the tool (.fc-bar, .fc-title, .fc-howto) has a fixed system font.
 
@@ -177,7 +177,7 @@ popover-modal:not(:defined) {
 
 /*
   Demo of the classes from the integration snippet (.inter / .nointer ..., css generated in
-  font_compare.entry.ts writeClassesCss()). The only place which resets the font of the column on purpose:
+  font_compare.ts writeClassesCss()). The only place which resets the font of the column on purpose:
   the demo has to start from the default font to show the class switching the font on.
 */
 .fc-classdemo {

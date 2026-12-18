@@ -16,9 +16,9 @@ Default of both dropdowns is "no font (browser default)": nothing is applied.
 | ------------------------------------ | ------------------------------------------------------------------------------------ |
 | `fonts/fonts.json`                   | **registry of fonts**, one record per font. The only file to edit to add a font      |
 | `fonts/<dir>/font.css` + font files  | only for fonts served from this project ("local"), see below. None exists at the moment |
-| `font_compare.entry.ts`              | all logic. Bundled by esbuild to `/dist/font_compare.entry.bundle.js` (+ `.css`)      |
-| `font_compare.css`                   | styles of the page, imported by the entry. All classes have prefix `fc-`             |
-| `index.html`                         | top bar, "add font" help modal, loads the bundle, `/css/gcp-css.css` and `<ace-editor>` |
+| `font_compare.ts`                    | all logic. Flat mode (SERVICES_RULES.md): only transpiled to `font_compare.js` next to it, not bundled. Its imports are native browser imports of already transpiled `*.js` |
+| `font_compare.css`                   | styles of the page, loaded with `<link>` in `index.html`. All classes have prefix `fc-` |
+| `index.html`                         | top bar, "add font" help modal, loads `./font_compare.js` (module), `./font_compare.css`, `/lib/popover/popover.css`, `/css/gcp-css.css` and `<ace-editor>` |
 
 The page doesn't load `/js/github.js` on purpose (its css would set the font of the page).
 
@@ -39,7 +39,7 @@ The page doesn't load `/js/github.js` on purpose (its css would set the font of 
 | `fallback` | no       | appended as is after the font: `"Inter var", Inter, sans-serif`. Usually one generic family, can be a list. Used for missing glyphs and when the font is not available |
 | `features` | no       | value for css `font-feature-settings` (e.g. `"zero", "ss01"`), part of the class of the font and of the integration snippet |
 | `class`    | no       | css class used in the integration snippet. Default: `family` in lowercase, every other character replaced by `_` (`IBM Plex Mono` -> `ibm_plex_mono`). Convention: **write it explicitly in every record** (the default is only a safety net), `Inter var` has `inter` |
-| `defaultBody` | no    | `true` on one record: this font is chosen in "Body font" when the url has no `body` parameter (now: Comic Sans). "browser default" chosen by the user is kept in the url as `body=none` |
+| `defaultBody` | no    | `true` on one record: this font is chosen in "Body font" when the url has no `p` parameter (now: Comic Sans). "browser default" chosen by the user is kept in the url as `p=none` |
 
 Integration snippet (last section of each column) never applies the font globally: class `.<class>` switches the font
 (and `features`) on, `.no<class>` switches back to the default font of the browser for a child element (`.inter` / `.nointer`).
@@ -119,12 +119,16 @@ No code change, no build step for `fonts.json` (it is fetched at runtime, not bu
 The help modal in `index.html` ("+ add font") repeats these instructions for humans - keep it in sync when the
 format of the record changes.
 
-## How a font gets applied (font_compare.entry.ts)
+## How a font gets applied (font_compare.ts)
+
+State (font of side a, side b, body) lives only in the url: `?a=<id>&b=<id>&p=<id>`, managed by
+`lib/queryparams` (`qp` / `store` in `font_compare.ts`). Controls only call `store.setParam(s)`, the subscribed
+`update()` reads `store.getParams()` and calls `applyBody()` + `apply()` for both sides (also on back / forward).
 
 1. `render()` builds every section twice from one template; ids, anchor names and `data-testid` get the side as
    suffix (`-a`, `-b`). Cells: `.fc-cell.fc-cell-a` / `.fc-cell.fc-cell-b`.
-2. `loadFonts()` fetches `fonts/fonts.json`, fills both `<select>` (`<optgroup>` per source) and applies the font
-   from the current selection or from the url.
+2. `loadFonts()` fetches `fonts/fonts.json`, fills both `<select>` (`<optgroup>` per source) and calls `update()`
+   (font from the url).
 3. `apply(side, id)`:
    - `loadFontCss()` adds the `<link>` of the font to `<head>` once (nothing for native),
    - adds the class of the font (`class` of the record: `inter`, `jetbrains_mono`...) to every cell of the side and
@@ -145,7 +149,7 @@ format of the record changes.
    font of `<body>` is not a class, so it has no marker.
 
 5. "Body font" dropdown in the bar (any font of the registry - native, CDN or local - independent from the two
-   sides, default: record with `defaultBody`, "browser default" still on the list, url `?body=<id>` / `?body=none`): `applyBody()` loads the css of the font and sets
+   sides, default: record with `defaultBody`, "browser default" still on the list, url `?p=<id>` / `?p=none`): `applyBody()` loads the css of the font and sets
    `--fc-body-font` / `--fc-body-features` on `<html>`, `body { font-family: var(--fc-body-font); ... }`.
    It is the font of everything outside of the font classes (a side with "no class" shows it) and the font
    `.no<class>` goes back to (`font-family: var(--fc-body-font, initial)`, the same for features).
@@ -163,9 +167,10 @@ format of the record changes.
 - `<popover-modal>` has own font: the family is taken from the column with
   `popover-modal::part(dialog), popover-modal::part(header) { font-family: inherit }`, not with `--modal-font`
   (that variable is a whole `font` shorthand, `inherit` there drops the sizes of the modal too).
-- `/css/gcp-css.css` is loaded with `<link>` in `index.html` and **must not be imported in the entry**: it uses
-  `@scope` and nesting and breaks when it goes through esbuild (see the comment at its top).
-- Shared libraries are imported from `lib/popover/` (`popover.css`, `popover.ts`, `modal.ts`), not copied.
+- Flat mode: `font_compare.ts` is not bundled. Import only browser-loadable `*.js` by relative path (no npm
+  packages, no css imports); css goes to `index.html` as `<link>`.
+- Shared libraries are used from `lib/`, not copied: `lib/popover/popover.js`, `lib/popover/modal.js`,
+  `lib/queryparams/core/*.js` (imports in `font_compare.ts`), `lib/popover/popover.css` (`<link>`).
 - `fonts/fonts.json` and `font.css` paths are resolved relative to the url of the page, the service works only from
   `pages/services/font_compare/index.html`.
 

@@ -6,7 +6,8 @@
     <title>stopsopa.github.io</title>
     <!--
       Side by side comparison of two fonts. Standalone page: no /js/github.js on purpose (its css would set
-      the font of the page). All logic: font_compare.entry.ts, list of fonts: fonts/fonts.json
+      the font of the page). All logic: font_compare.ts (flat mode: transpiled to font_compare.js next to it,
+      not bundled, so css files are linked here), list of fonts: fonts/fonts.json
     -->
     <!-- <ace-editor> web component: snippets "how to integrate this font" at the bottom of each column -->
     <script
@@ -15,7 +16,8 @@
       data-main-ace="https://cdnjs.cloudflare.com/ajax/libs/ace/1.43.3/ace.min.js"
     ></script>
     <link rel="stylesheet" href="/css/gcp-css.css" />
-    <link rel="stylesheet" href="/dist/font_compare.entry.bundle.css" />
+    <link rel="stylesheet" href="/lib/popover/popover.css" />
+    <link rel="stylesheet" href="./font_compare.css" />
   </head>
   <body>
     <header class="fc-bar gcp-css">
@@ -74,6 +76,6 @@ pages/services/font_compare/fonts/my-font/
       </button>
     </popover-modal>
 
-    <script src="/dist/font_compare.entry.bundle.js"></script>
+    <script type="module" src="./font_compare.js"></script>
   </body>
 </html>
