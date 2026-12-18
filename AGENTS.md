@@ -689,8 +689,6 @@ When creating code for running in node.js in this project, then just use *.ts fi
 
 <context-logger>
 
-# 1. PURPOSE
-
 Maintain persistent memory of the current conversation in the context directory, so a future AI session can resume
 work without access to the original conversation.
 
@@ -716,11 +714,7 @@ Parts of the system:
 - actual filename = key in `names.yaml` - stable identity
 - `filename` + `description` in `names.yaml` - human-readable identification
 
-## 2. CONTEXT DIRECTORY
-
 All files of this skill live in `./context` (default).
-
-## 3. MEMORY FILE
 
 On the first user prompt create one memory file for the conversation and keep it updated from then on
 (don't wait until the conversation ends). One file per conversation, unless the user asks for more.
@@ -933,6 +927,7 @@ use:
 - Every time delete button on the CRUD is mentioned guard it with `popover-react-popconfirm` skill for react and `popover-vanilla-popconfirm` for vanillajs.
 - Every time I speak about alert read skill `alert-webcomponent` and use that
 - Every time I say I need `modal` on the page to render something i mean to use `popover-react-modal-dialog` skill for react or `popover-vanilla-modal-dialog` for vanilla js
+- when building tabs is mentioned by default use `vanilla-tabs` skill
 
 # Commit notes
 
