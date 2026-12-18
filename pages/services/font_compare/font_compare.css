@@ -9,6 +9,8 @@
   All classes have prefix "fc-".
 */
 body {
+  /* "Body font" of the bar, not defined: declaration is invalid = default font of the browser */
+  font-family: var(--fc-body-font);
   margin: 0;
   background: #fff;
   color: #202124;
@@ -45,6 +47,11 @@ popover-modal:not(:defined) {
     display: flex;
     align-items: center;
     gap: 4px;
+
+    .input-wrapper {
+      width: 200px;
+      margin-right: 8px;
+    }
   }
 
   .fc-status {
@@ -171,8 +178,11 @@ popover-modal:not(:defined) {
   the demo has to start from the default font to show the class switching the font on.
 */
 .fc-classdemo {
-  /* initial, not revert: revert on a div means "inherit from the parent" = font of the column stays */
-  font-family: initial;
+  /*
+    Font of body again (or default of the browser).
+    initial, not revert: revert on a div means "inherit from the parent" = font of the column stays
+  */
+  font-family: var(--fc-body-font, initial);
   font-feature-settings: initial;
 
   .fc-classdemo-box {

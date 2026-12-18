@@ -31,7 +31,9 @@
  *      "no font" removes the class. It is the same mechanism the integration snippet describes.
  *      The last section of the side (<ace-editor>, loaded in index.html) shows html needed to use
  *      that font on another page
- *   4. the choice is kept in the url: ?a=<dir>&b=<dir>
+ *   3a. "Body font" in the bar (native fonts only) sets the font of <body> through --fc-body-font:
+ *      it is what columns without a font show and what the disabling classes (.nointer ...) go back to
+ *   4. the choice is kept in the url: ?a=<id>&b=<id>&body=<id>
  *   5. popovers and modals are children of their column in the DOM, so they inherit its font even though
  *      they are displayed in the top layer
  */
@@ -369,6 +371,7 @@ const selects: Record<Side, HTMLSelectElement> = {
   a: document.getElementById("fc-font-a") as HTMLSelectElement,
   b: document.getElementById("fc-font-b") as HTMLSelectElement,
 };
+const bodySelect = document.getElementById("fc-font-body") as HTMLSelectElement;
 
 let fonts: FontRecord[] = [];
 
@@ -472,6 +475,11 @@ function writeUrl() {
       url.searchParams.set(s, value);
     }
   }
+  if (bodySelect.value === NONE) {
+    url.searchParams.delete("body");
+  } else {
+    url.searchParams.set("body", bodySelect.value);
+  }
   history.replaceState(null, "", url);
 }
 
@@ -486,9 +494,9 @@ function fontFamily(font: FontRecord): string {
 /**
  * Html snippet shown in the editor under the column: what to put on a page to use the font
  */
-function integration(font: FontRecord | undefined): string {
+function integration(font: FontRecord | undefined, body: FontRecord | undefined): string {
   if (!font) {
-    return `<!-- no font selected: default font of the browser, nothing to integrate -->`;
+    return `<!-- no font selected: nothing to integrate -->`;
   }
 
   // not applied globally: one class switches the font on, "no" + class switches it off for a child
@@ -501,18 +509,35 @@ function integration(font: FontRecord | undefined): string {
     off = `\n    font-feature-settings: initial;`;
   }
 
-  const style = `<style>
+  // font of the page chosen in "Body font": .no + class has to go back to it, not to the browser default
+  let page = "";
+  let back = "default font of the browser";
+  if (body) {
+    page = `
+  /* font of the page, in a variable: .no${cls} needs it too */
+  :root {
+    --font-default: ${fontFamily(body)};
+  }
+
+  body {
+    font-family: var(--font-default);
+  }
+`;
+    back = `font of the page (${body.family})`;
+  }
+
+  const style = `<style>${page}
   .${cls} {
     font-family: ${fontFamily(font)};${on}
   }
 
   .no${cls} {
     /*
-      initial = default font of the browser.
+      Back to the font of the page from --font-default, not defined: initial = default font of the browser.
       Not "revert": on an element without font in the browser stylesheet (div, span, p...) revert
       means "inherit from the parent", so the font of .${cls} would stay.
     */
-    font-family: initial;${off}
+    font-family: var(--font-default, initial);${off}
   }
 
   /* form controls don't inherit the font (and its features) by default */
@@ -524,7 +549,7 @@ function integration(font: FontRecord | undefined): string {
 
 <div class="${cls}">
   ${font.name || font.family}
-  <div class="no${cls}">default font of the browser again</div>
+  <div class="no${cls}">${back} again</div>
 </div>`;
 
   const source = fontSource(font);
@@ -589,8 +614,9 @@ function writeClassesCss() {
       const features = font.features || "normal";
       return (
         `.${cls} { font-family: ${fontFamily(font)}; font-feature-settings: ${features}; }\n` +
+        // back to the font of body (--fc-body-font, "Body font" in the bar) or to the browser default.
         // initial, not revert: revert on a div is "inherit from the parent", it would switch nothing off
-        `.no${cls} { font-family: initial; font-feature-settings: initial; }\n` +
+        `.no${cls} { font-family: var(--fc-body-font, initial); font-feature-settings: initial; }\n` +
         `.${cls} :is(input, button, select, textarea) { font-family: inherit; font-feature-settings: inherit; }`
       );
     })
@@ -600,21 +626,22 @@ function writeClassesCss() {
 /**
  * Nested boxes: outside of the class -> class -> no + class -> class again
  */
-function classDemo(font: FontRecord | undefined): string {
+function classDemo(font: FontRecord | undefined, body: FontRecord | undefined): string {
+  const outside = body ? `font of body (${body.family})` : "default font of the browser";
+  const text = `<p>${PANGRAM} 0123456789</p>`;
   if (!font) {
-    return `<div class="fc-classdemo-box"><code>no font selected</code><p>${PANGRAM} 0123456789</p></div>`;
+    return `<div class="fc-classdemo-box"><code>no font selected: ${outside}</code>${text}</div>`;
   }
   const cls = fontClass(font);
-  const text = `<p>${PANGRAM} 0123456789</p>`;
   return `
     <div class="fc-classdemo-box">
-      <code>no class: default font of the browser</code>
+      <code>no class: ${outside}</code>
       ${text}
       <div class="${cls} fc-classdemo-box">
         <code>&lt;div class="${cls}"&gt;</code>
         ${text}
         <div class="no${cls} fc-classdemo-box">
-          <code>&lt;div class="no${cls}"&gt;</code>
+          <code>&lt;div class="no${cls}"&gt;: back to ${outside}</code>
           ${text}
           <div class="${cls} fc-classdemo-box">
             <code>&lt;div class="${cls}"&gt;</code>
@@ -649,9 +676,33 @@ function apply(side: Side, id: string | null) {
 
   // assigning value is safe also before <ace-editor> is initialized
   const editor = document.getElementById(`fc-integrate-${side}`) as HTMLElement & { value: string };
-  editor.value = integration(font);
+  const body = bodyFont();
+  editor.value = integration(font, body);
 
-  (document.getElementById(`fc-classdemo-${side}`) as HTMLElement).innerHTML = classDemo(font);
+  (document.getElementById(`fc-classdemo-${side}`) as HTMLElement).innerHTML = classDemo(font, body);
+}
+
+/**
+ * Font chosen in "Body font" (native fonts only), undefined = default font of the browser
+ */
+function bodyFont(): FontRecord | undefined {
+  return fonts.find((f) => fontSource(f) === "native" && fontId(f) === bodySelect.value);
+}
+
+/**
+ * Font of <body>: what is outside of the font classes and what .no + class goes back to.
+ * In variable --fc-body-font on <html> (see font_compare.css), not defined = default font of the browser.
+ * Snippets and class demos of both sides show the body font, so they are rendered again by apply().
+ */
+function applyBody(id: string | null) {
+  const font = fonts.find((f) => fontSource(f) === "native" && fontId(f) === id);
+  if (font) {
+    bodySelect.value = fontId(font);
+    document.documentElement.style.setProperty("--fc-body-font", fontFamily(font));
+  } else {
+    bodySelect.value = NONE;
+    document.documentElement.style.removeProperty("--fc-body-font");
+  }
 }
 
 /**
@@ -663,6 +714,7 @@ async function loadFonts() {
     a: selects.a.value || params.get("a"),
     b: selects.b.value || params.get("b"),
   };
+  const wantedBody = bodySelect.value || params.get("body");
 
   status.textContent = "";
   try {
@@ -678,6 +730,14 @@ async function loadFonts() {
   }
 
   writeClassesCss();
+
+  // before the sides: apply() of a side reads the body font
+  const native = fonts.filter((font) => fontSource(font) === "native");
+  bodySelect.replaceChildren(
+    new Option("browser default", NONE),
+    ...native.map((font) => new Option(font.name || font.family, fontId(font))),
+  );
+  applyBody(wantedBody);
 
   for (const s of SIDES) {
     const none = new Option("no font (browser default)", NONE);
@@ -725,6 +785,14 @@ function bind() {
       writeUrl();
     });
   }
+
+  bodySelect.addEventListener("change", () => {
+    applyBody(bodySelect.value);
+    for (const s of SIDES) {
+      apply(s, selects[s].value);
+    }
+    writeUrl();
+  });
 
   (document.getElementById("fc-swap") as HTMLElement).addEventListener("click", () => {
     const a = selects.a.value;

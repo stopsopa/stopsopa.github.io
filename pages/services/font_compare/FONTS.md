@@ -138,6 +138,12 @@ format of the record changes.
    The last rule is required: the browser stylesheet sets `font` on controls, which also resets
    `font-feature-settings` (without it Inter in inputs has zero without the slash).
 
+5. "Body font" dropdown in the bar (native fonts only, default "browser default", url `?body=<id>`): `applyBody()`
+   sets `--fc-body-font` on `<html>`, `body { font-family: var(--fc-body-font) }`. It is the font of everything
+   outside of the font classes and the font `.no<class>` goes back to
+   (`font-family: var(--fc-body-font, initial)`). The integration snippet shows the same pattern with
+   `--font-default`: css has no value meaning "font which was outside", the page font must be in a variable.
+
 ## Rules which are easy to break
 
 - **Nothing may set `font-family` on the compared content** except the classes of the fonts (one deliberate exception:
