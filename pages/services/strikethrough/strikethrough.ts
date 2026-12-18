@@ -4,7 +4,7 @@
  * It is not a font: every visible character gets a Unicode combining character appended (drawn over or under
  * the preceding one), so the result is still plain text which can be pasted where no formatting is available.
  *
- * Styles replicate https://www.piliapp.com/cool-text/strikethrough-text/
+ * First six styles replicate https://www.piliapp.com/cool-text/strikethrough-text/ , the rest is own addition.
  *
  * Pure functions, no DOM, no imports: the file is only transpiled (not bundled) to strikethrough.js right next
  * to it (see block "strikethrough text generator" in /transpile.ignore) and that file is loaded by the browser.
@@ -33,6 +33,22 @@ export const STYLES: Style[] = [
   { id: "d", label: "Double underline", mark: "\u0347", prefix: false },
   { id: "o", label: "Dotted line", mark: "\u0324", prefix: false },
   { id: "w", label: "Wave line", mark: "\u0330", prefix: false },
+  /*
+   * Beyond the replicated page. Only marks from the basic "Combining Diacritical Marks" block (U+0300 - U+036F),
+   * which practically every font draws properly, and which are not common diacritics of real languages
+   * (so decode() and detect() are not confused by ordinary text). Deliberately not added:
+   *   - enclosing marks and arrows (U+20D0 - U+20F0): missing or misplaced in many fonts
+   *   - tilde / dot / diaeresis above, dot below (U+0303, U+0307, U+0308, U+0323): real diacritics
+   *   - double tilde / breve / macron above (U+0360, U+035D, U+035E): join two characters, uneven look
+   */
+  { id: "ss", label: "Short strike-through", mark: "\u0335", prefix: true },
+  { id: "ls", label: "Long slash", mark: "\u0338", prefix: true },
+  { id: "to", label: "Wave strike-through", mark: "\u0334", prefix: true },
+  { id: "ll", label: "Low line", mark: "\u0332", prefix: false },
+  { id: "dl", label: "Double low line", mark: "\u0333", prefix: false },
+  { id: "ov", label: "Overline", mark: "\u0305", prefix: false },
+  { id: "do", label: "Double overline", mark: "\u033f", prefix: false },
+  { id: "x", label: "Crosses above", mark: "\u033d", prefix: false },
 ];
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
