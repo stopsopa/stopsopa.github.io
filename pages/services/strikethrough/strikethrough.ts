@@ -57,7 +57,7 @@ export const STYLES: Style[] = [
    *     decode() with such style removes them also from ordinary text written with separate (decomposed)
    *     accents. Letters with built in accent (one code point, the usual case) are not touched
    *   - "over two characters" marks join a character with the next one, the look is uneven
-   *   - "symbols" (U+20D0 - U+20F0, U+0488, U+0489) are missing or misplaced in many fonts
+   *   - "symbols" (U+0488, U+0489) are missing or misplaced in many fonts
    * Not added: U+0345 (changes with letter case), letters above (U+0363 - U+036F) and marks from blocks
    * hardly any font has (U+1AB0 - U+1AFF, U+1DC0 - U+1DFF).
    */
@@ -143,28 +143,8 @@ export const STYLES: Style[] = [
   extra(0x0361, "Double inverted breve above"),
   extra(0x0362, "Double right arrow below"),
   // symbols
-  extra(0x20d2, "Long vertical line overlay", true),
-  extra(0x20d3, "Short vertical line overlay", true),
-  extra(0x20e5, "Backslash overlay", true),
-  extra(0x20e6, "Double vertical stroke overlay", true),
-  extra(0x20ea, "Left arrow overlay", true),
-  extra(0x20eb, "Long double slash overlay", true),
-  extra(0x20d6, "Left arrow above"),
-  extra(0x20d7, "Right arrow above"),
-  extra(0x20e1, "Left right arrow above"),
-  extra(0x20db, "Three dots above"),
-  extra(0x20dc, "Four dots above"),
-  extra(0x20e9, "Wide bridge above"),
-  extra(0x20f0, "Asterisk above"),
-  extra(0x20e8, "Three dots below"),
-  extra(0x20ee, "Left arrow below"),
-  extra(0x20ef, "Right arrow below"),
-  extra(0x20dd, "Enclosing circle"),
-  extra(0x20de, "Enclosing square"),
-  extra(0x20df, "Enclosing diamond"),
-  extra(0x20e0, "Enclosing prohibition sign"),
-  extra(0x20e3, "Enclosing keycap"),
-  extra(0x20e4, "Enclosing triangle"),
+  // Whole block U+20D0 - U+20F0 (overlays, arrows, dots, enclosing shapes) was removed after checking how it
+  // is drawn (user: "looks bad"), don't add it back.
   extra(0x0488, "Enclosing dots (Cyrillic hundred thousands)"),
   extra(0x0489, "Enclosing commas (Cyrillic millions)"),
 ];
