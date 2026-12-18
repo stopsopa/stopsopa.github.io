@@ -8,6 +8,7 @@
   { "family": "Times New Roman", "class": "times_new_roman", "fallback": "serif" },
   { "family": "Georgia", "class": "georgia", "fallback": "serif" },
   { "family": "Courier New", "class": "courier_new", "fallback": "monospace" },
+  { "family": "Comic Sans MS", "class": "comic_sans", "name": "Comic Sans", "fallback": "cursive", "defaultBody": true },
   {
     "family": "Inter var",
     "name": "Inter",

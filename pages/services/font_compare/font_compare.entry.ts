@@ -55,6 +55,8 @@ type FontRecord = {
   features?: string;
   // css class in the integration snippet, default: made from "family" (see fontClass())
   class?: string;
+  // true on one record: "Body font" chosen when the url has no "body" parameter
+  defaultBody?: boolean;
   name?: string;
   fallback?: string;
 };
@@ -466,6 +468,14 @@ function loadFontCss(font: FontRecord) {
   document.head.append(link);
 }
 
+/**
+ * Id of the record with "defaultBody": true, "none" (browser default) when there is no such record
+ */
+function defaultBodyId(): string {
+  const font = fonts.find((f) => f.defaultBody);
+  return font ? fontId(font) : NONE;
+}
+
 function writeUrl() {
   const url = new URL(location.href);
   for (const s of SIDES) {
@@ -476,7 +486,8 @@ function writeUrl() {
       url.searchParams.set(s, value);
     }
   }
-  if (bodySelect.value === NONE) {
+  // no parameter = default body font, so "browser default" has to be explicit: body=none
+  if (bodySelect.value === defaultBodyId()) {
     url.searchParams.delete("body");
   } else {
     url.searchParams.set("body", bodySelect.value);
@@ -770,6 +781,7 @@ async function loadFonts() {
     a: selects.a.value || params.get("a"),
     b: selects.b.value || params.get("b"),
   };
+  // current choice, then url, then (after fonts.json is loaded) the default body font
   const wantedBody = bodySelect.value || params.get("body");
 
   status.textContent = "";
@@ -789,7 +801,7 @@ async function loadFonts() {
 
   // before the sides: apply() of a side reads the body font
   bodySelect.replaceChildren(...fontOptions("browser default"));
-  applyBody(wantedBody);
+  applyBody(wantedBody || defaultBodyId());
 
   for (const s of SIDES) {
     selects[s].replaceChildren(...fontOptions("no class (font of body)"));

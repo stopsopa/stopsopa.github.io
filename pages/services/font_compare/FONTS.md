@@ -39,6 +39,7 @@ The page doesn't load `/js/github.js` on purpose (its css would set the font of 
 | `fallback` | no       | appended as is after the font: `"Inter var", Inter, sans-serif`. Usually one generic family, can be a list. Used for missing glyphs and when the font is not available |
 | `features` | no       | value for css `font-feature-settings` (e.g. `"zero", "ss01"`), part of the class of the font and of the integration snippet |
 | `class`    | no       | css class used in the integration snippet. Default: `family` in lowercase, every other character replaced by `_` (`IBM Plex Mono` -> `ibm_plex_mono`). Convention: **write it explicitly in every record** (the default is only a safety net), `Inter var` has `inter` |
+| `defaultBody` | no    | `true` on one record: this font is chosen in "Body font" when the url has no `body` parameter (now: Comic Sans). "browser default" chosen by the user is kept in the url as `body=none` |
 
 Integration snippet (last section of each column) never applies the font globally: class `.<class>` switches the font
 (and `features`) on, `.no<class>` switches back to the default font of the browser for a child element (`.inter` / `.nointer`).
@@ -139,7 +140,7 @@ format of the record changes.
    `font-feature-settings` (without it Inter in inputs has zero without the slash).
 
 5. "Body font" dropdown in the bar (any font of the registry - native, CDN or local - independent from the two
-   sides, default "browser default", url `?body=<id>`): `applyBody()` loads the css of the font and sets
+   sides, default: record with `defaultBody`, "browser default" still on the list, url `?body=<id>` / `?body=none`): `applyBody()` loads the css of the font and sets
    `--fc-body-font` / `--fc-body-features` on `<html>`, `body { font-family: var(--fc-body-font); ... }`.
    It is the font of everything outside of the font classes (a side with "no class" shows it) and the font
    `.no<class>` goes back to (`font-family: var(--fc-body-font, initial)`, the same for features).
@@ -165,7 +166,7 @@ format of the record changes.
 
 ## Registered now
 
-- native: system-ui, Arial, Helvetica, Verdana, Tahoma, Trebuchet MS, Times New Roman, Georgia, Courier New
+- native: system-ui, Arial, Helvetica, Verdana, Tahoma, Trebuchet MS, Times New Roman, Georgia, Courier New, Comic Sans (family `Comic Sans MS`)
 - CDN (rsms.me): Inter
 - CDN (Google Fonts): Roboto Slab, IBM Plex Mono, JetBrains Mono
 - local: none
