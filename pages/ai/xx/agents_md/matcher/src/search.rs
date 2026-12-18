@@ -23,6 +23,8 @@
  * (snippet.rs), here only words of the query are split.
  */
 
+use std::collections::BTreeMap;
+
 use crate::json::{self, Json, Kind};
 use crate::matching::levenshtein;
 use crate::snippet::Snippet;
@@ -320,8 +322,10 @@ pub fn json_score(score: Option<f64>) -> String {
 /**
  * Ranks snippets and returns json of "list" (without the brackets). Always all snippets: matching ones on the top.
  * Query without any criterion (everything empty): all snippets, "score": null, sorted by path.
+ * `usage`: path of a snippet -> number of projects which list it (Projects::snippet_usage()), goes to "projects"
+ * of every row (not there: 0). Only information, not a criterion of the search.
  */
-pub fn run(snippets: &[&Snippet], query: &Query) -> String {
+pub fn run(snippets: &[&Snippet], query: &Query, usage: &BTreeMap<String, usize>) -> String {
     // criteria present in the query, the most important first
     let active: Vec<Field> = query
         .order
@@ -378,7 +382,7 @@ pub fn run(snippets: &[&Snippet], query: &Query) -> String {
             total.unwrap_or(0.0),
             snippet.path.clone(),
             format!(
-                "{{\"snippet\":{},\"score\":{},\"scores\":{{\"description\":{},\"body\":{},\"tags\":{},\"dir\":{},\"path\":{}}},\"description\":{},\"created\":{},\"tags\":{}}}",
+                "{{\"snippet\":{},\"score\":{},\"scores\":{{\"description\":{},\"body\":{},\"tags\":{},\"dir\":{},\"path\":{}}},\"projects\":{},\"description\":{},\"created\":{},\"tags\":{}}}",
                 json::string(&snippet.path),
                 json_score(total),
                 json_score(scores[Field::Description as usize]),
@@ -386,6 +390,7 @@ pub fn run(snippets: &[&Snippet], query: &Query) -> String {
                 json_score(scores[Field::Tags as usize]),
                 json_score(scores[Field::Dir as usize]),
                 json_score(scores[Field::Path as usize]),
+                usage.get(&snippet.path).copied().unwrap_or(0),
                 json::optional_string(&snippet.meta.description),
                 json::optional_string(&snippet.meta.created),
                 json::string_list(&snippet.meta.tags),

@@ -73,7 +73,7 @@ function search {
 # ---- builders of the expected json, arguments: score, then scores of: description body tags dir [path, default null]
 
 function scores {
-  printf '"score":%s,"scores":{"description":%s,"body":%s,"tags":%s,"dir":%s,"path":%s}' "${1}" "${2}" "${3}" "${4}" "${5}" "${6:-null}"
+  printf '"score":%s,"scores":{"description":%s,"body":%s,"tags":%s,"dir":%s,"path":%s},"projects":0' "${1}" "${2}" "${3}" "${4}" "${5}" "${6:-null}"
 }
 
 function strip {

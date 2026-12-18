@@ -88,6 +88,9 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
      snippet later from projects which were not here) stay in the modal (`agents-md-snippet-delete-done`) until
      "Close" (`agents-md-snippet-delete-close`). Nothing listed the snippet: the modal closes at once.
      The table is reloaded as soon as the snippet is gone
+- column "projects" (`agents-md-search-projects-${snippet}`): in how many projects the snippet is used -
+  `projects` of every row of `POST /agents_md/snippet/search` (counted by matcher from json files of projects in
+  memory). `0`: used nowhere. Only shown, no filter by it.
 - buttons of a row have **icons only** (`Icons.tsx`, source of icons: `/ai.md` "stopsopa-icon"), in this order:
   edit, clone, add to projects, detach from projects, delete. What a button does: one shared dark tooltip above
   the hovered one (`agents-md-search-action-tip`, `popover-react-tooltip` skill) + `aria-label`. Class

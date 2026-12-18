@@ -1212,6 +1212,7 @@ With `"priority": ["dir"]` weights swap and the order of the result is reversed 
       "snippet": "project/node_js/typescript/strip.md",
       "score": 100,
       "scores": { "description": null, "body": null, "tags": 100, "dir": 100, "path": null },
+      "projects": 2,
       "description": "Node type stripping for typescript",
       "created": "2025-06-10 12:50:40",
       "tags": ["node", "typescript"]
@@ -1228,6 +1229,7 @@ With `"priority": ["dir"]` weights swap and the order of the result is reversed 
 | `snippet`                | path relative to `AGENTS_MD_STORAGE/snippets`                                |
 | `score`                  | integer `0`-`100`, rounded. `null` when the query has no criteria            |
 | `scores`                 | score of every criterion, rounded. `null` = criterion not given in the query |
+| `projects`               | in how many projects the snippet is used (see below), `0` when in none       |
 | `description`, `created` | from the metadata, `null` when missing                                       |
 | `tags` (of a snippet)    | its tags: lowercase, distinct, in the order of the file. `[]` when none      |
 | `tags` (top level)       | all tags of all snippets (not only of the found ones), see "Tags"            |
@@ -1236,6 +1238,10 @@ With `"priority": ["dir"]` weights swap and the order of the result is reversed 
   Who shows the list marks rows with a score above `0` as found (the UI: green). `"list": []` only for an empty library.
 - query without any criterion (`{}`, or only empty values): **all** snippets, `"score": null`, sorted by `snippet` -
   the way to list the whole library
+- `projects`: number of projects (valid json files, see "Projects") which list the snippet in `snippets` of at least
+  one of their md files - two md files of one project count once. Only from json files **kept in memory**
+  (`Projects::snippet_usage()` of `src/projects.rs`), nothing is read from the disk, md files are not checked (is
+  the body really there: "Snippets in sync"). Only information: not a criterion, the query can't ask about it
 
 ## Search of projects
 

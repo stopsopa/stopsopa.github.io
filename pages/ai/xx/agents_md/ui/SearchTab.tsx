@@ -457,6 +457,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
               ))}
               <th>description</th>
               <th>tags</th>
+              <th>projects</th>
               <th>created</th>
               <th></th>
             </tr>
@@ -518,6 +519,10 @@ export default function SearchTab({ allTags, onTags }: Props) {
                 </td>
                 <td>
                   <TagList tags={item.tags} selected={hitTags} />
+                </td>
+                {/* in how many projects the snippet is used ("projects" of the search, counted by matcher) */}
+                <td className="agents_md_search_projects" data-testid={`agents-md-search-projects-${item.snippet}`}>
+                  {item.projects ?? "-"}
                 </td>
                 <td className="agents_md_path agents_md_nowrap">{item.created ?? ""}</td>
                 <td className="actions agents_md_actions">
@@ -589,7 +594,7 @@ export default function SearchTab({ allTags, onTags }: Props) {
             ))}
             {rows.length === 0 && (
               <tr className="not_found">
-                <td colSpan={priority.length + 7}>nothing found</td>
+                <td colSpan={priority.length + 8}>nothing found</td>
               </tr>
             )}
           </tbody>

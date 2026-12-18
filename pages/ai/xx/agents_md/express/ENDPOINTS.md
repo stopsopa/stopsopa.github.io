@@ -686,6 +686,7 @@ Answer of matcher as it is (+ top level `errors`, see "`tags` and `errors` in ev
       "snippet": "project/node_js/typescript/strip.md",
       "score": 100,
       "scores": { "description": null, "body": null, "tags": 100, "dir": 100, "path": null },
+      "projects": 2,
       "description": "Node type stripping for typescript",
       "created": "2025-06-10 12:50:40",
       "tags": ["node", "typescript"]
@@ -697,6 +698,8 @@ Answer of matcher as it is (+ top level `errors`, see "`tags` and `errors` in ev
 
 - `list` - the best first. `snippet` is ready to be passed as `file` to `/agents_md/snippet`
 - `scores` - score of every key, `null` = key not given in the query
+- `projects` - in how many projects the snippet is used (listed in `snippets` of any md file of the project), counted
+  by matcher from json files of projects it keeps in memory. Not a criterion of the search
 - top level `tags` - all tags of all snippets (not only of the found ones), see "Tags" above
 
 ### `?sync=1`: snippets in sync with md files of projects

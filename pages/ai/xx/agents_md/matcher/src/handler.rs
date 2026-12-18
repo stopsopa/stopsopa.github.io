@@ -522,7 +522,7 @@ fn search_snippets(state: &State, data: &Json) -> Result<String, Failure> {
     let mut problems: Vec<String> = Vec::new();
 
     match search::parse_query(query, &mut problems) {
-        Some(query) => Ok(format!("\"list\":[{}]", search::run(&state.snippets(), &query))),
+        Some(query) => Ok(format!("\"list\":[{}]", search::run(&state.snippets(), &query, &state.projects.snippet_usage()))),
         None => Err(fail(400, &problems.join("; "))),
     }
 }

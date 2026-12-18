@@ -62,6 +62,8 @@ export type SearchItem = SnippetSync & {
   snippet: string;
   score: number | null;
   scores: Record<Field, number | null>;
+  // in how many projects the snippet is used (listed in "snippets" of any md file of the project)
+  projects?: number;
   description: string | null;
   created: string | null;
   tags: string[];

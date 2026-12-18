@@ -232,7 +232,7 @@ EXPECTED_CODE="0"
 test "moved file: no 'tags' line when there are no tags"
 
 COMMAND="req '{\"cmd\":\"search\",\"query\":{}}'"
-EXPECTED_STDOUT='{"ok":true,"data":{"list":[{"snippet":"other/two.md","score":null,"scores":{"description":null,"body":null,"tags":null,"dir":null,"path":null},"description":"plain","created":"2025-01-02 03:04:05","tags":[]}],"tags":[],"errors":[]}}'
+EXPECTED_STDOUT='{"ok":true,"data":{"list":[{"snippet":"other/two.md","score":null,"scores":{"description":null,"body":null,"tags":null,"dir":null,"path":null},"projects":0,"description":"plain","created":"2025-01-02 03:04:05","tags":[]}],"tags":[],"errors":[]}}'
 EXPECTED_STDERR=""
 EXPECTED_CODE="0"
 test "state in memory after the move: only the new path is known"

@@ -411,6 +411,28 @@ impl Projects {
     }
 
     /**
+     * In how many projects is every snippet used: path of the snippet -> number of projects (valid json files)
+     * which list it in "snippets" of at least one of their md files. Only from json files kept in memory, nothing
+     * is read from the disk. A snippet listed nowhere is not in the map. "projects" of every row of cmd "search".
+     *
+     *   projects.snippet_usage().get("css/a.md").copied().unwrap_or(0)
+     */
+    pub fn snippet_usage(&self) -> BTreeMap<String, usize> {
+        let mut usage: BTreeMap<String, usize> = BTreeMap::new();
+
+        for project in self.entries.values().flatten() {
+            // a snippet listed by two md files of one project counts once
+            let listed: BTreeSet<&String> = project.md_files.iter().flat_map(|row| row.snippets.iter()).collect();
+
+            for path in listed {
+                *usage.entry(path.clone()).or_insert(0) += 1;
+            }
+        }
+
+        usage
+    }
+
+    /**
      * Snippet taken off "snippets" of one md file of one project (cmd "remove_snippet", remove_snippet.rs) - the
      * reverse of list_snippet(), the same way: read again first, written whole, then the memory.
      *
