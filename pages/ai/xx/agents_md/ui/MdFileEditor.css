@@ -1,6 +1,12 @@
 .agents_md_md_file {
   margin-top: 20px;
 
+  /* tab "preview": <zero-md> (block, so it takes the width of the panel) */
+  .agents_md_md_file_preview {
+    display: block;
+    min-height: 6em;
+  }
+
   /* dropdown with the syntax of the editor, above it: no need for the whole width */
   .syntax {
     max-width: 240px;

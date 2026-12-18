@@ -151,6 +151,8 @@ type Props = {
   getBody?: (snippet: string) => Promise<string>;
   // delete mode of the project: see the top comment
   deleting?: boolean;
+  // true: "highlight" buttons (of rows and of gaps) are not rendered - nothing to mark lines in
+  noHighlight?: boolean;
 };
 
 // found in the md file
@@ -351,6 +353,7 @@ export default function SnippetRows({
   onGap,
   getBody,
   deleting = false,
+  noHighlight = false,
 }: Props) {
   const id = useId();
 
@@ -401,6 +404,7 @@ export default function SnippetRows({
           <span className="snippets_gap_label">
             {gap.start === gap.end ? `line ${gap.start}` : `lines ${gap.start}-${gap.end}`} · not in any snippet
           </span>
+          {!noHighlight && (
           <button
             type="button"
             disabled={busy}
@@ -410,6 +414,7 @@ export default function SnippetRows({
           >
             highlight
           </button>
+          )}
         </li>
       ));
 
@@ -842,7 +847,7 @@ export default function SnippetRows({
                         edit
                       </button>
                     )}
-                    {found(row) && button("highlight")}
+                    {found(row) && !noHighlight && button("highlight")}
                   </span>
 
                   {/* 3. groups: bracket in the right margin joining the rows of one overlap group */}

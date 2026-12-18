@@ -47,6 +47,11 @@
  * the server to "snippets" of the md file in the json of the project, only when the md file itself is saved.
  * List different from the one in the json ("stored") = not saved, "Save" is active also without edits of the content.
  *
+ * Two tabs (<Tabs> of pages/tabs/Tabs.tsx) above the editor: "edit" - the <ace-editor>, "preview" - content of the
+ * editor rendered as markdown by <zero-md> (web component, loaded in index.html, the same as
+ * pages/services/markdown/index.html). Both stay mounted. While "preview" is open, rows of the box "Matching snippets"
+ * have no "highlight" buttons (noHighlight of MdFileSnippets.tsx): there is no visible editor to mark lines in.
+ *
  * Editor: "ace-editor-web-component" skill, the component is loaded in index.html. It is not controlled by React:
  * content is assigned (element.value = ...) after load and read (element.value) on save.
  * Modal: <Modal> of the "popover-react-modal-dialog" skill, the copy of the project: lib/popover/PopoverModal.tsx
@@ -80,6 +85,8 @@ const SYNTAXES: [string, string][] = [
 ];
 
 import MdFileSnippets from "./MdFileSnippets.tsx";
+
+import { Tabs, Tab } from "../../../../tabs/Tabs.tsx";
 
 import "./MdFileEditor.css";
 
@@ -153,6 +160,48 @@ type Props = {
 
 export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, deleting }: Props) {
   const editor = useRef<AceEditorElement | null>(null);
+
+  // tab above the editor: 0 - "edit" (<ace-editor>), 1 - "preview" (<zero-md>)
+  const [tab, setTab] = useState(0);
+
+  // <zero-md> of the tab "preview"
+  const preview = useRef<HTMLElement | null>(null);
+
+  // text rendered in <zero-md> last time, null: nothing rendered yet
+  const previewed = useRef<string | null>(null);
+
+  /**
+   * content of the editor -> <zero-md>, only while "preview" is open. After every render: content of the editor is
+   * assigned in many places (load, save, pull, onApply ...) and each of them changes some state too. zero-md renders
+   * again only when the text differs from the last one rendered.
+   */
+  useEffect(() => {
+    const element = preview.current;
+
+    if (tab !== 1 || !element) {
+      return;
+    }
+
+    const content = editor.current?.value ?? "";
+
+    if (content === previewed.current) {
+      return;
+    }
+
+    previewed.current = content;
+
+    element.innerHTML = "";
+
+    if (content.trim()) {
+      const script = document.createElement("script");
+
+      script.type = "text/markdown";
+
+      script.textContent = content;
+
+      element.appendChild(script);
+    }
+  });
 
   // id of the Ace marker added by showLines(), null: nothing is marked
   const marker = useRef<number | null>(null);
@@ -672,18 +721,31 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
         <label htmlFor={`${syntaxId}-syntax`}>syntax</label>
       </div>
 
-      {/* createElement: custom element, no need to teach typescript the tag. One element for all files */}
-      {React.createElement("ace-editor", {
-        ref: editor,
-        // unique per md file: ProjectTab.tsx keeps more editors mounted, <ace-editor> refuses a repeated id
-        id: `agents-md-md-file-editor-${md_file.replace(/[^A-Za-z0-9_-]/g, "_")}`,
-        // can be changed at any time: the component follows the attribute
-        lang: syntax,
-        "min-height-lines": "20",
-        // boolean attribute: undefined = not there
-        readonly: deleting ? "" : undefined,
-        "data-testid": "agents-md-md-file-editor",
-      })}
+      {/* both panels stay mounted (Tabs hides the inactive one with css): <ace-editor> keeps its content */}
+      <Tabs index={tab} onChange={setTab}>
+        <Tab label="edit" buttonProps={{ "data-testid": "agents-md-md-file-tab-edit" }}>
+          {/* createElement: custom element, no need to teach typescript the tag. One element for all files */}
+          {React.createElement("ace-editor", {
+            ref: editor,
+            // unique per md file: ProjectTab.tsx keeps more editors mounted, <ace-editor> refuses a repeated id
+            id: `agents-md-md-file-editor-${md_file.replace(/[^A-Za-z0-9_-]/g, "_")}`,
+            // can be changed at any time: the component follows the attribute
+            lang: syntax,
+            "min-height-lines": "20",
+            // boolean attribute: undefined = not there
+            readonly: deleting ? "" : undefined,
+            "data-testid": "agents-md-md-file-editor",
+          })}
+        </Tab>
+        <Tab label="preview" buttonProps={{ "data-testid": "agents-md-md-file-tab-preview" }}>
+          {/* content assigned in the effect "content of the editor -> <zero-md>" */}
+          {React.createElement("zero-md", {
+            ref: preview,
+            className: "agents_md_md_file_preview",
+            "data-testid": "agents-md-md-file-preview",
+          })}
+        </Tab>
+      </Tabs>
 
       {/* position: fixed, right bottom corner of the screen (MdFileEditor.css) */}
       <div className="agents_md_md_file_save gcp-css">
@@ -836,6 +898,8 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
         onReveal={revealCursor}
         // delete mode: the md file without the text of a snippet goes to the disk at once
         onRemoveNow={deleting ? (content) => save(content, version.current) : undefined}
+        // tab "preview": the editor is hidden, nothing to mark lines in
+        noHighlight={tab === 1}
       />
 
       {/* second question of "Pull": only with not saved changes */}

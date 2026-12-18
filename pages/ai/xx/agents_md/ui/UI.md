@@ -121,6 +121,11 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   its content, `agents-md-editor-body`) instead of a textarea. Read only while the snippet is being loaded. The editor grows with
   the content and has no scrollbar of its own: a long form scrolls inside of the modal, its header and footer stay in place.
   The modal follows the cursor of the editor while typing (`revealCursor()` of `SnippetEditor.tsx`).
+- form of a snippet, field "Body" has two tabs (`<Tabs>` of `/pages/tabs/Tabs.tsx`): "edit"
+  (`agents-md-editor-body-tab-edit`, the `<ace-editor>`) and "preview" (`agents-md-editor-body-tab-preview`):
+  the body rendered as markdown by `<zero-md>` (`agents-md-editor-body-preview`, the web component of
+  `pages/services/markdown/index.html`, loaded in `index.html`). Empty body: "Body is empty"
+  (`agents-md-editor-body-preview-empty`). Rendered only while "preview" is open. Every opening of the modal starts on "edit".
 - form of a snippet, **save of an edited snippet in two steps** (`../CHANGE_SNIPPET_CONTENT.md`): a changed body is
   also written to md files of projects which list the snippet, and that is shown before it happens.
   1. "Check changes (dry run)" ("Check move and changes (dry run)" when the path was changed; the label says
@@ -511,6 +516,10 @@ Every row has a state (`data-state`, row `agents-md-md-file-snippets-row-${snipp
   diff modal as "diff": left = 5 lines above the cursor line + 5 from it down, right = the same with the body of
   the snippet between (empty lines added around). "Apply" as always: editor only, changed body saves the snippet.
   Cursor: `getEditor().getCursorPosition()` of `<ace-editor>` (prop `getLine` of `MdFileSnippets.tsx`).
+- editor of the md file has two tabs (`<Tabs>` of `/pages/tabs/Tabs.tsx`): "edit" (`agents-md-md-file-tab-edit`,
+  the `<ace-editor>`) and "preview" (`agents-md-md-file-tab-preview`): content of the editor rendered as markdown by
+  `<zero-md>` (`agents-md-md-file-preview`). While "preview" is open no "highlight" buttons are rendered in
+  "Matching snippets" (rows and gaps, prop `noHighlight` of `MdFileSnippets.tsx` / `SnippetRows.tsx`).
 - button "highlight" of a row found in the md file (`agents-md-rows-highlight-<snippet>`, next to "edit"): marks
   the lines of its match in the editor (`onShow`), pressed again: unmarks. Replaces the old checkbox "highlight"
   (hover over a row marked the lines - impractical, the marks followed the pointer)

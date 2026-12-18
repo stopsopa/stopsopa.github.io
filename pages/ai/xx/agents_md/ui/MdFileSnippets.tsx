@@ -172,6 +172,8 @@ type Props = {
   onReveal?: () => void;
   // given = delete mode: saves this content of the md file to the disk at once. false: not saved, nothing is changed
   onRemoveNow?: (content: string) => Promise<boolean>;
+  // true: no "highlight" buttons in rows (the editor is not visible: tab "preview" of MdFileEditor.tsx)
+  noHighlight?: boolean;
 };
 
 // range of lines of the md file shown in the diff: exactly what matcher matched
@@ -261,6 +263,7 @@ export default function MdFileSnippets({
   onShow,
   onReveal,
   onRemoveNow,
+  noHighlight = false,
 }: Props) {
   // delete mode of the project, see the top comment
   const deleting = onRemoveNow !== undefined;
@@ -1075,6 +1078,7 @@ export default function MdFileSnippets({
             busy={busy}
             onAction={action}
             deleting={deleting}
+            noHighlight={noHighlight}
             legend={!deleting}
             onAdd={deleting ? undefined : () => setPickerOpen(true)}
             getBody={getBody}

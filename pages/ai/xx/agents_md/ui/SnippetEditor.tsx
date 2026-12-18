@@ -24,7 +24,10 @@
  * Inputs and buttons: gcp-css ("gcp-css" skill, class "gcp-css" on the modal).
  *
  * Body: <ace-editor> ("ace-editor-web-component" skill, the component is loaded in index.html, markdown syntax),
- * as high as its content. It is not controlled by React: the state "body" is the truth - every change of it is
+ * as high as its content. Two tabs (<Tabs> of pages/tabs/Tabs.tsx) above it: "edit" - the <ace-editor>,
+ * "preview" - the body rendered as markdown by <zero-md> (web component https://github.com/zerodevx/zero-md, loaded
+ * in index.html, the same as pages/services/markdown/index.html). Preview is rendered only while its tab is open
+ * (not on every keystroke in the editor). Every opening of the modal starts on "edit". It is not controlled by React: the state "body" is the truth - every change of it is
  * assigned to the element (element.value = body, a no-op when it is the same text, so the cursor stays while
  * typing), and every edit of the user ("input" of the element) goes back to the state.
  *
@@ -79,6 +82,8 @@ const pad = (body: string) => `\n${body}\n`;
 import SnippetPropagate from "./SnippetPropagate.tsx";
 
 import TagsField from "./TagsField.tsx";
+
+import { Tabs, Tab } from "../../../../tabs/Tabs.tsx";
 
 import "./SnippetEditor.css";
 
@@ -136,6 +141,12 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
 
   // <ace-editor> of the body
   const bodyEditor = useRef<AceEditorElement | null>(null);
+
+  // tab above the body: 0 - "edit" (<ace-editor>), 1 - "preview" (<zero-md>)
+  const [bodyTab, setBodyTab] = useState(0);
+
+  // <zero-md> of the tab "preview"
+  const bodyPreview = useRef<HTMLElement | null>(null);
 
   // prefix of ids: inputs (label "for") and the form (buttons in the footer of the modal point to it)
   const id = useId();
@@ -210,6 +221,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
     setSimilarity(null);
     setPlan(null);
     setResult(null);
+    setBodyTab(0);
 
     if (file === null) {
       return;
@@ -329,6 +341,30 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
       bodyEditor.current.value = body;
     }
   }, [body]);
+
+  /**
+   * state "body" -> <zero-md>: only while the tab "preview" is open. zero-md renders the content of its child
+   * <script type="text/markdown"> - the same way as pages/services/markdown/markdown.entry.ts does it
+   */
+  useEffect(() => {
+    const element = bodyPreview.current;
+
+    if (bodyTab !== 1 || !element) {
+      return;
+    }
+
+    element.innerHTML = "";
+
+    if (body.trim()) {
+      const script = document.createElement("script");
+
+      script.type = "text/markdown";
+
+      script.textContent = body;
+
+      element.appendChild(script);
+    }
+  }, [body, bodyTab]);
 
   // <ace-editor> -> state "body": "input" is fired only for edits of the user, not for values assigned above
   useEffect(() => {
@@ -654,17 +690,35 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
         */}
         <div className="agents_md_editor_body no-gcp-css">
           <label htmlFor="agents-md-snippet-editor-body">Body *</label>
-          {React.createElement("ace-editor", {
-            ref: bodyEditor,
-            // unique among all <ace-editor> of the page (the component refuses a repeated id): one form of a snippet
-            id: "agents-md-snippet-editor-body",
-            lang: "markdown",
-            // as high as the content, never lower than this
-            "min-height-lines": "6",
-            // while the snippet is being loaded nothing can be typed. Not set (undefined): editable
-            readonly: loading ? "" : undefined,
-            "data-testid": "agents-md-editor-body",
-          })}
+          {/* both panels stay mounted (Tabs hides the inactive one with css): <ace-editor> keeps its state */}
+          <Tabs index={bodyTab} onChange={setBodyTab}>
+            <Tab label="edit" buttonProps={{ "data-testid": "agents-md-editor-body-tab-edit" }}>
+              {React.createElement("ace-editor", {
+                ref: bodyEditor,
+                // unique among all <ace-editor> of the page (the component refuses a repeated id): one form of a snippet
+                id: "agents-md-snippet-editor-body",
+                lang: "markdown",
+                // as high as the content, never lower than this
+                "min-height-lines": "6",
+                // while the snippet is being loaded nothing can be typed. Not set (undefined): editable
+                readonly: loading ? "" : undefined,
+                "data-testid": "agents-md-editor-body",
+              })}
+            </Tab>
+            <Tab label="preview" buttonProps={{ "data-testid": "agents-md-editor-body-tab-preview" }}>
+              {body.trim() ? null : (
+                <div className="agents_md_editor_preview_empty" data-testid="agents-md-editor-body-preview-empty">
+                  Body is empty
+                </div>
+              )}
+              {/* content assigned in the effect "state body -> <zero-md>" */}
+              {React.createElement("zero-md", {
+                ref: bodyPreview,
+                className: "agents_md_editor_preview",
+                "data-testid": "agents-md-editor-body-preview",
+              })}
+            </Tab>
+          </Tabs>
         </div>
 
         {error && step === "form" && (
