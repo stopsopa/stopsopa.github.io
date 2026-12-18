@@ -1,9 +1,9 @@
 /*
   Styles of pages/services/font_compare (imported in font_compare.entry.ts).
 
-  Important: nothing here sets font-family on the compared content. Each side gets its font only from
-  --fc-font-a / --fc-font-b (set on <html> by font_compare.entry.ts). When the variable is not defined the
-  declaration is invalid and the side inherits the default font of the browser = "no font" mode.
+  Important: nothing here sets font-family on the compared content. Each cell of a side gets its font only from
+  the class of the font (.inter, .jetbrains_mono ...) added by font_compare.entry.ts, css of these classes is
+  generated there from fonts/fonts.json. No class = default font of the browser = "no font" mode.
   Only the chrome of the tool (.fc-bar, .fc-title, .fc-howto) has a fixed system font.
 
   All classes have prefix "fc-".
@@ -101,19 +101,51 @@ popover-modal:not(:defined) {
     font-family: inherit;
   }
 
-  /* controls don't inherit the font by default */
+  /*
+    Controls don't inherit the font by default, and "font" shorthand of the browser stylesheet resets
+    font-feature-settings on them (Inter: zero without the slash in inputs).
+  */
   :is(input, button, select, textarea) {
     font-family: inherit;
+    font-feature-settings: inherit;
+  }
+
+  /* 9 columns in half of the window: scroll the table, not the page */
+  .fc-table-wrap {
+    overflow-x: auto;
   }
 
   table {
     border-collapse: collapse;
     width: 100%;
+    font-size: 14px;
+    overflow-wrap: normal;
+
+    caption {
+      padding: 0 8px 8px;
+      text-align: left;
+      font-size: 16px;
+      font-weight: 600;
+    }
 
     :is(th, td) {
       padding: 6px 8px;
       border-bottom: 1px solid #dadce0;
       text-align: left;
+      white-space: nowrap;
+    }
+
+    thead th {
+      border-bottom: 2px solid #99999b;
+    }
+
+    tbody tr:nth-child(even) {
+      background: #f8f9fa;
+    }
+
+    tfoot th {
+      border-top: 2px solid #99999b;
+      border-bottom: 0;
     }
 
     .fc-num {
@@ -129,16 +161,8 @@ popover-modal:not(:defined) {
   }
 }
 
-/* --fc-features-*: optional "features" of the font from fonts.json, not defined = normal */
 .fc-cell-a {
-  font-family: var(--fc-font-a);
-  font-feature-settings: var(--fc-features-a);
   border-right: 1px solid #dadce0;
-}
-
-.fc-cell-b {
-  font-family: var(--fc-font-b);
-  font-feature-settings: var(--fc-features-b);
 }
 
 /*
