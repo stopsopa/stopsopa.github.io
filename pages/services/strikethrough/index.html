@@ -139,10 +139,22 @@
           cursor: grab;
           user-select: none;
 
+          /* plain label, shown instead of the encoded one under the mouse / with focus */
+          .strike_plain {
+            display: none;
+          }
+
           &:hover,
           &:focus-visible {
             border-color: #1a73e8;
             outline: none;
+
+            .strike_preview {
+              display: none;
+            }
+            .strike_plain {
+              display: inline;
+            }
           }
 
           &.strike_dragging {
@@ -325,8 +337,15 @@
         item.setAttribute("role", "button");
         item.dataset.id = style.id;
         item.dataset.testid = `strike-style-${style.id}`;
-        // label is written in its own style: it is its own preview
-        item.textContent = encode(style.label, [style]);
+        // Label is written in its own style: it is its own preview. Some styles make it unreadable, so under
+        // the mouse (and with keyboard focus) the plain label is shown instead, see .strike_plain in css.
+        const preview = document.createElement("span");
+        preview.className = "strike_preview";
+        preview.textContent = encode(style.label, [style]);
+        const plain = document.createElement("span");
+        plain.className = "strike_plain";
+        plain.textContent = style.label;
+        item.append(preview, plain);
         const order = detected.indexOf(style.id);
         if (order > -1) {
           item.classList.add("strike_detected");
