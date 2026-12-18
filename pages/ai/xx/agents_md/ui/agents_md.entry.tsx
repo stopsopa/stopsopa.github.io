@@ -6,7 +6,8 @@
  *   Snippets (SearchTab.tsx)  - search in the library of snippets + create / edit / delete
  *   Tags     (TagsTab.tsx)    - all tags of the library, click on a tag opens Snippets with the search by it
  *   Projects (ProjectsTab.tsx) - list of projects (git repository + its directory + its md files), create / edit / delete
- *   Rows lab (SnippetRowsLab.tsx) - playground of <SnippetRows>: list of snippets of an md file driven by hand
+ *   Lab      (SnippetRowsLab.tsx) - playground of <SnippetRows>: list of snippets of an md file driven by hand,
+ *            under it block "Interface" (BridgeLab.tsx) - playground of ContentBridge (<ace-editor> / <zero-md>)
  *
  * Kept here, shared by the tabs: list of all tags - replaced with "tags" of every response which carries it
  * (matcher, search, tags), so it follows the library without extra requests.
@@ -43,6 +44,8 @@ import ProjectTab from "./ProjectTab.tsx";
 
 import SnippetRowsLab from "./SnippetRowsLab.tsx";
 
+import BridgeLab from "./BridgeLab.tsx";
+
 import ConfigOpen from "./ConfigOpen.tsx";
 
 import GitChanges, { refreshGitStatus } from "./GitChanges.tsx";
@@ -68,7 +71,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "project", label: "Project" },
   { id: "snippets", label: "Snippets" },
   { id: "tags", label: "Tags" },
-  { id: "lab", label: "Rows lab" },
+  { id: "lab", label: "Lab" },
 ];
 
 /**
@@ -144,7 +147,12 @@ function App() {
             {id === "project" && <ProjectTab />}
 
             {/* playground of <SnippetRows>, nothing of the server is used there */}
-            {id === "lab" && <SnippetRowsLab />}
+            {id === "lab" && (
+              <>
+                <SnippetRowsLab />
+                <BridgeLab />
+              </>
+            )}
           </TabPanel>
         ))}
       </Tabs>

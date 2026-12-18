@@ -123,8 +123,8 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
   The modal follows the cursor of the editor while typing (`revealCursor()` of `SnippetEditor.tsx`).
 - form of a snippet, field "Body" has two tabs (`<Tabs>` of `/pages/tabs/Tabs.tsx`): "edit"
   (`agents-md-editor-body-tab-edit`, the `<ace-editor>`) and "preview" (`agents-md-editor-body-tab-preview`):
-  the body rendered as markdown by `<zero-md>` (`agents-md-editor-body-preview`, the web component of
-  `pages/services/markdown/index.html`, loaded in `index.html`). Empty body: "Body is empty"
+  the body rendered as markdown by `<zero-md>` (`agents-md-editor-body-preview`, through ContentBridge, the web component of
+  `pages/services/markdown/index.html`, registered by `bridge/MarkdownBridge.ts`). Empty body: "Body is empty"
   (`agents-md-editor-body-preview-empty`). Rendered only while "preview" is open. Every opening of the modal starts on "edit".
 - form of a snippet, **save of an edited snippet in two steps** (`../CHANGE_SNIPPET_CONTENT.md`): a changed body is
   also written to md files of projects which list the snippet, and that is shown before it happens.
@@ -184,7 +184,7 @@ every element has `in_sync` + `md_files` (type `SnippetSync` of `api.ts`): is th
 - the flag is about **all projects**, not about the md file a list is shown for: in "Matching snippets" the ≠ / ✓
   of a row is this md file (content of the editor), the "X" says that some md file on the disk (this one saved, or
   of another project) which lists the snippet doesn't have it exactly.
-- "Rows lab" doesn't talk to the server: no flag there (`not_in_sync` of a row is not set).
+- "Lab" doesn't talk to the server: no flag there (`not_in_sync` of a row is not set).
 - a new list of snippets: ask with `?sync=1`, draw `<SnippetSyncFlag item={item} testid="..." />`.
 
 ## Tab "Projects"
@@ -518,8 +518,8 @@ Every row has a state (`data-state`, row `agents-md-md-file-snippets-row-${snipp
   Cursor: `getEditor().getCursorPosition()` of `<ace-editor>` (prop `getLine` of `MdFileSnippets.tsx`).
 - editor of the md file has two tabs (`<Tabs>` of `/pages/tabs/Tabs.tsx`): "edit" (`agents-md-md-file-tab-edit`,
   the `<ace-editor>`) and "preview" (`agents-md-md-file-tab-preview`): content of the editor rendered as markdown by
-  `<zero-md>` (`agents-md-md-file-preview`). While "preview" is open no "highlight" buttons are rendered in
-  "Matching snippets" (rows and gaps, prop `noHighlight` of `MdFileSnippets.tsx` / `SnippetRows.tsx`).
+  `<zero-md>` (`agents-md-md-file-preview`). Both through ContentBridge (see "Content bridge" below). "highlight" of
+  "Matching snippets" marks the lines in both: exact lines in the editor, blocks touched by them in the preview.
 - button "highlight" of a row found in the md file (`agents-md-rows-highlight-<snippet>`, next to "edit"): marks
   the lines of its match in the editor (`onShow`), pressed again: unmarks. Replaces the old checkbox "highlight"
   (hover over a row marked the lines - impractical, the marks followed the pointer)
@@ -587,7 +587,7 @@ scale of the lines of the group, and extra states:
   (`popover-react-tooltip` skill, `popover="hint"`, shown on hover by `/lib/popover/popover.js`)
 - "conflict" can't be made here, only by editing the json by hand
 
-### `<SnippetRows>` and the tab "Rows lab"
+### `<SnippetRows>` and the tab "Lab"
 
 `SnippetRows.tsx`: the list of snippets of an md file as a component of its own. Only presentation: it gets rows,
 derives everything from them, reports what the user did. Full description (props, states, buttons, exported
@@ -621,7 +621,7 @@ prop `addStart`. All explanations: dark tooltips
 (`popover-react-tooltip` skill), no `title` attributes. Body of a snippet: tooltip on the left of the component
 while the pointer is over its row.
 
-Tab "Rows lab" (`SnippetRowsLab.tsx`, `?t=lab`, `agents-md-lab`): the component driven by hand, no server.
+Tab "Lab" (`SnippetRowsLab.tsx`, `?t=lab`, `agents-md-lab`): the component driven by hand, no server.
 State of the left column is in the url (`w`, `n`, `y`, `useLabParams` of `urlState.ts`).
 
 - left: rows - name (`SnippetNameSelect.tsx`: choose from examples or type a new one), listed, in md file, lines,
@@ -632,6 +632,41 @@ State of the left column is in the url (`w`, `n`, `y`, `useLabParams` of `urlSta
 - right: the component and a log of its `onAction` / `onAdd` / `onHover`
 - the snippet under the pointer is marked in all three columns, its lines get an amber band on the board (what
   the Ace editor would highlight)
+
+Under it block "Interface" (`BridgeLab.tsx`, `agents-md-bridge-lab`): ContentBridge driven by hand, no server.
+Ranges and the opened tab are in the url (`ih`, `it`, `useBridgeLabParams` of `urlState.ts`), the content is not
+(starts as `bridge/sampleMarkdown.ts`: markdown with cases hard for highlighting of blocks - table, nested list,
+code, quote, setext heading, html block, reference link).
+
+- left: textarea with the content (`agents-md-bridge-lab-text`, buttons "sample" / "empty"), counter of
+  `onChange` (`agents-md-bridge-lab-changes`), ranges "first - last" (`agents-md-bridge-lab-range-<i>-first`,
+  `-last`, `-remove`, "+ range" `agents-md-bridge-lab-range-add`, "clear")
+- right: tabs "edit" (`<ace-editor>`, `agents-md-bridge-lab-ace`), "preview" (`<zero-md>`,
+  `agents-md-bridge-lab-markdown`) and "interface" (`agents-md-bridge-lab-overview`: name of the interface, the two
+  classes implementing it, methods, types, members of the classes - static text, keep it in step with `bridge/`)
+- textarea -> `setContent` of the component of the opened tab (also when the tab changes); typing in the editor ->
+  `onChange` -> textarea
+- selecting text in the textarea adds the range of its lines (on release of mouse / shift + key, the same as the last one: not added)
+- ranges with both numbers -> `highlight` of the component of the opened tab, again on every change of them and of
+  the tab. Not complete ranges are not sent
+
+### Content bridge
+
+`bridge/ContentBridge.ts`: one interface of the two components which show content - `<ace-editor>`
+(`bridge/AceBridge.ts`) and `<zero-md>` (`bridge/MarkdownBridge.ts`). The logic of the UI talks to them only through
+it: `setContent(text)`, `getContent()`, `onChange(listener)` (edits of the user, never for `setContent`; markdown:
+never) and `highlight(ranges, { reveal })`. `XBridge.of(element)` gives the same instance for an element.
+
+- `highlight` takes lines exactly as matcher reports them (`similarity_start`, `similarity_end`: 1-based, inclusive).
+  Ace marks those lines (marker `agents_md_line_mark`). Markdown has no lines: it marks every top level block
+  (paragraph, list, table, code, heading, quote) sharing at least one line with a range - whole blocks, also when
+  the range starts / ends inside of one. Empty lines, html blocks and link reference definitions are never marked.
+- `<zero-md>` is registered by `bridge/MarkdownBridge.ts` (zero-md 3 from jsdelivr, its parser changed to wrap every
+  top level block in `div.agents-md-block[data-agents-md-lines="first-last"]`, `display: contents`). Lines of blocks:
+  `blockLines()` of `bridge/markdownBlocks.ts` (tests: `bridge/markdownBlocks.test.ts`). Don't load zero-md with
+  `?register` in `index.html`: the plain element knows nothing about lines.
+- used by `MdFileEditor.tsx` (tab "Project") and `SnippetEditor.tsx` (form of a snippet). Things only Ace has
+  (cursor, selection) through `getAce()` of `AceBridge`
 
 ### Save sequence
 

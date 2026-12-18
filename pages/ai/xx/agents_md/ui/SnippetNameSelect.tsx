@@ -1,5 +1,5 @@
 /**
- * Field "snippet" of a row of the tab "Rows lab" (SnippetRowsLab.tsx): one path of a snippet, chosen from a list
+ * Field "snippet" of a row of the tab "Lab" (SnippetRowsLab.tsx): one path of a snippet, chosen from a list
  * of known ones or typed as a new one.
  *
  * Why not <input list> + <datalist> (what was here before): the browser shows the suggestions only while they

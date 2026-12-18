@@ -48,12 +48,14 @@
  * List different from the one in the json ("stored") = not saved, "Save" is active also without edits of the content.
  *
  * Two tabs (<Tabs> of pages/tabs/Tabs.tsx) above the editor: "edit" - the <ace-editor>, "preview" - content of the
- * editor rendered as markdown by <zero-md> (web component, loaded in index.html, the same as
- * pages/services/markdown/index.html). Both stay mounted. While "preview" is open, rows of the box "Matching snippets"
- * have no "highlight" buttons (noHighlight of MdFileSnippets.tsx): there is no visible editor to mark lines in.
+ * editor rendered as markdown by <zero-md> (the same component as pages/services/markdown/index.html). Both stay
+ * mounted. Both are used only through ContentBridge (bridge/ContentBridge.ts): AceBridge / MarkdownBridge -
+ * setContent / getContent / onChange / highlight. Only cursor things use native Ace (getAce() of AceBridge).
+ * "highlight" of the box "Matching snippets" marks lines in both (showLines()): exact lines in the editor, blocks
+ * touched by them in the preview.
  *
  * Editor: "ace-editor-web-component" skill, the component is loaded in index.html. It is not controlled by React:
- * content is assigned (element.value = ...) after load and read (element.value) on save.
+ * content is assigned (setContent) after load and read (getContent) on save.
  * Modal: <Modal> of the "popover-react-modal-dialog" skill, the copy of the project: lib/popover/PopoverModal.tsx
  * (stays mounted also when closed). Buttons: gcp-css ("gcp-css" skill).
  */
@@ -86,6 +88,10 @@ const SYNTAXES: [string, string][] = [
 
 import MdFileSnippets from "./MdFileSnippets.tsx";
 
+import { AceBridge, scrollPageTo } from "./bridge/AceBridge.ts";
+
+import { MarkdownBridge } from "./bridge/MarkdownBridge.ts";
+
 import { Tabs, Tab } from "../../../../tabs/Tabs.tsx";
 
 import "./MdFileEditor.css";
@@ -105,31 +111,6 @@ type MdFileResponse = {
 // the same snippets in any order = the same list
 const listKey = (snippets: string[]) => [...snippets].sort().join("\n");
 
-/**
- * Scrolls the PAGE (window only) so an element rendered inside of Ace (marker, cursor) is in the middle of the screen.
- *
- * Never element.scrollIntoView() for anything inside of Ace: it scrolls every scrollable ancestor, also the
- * "overflow: hidden" boxes of Ace (.ace_scroller, .ace_content). Ace doesn't know about such native scroll - the
- * text is drawn moved up, but a click is still counted from the not scrolled position: the cursor landed a few
- * lines above the place which was clicked. So: only window.scrollBy(), and native scroll of those boxes is put
- * back to 0 (it also repairs an editor which was moved before).
- */
-function scrollPageTo(ace: any, element: HTMLElement, behavior: ScrollBehavior) {
-  [ace.container, ...ace.container.querySelectorAll(".ace_scroller, .ace_content")].forEach((box: HTMLElement) => {
-    if (box.scrollTop !== 0 || box.scrollLeft !== 0) {
-      box.scrollTop = 0;
-
-      box.scrollLeft = 0;
-    }
-  });
-
-  const rect = element.getBoundingClientRect();
-
-  window.scrollBy({ top: rect.top + rect.height / 2 - window.innerHeight / 2, behavior });
-}
-
-// <ace-editor> element: .value like in a textarea
-type AceEditorElement = HTMLElement & { value: string };
 
 /**
  * Value of "md5" of PUT reserved for saving the result of the diff resolved by the user: the server skips the check
@@ -159,117 +140,47 @@ type Props = {
 };
 
 export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, deleting }: Props) {
-  const editor = useRef<AceEditorElement | null>(null);
+  // <ace-editor>, used through its bridge: ace()
+  const editor = useRef<HTMLElement | null>(null);
 
   // tab above the editor: 0 - "edit" (<ace-editor>), 1 - "preview" (<zero-md>)
   const [tab, setTab] = useState(0);
 
-  // <zero-md> of the tab "preview"
+  // <zero-md> of the tab "preview", used through its bridge: markdown()
   const preview = useRef<HTMLElement | null>(null);
 
-  // text rendered in <zero-md> last time, null: nothing rendered yet
-  const previewed = useRef<string | null>(null);
+  // bridges (bridge/ContentBridge.ts) of the two components, the same instance for an element every time. null: not mounted
+  const ace = () => (editor.current ? AceBridge.of(editor.current) : null);
+
+  const markdown = () => (preview.current ? MarkdownBridge.of(preview.current) : null);
 
   /**
    * content of the editor -> <zero-md>, only while "preview" is open. After every render: content of the editor is
-   * assigned in many places (load, save, pull, onApply ...) and each of them changes some state too. zero-md renders
-   * again only when the text differs from the last one rendered.
+   * assigned in many places (load, save, pull, onApply ...) and each of them changes some state too.
+   * setContent() of the same text does nothing, so zero-md renders only when the text has changed.
    */
   useEffect(() => {
-    const element = preview.current;
-
-    if (tab !== 1 || !element) {
-      return;
-    }
-
-    const content = editor.current?.value ?? "";
-
-    if (content === previewed.current) {
-      return;
-    }
-
-    previewed.current = content;
-
-    element.innerHTML = "";
-
-    if (content.trim()) {
-      const script = document.createElement("script");
-
-      script.type = "text/markdown";
-
-      script.textContent = content;
-
-      element.appendChild(script);
+    if (tab === 1) {
+      markdown()?.setContent(ace()?.getContent() ?? "");
     }
   });
 
-  // id of the Ace marker added by showLines(), null: nothing is marked
-  const marker = useRef<number | null>(null);
-
   /**
-   * Marks lines of the editor (1-based, inclusive) and scrolls the page to them when they are not on the screen.
-   * null: the mark is removed. Used by MdFileSnippets.tsx (hover over a row: where matcher found that snippet).
+   * Marks lines (1-based, inclusive, as matcher reports them) in both components and scrolls the page to them in
+   * the visible one when they are not on the screen. null: the mark is removed. Used by MdFileSnippets.tsx
+   * ("highlight" of a row: where matcher found that snippet).
    *
    *   showLines([12, 20]);
    *   showLines(null);
    *
-   * Native Ace (getEditor()): marker of type "fullLine" in the session. The editor has no scrollbar of its own
-   * (<ace-editor> is as high as its content), so the element of the marker is scrolled into view.
+   * Both: switching the tab shows the same mark (editor: exact lines, preview: blocks touched by them).
    */
   function showLines(range: [number, number] | null) {
-    const ace = (editor.current as any)?.getEditor?.();
+    const ranges: [number, number][] = range ? [range] : [];
 
-    if (!ace) {
-      return;
-    }
+    ace()?.highlight(ranges, { reveal: tab === 0 });
 
-    if (marker.current !== null) {
-      ace.session.removeMarker(marker.current);
-
-      marker.current = null;
-    }
-
-    if (range === null) {
-      return;
-    }
-
-    // css of the marker: once, in the root the editor is rendered in (document, or a shadow root)
-    const root = ace.container.getRootNode() as Document | ShadowRoot;
-
-    const parent = root instanceof Document ? root.head : root;
-
-    if (!parent.querySelector("style[data-agents-md-match]")) {
-      const style = document.createElement("style");
-
-      style.setAttribute("data-agents-md-match", "");
-
-      // z-index: above the background of the line with the cursor (.ace_active-line: 2, not transparent in this theme,
-      // it hid the mark of that line - the whole mark when it has one line), below selected text (4, 5)
-      style.textContent = `.ace_marker-layer .agents_md_md_file_match { position: absolute; z-index: 3; background: rgb(249 171 0 / 0.35); }`;
-
-      parent.appendChild(style);
-    }
-
-    // any Range object of Ace (no access to its constructor here), pointed at the lines
-    const lines = ace.selection.getRange();
-
-    lines.start = { row: range[0] - 1, column: 0 };
-
-    lines.end = { row: range[1] - 1, column: 1 };
-
-    marker.current = ace.session.addMarker(lines, "agents_md_md_file_match", "fullLine");
-
-    // the marker is drawn with the next render of Ace
-    setTimeout(() => {
-      const element = ace.container.querySelector(".agents_md_md_file_match") as HTMLElement | null;
-
-      const top = element?.getBoundingClientRect().top;
-
-      // scrolled only when its first line is not on the screen: no jumping while moving over rows of one place
-      if (element && typeof top === "number" && (top < 0 || top > window.innerHeight - 80)) {
-        scrollPageTo(ace, element, "smooth");
-      }
-    }, 60);
+    markdown()?.highlight(ranges, { reveal: tab === 1 });
   }
 
   /**
@@ -280,12 +191,12 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
    * (.ace_cursor of Ace) is scrolled into view.
    */
   function revealCursor() {
-    const ace = (editor.current as any)?.getEditor?.();
+    const native = ace()?.getAce();
 
-    const cursor = ace?.container.querySelector(".ace_cursor") as HTMLElement | null;
+    const cursor = native?.container.querySelector(".ace_cursor") as HTMLElement | null;
 
     if (cursor) {
-      scrollPageTo(ace, cursor, "instant");
+      scrollPageTo(native, cursor, "instant");
     }
   }
 
@@ -398,9 +309,7 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
           setDirty(false);
 
           // assigning is safe also before the editor is initialised (it keeps the value)
-          if (editor.current) {
-            editor.current.value = json.content;
-          }
+          ace()?.setContent(json.content);
         }
       })
       .catch((e) => {
@@ -431,9 +340,7 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
 
   // "input" of <ace-editor>: fired only for edits of the user. Undoing all edits makes it not dirty again
   useEffect(() => {
-    const element = editor.current;
-
-    const onInput = () => {
+    const unsubscribe = ace()?.onChange((content) => {
       setEdits((edits) => edits + 1);
 
       setSaved(false);
@@ -441,12 +348,10 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
       // new edit: navigation is locked again
       setForced(false);
 
-      setDirty(element?.value !== baseline.current);
-    };
+      setDirty(content !== baseline.current);
+    });
 
-    element?.addEventListener("input", onInput);
-
-    return () => element?.removeEventListener("input", onInput);
+    return unsubscribe;
   }, []);
 
   /**
@@ -522,7 +427,7 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
 
   /**
    * One step of the save sequence (see the top comment): PUT of the content.
-   *   save(editor.current.value, version.current)  - "Save": md5 of the version we loaded, the server checks it
+   *   save(ace().getContent(), version.current)    - "Save": md5 of the version we loaded, the server checks it
    *   save(resolvedText, RESOLVED)                 - only saveResolved(): result of the diff, no check
    * Returns true when saved.
    */
@@ -547,10 +452,10 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
       if (deleting) {
         // saved first, shown after: in this mode the editor always has what is on the disk
         if (editor.current) {
-          editor.current.value = content;
+          ace()?.setContent(content);
 
           // assigning .value leaves the whole text selected. Second time in a timeout: the same reason as in onApply
-          const unselect = () => (editor.current as any)?.getEditor?.()?.clearSelection();
+          const unselect = () => ace()?.getAce()?.clearSelection();
 
           unselect();
 
@@ -573,7 +478,7 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
       baseline.current = content;
 
       // edits made while the request was on its way are still not saved
-      setDirty(editor.current?.value !== content);
+      setDirty(ace()?.getContent() !== content);
 
       setSaved(true);
 
@@ -605,9 +510,9 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
 
   // button "Save"
   function saveEditor() {
-    const content = editor.current?.value;
+    const content = ace()?.getContent();
 
-    // undefined: the web component is not loaded (see index.html)
+    // undefined: the web component is not mounted
     if (typeof content === "string") {
       save(content, version.current);
     } else {
@@ -628,9 +533,7 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
 
     if (await save(content, RESOLVED)) {
       // only after it is really saved: the resolved text replaces the content of the editor
-      if (editor.current) {
-        editor.current.value = content;
-      }
+      ace()?.setContent(content);
 
       setDirty(false);
 
@@ -738,7 +641,7 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
           })}
         </Tab>
         <Tab label="preview" buttonProps={{ "data-testid": "agents-md-md-file-tab-preview" }}>
-          {/* content assigned in the effect "content of the editor -> <zero-md>" */}
+          {/* content assigned in the effect "content of the editor -> <zero-md>" (setContent of MarkdownBridge) */}
           {React.createElement("zero-md", {
             ref: preview,
             className: "agents_md_md_file_preview",
@@ -848,11 +751,9 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
         md_file={md_file}
         reload={file}
         edited={edits}
-        getContent={() => editor.current?.value}
+        getContent={() => ace()?.getContent()}
         onApply={(content, line) => {
-          if (editor.current) {
-            editor.current.value = content;
-          }
+          ace()?.setContent(content);
 
           /**
            * After "insert" of a snippet: cursor to the given line (1-based), so the next "insert" lands right
@@ -861,13 +762,13 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
            */
           if (line !== undefined) {
             const place = () => {
-              const ace = (editor.current as any)?.getEditor?.();
+              const native = ace()?.getAce();
 
-              if (ace) {
+              if (native) {
                 // row is 0-based, clamped to the last line of the document
-                ace.moveCursorTo(Math.min(line, ace.session.getLength()) - 1, 0);
+                native.moveCursorTo(Math.min(line, native.session.getLength()) - 1, 0);
 
-                ace.clearSelection();
+                native.clearSelection();
               }
             };
 
@@ -886,11 +787,11 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
         stored={stored}
         // list changed (snippet added / removed / found by matcher): "Save" becomes active when it differs from the json
         onSnippets={setSnippets}
-        // "insert" of a snippet: above the line of the cursor. getEditor(): native Ace, null until initialised
+        // "insert" of a snippet: above the line of the cursor. getAce(): native Ace, null until initialised
         getLine={() => {
-          const ace = (editor.current as any)?.getEditor?.();
+          const native = ace()?.getAce();
 
-          return ace ? ace.getCursorPosition().row + 1 : undefined;
+          return native ? native.getCursorPosition().row + 1 : undefined;
         }}
         // hover over a row of the box: lines of the match of that snippet marked in the editor
         onShow={showLines}
@@ -898,8 +799,6 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
         onReveal={revealCursor}
         // delete mode: the md file without the text of a snippet goes to the disk at once
         onRemoveNow={deleting ? (content) => save(content, version.current) : undefined}
-        // tab "preview": the editor is hidden, nothing to mark lines in
-        noHighlight={tab === 1}
       />
 
       {/* second question of "Pull": only with not saved changes */}

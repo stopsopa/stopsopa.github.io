@@ -1,4 +1,4 @@
-/__linked/
+
 /nbproject
 .idea/
 /.env
@@ -145,3 +145,4 @@ transpile_prettier_pipe_old.js
 
 skills/bash-tests/test.sh
 skills_search_other_too/bash-tests/test.sh
+

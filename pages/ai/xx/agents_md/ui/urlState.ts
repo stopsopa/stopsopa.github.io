@@ -25,9 +25,11 @@
  *   s  sub tab of the tab "Snippets": "filters" (default, the search above) or "list"
  *   l  sub tab "list": paths of snippets separated with "," - only these are in the table
  *      ?t=snippets&s=list&l=css/nesting.md,node_js/strip.md   (built by snippetsListUrl())
- *   w  tab "Rows lab": its rows   (useLabParams, format described there)
- *   n  tab "Rows lab": number of lines of the simulated md file
- *   y  tab "Rows lab": "busy"
+ *   w  tab "Lab": its rows   (useLabParams, format described there)
+ *   n  tab "Lab": number of lines of the simulated md file
+ *   y  tab "Lab": "busy"
+ *   ih tab "Lab", block "Interface": ranges of lines to highlight (useBridgeLabParams, format described there)
+ *   it tab "Lab", block "Interface": component shown, "preview" / "interface" (default "edit": not in the url)
  *
  * Two hooks on purpose: a component rerenders only when keys of its own hook change, so typing in the search
  * doesn't rerender the tabs.
@@ -217,7 +219,7 @@ export const { useQueryParams: useEditorParams } = createUseQueryParams({
   },
 });
 
-// one row of the tab "Rows lab" (SnippetRowsLab.tsx): a made up snippet of the list under test
+// one row of the tab "Lab" (SnippetRowsLab.tsx): a made up snippet of the list under test
 export type LabRow = {
   snippet: string;
   // on "snippets": [] of the md file
@@ -245,7 +247,7 @@ export const DEFAULT_LAB_ROWS: LabRow[] = [
 const LAB_FLAGS = ["listed", "found", "sync", "unsaved"] as const;
 
 /**
- * Own hook of the tab "Rows lab": everything set in its left column (and positions of the bars of the board).
+ * Own hook of the tab "Lab": everything set in its left column (and positions of the bars of the board).
  *
  *   ?t=lab&w=css/a.md,6,1,7,100,30:node/b.md,3,5,11,87,74&n=60&y=1
  *
@@ -321,6 +323,49 @@ export const { useQueryParams: useLabParams } = createUseQueryParams({
     key: "y",
     encode: (value) => (value ? "1" : "0"),
     decode: (value) => value === "1",
+  },
+});
+
+// one range of the block "Interface" (BridgeLab.tsx): first and last line, null - not typed (yet)
+export type BridgeLabRange = [number | null, number | null];
+
+// tabs of the block "Interface", in the order of their buttons
+export const BRIDGE_LAB_TABS = ["edit", "preview", "interface"] as const;
+
+export type BridgeLabTab = (typeof BRIDGE_LAB_TABS)[number];
+
+/**
+ * Own hook of the block "Interface" of the tab "Lab" (BridgeLab.tsx).
+ *
+ *   ?t=lab&ih=3-7,12-12,20-&it=preview
+ *
+ *   ih  ranges separated with ",", one range "first-last", a number not typed (yet) is empty ("20-", "-5")
+ *   it  "preview": <zero-md> shown, "interface": overview of ContentBridge, default "edit": <ace-editor>
+ */
+export const { useQueryParams: useBridgeLabParams } = createUseQueryParams({
+  ranges: {
+    default: [] as BridgeLabRange[],
+    key: "ih",
+    // typed numbers
+    fastChanging: true,
+    encode: (value) => value.map(([first, last]) => `${first ?? ""}-${last ?? ""}`).join(","),
+    // url is user input: anything what is not a number -> not typed
+    decode: (value) =>
+      value
+        .split(",")
+        .filter((text) => text.includes("-"))
+        .map((text): BridgeLabRange => {
+          const [first, last] = text.split("-").map((part) => (/^\d+$/.test(part) ? Number(part) : null));
+
+          return [first, last];
+        }),
+  },
+  tab: {
+    default: "edit" as BridgeLabTab,
+    key: "it",
+    encode: (value) => value,
+    // url is user input: unknown tab -> default
+    decode: (value) => (BRIDGE_LAB_TABS.includes(value as BridgeLabTab) ? (value as BridgeLabTab) : "edit"),
   },
 });
 

@@ -1,5 +1,5 @@
 /**
- * Tab "Rows lab": playground for <SnippetRows> (SnippetRows.tsx) - the list of snippets of an md file.
+ * Tab "Lab": playground for <SnippetRows> (SnippetRows.tsx) - the list of snippets of an md file.
  * Nothing here talks to the server: rows are made by hand, to drive the component into every state it can have
  * in the box "Matching snippets", without preparing real snippets and md files for each case.
  *

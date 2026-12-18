@@ -34,6 +34,7 @@ TESTS=(
   "lib/cli.test.ts"
   "pages/ai/xx/agents_md/lib/projectName.test.ts"
   "pages/ai/xx/agents_md/ui/cutMd.test.ts"
+  "pages/ai/xx/agents_md/ui/bridge/markdownBlocks.test.ts"
   "js/jsdelivr/jsdelivr.test.ts"
   "js/jsdelivr/npm.test.ts"
   "js/jsdelivr/githubUrl.test.ts"

@@ -25,11 +25,13 @@
  *
  * Body: <ace-editor> ("ace-editor-web-component" skill, the component is loaded in index.html, markdown syntax),
  * as high as its content. Two tabs (<Tabs> of pages/tabs/Tabs.tsx) above it: "edit" - the <ace-editor>,
- * "preview" - the body rendered as markdown by <zero-md> (web component https://github.com/zerodevx/zero-md, loaded
- * in index.html, the same as pages/services/markdown/index.html). Preview is rendered only while its tab is open
- * (not on every keystroke in the editor). Every opening of the modal starts on "edit". It is not controlled by React: the state "body" is the truth - every change of it is
- * assigned to the element (element.value = body, a no-op when it is the same text, so the cursor stays while
- * typing), and every edit of the user ("input" of the element) goes back to the state.
+ * "preview" - the body rendered as markdown by <zero-md> (web component https://github.com/zerodevx/zero-md, registered
+ * by bridge/MarkdownBridge.ts, the same component as pages/services/markdown/index.html). Preview is rendered only
+ * while its tab is open (not on every keystroke in the editor). Every opening of the modal starts on "edit".
+ * Both are used through ContentBridge (bridge/ContentBridge.ts): AceBridge / MarkdownBridge.
+ * It is not controlled by React: the state "body" is the truth - every change of it is
+ * assigned to the element (setContent(body), a no-op when it is the same text, so the cursor stays while
+ * typing), and every edit of the user (onChange of the bridge) goes back to the state.
  *
  * Long body: the editor grows with its content, without a limit and without a scrollbar of its own. When the form gets
  * higher than the window, the content of the modal scrolls (.body of lib/popover/modal.ts), header and footer with
@@ -85,12 +87,13 @@ import TagsField from "./TagsField.tsx";
 
 import { Tabs, Tab } from "../../../../tabs/Tabs.tsx";
 
+import { AceBridge } from "./bridge/AceBridge.ts";
+
+import { MarkdownBridge } from "./bridge/MarkdownBridge.ts";
+
 import "./SnippetEditor.css";
 
 export type EditorMode = "new" | "clone" | "edit";
-
-// <ace-editor> element: .value like in a textarea
-type AceEditorElement = HTMLElement & { value: string };
 
 // how long the body has to stay untouched before it is sent to /matcher/compare
 const COMPARE_DEBOUNCE_MS = 400;
@@ -140,7 +143,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
   const [result, setResult] = useState<PropagateResponse | null>(null);
 
   // <ace-editor> of the body
-  const bodyEditor = useRef<AceEditorElement | null>(null);
+  const bodyEditor = useRef<HTMLElement | null>(null);
 
   // tab above the body: 0 - "edit" (<ace-editor>), 1 - "preview" (<zero-md>)
   const [bodyTab, setBodyTab] = useState(0);
@@ -338,43 +341,26 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
    */
   useEffect(() => {
     if (bodyEditor.current) {
-      bodyEditor.current.value = body;
+      AceBridge.of(bodyEditor.current).setContent(body);
     }
   }, [body]);
 
   /**
-   * state "body" -> <zero-md>: only while the tab "preview" is open. zero-md renders the content of its child
-   * <script type="text/markdown"> - the same way as pages/services/markdown/markdown.entry.ts does it
+   * state "body" -> <zero-md>: only while the tab "preview" is open (setContent of MarkdownBridge)
    */
   useEffect(() => {
-    const element = bodyPreview.current;
-
-    if (bodyTab !== 1 || !element) {
-      return;
-    }
-
-    element.innerHTML = "";
-
-    if (body.trim()) {
-      const script = document.createElement("script");
-
-      script.type = "text/markdown";
-
-      script.textContent = body;
-
-      element.appendChild(script);
+    if (bodyTab === 1 && bodyPreview.current) {
+      MarkdownBridge.of(bodyPreview.current).setContent(body);
     }
   }, [body, bodyTab]);
 
   // <ace-editor> -> state "body": "input" is fired only for edits of the user, not for values assigned above
   useEffect(() => {
-    const element = bodyEditor.current;
+    if (!bodyEditor.current) {
+      return;
+    }
 
-    const onInput = () => setBody(element?.value ?? "");
-
-    element?.addEventListener("input", onInput);
-
-    return () => element?.removeEventListener("input", onInput);
+    return AceBridge.of(bodyEditor.current).onChange(setBody);
   }, []);
 
   /**
@@ -384,7 +370,7 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
   function revealCursor() {
     const element = bodyEditor.current;
 
-    const ace = (element as any)?.getEditor?.();
+    const ace = element ? AceBridge.of(element).getAce() : null;
 
     // the part of <popover-modal> which scrolls
     const scrolled = element?.closest("popover-modal")?.shadowRoot?.querySelector<HTMLElement>(".body");
