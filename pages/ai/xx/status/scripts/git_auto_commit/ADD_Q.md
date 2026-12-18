@@ -149,6 +149,11 @@ Don't pull before that, it brings the old version of the commit back. Scripts ne
   ```sh
   git config --global alias.add-q '!/bin/bash "/Users/szdz/Workspace/SPECIAL_web/SPECIAL_web/pages/ai/xx/status/scripts/git_auto_commit/add_q.sh"'
   ```
+- global alias for `cmd+h`, script `bash/git/homepage_link.sh` (link to the repository worked out from url of remote `origin`):
+  ```sh
+  git config --global alias.homepage '!/bin/bash "/Users/szdz/Workspace/SPECIAL_web/SPECIAL_web/bash/git/homepage_link.sh" --open'
+  ```
+  `cmd+h` is "Hide Sublime Merge" of macOS - not confirmed yet that the binding wins over it
 - keys: `~/Library/Application Support/Sublime Merge/Packages/User/Default (OSX).sublime-keymap`.
   Every object of it is described below
 
@@ -327,5 +332,7 @@ cmd+g    git push
 cmd+n    git commit -m [no ci
  
 cmd+y    git pull
+ 
+cmd+h    open homepage of the repository (GitHub, Bitbucket...) in the browser
 
 ```
