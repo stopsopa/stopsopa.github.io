@@ -90,7 +90,14 @@ main tab `t=snippets`, sub tab `s`, and the values of the opened sub tab.
      The table is reloaded as soon as the snippet is gone
 - column "projects" (`agents-md-search-projects-${snippet}`): in how many projects the snippet is used -
   `projects` of every row of `POST /agents_md/snippet/search` (counted by matcher from json files of projects in
-  memory). `0`: used nowhere. Only shown, no filter by it.
+  memory). `0`: used nowhere. No filter by it, but **the table can be sorted by it**: the header is a button
+  (`agents-md-search-sort-projects`, `data-order`): descending -> ascending -> off, state in the url (`po=desc|asc`).
+  Sorted in the browser, it overrides the order of the search (score); the same count keeps the order of the search.
+  Signalled: header "projects" blue with an arrow (`▼` / `▲`, `↕` when off), header "score" crossed out.
+- "Reset" (`agents-md-search-reset`) next to "Refresh": all filters of both sub tabs, order of priority, "Not in
+  sync" and the sorting by "projects" back to defaults in one change of the url. The opened sub tab stays. Not
+  active when nothing is set. The same button in the tab "Projects" (`agents-md-projects-reset`): its filters,
+  checkboxes ("not have", "Not in sync", "Exclude missing projects") and order of priority.
 - buttons of a row have **icons only** (`Icons.tsx`, source of icons: `/ai.md` "stopsopa-icon"), in this order:
   edit, clone, add to projects, detach from projects, delete. What a button does: one shared dark tooltip above
   the hovered one (`agents-md-search-action-tip`, `popover-react-tooltip` skill) + `aria-label`. Class

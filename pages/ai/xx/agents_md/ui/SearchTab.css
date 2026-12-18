@@ -384,3 +384,41 @@
   float: right;
   margin-left: 12px;
 }
+
+/*
+  Header "projects" of the table of the tab "Snippets" (SearchTab.tsx): a button which sorts the table by that
+  column. Looks like the text of a header (class "no-gcp-css" on the button: not styled by gcp-css), blue with an
+  arrow while the sorting is on. Then the score doesn't order the table: header "score" crossed out.
+*/
+.agents_md_search th.agents_md_search_sortable {
+  button {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+      color: #1a73e8;
+    }
+  }
+
+  &.active {
+    background: #e8f0fe;
+
+    button {
+      color: #1a73e8;
+      font-weight: 700;
+    }
+  }
+}
+
+.agents_md_search th.agents_md_search_overridden {
+  color: #9aa0a6;
+  text-decoration: line-through;
+}

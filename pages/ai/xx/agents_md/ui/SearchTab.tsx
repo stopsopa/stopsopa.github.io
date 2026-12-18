@@ -73,7 +73,7 @@ import FileLine from "./FileLine.tsx";
 
 import { AddToProjectsIcon, CloneIcon, DetachIcon, EditIcon, TrashIcon } from "./Icons.tsx";
 
-import { useSearchParams, listPaths } from "./urlState.ts";
+import { useSearchParams, listPaths, DEFAULT_PRIORITY, type ProjectsOrder } from "./urlState.ts";
 
 import { Tabs, Tab } from "../../../../tabs/Tabs.tsx";
 
@@ -108,9 +108,9 @@ function editUrl(snippet: string): string {
 
 export default function SearchTab({ allTags, onTags }: Props) {
   // the query: values straight from the url, setParam writes them there
-  const { params, setParam } = useSearchParams();
+  const { params, setParam, setParams } = useSearchParams();
 
-  const { description, body, path, dir, tags, priority, mode, list, not_in_sync } = params;
+  const { description, body, path, dir, tags, priority, mode, list, not_in_sync, projects_order } = params;
 
   // path of the snippet opened in the form "edit" - from the url (&e=...), "" = not opened
   const edited = params.edit;
@@ -244,9 +244,52 @@ export default function SearchTab({ allTags, onTags }: Props) {
 
   // rows of the table. List mode: only snippets from the textarea, in its order
   // checkbox "Not in sync" (both sub tabs): only snippets reported as "in_sync": false (?sync=1 of the search)
-  const rows = (
+  const found = (
     listMode ? paths.flatMap((path) => data?.list.find((item) => item.snippet === path) ?? []) : data?.list ?? []
   ).filter((item) => !not_in_sync || item.in_sync === false);
+
+  /**
+   * Header of the column "projects" pressed: sorted by the number of projects which use the snippet - that
+   * overrides the order of the search (by score). The same number: the order of the search stays (stable sort).
+   */
+  const rows =
+    projects_order === ""
+      ? found
+      : [...found].sort((a, b) => {
+          const diff = (a.projects ?? 0) - (b.projects ?? 0);
+
+          return projects_order === "asc" ? diff : -diff;
+        });
+
+  // press of the header "projects": the most used first -> the least used first -> order of the search again
+  const NEXT_ORDER: Record<ProjectsOrder, ProjectsOrder> = { "": "desc", desc: "asc", asc: "" };
+
+  // "Reset": is anything set - a filter, the order of priority, the checkbox, the sorting, the list of paths
+  const dirty =
+    description !== "" ||
+    body !== "" ||
+    path !== "" ||
+    dir !== "" ||
+    list !== "" ||
+    tags.length > 0 ||
+    not_in_sync ||
+    projects_order !== "" ||
+    priority.join() !== DEFAULT_PRIORITY.join();
+
+  // everything above back to its default in one change of the url. The opened sub tab stays
+  function reset() {
+    setParams({
+      description: "",
+      body: "",
+      path: "",
+      dir: "",
+      list: "",
+      tags: [],
+      not_in_sync: false,
+      projects_order: "",
+      priority: DEFAULT_PRIORITY,
+    });
+  }
 
   /**
    * What to mark in the table and in the tooltip with the body (Highlight.tsx): values of the filters.
@@ -320,6 +363,19 @@ export default function SearchTab({ allTags, onTags }: Props) {
           data-testid="agents-md-search-refresh"
         >
           {loading ? "Loading..." : "Refresh"}
+        </button>{" "}
+        {/*
+          all filters (both sub tabs), order of priority, "Not in sync" and the sorting by the column "projects"
+          back to defaults. Not active when nothing is set
+        */}
+        <button
+          type="button"
+          className="secondary"
+          onClick={reset}
+          disabled={!dirty}
+          data-testid="agents-md-search-reset"
+        >
+          Reset
         </button>
         {/*
           Checkbox "Not in sync", in the same row, right next to the buttons (works for both sub tabs below).
@@ -451,13 +507,32 @@ export default function SearchTab({ allTags, onTags }: Props) {
               {/* snippet not the same in md files of projects which list it (SnippetSync.tsx) */}
               <th></th>
               <th>snippet</th>
-              <th>score</th>
+              {/* sorted by the column "projects": the score doesn't order the table - crossed out */}
+              <th className={projects_order === "" ? "" : "agents_md_search_overridden"}>score</th>
               {priority.map((field) => (
                 <th key={field}>{field}</th>
               ))}
               <th>description</th>
               <th>tags</th>
-              <th>projects</th>
+              {/*
+                a press sorts the table by this column: descending -> ascending -> off (order of the search).
+                While on: the header is marked with an arrow and "score" is crossed out (state in the url: &po=)
+              */}
+              <th
+                className={`agents_md_search_sortable ${projects_order === "" ? "" : "active"}`}
+                aria-sort={projects_order === "" ? "none" : projects_order === "asc" ? "ascending" : "descending"}
+              >
+                <button
+                  type="button"
+                  className="no-gcp-css"
+                  onClick={() => setParam("projects_order", NEXT_ORDER[projects_order])}
+                  aria-label={`sort by number of projects${projects_order === "" ? "" : ` (now ${projects_order}ending)`}`}
+                  data-testid="agents-md-search-sort-projects"
+                  data-order={projects_order}
+                >
+                  projects {projects_order === "asc" ? "▲" : projects_order === "desc" ? "▼" : "↕"}
+                </button>
+              </th>
               <th>created</th>
               <th></th>
             </tr>

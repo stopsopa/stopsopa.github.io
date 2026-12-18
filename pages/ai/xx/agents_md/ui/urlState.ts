@@ -21,6 +21,7 @@
  *   p  search: priority - order of the criteria, one letter each, the same letters as the keys above:
  *      d description, b body, f path, r dir, g tags. "gdfrb" = tags, description, path, dir, body
  *   ns search: checkbox "Not in sync" (1) - only snippets which differ in an md file listing them
+ *   po tab "Snippets": table sorted by the column "projects" - "asc" | "desc". Not there: order of the search (score)
  *   e  tab "Snippets": path of the snippet opened in the form "edit" (modal): &e=style/react.md. Not there: closed
  *   s  sub tab of the tab "Snippets": "filters" (default, the search above) or "list"
  *   l  sub tab "list": paths of snippets separated with "," - only these are in the table
@@ -391,6 +392,9 @@ export function snippetsListUrl(snippets: string[]): string {
   return `${location.pathname}?${new URLSearchParams({ t: "snippets", s: "list", l: snippets.join(",") })}`;
 }
 
+// order of the table of the tab "Snippets" by its column "projects", "": not sorted by it
+export type ProjectsOrder = "" | "asc" | "desc";
+
 export const { useQueryParams: useSearchParams } = createUseQueryParams({
   mode: {
     default: "filters" as SnippetsMode,
@@ -416,6 +420,15 @@ export const { useQueryParams: useSearchParams } = createUseQueryParams({
     key: "ns",
     encode: (value) => (value ? "1" : "0"),
     decode: (value) => value === "1",
+  },
+  // header of the column "projects" pressed: the table is sorted by the number of projects using a snippet
+  // instead of by the score (&po=desc | &po=asc), "" = order of the search
+  projects_order: {
+    default: "" as ProjectsOrder,
+    key: "po",
+    encode: (value) => value,
+    // url is user input: unknown value -> default
+    decode: (value) => (value === "asc" || value === "desc" ? value : ""),
   },
   tags: {
     default: [] as string[],

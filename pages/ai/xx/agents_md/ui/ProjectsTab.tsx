@@ -61,7 +61,12 @@ import SyncX from "./SyncX.tsx";
 // dark tooltip of the flags (.agents_md_snippet_sync_hint), the same as the one of the flag of a snippet
 import "./SnippetSync.css";
 
-import { useNewProjectParams, useProjectsSearchParams, useTabParams } from "./urlState.ts";
+import {
+  DEFAULT_PROJECT_PRIORITY,
+  useNewProjectParams,
+  useProjectsSearchParams,
+  useTabParams,
+} from "./urlState.ts";
 
 import "./ProjectsTab.css";
 
@@ -331,10 +336,37 @@ export default function ProjectsTab() {
   }
 
   // filters of the fuzzy search: values straight from the url, setParam writes them there
-  const { params: query, setParam: setQuery } = useProjectsSearchParams();
+  const { params: query, setParam: setQuery, setParams: setQueries } = useProjectsSearchParams();
 
   const { name, project_dir, md_files, snippets, snippets_list, not_have, priority, not_in_sync, exclude_missing } =
     query;
+
+  // "Reset": is anything set - a filter, a checkbox, the order of priority
+  const dirty =
+    name !== "" ||
+    project_dir !== "" ||
+    md_files !== "" ||
+    snippets !== "" ||
+    snippets_list.length > 0 ||
+    not_have ||
+    not_in_sync ||
+    exclude_missing ||
+    priority.join() !== DEFAULT_PROJECT_PRIORITY.join();
+
+  // everything above back to its default in one change of the url
+  function reset() {
+    setQueries({
+      name: "",
+      project_dir: "",
+      md_files: "",
+      snippets: "",
+      snippets_list: [],
+      not_have: false,
+      not_in_sync: false,
+      exclude_missing: false,
+      priority: DEFAULT_PROJECT_PRIORITY,
+    });
+  }
 
   // paths of all snippets of the library, options of the multi select of the filters (ProjectFilters.tsx).
   // Search of snippets without criteria lists all of them (matcher keeps them in memory)
@@ -456,6 +488,16 @@ export default function ProjectsTab() {
           data-testid="agents-md-projects-refresh"
         >
           {loading ? "Loading..." : "Refresh"}
+        </button>{" "}
+        {/* all filters, checkboxes and the order of priority back to defaults. Not active when nothing is set */}
+        <button
+          type="button"
+          className="secondary"
+          onClick={reset}
+          disabled={!dirty}
+          data-testid="agents-md-projects-reset"
+        >
+          Reset
         </button>
         {/*
           "Exclude missing projects": projects whose repository is not cloned on this machine (grey in the table)
