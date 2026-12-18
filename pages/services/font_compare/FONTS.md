@@ -139,6 +139,11 @@ format of the record changes.
    The last rule is required: the browser stylesheet sets `font` on controls, which also resets
    `font-feature-settings` (without it Inter in inputs has zero without the slash).
 
+   The same `<style>` has two global marker rules: `:is(<all enabling classes>)` gets red inset `box-shadow`,
+   `:is(<all disabling classes>)` green one - every element carrying such class is framed (cells of a side with
+   a font, boxes of the class demo). Document css doesn't reach into shadow DOM (`<popover-modal>`), and the
+   font of `<body>` is not a class, so it has no marker.
+
 5. "Body font" dropdown in the bar (any font of the registry - native, CDN or local - independent from the two
    sides, default: record with `defaultBody`, "browser default" still on the list, url `?body=<id>` / `?body=none`): `applyBody()` loads the css of the font and sets
    `--fc-body-font` / `--fc-body-features` on `<html>`, `body { font-family: var(--fc-body-font); ... }`.

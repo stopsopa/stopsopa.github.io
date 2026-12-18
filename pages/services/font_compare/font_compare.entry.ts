@@ -668,7 +668,22 @@ function writeClassesCss() {
     style.id = id;
     document.head.append(style);
   }
-  style.textContent = fonts
+  // Visual markers, global for the whole document: every element carrying an enabling class of any font
+  // gets red frame, every element with a disabling class green one. Inset: cells touch each other.
+  // Document css doesn't reach into shadow DOM: an element with such class inside of a web component
+  // (<popover-modal>) would not be marked.
+  const enablers = fonts.map((font) => `.${fontClass(font)}`).join(", ");
+  const disablers = fonts.map((font) => `.no${fontClass(font)}`).join(", ");
+  let markers = "";
+  if (fonts.length > 0) {
+    markers =
+      `:is(${enablers}) { box-shadow: inset 0 0 0 2px #d93025; }\n` +
+      `:is(${disablers}) { box-shadow: inset 0 0 0 2px #1e8e3e; }\n`;
+  }
+
+  style.textContent =
+    markers +
+    fonts
     .map((font) => {
       const cls = fontClass(font);
       const features = font.features || "normal";
