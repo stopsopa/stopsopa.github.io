@@ -61,6 +61,27 @@
 #   cmd+e   git add-q --commit --rewrite-even-when-commit-pushed
 #   cmd+d   git add-q
 #
+# --commit with 2 or more messages in the queue (.git/__commits/<branch>): which of them go to the commit is picked
+# in the TUI of commits_manager.sh (COMMITS_MANAGER_TUI.md). This script has no terminal when it is started by a key
+# of Sublime Merge, so it opens a window of a terminal and waits for it:
+#   1. temporary directory with run.sh: "commits_manager.sh --branch <branch> tui > message; echo ${?} > code"
+#   2. window of the terminal running run.sh, see COMMITS_MANAGER_TERMINAL below
+#   3. wait until file "code" exists (checked every 0.5 s, no time limit). Window closed by hand (process of run.sh
+#      is gone and there is no "code"): the same as nothing picked
+#   4. Sublime Merge gets the focus back
+#   5. code 0: git commit with "message" (commit failed: the message is put back to the queue),
+#      code 2: nothing picked, nothing is committed, anything else: error
+# One message in the queue: no window, the commit is created with it at once.
+#
+# COMMITS_MANAGER_TERMINAL: env var, or (Sublime Merge started from the Dock has no variables of my shell) a line
+# COMMITS_MANAGER_TERMINAL="..." of .env in the root of the repository this script lives in:
+#   iterm (default)  window of iTerm, profile "commits_manager" when it exists, the default one otherwise.
+#                    No iTerm in /Applications: terminal
+#   terminal         window of Terminal.app, closed by this script after the TUI ends
+#   none             no window: the commit is created with the first message of the queue (the way it was before)
+#   anything else    command which opens a window, runs the command put in place of {} and ends with it:
+#                    "wezterm start -- {}", "kitty {}", "alacritty -e {}", "ghostty -e {}"
+#
 # Works on the repository of current directory
 #   cd /any/git/repository
 #   /bin/bash /path/to/add_q.sh            # next marker. Exit code 0 = done, 1 = error
@@ -337,6 +358,233 @@ function report_files {
     echo "- ... and $((COUNT - LIMIT)) more"
   fi
 }
+
+# ---- 2+ messages in the queue: picked in the TUI, in a window of a terminal (see the top comment) ----
+
+TUI_TMP=""
+
+function tui_cleanup {
+
+  if [[ -n "${TUI_TMP}" ]]; then
+
+    rm -rf "${TUI_TMP}"
+
+    TUI_TMP=""
+  fi
+}
+
+# prints the value of COMMITS_MANAGER_TERMINAL: env var, then .env of the repository of this script, then "iterm"
+function tui_terminal {
+
+  local VALUE="${COMMITS_MANAGER_TERMINAL}"
+  local ENV_FILE="${_DIR}/../../../../../../.env"
+
+  if [[ -z "${VALUE}" && -f "${ENV_FILE}" ]]; then
+
+    VALUE="$(grep -E '^[[:space:]]*(export[[:space:]]+)?COMMITS_MANAGER_TERMINAL=' "${ENV_FILE}" | tail -n 1)"
+
+    VALUE="${VALUE#*=}"
+
+    # quotes around the value
+    VALUE="${VALUE#[\"\']}"
+    VALUE="${VALUE%[\"\']}"
+  fi
+
+  if [[ -z "${VALUE}" ]]; then
+
+    VALUE="iterm"
+  fi
+
+  if [[ "${VALUE}" = "iterm" && ! -d "/Applications/iTerm.app" ]]; then
+
+    VALUE="terminal"
+  fi
+
+  echo "${VALUE}"
+}
+
+# $1 - terminal (value of COMMITS_MANAGER_TERMINAL), $2 - command to run in its new window
+# sets TUI_WINDOW: id of the window of Terminal.app, to close it later. Returns 1 when the window can't be opened
+function tui_open {
+
+  local RUN="${2}"
+
+  TUI_WINDOW=""
+
+  case "${1}" in
+    iterm)
+
+      # profile "commits_manager" (small window, bigger font ...) when there is one. The window belongs to
+      # the command: it closes by itself when the command ends
+      if ! osascript > /dev/null 2>&1 <<EEE
+tell application "iTerm"
+  activate
+  create window with profile "commits_manager" command "${RUN}"
+end tell
+EEE
+      then
+
+        osascript > /dev/null <<EEE || return 1
+tell application "iTerm"
+  activate
+  create window with default profile command "${RUN}"
+end tell
+EEE
+      fi
+      ;;
+    terminal)
+
+      TUI_WINDOW="$(osascript <<EEE
+tell application "Terminal"
+  activate
+  do script "${RUN}; exit"
+  return id of front window
+end tell
+EEE
+      )" || return 1
+      ;;
+    *)
+
+      if [[ "${1}" != *"{}"* ]]; then
+
+        echo "${0} error: COMMITS_MANAGER_TERMINAL=>${1}< is not iterm, terminal, none nor a command with {}" >&2
+
+        return 1
+      fi
+
+      /bin/bash -c "${1//\{\}/${RUN}}" > /dev/null 2>&1 &
+      ;;
+  esac
+}
+
+TUI_BRANCH="$(git branch --show-current 2> /dev/null)"
+
+TUI_TERMINAL="none"
+
+if [[ -n "${COMMIT}" && -n "${NOTES}" && -n "${TUI_BRANCH}" && "$(/bin/bash "${QUEUE}" count 2> /dev/null)" -ge 2 ]]; then
+
+  TUI_TERMINAL="$(tui_terminal)"
+fi
+
+if [[ "${TUI_TERMINAL}" != "none" ]]; then
+
+  # checked before the window: picking messages for a commit which can't be created makes no sense
+  if git diff --cached --quiet && ! git rev-parse -q --verify MERGE_HEAD > /dev/null 2>&1; then
+
+    echo "${0} error: nothing to commit, there are no staged changes" >&2
+
+    exit 1
+  fi
+
+  if ! TUI_TMP="$(mktemp -d)"; then
+
+    echo "${0} error: can't create a temporary directory" >&2
+
+    exit 1
+  fi
+
+  # a file instead of a long command: nothing to escape for AppleScript
+  cat > "${TUI_TMP}/run.sh" <<EEE
+echo "\${\$}" > "${TUI_TMP}/pid"
+cd "$(pwd)" || exit 1
+/bin/bash "${QUEUE}" --branch "${TUI_BRANCH}" tui > "${TUI_TMP}/message" 2> "${TUI_TMP}/error"
+echo "\${?}" > "${TUI_TMP}/code"
+EEE
+
+  if ! tui_open "${TUI_TERMINAL}" "/bin/bash ${TUI_TMP}/run.sh"; then
+
+    tui_cleanup
+
+    echo "${0} error: can't open a window of the terminal, COMMITS_MANAGER_TERMINAL=>${TUI_TERMINAL}<" >&2
+
+    exit 1
+  fi
+
+  # no time limit: the window can stay open as long as needed. Checked 2 times per second
+  TUI_WAITED="0"
+
+  while [[ ! -f "${TUI_TMP}/code" ]]; do
+
+    sleep 0.5
+
+    TUI_WAITED="$((TUI_WAITED + 1))"
+
+    if [[ -f "${TUI_TMP}/pid" ]]; then
+
+      # window closed by hand: run.sh is gone and it didn't say how it ended
+      if ! kill -0 "$(cat "${TUI_TMP}/pid")" 2> /dev/null && [[ ! -f "${TUI_TMP}/code" ]]; then
+
+        echo "2" > "${TUI_TMP}/code"
+      fi
+    elif [[ "${TUI_WAITED}" -ge 60 ]]; then
+
+      tui_cleanup
+
+      echo "${0} error: the terminal didn't start the TUI in 30 s, COMMITS_MANAGER_TERMINAL=>${TUI_TERMINAL}<" >&2
+
+      exit 1
+    fi
+  done
+
+  TUI_CODE="$(cat "${TUI_TMP}/code")"
+
+  if [[ -n "${TUI_WINDOW}" ]]; then
+
+    osascript -e "tell application \"Terminal\" to close (every window whose id is ${TUI_WINDOW})" > /dev/null 2>&1
+  fi
+
+  # back to where the key was pressed
+  if pgrep -x sublime_merge > /dev/null 2>&1; then
+
+    osascript -e 'tell application "Sublime Merge" to activate' > /dev/null 2>&1
+  fi
+
+  if [[ "${TUI_CODE}" = "2" ]]; then
+
+    tui_cleanup
+
+    echo "nothing picked, nothing is committed"
+
+    exit 0
+  fi
+
+  if [[ "${TUI_CODE}" != "0" ]]; then
+
+    TUI_ERROR="$(cat "${TUI_TMP}/error" 2> /dev/null)"
+
+    tui_cleanup
+
+    echo "${0} error: TUI of ${QUEUE} ended with code >${TUI_CODE}<: ${TUI_ERROR}" >&2
+
+    exit 1
+  fi
+
+  if ! OUTPUT="$(git commit --cleanup=whitespace -F "${TUI_TMP}/message" 2>&1)"; then
+
+    echo "${OUTPUT}" >&2
+
+    # picked messages are gone from the queue already: the composed one goes back, nothing is lost
+    if ! /bin/bash "${QUEUE}" push < "${TUI_TMP}/message" > /dev/null 2>&1; then
+
+      echo "${0} error: the message can't be put back to the queue, here it is:" >&2
+
+      cat "${TUI_TMP}/message" >&2
+    fi
+
+    tui_cleanup
+
+    exit 1
+  fi
+
+  tui_cleanup
+
+  echo "new commit, message picked from notes: $(git log -1 --format=%s)"
+  echo "remaining in queue: $(/bin/bash "${QUEUE}" count 2> /dev/null)"
+
+  report_files
+
+  exit 0
+fi
 
 if [[ -n "${COMMIT}" && -n "${NOTES}" ]]; then
 

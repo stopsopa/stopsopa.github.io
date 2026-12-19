@@ -36,6 +36,12 @@ First matching row wins:
 Create commit message manually - use meta+e to use --amend mode or type commit message yourself
 ```
 
+"notes" = messages of the queue `.git/__commits/<branch>`. One message: the commit is created with it at once.
+**Two or more: a window of a terminal pops up with the list of them** (TUI of `commits_manager.sh`,
+`COMMITS_MANAGER_TUI.md`): `tab` / `space` picks messages in any order, `enter` creates the commit with the message
+composed from them (they are removed from the queue), `del` removes a message, `esc` leaves without a commit.
+Which terminal: `COMMITS_MANAGER_TERMINAL` (top comment of `add_q.sh`).
+
 So one set of notes can be used for many `cmd+s`: the first one creates the commit, next ones add to it,
 until it is pushed or new notes appear.
 

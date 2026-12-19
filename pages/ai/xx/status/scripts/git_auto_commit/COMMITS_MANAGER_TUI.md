@@ -1,8 +1,8 @@
 # commits_manager.sh tui
 
 Status: **`tui` and `compose` are implemented** in `commits_manager.sh` (see its top comment), next to `add`, `push`,
-`pull`, `peek`, `count` and option `--branch`. **Not implemented yet: "From cmd+s of Sublime Merge to the TUI"**
-(`add_q.sh` opening a terminal window) - that part of this document is still only design.
+`pull`, `peek`, `count` and option `--branch`. "From cmd+s of Sublime Merge to the TUI" is implemented in `add_q.sh`
+(see its top comment). Still only design: key `cmd+shift+s`, hooks.
 
 ## Why
 
@@ -127,8 +127,10 @@ when there is something to choose from. (Deleting the only message is then possi
 
 ### Which terminal: env var
 
-`COMMITS_MANAGER_TERMINAL` in `${REPO_DIR}/.env` (`add_q.sh` reads it from there with `grep`, because Sublime Merge
-started from the Dock doesn't have variables of my shell):
+`COMMITS_MANAGER_TERMINAL`: env var, or a line of `${REPO_DIR}/.env` (`add_q.sh` reads it from there with `grep`,
+because Sublime Merge started from the Dock doesn't have variables of my shell). The command of the window is
+a generated `run.sh` in a temporary directory (nothing to escape for AppleScript), it also writes its pid: when the
+window is closed by hand (process gone, no `code`) `add_q.sh` stops waiting, the same as "nothing picked":
 
 | value            | how the window is opened                                                                                  |
 | ---------------- | --------------------------------------------------------------------------------------------------------- |
