@@ -145,6 +145,7 @@ First use: macOS asks once to allow Sublime Merge to control iTerm / Terminal (A
 
 ### Other options considered
 
+
 - native dialog (`osascript ... choose from list`): no terminal needed, but multiple choice has no order and no delete.
   Not enough
 - text editor with the list (like `git rebase -i`): reorder / delete lines, save, close. Works in Sublime Text with
