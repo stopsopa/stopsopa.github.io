@@ -66,25 +66,29 @@ lines when it has a body.
 
 ## How the message is built
 
-Row number 1 is the top of the commit, the rest become lines of its body:
+One row picked: the message is taken as it is. More rows: number 1 is the top of the commit, the rest are blocks
+nested under it:
 
-- number 1: taken as it is, subject and body: `feat(ai): our message`
-- number 2 and next: ` - ` is added in front of the subject, which stays whole, with its `type(scope): `:
-  ` - fix(html): our message`. Tools of Conventional Commits read only the first line and footers, so such line
-  of the body is plain text for them. Lines of its body are added below as they are
-- one empty line between the subject of number 1 and everything else, as git expects
-
-Picked 1 = `feat(ai): commit messages are a queue` (+ body `- separator line`), 2 = `fix(html): wrong urls`:
+- number 1: its subject is the subject of the commit, then an empty line, lines of its body indented by 2 spaces
+- number 2 and next: an empty line, the subject indented by 2 spaces (whole, with its `type(scope): `), lines of
+  its body indented by 4 spaces
+- tools of Conventional Commits read only the first line and footers, so indented subjects are plain text for them.
+  `BREAKING CHANGE:` lines are never indented, to be still found
+- own indentation of lines is kept (added to), empty lines of bodies are dropped
 
 ```
-feat(ai): commit messages are a queue
+perf(agents_md): keep memo of costs of pairs of lines between requests of matcher
 
-- separator line
- - fix(html): wrong urls
+  - LineCosts lives in State (state.line_costs()) instead of being created per request
+  - OPTIMISE.md: what was done and measured
+
+  docs(agents_md): document why project/list?sync=1 is still slow in OPTIMISE.md
+    - measurements per project
+    - list of next steps ordered by gain and risk
+
+  docs(agents_md): another stuff
+    - and some more
 ```
-
-Open question: ` - ` with the leading space (as asked) next to `- ` lines of bodies written by `add` looks uneven.
-Proposal: `- ` without the space. To decide.
 
 ## Implementation of the TUI
 

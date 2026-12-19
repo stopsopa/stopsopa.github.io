@@ -51,11 +51,21 @@
 #   - keys are read with dd (one byte, as hex through od), not with "read -n1": bash 3.2 of macOS sets own
 #     terminal modes for it and has no timeout below 1 s, needed to tell lone esc from arrows (esc [ A)
 #
-# How compose / tui build the message: number 1 is taken as it is (subject and body). Number 2 and next: " - " is
-# put in front of the subject, which stays whole, with its "type(scope): " (" - fix(html): wrong urls" - tools of
-# Conventional Commits read only the first line and footers, such line of the body is plain text for them).
-# Lines of its body go below as they are (empty ones are dropped).
-# One empty line between the subject of number 1 and everything else.
+# How compose / tui build the message (one message picked: it is taken as it is, nothing below applies):
+#   - number 1: its subject is the subject of the commit, lines of its body are indented by 2 spaces
+#   - number 2 and next: an empty line, the subject (whole, with its "type(scope): ") indented by 2 spaces, lines of
+#     the body indented by 4 spaces, so every next message is a block nested under the first one:
+#
+#       perf(x): keep memo
+#
+#         - line of number 1
+#
+#         docs(x): document it
+#           - line of number 2
+#
+#   - tools of Conventional Commits read only the first line and footers, indented subjects are plain text for them.
+#     That is why "BREAKING CHANGE:" lines are never indented, wherever they are
+#   - own indentation of lines is kept (added to), empty lines of bodies are dropped
 #
 # Steps of add and push:
 #   1. read the message from stdin, empty lines at its beginning and end are removed
@@ -107,7 +117,7 @@
 #   /bin/bash /path/to/commits_manager.sh --branch feat/x count     # the same for .git/__commits/feat/x
 #
 #   /bin/bash /path/to/commits_manager.sh compose 2 1
-#       # message number 2 on top, number 1 as " - feat: ..." below it. Nothing is removed
+#       # message number 2 on top, number 1 as an indented block below it. Nothing is removed
 #
 #   MSG="$(/bin/bash /path/to/commits_manager.sh --branch xxx tui)"; echo "code: ${?}"; echo "${MSG}"
 #       # the list of .git/__commits/xxx in the terminal. enter: code 0 + the message, esc: code 2 + nothing
@@ -126,8 +136,9 @@ SEPARATOR_RE=$'^-+[ \t]+>8[ \t]+-+$'
 
 SUBJECT_RE='^[a-z]+(\([^)]*\))?!?: '
 
-# compose / tui: put in front of the subject of every message except the first one
-REDUCED_PREFIX=" - "
+# compose / tui with more than one message: indentation of the body of the first message and of subjects of
+# next ones, bodies of next ones get it twice
+COMPOSE_INDENT="  "
 
 GRAY=$'\033[38;5;244m'
 GREEN=$'\033[32m'
@@ -443,23 +454,18 @@ function compose_picked {
   local INDEX
   local LINE
   local FIRST
+  local INDENT
 
   COMPOSED=""
 
+  if [[ "${#PICKED[@]}" = "1" ]]; then
+
+    COMPOSED="${PICKED[0]}"
+
+    return 0
+  fi
+
   for ((INDEX = 0; INDEX < ${#PICKED[@]}; INDEX++)); do
-
-    if [[ "${INDEX}" = "0" ]]; then
-
-      COMPOSED="${PICKED[0]}"
-
-      # only the subject: empty line before the lines which come next
-      if [[ "${#PICKED[@]}" -gt 1 && "${COMPOSED}" != *$'\n'* ]]; then
-
-        COMPOSED+=$'\n'
-      fi
-
-      continue
-    fi
 
     FIRST="1"
 
@@ -469,10 +475,25 @@ function compose_picked {
 
         FIRST=""
 
-        COMPOSED+=$'\n'"${REDUCED_PREFIX}${LINE}"
+        if [[ "${INDEX}" = "0" ]]; then
+
+          # subject of the commit, an empty line after it
+          COMPOSED="${LINE}"$'\n'
+
+          INDENT="${COMPOSE_INDENT}"
+        else
+
+          COMPOSED+=$'\n\n'"${COMPOSE_INDENT}${LINE}"
+
+          INDENT="${COMPOSE_INDENT}${COMPOSE_INDENT}"
+        fi
+      elif [[ "${LINE}" = "BREAKING CHANGE:"* || "${LINE}" = "BREAKING-CHANGE:"* ]]; then
+
+        # footer: found by tools only at the beginning of a line
+        COMPOSED+=$'\n'"${LINE}"
       elif [[ -n "${LINE//[[:space:]]/}" ]]; then
 
-        COMPOSED+=$'\n'"${LINE}"
+        COMPOSED+=$'\n'"${INDENT}${LINE}"
       fi
     done <<< "${PICKED[${INDEX}]}"
   done
