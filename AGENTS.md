@@ -718,33 +718,6 @@ use:
 # Commit notes
 
 After every finished change add its commit message to the queue of the current branch, **only** with
-`"${REPO_DIR}/pages/ai/xx/status/scripts/git_auto_commit/commits_manager.sh"` (full docs in its top comment). The tool is universal:
-it works in any git repository (cwd = the repository you work on, not this one), and env var `REPO_DIR` (root of
-the SPECIAL_web repository, `export REPO_DIR="${WORKSPACE_DIR}/SPECIAL_web/SPECIAL_web"`) is always set, assume it is there and
-never hardcode the path. Never write, edit, `cat >>` or
-delete `.git/__commits/<branch>` by hand. Git hooks and keys of Sublime Merge use the first message of the queue as the
-next commit message and pull it after the commit.
-
-Queue (FIFO, file `.git/__commits/<branch>`, messages separated by the line `-- >8 --`):
-
-- the file exists only while there is at least one message. Nothing in the queue = no file, that is normal
-- the first message is the next commit, the last one is the one being built now
-- `add` (message on stdin): adds lines to the last message, creates the first one when the queue is empty. Already existing
-  lines are skipped, so it is safe to repeat. Use it for changes which belong to the commit being built
-- `push` (message on stdin): new message at the end = separate future commit. Use it when the change is unrelated to the
-  last message, or has a higher bump than its header (e.g. a `feat` next to a `chore` message): one message = one commit = one bump
-- `count` / `peek` to look. `pull` is for hooks and keys, don't use it
-- each call prints `remaining in queue: N`, report it to me
-
-```sh
-/bin/bash "${REPO_DIR}/pages/ai/xx/status/scripts/git_auto_commit/commits_manager.sh" add <<'EEE'
-- change one
-EEE
-```
-
-# Commit notes
-
-After every finished change add its commit message to the queue of the current branch, **only** with
 `"${REPO_DIR}/pages/ai/xx/status/scripts/git_auto_commit/commits_queue.sh"` (full docs in its top comment). The tool is universal:
 it works in any git repository (cwd = the repository you work on, not this one), and env var `REPO_DIR` (root of
 the SPECIAL_web repository, `export REPO_DIR="${WORKSPACE_DIR}/SPECIAL_web/SPECIAL_web"`) is always set, assume it is there and
