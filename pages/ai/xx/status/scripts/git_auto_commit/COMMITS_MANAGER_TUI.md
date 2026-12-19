@@ -69,8 +69,9 @@ lines when it has a body.
 Row number 1 is the top of the commit, the rest become lines of its body:
 
 - number 1: taken as it is, subject and body: `feat(ai): our message`
-- number 2 and next: the prefix of the subject (`type(scope)!: `) is cut and ` - ` is added: ` - our message`.
-  A subject without such prefix gets only ` - `. Lines of its body are added below as they are
+- number 2 and next: ` - ` is added in front of the subject, which stays whole, with its `type(scope): `:
+  ` - fix(html): our message`. Tools of Conventional Commits read only the first line and footers, so such line
+  of the body is plain text for them. Lines of its body are added below as they are
 - one empty line between the subject of number 1 and everything else, as git expects
 
 Picked 1 = `feat(ai): commit messages are a queue` (+ body `- separator line`), 2 = `fix(html): wrong urls`:
@@ -79,7 +80,7 @@ Picked 1 = `feat(ai): commit messages are a queue` (+ body `- separator line`), 
 feat(ai): commit messages are a queue
 
 - separator line
- - wrong urls
+ - fix(html): wrong urls
 ```
 
 Open question: ` - ` with the leading space (as asked) next to `- ` lines of bodies written by `add` looks uneven.

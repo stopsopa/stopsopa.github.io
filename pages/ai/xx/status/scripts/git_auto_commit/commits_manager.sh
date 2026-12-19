@@ -51,9 +51,11 @@
 #   - keys are read with dd (one byte, as hex through od), not with "read -n1": bash 3.2 of macOS sets own
 #     terminal modes for it and has no timeout below 1 s, needed to tell lone esc from arrows (esc [ A)
 #
-# How compose / tui build the message: number 1 is taken as it is (subject and body). From number 2 and next the
-# prefix of the subject ("type(scope)!: ") is cut and " - " is added, lines of its body go below as they are
-# (empty ones are dropped). One empty line between the subject of number 1 and everything else.
+# How compose / tui build the message: number 1 is taken as it is (subject and body). Number 2 and next: " - " is
+# put in front of the subject, which stays whole, with its "type(scope): " (" - fix(html): wrong urls" - tools of
+# Conventional Commits read only the first line and footers, such line of the body is plain text for them).
+# Lines of its body go below as they are (empty ones are dropped).
+# One empty line between the subject of number 1 and everything else.
 #
 # Steps of add and push:
 #   1. read the message from stdin, empty lines at its beginning and end are removed
@@ -105,7 +107,7 @@
 #   /bin/bash /path/to/commits_manager.sh --branch feat/x count     # the same for .git/__commits/feat/x
 #
 #   /bin/bash /path/to/commits_manager.sh compose 2 1
-#       # message number 2 on top, number 1 reduced to " - ..." below it. Nothing is removed
+#       # message number 2 on top, number 1 as " - feat: ..." below it. Nothing is removed
 #
 #   MSG="$(/bin/bash /path/to/commits_manager.sh --branch xxx tui)"; echo "code: ${?}"; echo "${MSG}"
 #       # the list of .git/__commits/xxx in the terminal. enter: code 0 + the message, esc: code 2 + nothing
@@ -466,11 +468,6 @@ function compose_picked {
       if [[ -n "${FIRST}" ]]; then
 
         FIRST=""
-
-        if [[ "${LINE}" =~ ${SUBJECT_RE} ]]; then
-
-          LINE="${LINE:${#BASH_REMATCH[0]}}"
-        fi
 
         COMPOSED+=$'\n'"${REDUCED_PREFIX}${LINE}"
       elif [[ -n "${LINE//[[:space:]]/}" ]]; then
