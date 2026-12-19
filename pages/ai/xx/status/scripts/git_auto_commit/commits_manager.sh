@@ -29,9 +29,31 @@
 #   peek                            prints the head message to stdout and leaves it. Exit code 1 when the queue is empty.
 #                                   For prepare-commit-msg: message is pulled (by post-commit) only when the commit happened
 #   count                           prints the number of messages
+#   compose <number>...             prints one commit message built from given messages (numbers of their positions in
+#                                   the file, from 1), in given order. The file is not changed. The non interactive
+#                                   piece of "tui": how the message is built is described below
+#   tui                             interactive manager of the file, needs a terminal: pick messages in any order ->
+#                                   one commit message on stdout, picked messages are removed from the file.
+#                                   Also deletes messages. Design and reasons: COMMITS_MANAGER_TUI.md
 #
-# Every command except peek and count also says on stderr (pull) or stdout (add, push) how many messages remain
-# in the queue after it: "remaining in queue: N".
+# Every command except peek, count and compose also says on stderr (pull, tui) or stdout (add, push) how many messages
+# remain in the queue after it: "remaining in queue: N".
+#
+# tui:
+#   - the list is drawn on /dev/tty, stdout is only the final message, so it can be captured: MSG="$(... tui)"
+#   - keys: up / down - move the cursor, tab / space - pick the row (it gets the next number),
+#     enter - build the message from picked rows, remove them from the file, exit 0,
+#     del / backspace - remove the message under the cursor from the file immediately (no confirmation),
+#     esc - something is picked: clear all numbers, nothing is picked: exit 2. ctrl+c: exit 2
+#   - steps: 1. load the file once  2. raw mode of the terminal + alternate screen (restored in a trap)
+#     3. loop: draw, read a key  4. del and enter: lock, load the file again, remove messages matched by content
+#     (so a message added by an agent in the meantime is not lost), save
+#   - keys are read with dd (one byte, as hex through od), not with "read -n1": bash 3.2 of macOS sets own
+#     terminal modes for it and has no timeout below 1 s, needed to tell lone esc from arrows (esc [ A)
+#
+# How compose / tui build the message: number 1 is taken as it is (subject and body). From number 2 and next the
+# prefix of the subject ("type(scope)!: ") is cut and " - " is added, lines of its body go below as they are
+# (empty ones are dropped). One empty line between the subject of number 1 and everything else.
 #
 # Steps of add and push:
 #   1. read the message from stdin, empty lines at its beginning and end are removed
@@ -82,10 +104,17 @@
 #   /bin/bash /path/to/commits_manager.sh count     # 1
 #   /bin/bash /path/to/commits_manager.sh --branch feat/x count     # the same for .git/__commits/feat/x
 #
+#   /bin/bash /path/to/commits_manager.sh compose 2 1
+#       # message number 2 on top, number 1 reduced to " - ..." below it. Nothing is removed
+#
+#   MSG="$(/bin/bash /path/to/commits_manager.sh --branch xxx tui)"; echo "code: ${?}"; echo "${MSG}"
+#       # the list of .git/__commits/xxx in the terminal. enter: code 0 + the message, esc: code 2 + nothing
+#
 # Exit code:
-#   0 - done (also: it was there already, or --if-changed found nothing to add)
+#   0 - done (also: it was there already, or --if-changed found nothing to add). tui: enter with something picked
 #   1 - error (stderr): nothing on stdin, not a git repository, no branch (detached HEAD), file can't be written,
-#       queue is empty (pull, peek)
+#       queue is empty (pull, peek, compose, tui), wrong number (compose), no terminal (tui)
+#   2 - only tui: left without picking (esc, ctrl+c, or the last message was deleted), nothing on stdout
 #
 
 SEPARATOR="-- >8 --"
@@ -94,6 +123,14 @@ SEPARATOR="-- >8 --"
 SEPARATOR_RE=$'^-+[ \t]+>8[ \t]+-+$'
 
 SUBJECT_RE='^[a-z]+(\([^)]*\))?!?: '
+
+# compose / tui: put in front of the subject of every message except the first one
+REDUCED_PREFIX=" - "
+
+GRAY=$'\033[38;5;244m'
+GREEN=$'\033[32m'
+BOLD=$'\033[1m'
+RESET=$'\033[0m'
 
 BRANCH_OVERRIDE=""
 
@@ -151,9 +188,37 @@ case "${COMMAND}" in
       exit 1
     fi
     ;;
+  tui)
+
+    if [[ "${#}" != "0" ]]; then
+
+      echo "${0} error: ${COMMAND} takes no arguments, got >${*}<" >&2
+
+      exit 1
+    fi
+    ;;
+  compose)
+
+    if [[ "${#}" = "0" ]]; then
+
+      echo "${0} error: compose needs at least one number of a message, e.g. compose 2 1" >&2
+
+      exit 1
+    fi
+
+    for NUMBER in "${@}"; do
+
+      if [[ ! "${NUMBER}" =~ ^[1-9][0-9]*$ ]]; then
+
+        echo "${0} error: compose takes numbers of messages (from 1), got >${NUMBER}<" >&2
+
+        exit 1
+      fi
+    done
+    ;;
   *)
 
-    echo "${0} error: unknown command >${COMMAND}<, expected add, push, pull, peek or count" >&2
+    echo "${0} error: unknown command >${COMMAND}<, expected add, push, pull, peek, count, compose or tui" >&2
 
     exit 1
     ;;
@@ -344,6 +409,9 @@ function unlock {
   if [[ -n "${LOCKED}" ]]; then
 
     rmdir "${LOCK}" 2> /dev/null
+
+    # tui unlocks more than once: the second call must not remove a lock of another process
+    LOCKED=""
   fi
 
   rm -f "${FILE}.tmp.$$"
@@ -362,9 +430,605 @@ function remaining {
   echo "remaining in queue: ${#QUEUE[@]}"
 }
 
+# messages picked for the commit, in the order of picking (compose, tui). Texts, not indexes: the file can change
+PICKED=()
+
+COMPOSED=""
+
+# PICKED to COMPOSED, see "How compose / tui build the message" at the top
+function compose_picked {
+
+  local INDEX
+  local LINE
+  local FIRST
+
+  COMPOSED=""
+
+  for ((INDEX = 0; INDEX < ${#PICKED[@]}; INDEX++)); do
+
+    if [[ "${INDEX}" = "0" ]]; then
+
+      COMPOSED="${PICKED[0]}"
+
+      # only the subject: empty line before the lines which come next
+      if [[ "${#PICKED[@]}" -gt 1 && "${COMPOSED}" != *$'\n'* ]]; then
+
+        COMPOSED+=$'\n'
+      fi
+
+      continue
+    fi
+
+    FIRST="1"
+
+    while IFS= read -r LINE; do
+
+      if [[ -n "${FIRST}" ]]; then
+
+        FIRST=""
+
+        if [[ "${LINE}" =~ ${SUBJECT_RE} ]]; then
+
+          LINE="${LINE:${#BASH_REMATCH[0]}}"
+        fi
+
+        COMPOSED+=$'\n'"${REDUCED_PREFIX}${LINE}"
+      elif [[ -n "${LINE//[[:space:]]/}" ]]; then
+
+        COMPOSED+=$'\n'"${LINE}"
+      fi
+    done <<< "${PICKED[${INDEX}]}"
+  done
+}
+
+# $1 - text of a message: its first occurrence is removed from QUEUE
+function remove_from_queue {
+
+  local INDEX
+  local DONE=""
+  local REST=()
+
+  for ((INDEX = 0; INDEX < ${#QUEUE[@]}; INDEX++)); do
+
+    if [[ -z "${DONE}" && "${QUEUE[${INDEX}]}" = "${1}" ]]; then
+
+      DONE="1"
+    else
+
+      REST[${#REST[@]}]="${QUEUE[${INDEX}]}"
+    fi
+  done
+
+  QUEUE=("${REST[@]}")
+}
+
+# ---- tui ----
+
+TUI_ON=""
+STTY_SAVED=""
+
+# index of the row under the cursor and of the first visible row
+CURSOR="0"
+TOP="0"
+
+# per message of QUEUE: its first line, and how many not empty lines it has below it
+SUBJECTS=()
+EXTRAS=()
+
+function tui_index {
+
+  local INDEX
+  local LINE
+  local FIRST
+  local EXTRA
+
+  SUBJECTS=()
+  EXTRAS=()
+
+  for ((INDEX = 0; INDEX < ${#QUEUE[@]}; INDEX++)); do
+
+    FIRST="1"
+    EXTRA="0"
+
+    while IFS= read -r LINE; do
+
+      if [[ -n "${FIRST}" ]]; then
+
+        FIRST=""
+
+        SUBJECTS[${INDEX}]="${LINE}"
+      elif [[ -n "${LINE//[[:space:]]/}" ]]; then
+
+        EXTRA="$((EXTRA + 1))"
+      fi
+    done <<< "${QUEUE[${INDEX}]}"
+
+    EXTRAS[${INDEX}]="${EXTRA}"
+  done
+}
+
+# terminal back to what it was, safe to call many times
+function tui_restore {
+
+  if [[ -n "${TUI_ON}" ]]; then
+
+    TUI_ON=""
+
+    # cursor visible, leave the alternate screen
+    printf '\033[?25h\033[?1049l' >&3
+
+    stty "${STTY_SAVED}" <&3
+  fi
+}
+
+# $1 - message. The terminal is restored first: an error printed on the alternate screen would disappear with it
+function tui_die {
+
+  tui_restore
+
+  echo "${0} error: ${1}" >&2
+
+  exit 1
+}
+
+# sets NUMBER: in which order the message of the row ${1} was picked, empty when it was not
+function tui_number {
+
+  local INDEX
+
+  NUMBER=""
+
+  for ((INDEX = 0; INDEX < ${#PICKED[@]}; INDEX++)); do
+
+    if [[ "${PICKED[${INDEX}]}" = "${QUEUE[${1}]}" ]]; then
+
+      NUMBER="$((INDEX + 1))"
+
+      return 0
+    fi
+  done
+}
+
+# sets BYTE: one byte from the terminal as two hex digits, empty: nothing came (timeout / terminal is gone)
+function tui_byte {
+
+  BYTE="$(dd bs=1 count=1 <&3 2> /dev/null | od -An -tx1)"
+
+  BYTE="${BYTE//[[:space:]]/}"
+}
+
+# sets KEY: up, down, pick, enter, del, esc, other, or eof (nothing to read: the terminal is gone)
+function tui_key {
+
+  KEY="other"
+
+  tui_byte
+
+  case "${BYTE}" in
+    "") KEY="eof" ;;
+    09 | 20) KEY="pick" ;;
+    0d | 0a) KEY="enter" ;;
+    7f | 08) KEY="del" ;;
+    1b)
+
+      # lone esc or the beginning of a sequence (arrows: esc [ A)? Bytes of a sequence come at once:
+      # read without blocking, give up after 0.1 s
+      stty min 0 time 1 <&3
+
+      tui_byte
+
+      case "${BYTE}" in
+        "") KEY="esc" ;;
+        # esc pressed twice faster than 0.1 s: counted as one
+        1b) KEY="esc" ;;
+        5b | 4f)
+
+          tui_byte
+
+          case "${BYTE}" in
+            41) KEY="up" ;;
+            42) KEY="down" ;;
+            33) KEY="del" ;;
+          esac
+
+          # the rest of the sequence ("~" of del, longer ones of keys not used here)
+          if [[ "${BYTE}" != "41" && "${BYTE}" != "42" ]]; then
+
+            while [[ -n "${BYTE}" ]]; do
+
+              tui_byte
+            done
+          fi
+          ;;
+      esac
+
+      stty min 1 time 0 <&3
+      ;;
+  esac
+}
+
+function tui_draw {
+
+  local SIZE
+  local ROWS
+  local COLS
+  local LIST
+  local RESERVED
+  local PREVIEW="0"
+  local INDEX
+  local LINE
+  local MARK
+  local EXTRA
+  local ROOM
+  local SHOWN
+  local OUT
+
+  SIZE="$(stty size <&3 2> /dev/null)"
+
+  ROWS="${SIZE% *}"
+  COLS="${SIZE#* }"
+
+  if [[ ! "${ROWS}" =~ ^[0-9]+$ || "${ROWS}" -lt 8 ]]; then
+
+    ROWS="24"
+  fi
+
+  if [[ ! "${COLS}" =~ ^[0-9]+$ || "${COLS}" -lt 20 ]]; then
+
+    COLS="80"
+  fi
+
+  compose_picked
+
+  if [[ -n "${COMPOSED}" ]]; then
+
+    while IFS= read -r LINE; do
+
+      PREVIEW="$((PREVIEW + 1))"
+    done <<< "${COMPOSED}"
+  fi
+
+  # 5 lines are taken by: header, empty, empty, keys, and one spare at the bottom.
+  # The preview (+ empty line and its title) gets at most half of the rest, the list what is left
+  RESERVED="0"
+
+  if [[ "${PREVIEW}" -gt 0 ]]; then
+
+    RESERVED="$((PREVIEW + 2))"
+
+    if [[ "${RESERVED}" -gt "$(((ROWS - 5) / 2))" ]]; then
+
+      RESERVED="$(((ROWS - 5) / 2))"
+    fi
+  fi
+
+  LIST="$((ROWS - 5 - RESERVED))"
+
+  if [[ "${LIST}" -gt "${#QUEUE[@]}" ]]; then
+
+    LIST="${#QUEUE[@]}"
+  fi
+
+  if [[ "${LIST}" -lt 1 ]]; then
+
+    LIST="1"
+  fi
+
+  # the cursor always among visible rows
+  if [[ "${CURSOR}" -lt "${TOP}" ]]; then
+
+    TOP="${CURSOR}"
+  fi
+
+  if [[ "${CURSOR}" -ge "$((TOP + LIST))" ]]; then
+
+    TOP="$((CURSOR - LIST + 1))"
+  fi
+
+  if [[ "${TOP}" -gt "$((${#QUEUE[@]} - LIST))" ]]; then
+
+    TOP="$((${#QUEUE[@]} - LIST))"
+  fi
+
+  # cursor to the left top corner, clear the screen
+  OUT=$'\033[H\033[2J'
+
+  LINE=" commits of ${FILE}    ${#QUEUE[@]} messages"
+
+  OUT+="${GRAY}${LINE:0:$((COLS - 1))}${RESET}"$'\n\n'
+
+  for ((INDEX = TOP; INDEX < TOP + LIST; INDEX++)); do
+
+    tui_number "${INDEX}"
+
+    MARK="  "
+
+    if [[ "${INDEX}" = "${CURSOR}" ]]; then
+
+      MARK=" >"
+    fi
+
+    EXTRA=""
+
+    if [[ "${EXTRAS[${INDEX}]}" -gt 0 ]]; then
+
+      EXTRA="   +${EXTRAS[${INDEX}]} lines"
+    fi
+
+    # 8 = cursor (2) + space + number (3) + 2 spaces
+    ROOM="$((COLS - 1 - 8 - ${#EXTRA}))"
+
+    if [[ "${ROOM}" -lt 5 ]]; then
+
+      ROOM="5"
+    fi
+
+    LINE="${SUBJECTS[${INDEX}]:0:${ROOM}}"
+
+    if [[ "${INDEX}" = "${CURSOR}" ]]; then
+
+      LINE="${BOLD}${LINE}${RESET}"
+    fi
+
+    OUT+="${MARK} ${GREEN}$(printf '%-3s' "${NUMBER}")${RESET}  ${LINE}${GRAY}${EXTRA}${RESET}"$'\n'
+  done
+
+  LINE=" tab / space pick   enter commit with picked   del remove   esc clear / exit"
+
+  OUT+=$'\n'"${GRAY}${LINE:0:$((COLS - 1))}${RESET}"$'\n'
+
+  if [[ "${RESERVED}" -gt 0 ]]; then
+
+    LINE=" message of the commit:"
+
+    OUT+=$'\n'"${GRAY}${LINE:0:$((COLS - 1))}${RESET}"
+
+    SHOWN="0"
+
+    while IFS= read -r LINE; do
+
+      SHOWN="$((SHOWN + 1))"
+
+      # the last line which fits, and there is more: say so
+      if [[ "${SHOWN}" = "$((RESERVED - 2))" && "${PREVIEW}" -gt "${SHOWN}" ]]; then
+
+        OUT+=$'\n'"${GRAY}   ... $((PREVIEW - SHOWN + 1)) more lines${RESET}"
+
+        break
+      fi
+
+      LINE="   ${LINE}"
+
+      OUT+=$'\n'"${LINE:0:$((COLS - 1))}"
+    done <<< "${COMPOSED}"
+  fi
+
+  printf '%s' "${OUT}" >&3
+}
+
+# after QUEUE was loaded again: picked messages which are not in the file anymore lose their numbers
+function tui_sync_picked {
+
+  local INDEX
+  local SEEK
+  local REST=()
+
+  for ((INDEX = 0; INDEX < ${#PICKED[@]}; INDEX++)); do
+
+    for ((SEEK = 0; SEEK < ${#QUEUE[@]}; SEEK++)); do
+
+      if [[ "${QUEUE[${SEEK}]}" = "${PICKED[${INDEX}]}" ]]; then
+
+        REST[${#REST[@]}]="${PICKED[${INDEX}]}"
+
+        break
+      fi
+    done
+  done
+
+  PICKED=("${REST[@]}")
+}
+
 trap unlock EXIT
 
 case "${COMMAND}" in
+  compose)
+
+    load_queue
+
+    if [[ "${#QUEUE[@]}" = "0" ]]; then
+
+      echo "${0} error: queue is empty, FILE=>${FILE}<" >&2
+
+      exit 1
+    fi
+
+    for NUMBER in "${@}"; do
+
+      if [[ "${NUMBER}" -gt "${#QUEUE[@]}" ]]; then
+
+        echo "${0} error: there is no message number >${NUMBER}<, messages in the queue: ${#QUEUE[@]}, FILE=>${FILE}<" >&2
+
+        exit 1
+      fi
+
+      PICKED[${#PICKED[@]}]="${QUEUE[$((NUMBER - 1))]}"
+    done
+
+    compose_picked
+
+    printf '%s\n' "${COMPOSED}"
+    ;;
+  tui)
+
+    load_queue
+
+    if [[ "${#QUEUE[@]}" = "0" ]]; then
+
+      echo "${0} error: queue is empty, FILE=>${FILE}<" >&2
+
+      exit 1
+    fi
+
+    if ! { : <> /dev/tty; } 2> /dev/null; then
+
+      echo "${0} error: tui needs a terminal, /dev/tty can't be opened" >&2
+
+      exit 1
+    fi
+
+    # keys in, screen out. stdout stays free for the final message
+    exec 3<> /dev/tty
+
+    STTY_SAVED="$(stty -g <&3)"
+
+    trap 'tui_restore; unlock' EXIT
+
+    # ctrl+c = leaving without picking
+    trap 'exit 2' INT TERM
+
+    trap 'exit 1' HUP
+
+    TUI_ON="1"
+
+    # keys come at once (no waiting for enter) and are not printed. min 1: reading waits for a key
+    stty -icanon -echo min 1 time 0 <&3
+
+    # alternate screen, cursor hidden
+    printf '\033[?1049h\033[?25l' >&3
+
+    tui_index
+
+    EOFS="0"
+
+    while true; do
+
+      tui_draw
+
+      tui_key
+
+      case "${KEY}" in
+        eof)
+
+          EOFS="$((EOFS + 1))"
+
+          if [[ "${EOFS}" -ge 3 ]]; then
+
+            tui_die "nothing can be read from the terminal anymore"
+          fi
+
+          continue
+          ;;
+        up)
+
+          if [[ "${CURSOR}" -gt 0 ]]; then
+
+            CURSOR="$((CURSOR - 1))"
+          fi
+          ;;
+        down)
+
+          if [[ "${CURSOR}" -lt "$((${#QUEUE[@]} - 1))" ]]; then
+
+            CURSOR="$((CURSOR + 1))"
+          fi
+          ;;
+        pick)
+
+          tui_number "${CURSOR}"
+
+          if [[ -z "${NUMBER}" ]]; then
+
+            PICKED[${#PICKED[@]}]="${QUEUE[${CURSOR}]}"
+          fi
+          ;;
+        esc)
+
+          if [[ "${#PICKED[@]}" = "0" ]]; then
+
+            exit 2
+          fi
+
+          PICKED=()
+          ;;
+        del)
+
+          TARGET="${QUEUE[${CURSOR}]}"
+
+          if ! lock 2> /dev/null; then
+
+            tui_die "can't get the lock, LOCK=>${LOCK}< (remove it when no other process works on the queue)"
+          fi
+
+          # the file as it is now: messages added in the meantime stay (and show up in the list)
+          load_queue
+
+          remove_from_queue "${TARGET}"
+
+          if ! save_queue; then
+
+            tui_die "can't write FILE=>${FILE}<"
+          fi
+
+          unlock
+
+          if [[ "${#QUEUE[@]}" = "0" ]]; then
+
+            tui_restore
+
+            remaining >&2
+
+            exit 2
+          fi
+
+          tui_sync_picked
+
+          tui_index
+
+          if [[ "${CURSOR}" -gt "$((${#QUEUE[@]} - 1))" ]]; then
+
+            CURSOR="$((${#QUEUE[@]} - 1))"
+          fi
+          ;;
+        enter)
+
+          if [[ "${#PICKED[@]}" -gt 0 ]]; then
+
+            compose_picked
+
+            if ! lock 2> /dev/null; then
+
+              tui_die "can't get the lock, LOCK=>${LOCK}< (remove it when no other process works on the queue)"
+            fi
+
+            load_queue
+
+            for ((INDEX = 0; INDEX < ${#PICKED[@]}; INDEX++)); do
+
+              remove_from_queue "${PICKED[${INDEX}]}"
+            done
+
+            if ! save_queue; then
+
+              tui_die "can't write FILE=>${FILE}<"
+            fi
+
+            unlock
+
+            tui_restore
+
+            printf '%s\n' "${COMPOSED}"
+
+            remaining >&2
+
+            exit 0
+          fi
+          ;;
+      esac
+
+      EOFS="0"
+    done
+    ;;
   count)
 
     load_queue

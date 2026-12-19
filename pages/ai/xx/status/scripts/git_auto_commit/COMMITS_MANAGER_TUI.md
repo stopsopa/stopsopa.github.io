@@ -1,8 +1,8 @@
 # commits_manager.sh tui
 
-Status: **design, not implemented yet**. `commits_manager.sh` has today: `add`, `push`, `pull`, `peek`, `count` and
-option `--branch` (see its top comment). This document describes the interactive part and how `cmd+s` of Sublime Merge
-gets to it.
+Status: **`tui` and `compose` are implemented** in `commits_manager.sh` (see its top comment), next to `add`, `push`,
+`pull`, `peek`, `count` and option `--branch`. **Not implemented yet: "From cmd+s of Sublime Merge to the TUI"**
+(`add_q.sh` opening a terminal window) - that part of this document is still only design.
 
 ## Why
 
@@ -47,19 +47,19 @@ lines when it has a body.
  > 1   fix(html): wrong urls in handleCheckboxFixed     +2 lines
        chore(skills): update local skills
 
- tab pick   enter commit with picked   del remove   esc clear / exit
+ tab / space pick   enter commit with picked   del remove   esc clear / exit
 ```
 
 - first column: empty, or the number in which the row was picked (1, 2, 3 ...)
 - `>` is the cursor
-- below the list: preview of the message which would be created now (updated after every `tab`)
+- below the list: preview of the message which would be created now (updated after every `tab` / `space`)
 
 ## Keys
 
 | key                 | effect                                                                                      |
 | ------------------- | ------------------------------------------------------------------------------------------- |
 | `up` / `down`       | move the cursor                                                                             |
-| `tab`               | pick the row: it gets the next number. On a row which has a number already: nothing         |
+| `tab` / `space`     | pick the row: it gets the next number. On a row which has a number already: nothing         |
 | `esc`               | something is picked: clear all numbers, start again. Nothing is picked: exit with code 2    |
 | `enter`             | at least one picked: build the message, remove picked messages from the file, exit with 0. Nothing picked: nothing |
 | `del` / `backspace` | remove the message under the cursor from the file **immediately, no confirmation**. Numbers of other rows are kept (renumbered without a gap). Last message removed = file is deleted, exit with 2 |
@@ -90,13 +90,20 @@ Proposal: `- ` without the space. To decide.
 Pure bash, in `commits_manager.sh` (no new dependency, works with `/bin/bash` 3.2 of macOS):
 
 - alternate screen (`tput smcup` / `rmcup`), cursor hidden, everything restored in a `trap` also after ctrl+c
-- keys: `stty -icanon -echo min 0 time 1` + `read -rsn1`. Lone `esc` and arrows (`esc [ A`) start with the same byte:
-  after `esc` the next read waits 0.1 s, nothing came = it was `esc`. (`read -t 0.1` is not available in bash 3.2)
+- keys: `stty -icanon -echo min 1 time 0` and one byte read with `dd bs=1 count=1 | od` (as hex), not `read -rsn1`:
+  bash sets own terminal modes for `read -n` and `read -t 0.1` is not available in bash 3.2. Reading blocks until
+  a key comes (nothing runs while the list just waits). Lone `esc` and arrows (`esc [ A`) start with the same byte:
+  only after `esc` the mode is switched to `min 0 time 1` - the next read waits 0.1 s, nothing came = it was `esc`
+- `ctrl+c` = leaving without picking, exit code 2
+- more messages than rows of the terminal: the list scrolls with the cursor
 - input and output go to `/dev/tty`. No terminal = exit 1
 - every change of the file through the same functions as other commands (lock, temporary file + mv)
 - the list is loaded once on start. `del` and `enter` take the lock, load the file again and match messages by content,
   so a message added by an agent in the meantime is not lost
-- new non interactive piece, used by the TUI and testable without it: building the message from a list of indexes
+- non interactive piece, used by the TUI and testable without it: `commits_manager.sh compose 2 1` prints the
+  message built from messages number 2 and 1 (positions in the file), the file is not changed
+- after `del` the list is the file as it is now: messages added by an agent in the meantime show up
+- empty lines of bodies of messages number 2 and next are dropped (the body of the commit stays one block)
 
 ## From cmd+s of Sublime Merge to the TUI
 
@@ -109,7 +116,7 @@ Flow of `cmd+s` (`add_q.sh --commit`):
 2. create a temporary directory with two files to be written: `message` and `code`
 3. open a terminal window which runs:
    `/bin/bash commits_manager.sh --branch <branch> tui > message; echo "${?}" > code` (cwd = the repository)
-4. wait until `code` exists (poll every 0.1 s). No time limit: the window can stay open as long as I want
+4. wait until `code` exists (poll every 0.5 s: only a check if a file exists, no need to be faster, at most half a second of delay after the window closes). No time limit: the window can stay open as long as I want
 5. the window closes itself, Sublime Merge gets focus back (`osascript -e 'tell application "Sublime Merge" to activate'`)
 6. `code` = 0: `git commit --cleanup=whitespace -F message`. Commit failed (rejected by a hook): the message is put back
    with `commits_manager.sh push`, nothing is lost. `code` = 2: print "nothing picked", exit 0. Other: print the error, exit 1
