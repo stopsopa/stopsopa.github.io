@@ -94,6 +94,7 @@
 #   - change two
 #   EEE
 #       # more lines at once, 'EEE' in quotes: $ and ` in the message are left alone
+
 #
 #   echo "chore(skills): update local skills" | /bin/bash /path/to/commits_manager.sh add --if-changed .agents skills-lock.json
 #       # for scripts which changed something in the project and don't know if it is worth a commit (pages/ai/PROMPT.md).
