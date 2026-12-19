@@ -58,7 +58,7 @@ _ROOT="$(cd "${_DIR}/../../../.." && pwd)"
 _PWD="$(pwd)"
 
 # commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
-APPEND_COMMIT="${_DIR}/../status/scripts/git_auto_commit/append_commit.sh"
+COMMITS_QUEUE="${_DIR}/../status/scripts/git_auto_commit/commits_queue.sh"
 
 NAME="__linked"
 
@@ -113,7 +113,7 @@ if printf '%s\n' "${RULE}" >> "${GITIGNORE}"; then
 
   echo "${GREEN}gitignore: added to ${GITIGNORE}${RESET}"
 
-  echo "chore: ignore directory __linked in .gitignore" | /bin/bash "${APPEND_COMMIT}" --if-changed "${GITIGNORE}" || true
+  echo "chore: ignore directory __linked in .gitignore" | /bin/bash "${COMMITS_QUEUE}" add --if-changed "${GITIGNORE}" || true
 else
 
   echo "${RED}${0} error: can't write GITIGNORE=>${GITIGNORE}<${RESET}"

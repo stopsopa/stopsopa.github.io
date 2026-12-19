@@ -49,7 +49,7 @@ esac
 _ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
 
 # commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
-APPEND_COMMIT="${_DIR}/git_auto_commit/append_commit.sh"
+COMMITS_QUEUE="${_DIR}/git_auto_commit/commits_queue.sh"
 
 # vscode terminal injects debugger bootloader through NODE_OPTIONS - not wanted here
 export NODE_OPTIONS=
@@ -194,7 +194,7 @@ EEE
 
   if [[ "${PICKED}" = "${LOCAL}" ]]; then
 
-    echo "chore(git): ignore __linked in .gitignore" | /bin/bash "${APPEND_COMMIT}" --if-changed "${PICKED}" || true
+    echo "chore(git): ignore __linked in .gitignore" | /bin/bash "${COMMITS_QUEUE}" add --if-changed "${PICKED}" || true
   fi
 
   if ! git check-ignore -q __linked 2> /dev/null; then
@@ -296,7 +296,7 @@ EEE
 
       echo "${GREEN}${SUBJECT}: done${RESET}"
 
-      echo "chore(vscode): ignore __linked in .vscode/settings.json" | /bin/bash "${APPEND_COMMIT}" --if-changed "${SETTINGS}" || true
+      echo "chore(vscode): ignore __linked in .vscode/settings.json" | /bin/bash "${COMMITS_QUEUE}" add --if-changed "${SETTINGS}" || true
     else
 
       echo "${GREEN}${SUBJECT}: nothing to do, ${REASON}${RESET}"

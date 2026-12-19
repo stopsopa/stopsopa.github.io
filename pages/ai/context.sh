@@ -95,7 +95,7 @@ _PWD="$(pwd)"
 _ROOT="$(cd "${_DIR}/../.." && pwd)"
 
 # commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
-APPEND_COMMIT="${_DIR}/xx/status/scripts/git_auto_commit/append_commit.sh"
+COMMITS_QUEUE="${_DIR}/xx/status/scripts/git_auto_commit/commits_queue.sh"
 
 # interactive single choice menu used for all yes / no questions
 RADIO="${_ROOT}/bash/prompt/radio.sh"
@@ -171,7 +171,7 @@ CHANGED="0"
 
 function commit_note {
   if [[ "${CHANGED}" == "1" ]]; then
-    echo "chore(context): settle names of context files" | /bin/bash "${APPEND_COMMIT}" --if-changed "${AI_PATH}" "${CONTEXT_DIR:-${AI_PATH}}" || true
+    echo "chore(context): settle names of context files" | /bin/bash "${COMMITS_QUEUE}" add --if-changed "${AI_PATH}" "${CONTEXT_DIR:-${AI_PATH}}" || true
   fi
 }
 

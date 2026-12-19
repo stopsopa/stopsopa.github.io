@@ -96,7 +96,7 @@ fi
 _ROOT="$(cd "${_DIR}/../../../.." && pwd)"
 
 # commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
-APPEND_COMMIT="${_DIR}/../status/scripts/git_auto_commit/append_commit.sh"
+COMMITS_QUEUE="${_DIR}/../status/scripts/git_auto_commit/commits_queue.sh"
 
 require_repo
 
@@ -282,7 +282,7 @@ if [[ "${ANSWER}" != "keep" ]]; then
   DECLARED_BEFORE="$(declared)"
   declare_in_ai_md "${ANSWER}"
   if [[ "${DECLARED_BEFORE}" != "${ANSWER}" ]]; then
-    echo "chore: declare source of personal gitignore in ai.md" | /bin/bash "${APPEND_COMMIT}" --if-changed "${AI_FILE}" || true
+    echo "chore: declare source of personal gitignore in ai.md" | /bin/bash "${COMMITS_QUEUE}" add --if-changed "${AI_FILE}" || true
   fi
 fi
 

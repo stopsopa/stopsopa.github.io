@@ -1,6 +1,8 @@
 #!/bin/bash
-# Deletes notes which prepare-commit-msg used for the commit just created.
+# Pulls from the queue of commit messages (commits_queue.sh) the message which prepare-commit-msg used for the commit just created.
+_QUEUE="$(dirname "${0}")/commits_queue.sh"
 _USED="$(git rev-parse --git-common-dir)/__commits/.used"
 if [[ -f "${_USED}" ]]; then
-  rm -f "$(cat "${_USED}")" "${_USED}"
+  rm -f "${_USED}"
+  /bin/bash "${_QUEUE}" pull > /dev/null
 fi

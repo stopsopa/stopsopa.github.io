@@ -1,5 +1,5 @@
 #
-# Commit message collected while working: AI (or a human) writes notes to .git/__commits/<branch> and hooks use them
+# Commit messages collected while working: AI (or a human) adds them to the queue in .git/__commits/<branch> (commits_queue.sh) and hooks use them
 # as the message of the next commit: plain "git commit" = prefilled in the editor, message "." (any GUI) = replaced
 # with notes. After the commit the file is deleted. How it works exactly: comments in git_auto_commit/*
 #
@@ -46,7 +46,7 @@ esac
 
 SOURCE="${_DIR}/git_auto_commit"
 
-HOOKS=("prepare-commit-msg" "post-commit")
+HOOKS=("prepare-commit-msg" "post-commit" "commits_queue.sh")
 
 SUBJECT="git auto commit message"
 

@@ -104,6 +104,7 @@ LIST="${_DIR}/list.md"
 
 # list of keys printed under every output and by --help comes from its section "# help"
 HELP="${_DIR}/ADD_Q.md"
+QUEUE="${_DIR}/commits_queue.sh"
 
 # Sublime Merge started from the Dock doesn't have it in PATH and hooks of gitz fail then
 export PATH="${HOME}/.gitz:${PATH}"
@@ -245,6 +246,8 @@ function report_help {
 
   cat <<EEE
  
+remaining in queue (.git/__commits/<branch>): $(/bin/bash "${QUEUE}" count 2> /dev/null || echo "?")
+ 
 ${TEXT}
 EEE
 }
@@ -299,10 +302,13 @@ while [[ "${#}" -gt 0 ]]; do
   shift
 done
 
-NOTES="$(git rev-parse --git-common-dir 2> /dev/null)/__commits/$(git branch --show-current 2> /dev/null)"
+# queue of commit messages of the current branch, the only way to touch it
+NOTES=""
 
-# -f: without a branch (detached HEAD) it is the directory
-if [[ ! -f "${NOTES}" || ! -s "${NOTES}" ]]; then
+if NOTES="$(/bin/bash "${QUEUE}" peek 2> /dev/null)"; then
+
+  :
+else
 
   NOTES=""
 fi
@@ -337,16 +343,21 @@ if [[ -n "${COMMIT}" && -n "${NOTES}" ]]; then
   # notes are given directly, not through message "." and our hooks: in a repository without the hooks
   # "." would become the real message
   # without --quiet: when there is nothing to commit git says it on stdout
-  if ! OUTPUT="$(git commit --cleanup=whitespace -F "${NOTES}" 2>&1)"; then
+  if ! OUTPUT="$(git commit --cleanup=whitespace -F - 2>&1 <<< "${NOTES}")"; then
 
     echo "${OUTPUT}" >&2
 
     exit 1
   fi
 
-  rm -f "${NOTES}" || echo "${0} error: commit is done but notes can't be deleted, NOTES=>${NOTES}<" >&2
+  # the first message is used up, the next one waits for the next commit
+  if ! /bin/bash "${QUEUE}" pull > /dev/null 2>&1; then
+
+    echo "${0} error: commit is done but its message can't be pulled from the queue, use: /bin/bash ${QUEUE} pull" >&2
+  fi
 
   echo "new commit, message from notes: $(git log -1 --format=%s)"
+  echo "remaining in queue: $(/bin/bash "${QUEUE}" count 2> /dev/null)"
 
   report_files
 

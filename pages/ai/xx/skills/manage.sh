@@ -72,7 +72,7 @@ case ${_SHELL} in
 esac
 
 # commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
-APPEND_COMMIT="${_DIR}/../status/scripts/git_auto_commit/append_commit.sh"
+COMMITS_QUEUE="${_DIR}/../status/scripts/git_auto_commit/commits_queue.sh"
 
 # version of https://github.com/vercel-labs/skills used for all operations
 SKILLS_PACKAGE="skills"
@@ -685,7 +685,7 @@ EEE
 done < "${TMP_DIR}/plan"
 
 if [[ "${CHANGED_LOCAL}" == "1" ]]; then
-  echo "chore(skills): change set of local skills" | /bin/bash "${APPEND_COMMIT}" --if-changed .agents .claude/skills skills-lock.json || true
+  echo "chore(skills): change set of local skills" | /bin/bash "${COMMITS_QUEUE}" add --if-changed .agents .claude/skills skills-lock.json || true
 fi
 
 # ---- step 5: general status

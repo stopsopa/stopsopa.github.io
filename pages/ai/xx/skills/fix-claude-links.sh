@@ -58,7 +58,7 @@ case ${_SHELL} in
 esac
 
 # commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
-APPEND_COMMIT="${_DIR}/../status/scripts/git_auto_commit/append_commit.sh"
+COMMITS_QUEUE="${_DIR}/../status/scripts/git_auto_commit/commits_queue.sh"
 
 GRAY=$'\033[38;5;244m'
 RED=$'\033[31m'
@@ -175,7 +175,7 @@ ls -la "${TARGET_REL}"
 echo ""
 
 if [[ "${COUNT_CHANGED}" != "0" ]]; then
-  echo "chore(skills): recreate links in .claude/skills" | /bin/bash "${APPEND_COMMIT}" --if-changed "${TARGET_REL}" || true
+  echo "chore(skills): recreate links in .claude/skills" | /bin/bash "${COMMITS_QUEUE}" add --if-changed "${TARGET_REL}" || true
 fi
 
 if [[ "${COUNT_CONFLICT}" != "0" ]]; then

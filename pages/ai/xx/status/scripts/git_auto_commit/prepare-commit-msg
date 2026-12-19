@@ -1,23 +1,26 @@
 #!/bin/bash
-# Puts notes collected in .git/__commits/<branch> into the commit message:
-# - plain `git commit`: notes are prefilled in the editor
-# - message equal to "." (any GUI, or git commit -m .): replaced with notes
-# Any other message is left alone. post-commit deletes the used notes.
-_NOTES="$(git rev-parse --git-common-dir)/__commits"
-_FILE="${_NOTES}/$(git branch --show-current)"
-rm -f "${_NOTES}/.used"
+# Puts the first message of the queue of commit messages (.git/__commits/<branch>, see commits_queue.sh) into the commit message:
+# - plain `git commit`: the message is prefilled in the editor
+# - message equal to "." (any GUI, or git commit -m .): replaced with it
+# Any other message is left alone. post-commit pulls the used message from the queue, so a commit which
+# didn't happen (aborted editor, rejecting hook) leaves the queue untouched.
+# commits_queue.sh is a copy next to this hook, installed by git_auto_commit.sh
+_QUEUE="$(dirname "${0}")/commits_queue.sh"
+_FILE="$(git rev-parse --git-common-dir)/__commits"
+_USED="${_FILE}/.used"
+rm -f "${_USED}"
 
 if [[ "${2}" = "message" ]] && [[ "$(cat "${1}")" = "." ]]; then
-  if [[ -s "${_FILE}" ]]; then
-    cat "${_FILE}" > "${1}"
-    echo "${_FILE}" > "${_NOTES}/.used"
+  if _NEXT="$(/bin/bash "${_QUEUE}" peek 2> /dev/null)"; then
+    printf '%s\n' "${_NEXT}" > "${1}"
+    : > "${_USED}"
   else
-    # no notes for this branch. GUI shows it in a small window, so only what to do, after 3 new lines
+    # queue is empty. GUI shows it in a small window, so only what to do, after 3 new lines
     printf '\n\n\n%s\n' "Create commit message manually" >&2
     exit 1
   fi
-elif [[ -z "${2}" ]] && [[ -s "${_FILE}" ]]; then
+elif [[ -z "${2}" ]] && _NEXT="$(/bin/bash "${_QUEUE}" peek 2> /dev/null)"; then
   _MSG="$(cat "${1}")"
-  { cat "${_FILE}"; echo "${_MSG}"; } > "${1}"
-  echo "${_FILE}" > "${_NOTES}/.used"
+  { printf '%s\n' "${_NEXT}"; echo "${_MSG}"; } > "${1}"
+  : > "${_USED}"
 fi

@@ -32,7 +32,7 @@ case ${_SHELL} in
 esac
 
 # commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
-APPEND_COMMIT="${_DIR}/git_auto_commit/append_commit.sh"
+COMMITS_QUEUE="${_DIR}/git_auto_commit/commits_queue.sh"
 
 RED=$'\033[31m'
 GREEN=$'\033[32m'
@@ -145,7 +145,7 @@ case "${1}" in
 
       gitz init || fail "'gitz init' failed, pwd=>$(pwd)<"
 
-      echo "chore(gitz): set up gitz.sh" | /bin/bash "${APPEND_COMMIT}" --if-changed "$(git rev-parse --show-toplevel)/gitz.sh" || true
+      echo "chore(gitz): set up gitz.sh" | /bin/bash "${COMMITS_QUEUE}" add --if-changed "$(git rev-parse --show-toplevel)/gitz.sh" || true
 
       echo ""
     fi
