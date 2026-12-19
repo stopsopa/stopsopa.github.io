@@ -1,11 +1,11 @@
 #!/bin/bash
-# Puts the first message of the queue of commit messages (.git/__commits/<branch>, see commits_queue.sh) into the commit message:
+# Puts the first message of the queue of commit messages (.git/__commits/<branch>, see commits_manager.sh) into the commit message:
 # - plain `git commit`: the message is prefilled in the editor
 # - message equal to "." (any GUI, or git commit -m .): replaced with it
 # Any other message is left alone. post-commit pulls the used message from the queue, so a commit which
 # didn't happen (aborted editor, rejecting hook) leaves the queue untouched.
-# commits_queue.sh is a copy next to this hook, installed by git_auto_commit.sh
-_QUEUE="$(dirname "${0}")/commits_queue.sh"
+# commits_manager.sh is a copy next to this hook, installed by git_auto_commit.sh
+_QUEUE="$(dirname "${0}")/commits_manager.sh"
 _FILE="$(git rev-parse --git-common-dir)/__commits"
 _USED="${_FILE}/.used"
 rm -f "${_USED}"

@@ -104,7 +104,7 @@ LIST="${_DIR}/list.md"
 
 # list of keys printed under every output and by --help comes from its section "# help"
 HELP="${_DIR}/ADD_Q.md"
-QUEUE="${_DIR}/commits_queue.sh"
+QUEUE="${_DIR}/commits_manager.sh"
 
 # Sublime Merge started from the Dock doesn't have it in PATH and hooks of gitz fail then
 export PATH="${HOME}/.gitz:${PATH}"

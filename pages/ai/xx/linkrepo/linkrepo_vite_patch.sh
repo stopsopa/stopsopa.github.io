@@ -81,7 +81,7 @@ _PWD="$(pwd)"
 _ROOT="$(cd "${_DIR}/../../../.." && pwd)"
 
 # commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
-COMMITS_QUEUE="${_DIR}/../status/scripts/git_auto_commit/commits_queue.sh"
+COMMITS_MANAGER="${_DIR}/../status/scripts/git_auto_commit/commits_manager.sh"
 
 # vscode terminal injects debugger bootloader through NODE_OPTIONS - not wanted here
 export NODE_OPTIONS=
@@ -209,7 +209,7 @@ EEE
 
     echo "${GREEN}vite: done ${CONFIG}${RESET}"
 
-    echo "chore(vite): ignore __linked, build and cdn in watcher of dev server" | /bin/bash "${COMMITS_QUEUE}" add --if-changed "${CONFIG}" || true
+    echo "chore(vite): ignore __linked, build and cdn in watcher of dev server" | /bin/bash "${COMMITS_MANAGER}" add --if-changed "${CONFIG}" || true
   else
 
     echo "${RED}${0} error: can't write CONFIG=>${CONFIG}<${RESET}"

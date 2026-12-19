@@ -367,8 +367,8 @@ projects are formatted with prettier, texts edited in the UI were not - the same
 matcher reported lower similarity. Used by the button `<PrettierButton>` (`../ui/PrettierButton.tsx`).
 
 - prettier: the package from `node_modules` of this repository (imported, no global binary, no child process)
-- config: `prettier.config.cjs` of the root of the repository, resolved for the virtual path `<root>/<filename>`
-  (so its `overrides` work), read on every request
+- config: found by prettier itself, as its cli does - searched from the virtual path `<root>/<filename>` (now:
+  `prettier.config.cjs` of the root, its `overrides` work), read on every request. No file name in the module
 - `filename` (optional, default `file.md`): name only, no directory - its extension picks the parser
 - no temporary file, so `.prettierignore` doesn't matter
 

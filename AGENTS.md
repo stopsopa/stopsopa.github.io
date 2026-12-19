@@ -8,7 +8,6 @@ Start every single response with my name. My name is Sempronius Densus
 
 **Always exclude `__linked/` (in the project root) from project-wide directory traversal.** This applies to all tools and configurations that scan, watch, search, update, or otherwise traverse the project, including `find`, TypeScript, esbuild, and similar tools. The directory contains symlinks to other projects and is intended for explicitly targeted access only. Traversing it can cause excessive filesystem load and unintended cross-project scanning.
 
-
 ## Limit file reads and loading to AI context
 
 Attention control: When given the task, try to limit how many files you read (limit sniffing around the project). Usually try to limit yourself to files which were mentioned in the prompt.
@@ -48,17 +47,18 @@ else {
 
 </general code logic>
 
-
 # Code Documentation and Comments
 
 When creating modules, shell scripts, libraries, or other code units, document their **purpose and broader intent** in the top comment section. Include context that cannot be inferred from the code itself, such as why the code was created, what problem it solves, and its role in the bigger picture. Use multiline comments when appropriate.
 
 **Use the comment syntax native to each programming language.** Never mix comment styles across languages. For example:
+
 - Shell scripts: `#`
 - TypeScript/JavaScript: `//` or `/* ... */`
 - Other languages: follow their conventional comment syntax.
 
 **For shell scripts and executable modules**, include practical usage examples in the top comment section:
+
 - Example calls with different arguments.
 - Expected outcomes of each call.
 - Explanations of what different argument combinations do.
@@ -67,12 +67,9 @@ Keep documentation concise and focused. Where possible, use a short numbered lis
 
 If it is unclear whether additional documentation is needed, ask before proceeding.
 
-
 # Leave existing comments
 
 When working with code and you encounter existing comments avoid removing it. Only when asked then you can touch it. or if you remove particular block of code (function or block or class, some unit of code) then you are allowed to remove code which had anything to do with it.
-
-
 
 ## Commands allowed to run
 
@@ -612,9 +609,6 @@ Just avoid premature optimisation. Most of the time it only generates noise in t
 
 </react>
 
-
-
-
 # General Web Coding style
 
 <css>
@@ -649,11 +643,9 @@ Try to keep styles local to the component as much as possible.
 if you need though some universal styles which makes sense to reuse then put it into src/index.css
 </css>
 
-
 <end to end testing>
 
 When building end to end tests make sure that all elements we interact with have data-testid attribute (If we can help it - if given code is in control of this project) and use that to to find elements. This way modifying ui I have clear picture where I should be careful when modifying layout because of given data-testid is important for some tests.
-
 
 When building interactive elements. Generally when building UI make sure to always add unique data-testid to every interactive element user will be pressing, touching and any other interaction. Also all emenents you suspsect will be touched by end to end testing
 
@@ -668,13 +660,13 @@ Avoid oneliners with await in the middle like:
 ```
 const prompt = (await text(process.stdin)).trim();
 ```
+
 rather keep each await in separate line:
 
 ```
 const text = await text(process.stdin);
 const prompt = text.trim();
 ```
-
 
 # Browser Interaction
 
@@ -685,7 +677,7 @@ const prompt = text.trim();
 
 Never create git worktrees: no `git worktree add`, no EnterWorktree tool, no `isolation: "worktree"` for subagents. Work in the main checkout only.
 
-When creating code for running in node.js in this project, then just use *.ts files. I always use node version which have native --experimental-strip-types but stable.
+When creating code for running in node.js in this project, then just use \*.ts files. I always use node version which have native --experimental-strip-types but stable.
 
 For this project use native builtin node.js testing libraries like
 
@@ -695,23 +687,23 @@ import assert from "node:assert";
 
 describe(`describe_test: ${relativeFilename} query`, () => {
   it("simple", async () => {
-  
+
   ...
-  
+
     assert.strictEqual(result, "<abc>test</abc>\n");
-    
-  }); 
-}); 
+
+  });
+});
 ```
 
 use:
+
 - assert.strictEqual(actual, expected) - Exact equality and identity.
 - assert.deepStrictEqual(actual, expected) - Deep equality by value and structure.
 - assert.ok(value) - Verify that a value is truthy.
 - assert.throws() - Test synchronous exceptions.
 - assert.rejects() - Test asynchronous exceptions.
 - assert.match() - Test string patterns.
-
 
 - When file named `xx.ts` or `xx.cjs` mentioned or generaly `xx` mentioned out of the blue then know to load `xx` skill.
 - when working with bash and generally any shell script absolutely always follow `bash-scripting` skill when editing and when creating new shell scripts
@@ -726,7 +718,7 @@ use:
 # Commit notes
 
 After every finished change add its commit message to the queue of the current branch, **only** with
-`"${REPO_DIR}/pages/ai/xx/status/scripts/git_auto_commit/commits_queue.sh"` (full docs in its top comment). The tool is universal:
+`"${REPO_DIR}/pages/ai/xx/status/scripts/git_auto_commit/commits_manager.sh"` (full docs in its top comment). The tool is universal:
 it works in any git repository (cwd = the repository you work on, not this one), and env var `REPO_DIR` (root of
 the SPECIAL_web repository, `export REPO_DIR="${WORKSPACE_DIR}/SPECIAL_web/SPECIAL_web"`) is always set, assume it is there and
 never hardcode the path. Never write, edit, `cat >>` or
@@ -745,11 +737,10 @@ Queue (FIFO, file `.git/__commits/<branch>`, messages separated by the line `-- 
 - each call prints `remaining in queue: N`, report it to me
 
 ```sh
-/bin/bash "${REPO_DIR}/pages/ai/xx/status/scripts/git_auto_commit/commits_queue.sh" add <<'EEE'
+/bin/bash "${REPO_DIR}/pages/ai/xx/status/scripts/git_auto_commit/commits_manager.sh" add <<'EEE'
 - change one
 EEE
 ```
-
 
 # Commit notes
 
@@ -792,12 +783,12 @@ Format: Conventional Commits, because version bump is calculated from it. One me
 
 Pick type from the actual change, don't ask:
 
-| bump  | when                                                                   | type                                                                     |
-| ----- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| major | existing usage stops working: removed/renamed API, changed behaviour   | any type with `!` (`feat!:`) + `BREAKING CHANGE:` footer                 |
-| minor | new backward compatible functionality                                  | `feat`                                                                   |
-| patch | bug fix, performance improvement                                       | `fix`, `perf`                                                            |
-| none  | no effect for users of the code                                        | `docs`, `refactor`, `test`, `chore`, `ci`, `build`, `style`              |
+| bump  | when                                                                 | type                                                        |
+| ----- | -------------------------------------------------------------------- | ----------------------------------------------------------- |
+| major | existing usage stops working: removed/renamed API, changed behaviour | any type with `!` (`feat!:`) + `BREAKING CHANGE:` footer    |
+| minor | new backward compatible functionality                                | `feat`                                                      |
+| patch | bug fix, performance improvement                                     | `fix`, `perf`                                               |
+| none  | no effect for users of the code                                      | `docs`, `refactor`, `test`, `chore`, `ci`, `build`, `style` |
 
 Rules:
 

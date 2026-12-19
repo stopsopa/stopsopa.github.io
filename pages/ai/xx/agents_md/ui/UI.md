@@ -720,7 +720,7 @@ snippets and md files don't differ in details. Separate button, formatting is ne
 - error: modal with the full message of prettier, the editor is not touched
 - the component doesn't know the editor: "dirty" flags etc. are up to `onFormatted` of the caller
 - used: bar of fixed buttons of `MdFileEditor.tsx` (in memory only, saved with "Save" - the save sequence below),
-  under the editor of the body in `SnippetEditor.tsx` (body sent without the padding of the editor)
+  footer of the modal of `SnippetEditor.tsx`, left of the save button (body sent without the padding of the editor)
 - a new editor which needs formatting: use `<PrettierButton>`
 - `data-testid`: `[testid]`, `[testid]-error`, `[testid]-error-message`, `[testid]-error-close`
 

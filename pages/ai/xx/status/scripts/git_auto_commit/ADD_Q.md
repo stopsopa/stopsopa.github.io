@@ -139,16 +139,16 @@ Don't pull before that, it brings the old version of the commit back. Scripts ne
 
 - `add_q.sh` - everything behind the keys. Commits and deletes notes by itself, so the keys work in every repository,
   also without the hooks below
-- `commits_queue.sh` - the only way to touch `.git/__commits/<branch>`: it is a FIFO queue of commit messages separated by
+- `commits_manager.sh` - the only way to touch `.git/__commits/<branch>`: it is a FIFO queue of commit messages separated by
   a line `-- >8 --` (read loosely: `-` one or more, spaces or tabs, `>8`, spaces or tabs, `-` one or more). The file exists only
   while there is at least one message. Commands: `add` (adds lines to the last message, unless they are there already),
   `push` (new message = separate future commit), `pull` (prints and removes the first one), `peek` (prints the first one),
   `count`. Every change prints `remaining in queue: N`. Scripts of `pages/ai` report their changes with
-  `echo "- my change" | /bin/bash commits_queue.sh add` (`pages/ai/PROMPT.md`)
+  `echo "- my change" | /bin/bash commits_manager.sh add` (`pages/ai/PROMPT.md`)
 - `list.md` - markers for `cmd+d` in section `# add_q` (the same format as in `ai.md`), for projects without section `# add_q` in `ai.md`
 - `prepare-commit-msg`, `post-commit` - git hooks, only for commits made without the keys (plain `git commit`, `ai commit`,
   message `.` typed by hand): put the first message of the queue (`peek`) into the commit message / pull it from the queue
-  after the commit (`commits_queue.sh` is copied next to them). Without them message `.` stays `.`. Copies are in
+  after the commit (`commits_manager.sh` is copied next to them). Without them message `.` stays `.`. Copies are in
   `.git/hooks`, installed by `ai status` -> `git auto commit message` (`../git_auto_commit.sh`)
 - global alias, because keys of Sublime Merge can run only git commands:
   ```sh

@@ -48,7 +48,7 @@ case ${_SHELL} in
 esac
 
 # commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
-COMMITS_QUEUE="${_DIR}/../status/scripts/git_auto_commit/commits_queue.sh"
+COMMITS_MANAGER="${_DIR}/../status/scripts/git_auto_commit/commits_manager.sh"
 
 # version of https://github.com/vercel-labs/skills used for all operations
 SKILLS_PACKAGE="skills"
@@ -98,7 +98,7 @@ EEE
   exit 1
 fi
 
-echo "chore(skills): install skills from skills-lock.json" | /bin/bash "${COMMITS_QUEUE}" add --if-changed .agents .claude/skills skills-lock.json || true
+echo "chore(skills): install skills from skills-lock.json" | /bin/bash "${COMMITS_MANAGER}" add --if-changed .agents .claude/skills skills-lock.json || true
 
 cat <<EEE
 ${GREEN}${BOLD}

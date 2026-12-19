@@ -36,7 +36,7 @@ case ${_SHELL} in
 esac
 
 # commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
-COMMITS_QUEUE="${_DIR}/git_auto_commit/commits_queue.sh"
+COMMITS_MANAGER="${_DIR}/git_auto_commit/commits_manager.sh"
 
 SUBJECT="context files"
 
@@ -179,7 +179,7 @@ case "${1}" in
 
       echo "${GREEN}${SUBJECT}: done${RESET}"
 
-      echo "chore(context): add date to names of context files" | /bin/bash "${COMMITS_QUEUE}" add --if-changed "${CONTEXT_DIR}" || true
+      echo "chore(context): add date to names of context files" | /bin/bash "${COMMITS_MANAGER}" add --if-changed "${CONTEXT_DIR}" || true
     fi
 
     pause

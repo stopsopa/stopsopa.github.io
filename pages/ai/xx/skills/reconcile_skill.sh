@@ -44,7 +44,7 @@ esac
 
 # commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script.
 # Not available when the script is piped into bash (curl ... | bash)
-COMMITS_QUEUE="${_DIR}/../status/scripts/git_auto_commit/commits_queue.sh"
+COMMITS_MANAGER="${_DIR}/../status/scripts/git_auto_commit/commits_manager.sh"
 
 DRY_RUN="0"
 if [ "${1}" = "--dry-run" ]; then
@@ -114,8 +114,8 @@ else
     fi
   done <<<"${TO_REMOVE}"
 
-  if [[ "${DRY_RUN}" = "0" && -f "${COMMITS_QUEUE}" ]]; then
-    echo "chore(skills): remove local skills which are installed globally" | /bin/bash "${COMMITS_QUEUE}" add --if-changed .agents .claude/skills skills-lock.json || true
+  if [[ "${DRY_RUN}" = "0" && -f "${COMMITS_MANAGER}" ]]; then
+    echo "chore(skills): remove local skills which are installed globally" | /bin/bash "${COMMITS_MANAGER}" add --if-changed .agents .claude/skills skills-lock.json || true
   fi
 fi
 

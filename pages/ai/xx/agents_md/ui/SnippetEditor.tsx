@@ -81,6 +81,8 @@ import { trimEmptyLines } from "./cutMd.ts";
  */
 const pad = (body: string) => `\n${body}\n`;
 
+import PrettierButton from "./PrettierButton.tsx";
+
 import SnippetPropagate from "./SnippetPropagate.tsx";
 
 import TagsField from "./TagsField.tsx";
@@ -599,6 +601,17 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
                 )}
               </span>
             )}
+            {/*
+              body formatted with prettier of the repository (PrettierButton.tsx), the same way md files of projects
+              are. Sent without the padding of the editor, padded again when it comes back.
+              In the footer, not under the editor: the wrapper of the editor is "no-gcp-css" (button without styles)
+            */}
+            <PrettierButton
+              getContent={() => trimEmptyLines(body)}
+              onFormatted={(content) => setBody(pad(trimEmptyLines(content)))}
+              disabled={loading || saving}
+              testid="agents-md-editor-body-prettier"
+            />
             {/* submits the form in the body of the modal */}
             <button
               type="submit"

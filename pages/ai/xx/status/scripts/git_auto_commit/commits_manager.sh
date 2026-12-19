@@ -16,6 +16,10 @@
 #   -- >8 --
 #   fix: wrong path in installer
 #
+# Option, always before the command:
+#   --branch <name>   work on .git/__commits/<name>, not on the file of the branch which is checked out
+#                     (also the way to point it to any other file in .git/__commits)
+#
 # Commands (message always on stdin):
 #   add   [--if-changed <path>...]  adds lines to the tail message (the one being built), skipping what is there already.
 #                                   Queue empty = it becomes the first message. This is what scripts report with
@@ -49,33 +53,34 @@
 # Usage:
 #   cd /any/git/repository
 #
-#   echo "feat: add popover" | /bin/bash /path/to/commits_queue.sh add
+#   echo "feat: add popover" | /bin/bash /path/to/commits_manager.sh add
 #       # added to .git/__commits/master, remaining in queue: 1
 #
-#   echo "- fix color of tooltip" | /bin/bash /path/to/commits_queue.sh add
+#   echo "- fix color of tooltip" | /bin/bash /path/to/commits_manager.sh add
 #       # added to the tail message, remaining in queue: 1
 #
-#   echo "- fix color of tooltip" | /bin/bash /path/to/commits_queue.sh add
+#   echo "- fix color of tooltip" | /bin/bash /path/to/commits_manager.sh add
 #       # already in .git/__commits/master, remaining in queue: 1
 #
-#   echo "fix: wrong path in installer" | /bin/bash /path/to/commits_queue.sh push
+#   echo "fix: wrong path in installer" | /bin/bash /path/to/commits_manager.sh push
 #       # second message, remaining in queue: 2
 #
-#   /bin/bash /path/to/commits_queue.sh add <<'EEE'
+#   /bin/bash /path/to/commits_manager.sh add <<'EEE'
 #   - change one
 #   - change two
 #   EEE
 #       # more lines at once, 'EEE' in quotes: $ and ` in the message are left alone
 #
-#   echo "chore(skills): update local skills" | /bin/bash /path/to/commits_queue.sh add --if-changed .agents skills-lock.json
+#   echo "chore(skills): update local skills" | /bin/bash /path/to/commits_manager.sh add --if-changed .agents skills-lock.json
 #       # for scripts which changed something in the project and don't know if it is worth a commit (pages/ai/PROMPT.md).
 #       # Added only when at least one of the paths (relative to current directory or absolute) has not committed changes:
 #       # ignored files and commands which changed nothing leave no note. Existing only before and removed now = changed.
 #       # Nothing to add, not a git repository, no branch: exit code 0 and no output, such script works anywhere
 #
-#   /bin/bash /path/to/commits_queue.sh peek      # message of the next commit, queue unchanged
-#   /bin/bash /path/to/commits_queue.sh pull      # the same, and it is gone from the queue (stderr: remaining in queue: 1)
-#   /bin/bash /path/to/commits_queue.sh count     # 1
+#   /bin/bash /path/to/commits_manager.sh peek      # message of the next commit, queue unchanged
+#   /bin/bash /path/to/commits_manager.sh pull      # the same, and it is gone from the queue (stderr: remaining in queue: 1)
+#   /bin/bash /path/to/commits_manager.sh count     # 1
+#   /bin/bash /path/to/commits_manager.sh --branch feat/x count     # the same for .git/__commits/feat/x
 #
 # Exit code:
 #   0 - done (also: it was there already, or --if-changed found nothing to add)
@@ -89,6 +94,22 @@ SEPARATOR="-- >8 --"
 SEPARATOR_RE=$'^-+[ \t]+>8[ \t]+-+$'
 
 SUBJECT_RE='^[a-z]+(\([^)]*\))?!?: '
+
+BRANCH_OVERRIDE=""
+
+if [[ "${1}" = "--branch" ]]; then
+
+  if [[ -z "${2}" ]]; then
+
+    echo "${0} error: --branch needs a name" >&2
+
+    exit 1
+  fi
+
+  BRANCH_OVERRIDE="${2}"
+
+  shift 2
+fi
 
 COMMAND="${1}"
 
@@ -178,7 +199,7 @@ if [[ "${COMMAND}" = "add" || "${COMMAND}" = "push" ]]; then
   if [[ -n "${IF_CHANGED}" ]]; then
 
     # empty also outside of a repository and for a path outside of it
-    if [[ -z "$(git status --porcelain -- "${@}" 2> /dev/null)" || -z "$(git branch --show-current)" ]]; then
+    if [[ -z "$(git status --porcelain -- "${@}" 2> /dev/null)" || -z "${BRANCH_OVERRIDE}$(git branch --show-current)" ]]; then
 
       exit 0
     fi
@@ -192,7 +213,12 @@ if ! GIT_COMMON_DIR_PATH="$(git rev-parse --git-common-dir 2> /dev/null)"; then
   exit 1
 fi
 
-BRANCH="$(git branch --show-current)"
+BRANCH="${BRANCH_OVERRIDE}"
+
+if [[ -z "${BRANCH}" ]]; then
+
+  BRANCH="$(git branch --show-current)"
+fi
 
 if [[ -z "${BRANCH}" ]]; then
 

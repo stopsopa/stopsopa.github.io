@@ -149,16 +149,16 @@ A branch which doesn't pass `"\${@}"` always shows its menu - don't create such 
 
 ## Commit notes: a leaf which changes the project reports it
 
-Message of the next commit is collected while working, in `.git/__commits/<branch>` ("notes", a queue of messages managed only by `commits_queue.sh`), and used by one key or `ai commit`
+Message of the next commit is collected while working, in `.git/__commits/<branch>` ("notes", a queue of messages managed only by `commits_manager.sh`), and used by one key or `ai commit`
 (design: `xx/status/scripts/git_auto_commit/ADD_Q.md`). Changes made by leaves land in the same commit as everything else, so a leaf
 which doesn't report them leaves files in the commit which nobody described. That is why **every leaf which changes files of the
-project in cwd has to add a note at the end**, with `xx/status/scripts/git_auto_commit/commits_queue.sh`:
+project in cwd has to add a note at the end**, with `xx/status/scripts/git_auto_commit/commits_manager.sh`:
 
 ```sh
 # commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
-COMMITS_QUEUE="${_DIR}/../status/scripts/git_auto_commit/commits_queue.sh"
+COMMITS_MANAGER="${_DIR}/../status/scripts/git_auto_commit/commits_manager.sh"
 
-echo "chore(skills): update local skills" | /bin/bash "${COMMITS_QUEUE}" add --if-changed .agents .claude/skills skills-lock.json || true
+echo "chore(skills): update local skills" | /bin/bash "${COMMITS_MANAGER}" add --if-changed .agents .claude/skills skills-lock.json || true
 ```
 
 - **in the script, not in `command` of `xx.ts`**: only the script knows if it changed anything, and direct calls report too
