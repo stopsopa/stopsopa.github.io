@@ -279,7 +279,7 @@ fn locate_fuzzy(md_lines: &[&str], old: &[String], threshold: usize) -> Found {
     let md_joined = md_lines.join("\n");
     let md_chars: Vec<Vec<char>> = md_lines.iter().map(|l| l.trim_end().chars().collect()).collect();
 
-    match matching::find_match(old, &md_joined, &md_chars) {
+    match matching::find_match(old, &md_joined, &md_chars, &mut matching::LineCosts::new()) {
         (similarity, Some((start, end))) if similarity >= threshold => Found::Replace(similarity, start, end),
         (similarity, _) => Found::NotFound(similarity),
     }
@@ -332,6 +332,9 @@ fn project_sync(projects: &Projects, project: &Project, library: &[&Snippet], re
 
     let project_dir = projects.project_dir_abs(project);
 
+    // costs of pairs of lines shared by all md files of the project (matching::LineCosts)
+    let mut costs = matching::LineCosts::new();
+
     for row in &project.md_files {
         let abs = project_dir.join(&row.md_file);
 
@@ -378,7 +381,7 @@ fn project_sync(projects: &Projects, project: &Project, library: &[&Snippet], re
             snippets.push(&changed);
         }
 
-        let found = projects::md_sync(&snippets, &content, &listed, request.threshold);
+        let found = projects::md_sync(&snippets, &content, &listed, request.threshold, &mut costs);
 
         for path in found.missing {
             if row.md_file == request.md_file && path == request.snippet {

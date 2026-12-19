@@ -83,7 +83,7 @@ pub(crate) fn find(content: &str, body: &[String], threshold: usize) -> Option<(
     let md_joined = md_lines.join("\n");
     let md_chars: Vec<Vec<char>> = md_lines.iter().map(|l| l.trim_end().chars().collect()).collect();
 
-    match matching::find_match(body, &md_joined, &md_chars) {
+    match matching::find_match(body, &md_joined, &md_chars, &mut matching::LineCosts::new()) {
         (similarity, Some(range)) if similarity >= threshold => Some(range),
         _ => None,
     }

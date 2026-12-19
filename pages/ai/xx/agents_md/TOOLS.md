@@ -86,6 +86,10 @@ List of all sections from the library, for each:
 ## Performance notes (only if it gets slow)
 
 - equal lines -> cost `0` without running Levenshtein; cache the cost per pair of lines
+  (done: `LineCosts` of `matcher/src/matching.rs`, one memo for all md files of a request - md files of projects are
+  near copies of each other, so the same pairs of lines repeat)
+- Levenshtein of two lines stops as soon as the distance is over the limit above which the cost is `1` anyway
+  (done: `levenshtein_bounded()` of `matcher/src/matching.rs`)
 - prefilter (shingling idea): hash every line of the target file once into a `Set`; a section with no line
   (or only very few) present in that set can be reported as "not found" without running Sellers
 - only two rows of the matrix are needed for the distance, the full matrix (or a second pass on reversed input)

@@ -178,17 +178,25 @@ pub struct MdSync {
  * One md file against its "snippets" list - the rule of "in sync" from the top comment, in one place:
  * used by status() (cmd "projects") and by propagate.rs (only projects in sync are touched).
  *
- *   md_sync(&state.snippets(), &content_of_md_file, &row.snippets, 77)
+ *   md_sync(&state.snippets(), &content_of_md_file, &row.snippets, 77, &mut costs)
  *     -> MdSync { missing: ["css/a.md"], extra: [], conflicts: [] }
  *
  * Empty content (also an md file which is not on the disk): nothing matches, everything listed is missing.
+ *
+ * costs: memo of costs of pairs of lines (matching::LineCosts), one for all md files of a request
  */
-pub fn md_sync(snippets: &[&Snippet], content: &str, listed: &[String], threshold: usize) -> MdSync {
+pub fn md_sync(
+    snippets: &[&Snippet],
+    content: &str,
+    listed: &[String],
+    threshold: usize,
+    costs: &mut matching::LineCosts,
+) -> MdSync {
     // matching snippets with the lines of their match, sorted by path (as "snippets" are)
     let found: Vec<(String, (usize, usize))> = if content.trim().is_empty() {
         Vec::new()
     } else {
-        matching::matching_ranges(snippets, content, threshold)
+        matching::matching_ranges(snippets, content, threshold, costs)
     };
 
     let matching: BTreeSet<String> = found.iter().map(|(path, _)| path.clone()).collect();
@@ -556,6 +564,9 @@ impl Projects {
 
         let mut result: Vec<(String, Vec<String>)> = Vec::new();
 
+        // costs of pairs of lines shared by all md files of the project (matching::LineCosts)
+        let mut costs = matching::LineCosts::new();
+
         for row in &project.md_files {
             let file = base.join(&row.md_file);
 
@@ -569,7 +580,7 @@ impl Projects {
                 continue;
             }
 
-            let found: Vec<String> = matching::matching_ranges(snippets, &content, threshold)
+            let found: Vec<String> = matching::matching_ranges(snippets, &content, threshold, &mut costs)
                 .into_iter()
                 .map(|(path, _)| path)
                 .collect();
@@ -726,6 +737,9 @@ impl Projects {
     pub fn status(&self, snippets: &[&Snippet], threshold: usize, only: Option<&str>, exclude_missing: bool) -> String {
         let mut items: Vec<String> = Vec::new();
 
+        // md files of projects are near copies of each other: costs of pairs of lines shared by all of them
+        let mut costs = matching::LineCosts::new();
+
         for (name, entry) in &self.entries {
             if only.is_some_and(|only| only != name) {
                 continue;
@@ -800,7 +814,7 @@ impl Projects {
                     missing,
                     extra,
                     conflicts,
-                } = md_sync(snippets, &content, &row.snippets, threshold);
+                } = md_sync(snippets, &content, &row.snippets, threshold, &mut costs);
 
                 /*
                  * stale: listed and matching (similarity >= threshold, so not "missing"), but the text in the md
@@ -818,7 +832,7 @@ impl Projects {
                 let stale: Vec<(String, usize)> = if present.is_empty() || content.trim().is_empty() {
                     Vec::new()
                 } else {
-                    matching::similarities(&present, &content)
+                    matching::similarities(&present, &content, &mut costs)
                         .into_iter()
                         .filter(|(_, similarity)| *similarity < 100)
                         .collect()
@@ -887,6 +901,9 @@ impl Projects {
 
         let mut not_in_sync: BTreeSet<String> = BTreeSet::new();
 
+        // md files of projects are near copies of each other: costs of pairs of lines shared by all of them
+        let mut costs = matching::LineCosts::new();
+
         for (name, entry) in &self.entries {
             let project = match entry {
                 Ok(project) => project,
@@ -931,7 +948,7 @@ impl Projects {
                 let found: Vec<(String, usize)> = if content.trim().is_empty() {
                     listed.iter().map(|s| (s.path.clone(), 0)).collect()
                 } else {
-                    matching::similarities(&listed, &content)
+                    matching::similarities(&listed, &content, &mut costs)
                 };
 
                 for (path, similarity) in found {

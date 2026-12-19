@@ -10,6 +10,8 @@
  * For every snippet: exact substring check of its body, otherwise Sellers on lines.
  */
 
+use std::collections::HashMap;
+
 use crate::json;
 use crate::snippet::Snippet;
 
@@ -51,12 +53,69 @@ pub fn levenshtein(a: &[char], b: &[char]) -> usize {
 }
 
 /**
+ * levenshtein() which gives up as soon as the distance is known to be over `max`: None = over `max`,
+ * Some(distance) = exactly what levenshtein() returns.
+ *
+ *   levenshtein_bounded(&kitten, &sitting, 3) -> Some(3)
+ *   levenshtein_bounded(&kitten, &sitting, 2) -> None
+ *
+ * Why: line_cost() needs the exact distance only for similar lines (up to LINE_SAME_LIMIT), every other pair
+ * costs 1 no matter how different it is. Sellers compares every line of a snippet with every line of the md file
+ * and nearly all those pairs are unrelated lines, so computing their full distance was ~98% of the time of
+ * cmd "projects" (profiled). The lowest value of a row never goes down in the next rows and the final distance is
+ * not lower than it, so once a whole row is over `max` the result can't be within `max` anymore.
+ *
+ * `prev` and `cur` are the two rows of the matrix, given by the caller to not allocate them for every pair of lines.
+ */
+fn levenshtein_bounded(a: &[char], b: &[char], max: usize, prev: &mut Vec<usize>, cur: &mut Vec<usize>) -> Option<usize> {
+    prev.clear();
+    prev.extend(0..=b.len());
+
+    cur.clear();
+    cur.resize(b.len() + 1, 0);
+
+    for i in 1..=a.len() {
+        cur[0] = i;
+
+        let mut lowest = i;
+
+        for j in 1..=b.len() {
+            let replace = prev[j - 1] + if a[i - 1] == b[j - 1] { 0 } else { 1 };
+            let delete = prev[j] + 1;
+            let insert = cur[j - 1] + 1;
+
+            let value = replace.min(delete).min(insert);
+
+            cur[j] = value;
+
+            if value < lowest {
+                lowest = value;
+            }
+        }
+
+        if lowest > max {
+            return None;
+        }
+
+        std::mem::swap(prev, cur);
+    }
+
+    let distance = prev[b.len()];
+
+    if distance > max {
+        None
+    } else {
+        Some(distance)
+    }
+}
+
+/**
  * Cost of replacing line `a` with line `b`:
  *   0        - the same line
  *   0 .. 0.5 - similar lines: levenshtein / length of the longer one
  *   1        - different lines (see LINE_SAME_LIMIT)
  */
-fn line_cost(a: &[char], b: &[char]) -> f64 {
+fn line_cost(a: &[char], b: &[char], prev: &mut Vec<usize>, cur: &mut Vec<usize>) -> f64 {
     if a == b {
         return 0.0;
     }
@@ -69,12 +128,96 @@ fn line_cost(a: &[char], b: &[char]) -> f64 {
         return 1.0;
     }
 
-    let ratio = levenshtein(a, b) as f64 / longer as f64;
+    // the highest distance which still is "the same line after edit", above it the cost is 1 anyway
+    let max = (longer as f64 * LINE_SAME_LIMIT).floor() as usize;
+
+    let distance = match levenshtein_bounded(a, b, max, prev, cur) {
+        Some(distance) => distance,
+        None => return 1.0,
+    };
+
+    let ratio = distance as f64 / longer as f64;
 
     if ratio > LINE_SAME_LIMIT {
         1.0
     } else {
         ratio
+    }
+}
+
+/**
+ * Memo of line_cost(): the cost of every pair of lines (line of a snippet, line of an md file) is computed once
+ * for as long as this value lives.
+ *
+ *   let mut costs = LineCosts::new();
+ *
+ *   find_match(&snippet.body, &md_joined, &md_chars, &mut costs);       // pairs computed
+ *   find_match(&snippet.body, &other_joined, &other_chars, &mut costs); // pairs already seen are taken from the memo
+ *
+ * Why: md files of projects are mostly built from the same snippets, so they are near copies of each other, and
+ * cmd "projects" / "snippets" run every snippet against every one of them - the same pairs of lines again and again.
+ * Meant to live for one request (one per call of Projects::status(), one per md file elsewhere): it is never
+ * invalidated, only dropped, so it can't return anything else than line_cost() would.
+ *
+ * Lines are interned (the same text = the same id), so a pair is looked up by two numbers, not by two texts.
+ */
+pub struct LineCosts {
+    // text of a line -> its id
+    ids: HashMap<Vec<char>, u32>,
+
+    // id -> text of the line
+    lines: Vec<Vec<char>>,
+
+    // (id of the line of the snippet, id of the line of the md file) -> line_cost()
+    costs: HashMap<(u32, u32), f64>,
+
+    // two rows of the matrix of levenshtein_bounded(), reused for all pairs of lines
+    prev: Vec<usize>,
+    cur: Vec<usize>,
+}
+
+impl LineCosts {
+    pub fn new() -> LineCosts {
+        LineCosts {
+            ids: HashMap::new(),
+            lines: Vec::new(),
+            costs: HashMap::new(),
+            prev: Vec::new(),
+            cur: Vec::new(),
+        }
+    }
+
+    // id of the line: the same text always gets the same id
+    fn id(&mut self, line: &[char]) -> u32 {
+        if let Some(id) = self.ids.get(line) {
+            return *id;
+        }
+
+        let id = self.lines.len() as u32;
+
+        self.lines.push(line.to_vec());
+
+        self.ids.insert(line.to_vec(), id);
+
+        id
+    }
+
+    // line_cost() of two lines given by their ids
+    fn cost(&mut self, a: u32, b: u32) -> f64 {
+        // the same id = the same text
+        if a == b {
+            return 0.0;
+        }
+
+        if let Some(cost) = self.costs.get(&(a, b)) {
+            return *cost;
+        }
+
+        let cost = line_cost(&self.lines[a as usize], &self.lines[b as usize], &mut self.prev, &mut self.cur);
+
+        self.costs.insert((a, b), cost);
+
+        cost
     }
 }
 
@@ -86,8 +229,15 @@ fn line_cost(a: &[char], b: &[char]) -> f64 {
  *   snippet_lines - lines of the snippet, without empty lines at the beginning and at the end
  *   md_joined     - lines of the md file joined with "\n" (for the exact check)
  *   md_chars      - lines of the md file with trailing whitespace trimmed (for Sellers)
+ *   costs         - memo of costs of pairs of lines (LineCosts above), `&mut LineCosts::new()` when there is
+ *                   nothing to share it with
  */
-pub fn find_match(snippet_lines: &[String], md_joined: &str, md_chars: &[Vec<char>]) -> (usize, Option<(usize, usize)>) {
+pub fn find_match(
+    snippet_lines: &[String],
+    md_joined: &str,
+    md_chars: &[Vec<char>],
+    costs: &mut LineCosts,
+) -> (usize, Option<(usize, usize)>) {
     // 1. exact check: the only way to get 100
     let needle = snippet_lines.join("\n");
 
@@ -105,6 +255,10 @@ pub fn find_match(snippet_lines: &[String], md_joined: &str, md_chars: &[Vec<cha
     let n = md_chars.len();
     let w = n + 1;
 
+    // lines as ids of the memo
+    let p_ids: Vec<u32> = p.iter().map(|l| costs.id(l)).collect();
+    let md_ids: Vec<u32> = md_chars.iter().map(|l| costs.id(l)).collect();
+
     // cost[(i - 1) * n + (j - 1)] = cost of replacing line i of the snippet with line j of the md file
     let mut cost = vec![0.0f64; m * n];
 
@@ -115,7 +269,7 @@ pub fn find_match(snippet_lines: &[String], md_joined: &str, md_chars: &[Vec<cha
         d[i * w] = i as f64;
 
         for j in 1..=n {
-            let c = line_cost(&p[i - 1], &md_chars[j - 1]);
+            let c = costs.cost(p_ids[i - 1], md_ids[j - 1]);
 
             cost[(i - 1) * n + (j - 1)] = c;
 
@@ -202,8 +356,10 @@ pub fn run(snippets: &[&Snippet], md_content: &str, min_similarity: usize) -> St
 
     let mut items: Vec<String> = Vec::new();
 
+    let mut costs = LineCosts::new();
+
     for snippet in snippets {
-        let (similarity, range) = find_match(&snippet.body, &md_joined, &md_chars);
+        let (similarity, range) = find_match(&snippet.body, &md_joined, &md_chars, &mut costs);
 
         // below min_similarity the snippet is "not found": positions are null, similarity stays
         let found = if similarity >= min_similarity { range } else { None };
@@ -231,20 +387,27 @@ pub const DEFAULT_MIN_SIMILARITY: usize = 50;
  * (../ui/MdFileSnippets.tsx): position found (with the default min_similarity) and similarity >= threshold.
  * Used by cmd "projects" (projects.rs).
  *
- *   matching::matching(&state.snippets(), &md_content, 77) -> ["css/nesting.md", "node_js/strip.md"]
+ *   matching::matching(&state.snippets(), &md_content, 77, &mut costs) -> ["css/nesting.md", "node_js/strip.md"]
  *
  * With the range of lines of each match (1-based, inclusive, similarity_start - similarity_end) - to tell which
  * matching snippets overlap each other (projects.rs, MATCHER.md "Overlapping snippets"):
  *
- *   matching::matching_ranges(&state.snippets(), &md_content, 77) -> [("css/nesting.md", (12, 20)), ...]
+ *   matching::matching_ranges(&state.snippets(), &md_content, 77, &mut costs) -> [("css/nesting.md", (12, 20)), ...]
+ *
+ * costs: memo shared by all md files of one request (LineCosts)
  */
 #[allow(dead_code)]
-pub fn matching(snippets: &[&Snippet], md_content: &str, threshold: usize) -> Vec<String> {
-    matching_ranges(snippets, md_content, threshold).into_iter().map(|(path, _)| path).collect()
+pub fn matching(snippets: &[&Snippet], md_content: &str, threshold: usize, costs: &mut LineCosts) -> Vec<String> {
+    matching_ranges(snippets, md_content, threshold, costs).into_iter().map(|(path, _)| path).collect()
 }
 
 // see matching() above
-pub fn matching_ranges(snippets: &[&Snippet], md_content: &str, threshold: usize) -> Vec<(String, (usize, usize))> {
+pub fn matching_ranges(
+    snippets: &[&Snippet],
+    md_content: &str,
+    threshold: usize,
+    costs: &mut LineCosts,
+) -> Vec<(String, (usize, usize))> {
     let md_lines: Vec<&str> = md_content.lines().collect();
     let md_joined = md_lines.join("\n");
     let md_chars: Vec<Vec<char>> = md_lines.iter().map(|l| l.trim_end().chars().collect()).collect();
@@ -254,7 +417,7 @@ pub fn matching_ranges(snippets: &[&Snippet], md_content: &str, threshold: usize
     snippets
         .iter()
         .filter_map(|snippet| {
-            let (similarity, range) = find_match(&snippet.body, &md_joined, &md_chars);
+            let (similarity, range) = find_match(&snippet.body, &md_joined, &md_chars, costs);
 
             match range {
                 Some(range) if similarity >= min => Some((snippet.path.clone(), range)),
@@ -269,16 +432,16 @@ pub fn matching_ranges(snippets: &[&Snippet], md_content: &str, threshold: usize
  * order. No thresholds, no positions - for "is this snippet exactly in that md file" (projects.rs snippets_status(),
  * MATCHER.md "Snippets in sync").
  *
- *   matching::similarities(&listed, &md_content) -> [("css/nesting.md", 100), ("node_js/strip.md", 83)]
+ *   matching::similarities(&listed, &md_content, &mut costs) -> [("css/nesting.md", 100), ("node_js/strip.md", 83)]
  */
-pub fn similarities(snippets: &[&Snippet], md_content: &str) -> Vec<(String, usize)> {
+pub fn similarities(snippets: &[&Snippet], md_content: &str, costs: &mut LineCosts) -> Vec<(String, usize)> {
     let md_lines: Vec<&str> = md_content.lines().collect();
     let md_joined = md_lines.join("\n");
     let md_chars: Vec<Vec<char>> = md_lines.iter().map(|l| l.trim_end().chars().collect()).collect();
 
     snippets
         .iter()
-        .map(|snippet| (snippet.path.clone(), find_match(&snippet.body, &md_joined, &md_chars).0))
+        .map(|snippet| (snippet.path.clone(), find_match(&snippet.body, &md_joined, &md_chars, costs).0))
         .collect()
 }
 
@@ -302,7 +465,7 @@ fn similarity_in(snippet: &[String], md: &[String]) -> usize {
     let md_joined = md.join("\n");
     let md_chars: Vec<Vec<char>> = md.iter().map(|l| l.trim_end().chars().collect()).collect();
 
-    find_match(snippet, &md_joined, &md_chars).0
+    find_match(snippet, &md_joined, &md_chars, &mut LineCosts::new()).0
 }
 
 /**
