@@ -89,6 +89,8 @@ const SYNTAXES: [string, string][] = [
 
 import MdFileSnippets from "./MdFileSnippets.tsx";
 
+import PrettierButton from "./PrettierButton.tsx";
+
 import { AceBridge, scrollPageTo } from "./bridge/AceBridge.ts";
 
 import { MarkdownBridge } from "./bridge/MarkdownBridge.ts";
@@ -664,6 +666,32 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
         >
           ↑ Top
         </button>
+
+        {/*
+          formats the content of the editor with prettier of the repository (PrettierButton.tsx), in memory only:
+          it is saved with "Save", the regular way
+        */}
+        <PrettierButton
+          getContent={() => ace()?.getContent()}
+          filename={md_file.split("/").pop()}
+          disabled={file === null || loading || saving}
+          testid="agents-md-md-file-prettier"
+          onFormatted={(content, changed) => {
+            if (changed) {
+              ace()?.setContent(content);
+
+              // assigning .value doesn't fire "input"
+              setSaved(false);
+
+              setForced(false);
+
+              setDirty(content !== baseline.current);
+
+              // matching snippets of the md file are counted again
+              setEdits((edits) => edits + 1);
+            }
+          }}
+        />
 
         {/*
           "Pull": reloads the file from the disk, edits not saved are lost - so only after confirmation.

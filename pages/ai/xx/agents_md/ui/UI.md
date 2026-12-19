@@ -701,6 +701,29 @@ nothing selected (Ace selects all on assigning).
 - used by `MdFileEditor.tsx` (tab "Project") and `SnippetEditor.tsx` (form of a snippet). Only what is Ace's alone
   goes through `getAce()` of `AceBridge`: scrolling to the cursor and following its moves (`revealCursor()` of both)
 
+### Button "Prettier": `<PrettierButton>`
+
+`PrettierButton.tsx`: formats the content of an editor with prettier of the repository on the server
+(`POST /agents_md/prettier`, `../express/ENDPOINTS.md`) - the same formatting md files of projects get, so
+snippets and md files don't differ in details. Separate button, formatting is never hidden in "Save".
+
+```tsx
+<PrettierButton
+  getContent={() => ace()?.getContent()} // read at the moment of the click, undefined = nothing happens
+  onFormatted={(content, changed) => ace()?.setContent(content)}
+  filename="AGENTS.md" // optional, extension picks the parser, default "file.md"
+  testid="agents-md-md-file-prettier"
+/>
+```
+
+- request on its way: button disabled + spinner in it
+- error: modal with the full message of prettier, the editor is not touched
+- the component doesn't know the editor: "dirty" flags etc. are up to `onFormatted` of the caller
+- used: bar of fixed buttons of `MdFileEditor.tsx` (in memory only, saved with "Save" - the save sequence below),
+  under the editor of the body in `SnippetEditor.tsx` (body sent without the padding of the editor)
+- a new editor which needs formatting: use `<PrettierButton>`
+- `data-testid`: `[testid]`, `[testid]-error`, `[testid]-error-message`, `[testid]-error-close`
+
 ### Save sequence
 
 The server side is described in `../express/ENDPOINTS.md` "Save sequence". **Every future way of saving a file from

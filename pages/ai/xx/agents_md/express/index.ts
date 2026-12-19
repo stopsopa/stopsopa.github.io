@@ -32,6 +32,7 @@ import matcherStatus from "./matcherStatus.ts";
 import matcherStop from "./matcherStop.ts";
 import matcherCompare from "./matcherCompare.ts";
 import config from "./config.ts";
+import prettierFormat from "./prettier.ts";
 import snippet from "./snippet/index.ts";
 import project from "./project/index.ts";
 import git from "./git/index.ts";
@@ -75,6 +76,9 @@ router.post("/matcher/compare", matcherCompare);
 
 // config.json of agents_md (the file of AGENTS_MD_STORAGE/config.json) for the browser, see config.ts
 router.get("/config", config);
+
+// format a text with prettier of this repository (prettier.config.cjs), nothing is written, see prettier.ts
+router.post("/prettier", prettierFormat);
 
 // CRUD of snippets from AGENTS_MD_STORAGE/snippets (no way out of that directory): GET, POST, PUT, DELETE /snippet,
 // see snippet/index.ts

@@ -690,6 +690,18 @@ export default function SnippetEditor({ open, mode, file, allTags, onSaved, onCa
                 readonly: loading ? "" : undefined,
                 "data-testid": "agents-md-editor-body",
               })}
+              {/*
+                under the editor: body formatted with prettier of the repository (PrettierButton.tsx), the same way
+                md files of projects are. Sent without the padding of the editor, padded again when it comes back
+              */}
+              <div className="agents_md_editor_body_tools">
+                <PrettierButton
+                  getContent={() => trimEmptyLines(body)}
+                  onFormatted={(content) => setBody(pad(trimEmptyLines(content)))}
+                  disabled={loading || saving}
+                  testid="agents-md-editor-body-prettier"
+                />
+              </div>
             </Tab>
             <Tab label="preview" buttonProps={{ "data-testid": "agents-md-editor-body-tab-preview" }}>
               {body.trim() ? null : (

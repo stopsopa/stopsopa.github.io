@@ -360,6 +360,35 @@ curl "http://localhost:${NODE_API_PORT}/agents_md/config" | jq
 | ------ | ------------------------------------------------------------------------------ |
 | `500`  | `AGENTS_MD_STORAGE/config.json` not set, file can't be read, not a json object |
 
+## POST /agents_md/prettier
+
+Formats a text with prettier and returns it, **nothing is written to the disk**. Module `prettier.ts`. Md files of
+projects are formatted with prettier, texts edited in the UI were not - the same text differed in details and
+matcher reported lower similarity. Used by the button `<PrettierButton>` (`../ui/PrettierButton.tsx`).
+
+- prettier: the package from `node_modules` of this repository (imported, no global binary, no child process)
+- config: `prettier.config.cjs` of the root of the repository, resolved for the virtual path `<root>/<filename>`
+  (so its `overrides` work), read on every request
+- `filename` (optional, default `file.md`): name only, no directory - its extension picks the parser
+- no temporary file, so `.prettierignore` doesn't matter
+
+```bash
+curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/prettier" -H "Content-Type: application/json" \
+  -d '{"content": "#  title\n\n\n* a", "filename": "AGENTS.md"}' | jq
+```
+
+```json
+{
+  "content": "# title\n\n- a\n",
+  "changed": true
+}
+```
+
+| status | when                                                                                             |
+| ------ | ------------------------------------------------------------------------------------------------ |
+| `400`  | `content` missing / not a string, `filename` empty or with a directory                           |
+| `422`  | prettier refused the text (syntax error, no parser for the extension) - its full message in `error` |
+
 ## Snippet CRUD: /agents_md/snippet
 
 | verb     | action | module              | success |

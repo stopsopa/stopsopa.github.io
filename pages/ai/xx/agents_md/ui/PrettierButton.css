@@ -1,0 +1,34 @@
+/* styles of PrettierButton.tsx: spinner in the button while the request is on its way, error in the modal */
+
+.agents_md_prettier {
+  .agents_md_prettier_spinner {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 8px;
+    vertical-align: -1px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: agents_md_prettier_spin 0.7s linear infinite;
+  }
+}
+
+/* full message of prettier (code frame of a syntax error): monospace, lines as they are, scroll when too wide */
+.agents_md_prettier_error {
+  max-height: 60vh;
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+  background: #fce8e6;
+  color: #a50e0e;
+  border-radius: 4px;
+  font-size: 12px;
+  white-space: pre;
+}
+
+@keyframes agents_md_prettier_spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

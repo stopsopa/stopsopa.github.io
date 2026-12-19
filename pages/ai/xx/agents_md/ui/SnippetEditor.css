@@ -3,6 +3,13 @@
   /* room for the floating label of the first field */
   padding-top: 8px;
 
+  /* buttons under the editor of the body ("Prettier") */
+  .agents_md_editor_body_tools {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 8px;
+  }
+
   /* body of the snippet: <ace-editor> (as high as its content) with a plain label above it, not a gcp-css field */
   .agents_md_editor_body {
     /* the same space below as under gcp-css fields (variable set in agents_md.entry.css) */
