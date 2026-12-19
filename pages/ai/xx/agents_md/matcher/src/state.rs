@@ -21,11 +21,13 @@
  * So calling them twice for the same change (crud did it, then the watcher saw the same file) is harmless.
  */
 
+use std::cell::{RefCell, RefMut};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::log;
+use crate::matching::LineCosts;
 use crate::projects::Projects;
 use crate::snippet::{self, Snippet};
 
@@ -45,6 +47,14 @@ pub struct State {
     pub projects: Projects,
     // canonical path of AGENTS_MD_STORAGE/reports: reports of changed snippets (propagate.rs) and journal.json (journal.rs)
     pub reports_dir: PathBuf,
+    /*
+     * Memo of costs of pairs of lines (matching::LineCosts), kept between requests: without it every cmd
+     * "projects" computed the very same levenshtein of the very same lines again (OPTIMISE.md "second look").
+     * Not a cache of results - nothing to invalidate when files change, see the comment of LineCosts.
+     * RefCell: handlers which only read the state (&State) have to add pairs to it. Safe: State is behind
+     * the mutex of the server, one request at a time. Use it only through line_costs().
+     */
+    line_costs: RefCell<LineCosts>,
 }
 
 impl State {
@@ -57,7 +67,29 @@ impl State {
             version: 0,
             stop_requested: false,
             entries: BTreeMap::new(),
+            line_costs: RefCell::new(LineCosts::new()),
         }
+    }
+
+    /**
+     * The memo of costs of pairs of lines for one request - take it once and give it to everything the request
+     * runs (don't call it again while the first one is still in use: RefCell panics on the second borrow):
+     *
+     *   state.projects.status(&state.snippets(), 77, None, false, &mut state.line_costs())
+     *
+     * Before giving it away the memory is checked: a memo which grew over its limit is dropped
+     * (LineCosts::reset_when_big()), that request then pays the full price once.
+     */
+    pub fn line_costs(&self) -> RefMut<'_, LineCosts> {
+        let mut costs = self.line_costs.borrow_mut();
+
+        let pairs = costs.pairs();
+
+        if costs.reset_when_big() {
+            log(&format!("memo of costs of lines dropped: {} pairs was over the limit", pairs));
+        }
+
+        costs
     }
 
     // number of all entries (valid and invalid)

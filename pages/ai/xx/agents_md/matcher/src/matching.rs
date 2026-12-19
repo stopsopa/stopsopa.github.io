@@ -2,7 +2,7 @@
  * cmd "match": finds snippets in an md file (AGENTS.md, CLAUDE.md ...): how similar the found text is and where
  * it is. Full spec: MATCHER.md "Similarity", algorithms: ../TOOLS.md
  *
- *   matching::run(&snippets, &md_content, 50)
+ *   matching::run(&snippets, &md_content, 50, &mut state.line_costs())
  *     -> {"snippet":"css.md","similarity":100,"similarity_start":5,"similarity_end":8,
  *         "description":"...","created":"...","tags":[]},{...}
  *        (json of the elements of "list", without the brackets)
@@ -159,8 +159,21 @@ fn line_cost(a: &[char], b: &[char], prev: &mut Vec<usize>, cur: &mut Vec<usize>
  * Meant to live for one request (one per call of Projects::status(), one per md file elsewhere): it is never
  * invalidated, only dropped, so it can't return anything else than line_cost() would.
  *
+ * Since OPTIMISE.md "second look": cmd "projects", "project", "snippets", "match" and the check of cmd
+ * "project_delete" don't create their own anymore, they all use the one kept in State (State::line_costs()), so it
+ * lives as long as the process and a repeated request finds all its pairs computed. Still nothing to invalidate:
+ * the cost is a pure function of the two texts, a changed md file / snippet = other lines = other pairs. The only
+ * thing to watch is memory, see MAX_PAIRS and reset_when_big().
+ *
  * Lines are interned (the same text = the same id), so a pair is looked up by two numbers, not by two texts.
  */
+/**
+ * Limit of memory of a memo which lives between requests: more pairs than this -> the whole memo is dropped
+ * (reset_when_big()) and the next request computes what it needs again. One pair is ~17 bytes of the hash table,
+ * which keeps up to 2x more room than pairs: 2 000 000 pairs = up to ~70 MB.
+ */
+const MAX_PAIRS: usize = 2_000_000;
+
 pub struct LineCosts {
     // text of a line -> its id
     ids: HashMap<Vec<char>, u32>,
@@ -185,6 +198,26 @@ impl LineCosts {
             prev: Vec::new(),
             cur: Vec::new(),
         }
+    }
+
+    // number of remembered pairs of lines
+    pub fn pairs(&self) -> usize {
+        self.costs.len()
+    }
+
+    /**
+     * Drops everything when the memo is over MAX_PAIRS. Returns true when it did.
+     * Only between requests (State::line_costs()), never in the middle of find_match(): ids of lines it works
+     * with would point to nothing.
+     */
+    pub fn reset_when_big(&mut self) -> bool {
+        if self.costs.len() <= MAX_PAIRS {
+            return false;
+        }
+
+        *self = LineCosts::new();
+
+        true
     }
 
     // id of the line: the same text always gets the same id
@@ -348,18 +381,18 @@ pub fn find_match(
 /**
  * Matches every given snippet against the md file and returns json of "list" (without the brackets),
  * one element per snippet, in the given order.
+ *
+ * costs: memo of costs of pairs of lines (LineCosts), the one of State: `&mut state.line_costs()`
  */
-pub fn run(snippets: &[&Snippet], md_content: &str, min_similarity: usize) -> String {
+pub fn run(snippets: &[&Snippet], md_content: &str, min_similarity: usize, costs: &mut LineCosts) -> String {
     let md_lines: Vec<&str> = md_content.lines().collect();
     let md_joined = md_lines.join("\n");
     let md_chars: Vec<Vec<char>> = md_lines.iter().map(|l| l.trim_end().chars().collect()).collect();
 
     let mut items: Vec<String> = Vec::new();
 
-    let mut costs = LineCosts::new();
-
     for snippet in snippets {
-        let (similarity, range) = find_match(&snippet.body, &md_joined, &md_chars, &mut costs);
+        let (similarity, range) = find_match(&snippet.body, &md_joined, &md_chars, costs);
 
         // below min_similarity the snippet is "not found": positions are null, similarity stays
         let found = if similarity >= min_similarity { range } else { None };

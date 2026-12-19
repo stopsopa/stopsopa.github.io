@@ -129,7 +129,7 @@ fn match_md(state: &State, data: &Json) -> Result<String, Failure> {
     Ok(format!(
         "\"md_file\":{},\"list\":[{}]",
         json::string(file),
-        matching::run(&selected, &md_content, min_similarity)
+        matching::run(&selected, &md_content, min_similarity, &mut state.line_costs())
     ))
 }
 
@@ -341,7 +341,9 @@ fn projects_status(state: &State, data: &Json) -> Result<String, Failure> {
     Ok(format!(
         "\"threshold\":{},\"projects\":[{}]",
         threshold,
-        state.projects.status(&state.snippets(), threshold, None, exclude_missing)
+        state
+            .projects
+            .status(&state.snippets(), threshold, None, exclude_missing, &mut state.line_costs())
     ))
 }
 
@@ -398,7 +400,7 @@ fn project_delete(state: &mut State, data: &Json) -> Result<String, Failure> {
     if !project.deleted {
         remaining = state
             .projects
-            .remaining(&project, &state.snippets(), threshold)
+            .remaining(&project, &state.snippets(), threshold, &mut state.line_costs())
             .map_err(|message| fail(500, &message))?;
 
         if !dryrun {
@@ -493,7 +495,9 @@ fn project_status(state: &mut State, data: &Json) -> Result<String, Failure> {
     Ok(format!(
         "\"threshold\":{},\"project\":{}",
         threshold,
-        state.projects.status(&state.snippets(), threshold, Some(&name), false)
+        state
+            .projects
+            .status(&state.snippets(), threshold, Some(&name), false, &mut state.line_costs())
     ))
 }
 
@@ -507,7 +511,10 @@ fn snippets_status(state: &State) -> Result<String, Failure> {
         return Err(fail(500, "env var AGENTS_MD_STORAGE was not set when the matcher process started"));
     }
 
-    Ok(format!("\"snippets\":[{}]", state.projects.snippets_status(&state.snippets())))
+    Ok(format!(
+        "\"snippets\":[{}]",
+        state.projects.snippets_status(&state.snippets(), &mut state.line_costs())
+    ))
 }
 
 // {"cmd":"search","query":{...}} - no "query" is the same as {}: all snippets

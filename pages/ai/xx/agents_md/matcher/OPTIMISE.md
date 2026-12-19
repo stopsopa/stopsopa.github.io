@@ -116,6 +116,104 @@ the first time in the request. Hashing of the memo is ~4% of the samples.
   without Sellers): not tried. Careful: Sellers also gives the similarity number which is shown in the UI, the
   prefilter can only be used where the number doesn't matter (below `min_similarity` / threshold).
 
+# 2026-12-19 (second look): still 0.67 - 0.77s, why
+
+Nothing was changed in the code here, only measured. Everything is in sync (11 projects, 22 md files, no
+missing / extra / conflicts, threshold 50) and it still costs the same on every request.
+
+## Measured
+
+- without `?sync=1`: 0.01s, with it: 0.67 - 0.77s (two outliers ~1s). Still all of it in matcher
+- `sample` during 6 requests: ~95% of the samples of the working thread in `find_match` (2975 of ~3150),
+  per request ~590 of ~620 in one group of offsets (`find_match + 1792, 1704 ...`) = one tight loop = the inlined
+  `levenshtein_bounded()`. The rest of `find_match` (Sellers matrix, traceback): ~30 samples = ~5%.
+  Hashing of the memo: ~4% (`Sip13` 76 + `hash_one` 58). Substring search: ~1%. Reading files: nothing
+- one project at a time (`GET /agents_md/project/sync?name=...`, the same code, memo of one project only):
+
+  | project | time |
+  | --- | --- |
+  | 7 small ones (`AGENTS.md` ~300 lines) | 0.19 - 0.23s each |
+  | `telazekah-machines`, `tools-old` | 0.25 - 0.28s |
+  | `~~claude` | 0.41s |
+  | `stopsopa.github.io` (`AGENTS.md` 752 lines) | **0.64s** |
+  | sum of all 11 | 2.98s |
+  | all 11 in one request | 0.67 - 0.77s |
+
+## What it says
+
+1. **The memo works and is the reason it is not 3s**: 2.98s separately, ~0.7s together.
+2. **What is left is only "first time seen" pairs of lines, and nearly all of them come from one md file**:
+   `stopsopa.github.io` alone (0.64s) costs as much as the whole list. Its `AGENTS.md` is the longest and mostly
+   own text, not built from snippets, so its lines are not in the memo after the other projects. The other 10
+   projects together add ~0.1s.
+3. **A project in sync is not cheap**: 0.19s is the floor for one small project. "In sync" only means that the
+   listed snippets are exact substrings (cheap). Every snippet of the library which is **not** in the md file (the
+   majority, e.g. `context-logger.md` 211 lines, `grug.md` 73 lines) still goes through Sellers against every line of
+   the md file, only to find out it is not there ("extra" check).
+4. So the cost of a request is: (unique lines of snippets not exactly in the file) x (unique lines of all md files)
+   x one levenshtein, **and the memo which holds the result is thrown away at the end of every request**. The
+   next request computes the very same pairs again. That is the answer to "why still slow".
+
+## What to do, in order of gain / risk
+
+1. **Keep `LineCosts` between requests** (in `State`, given to `Projects::status()` & co. instead of
+   `LineCosts::new()`). Expected for every request except the first one after the start: ~0.7s -> ~0.05s
+   (what is left: Sellers ~5% + hashing ~4% + reading files; estimate from the profile, not measured).
+   - **nothing to invalidate**: cost of a pair is a pure function of two texts of lines. A changed md file or
+     snippet = new lines = new ids = new pairs, old ones are just not asked for anymore. It is not the "cache
+     between requests" of "Not done" above (that one remembers results per md file and can get stale), the warning
+     in "Done" point 2 is only about memory
+   - memory: grows with every new pair. Limit it: over N pairs -> drop the whole memo (the next request pays the
+     full price once). Rough estimate for the data of today: 200k - 600k pairs, ~5 - 15 MB (from 0.6s / ~1 - 3 µs
+     per pair, **not counted**)
+   - the first request after the start of the process (and after `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC`) stays 0.7s
+   - while there: `HashMap` with the default `SipHash` for keys `(u32, u32)` is the 4% - a cheaper hasher or one
+     `u64` key makes the leftover smaller
+2. **Reject unrelated pairs before levenshtein** - helps also the first request, results stay identical.
+   Levenshtein is never lower than the difference of counts of characters of the two lines (for every character:
+   how many more one line has; the bigger of the two sums). Counts per line are computed once (lines are interned
+   already), then a pair costs one pass over the counts instead of a matrix of length x length. Over
+   `max` -> cost `1` without the matrix. Most of the pairs are unrelated lines, the gain depends on how many of
+   them it catches - **to measure**.
+3. **Bit-parallel levenshtein (Myers)** for the pairs which got through point 2: a row of the matrix in one or two
+   `u64` instead of a loop over the line. More code, the same result.
+4. **Don't run Sellers for a snippet which obviously is not in the md file** (the refined "prefilter" of
+   "Not done"): a line of the snippet with no line in the md file which could cost below `1` (by lengths + counts
+   of point 2) costs at least `1`. More such lines than `lines of the snippet x (100 - threshold) / 100` ->
+   the similarity is below the threshold -> "not there" without the matrix. Usable only in `matching_ranges()` /
+   `md_sync()` (they need "over the threshold or not"), not in `similarities()` and cmd `match` (they show the number).
+5. **Result per md file kept between requests** (key: content of the md file + generation of the library +
+   threshold): ~0 for a file which didn't change. After point 1 it saves only the last ~0.05s, not worth the
+   state.
+
+## Done: point 1, `LineCosts` kept between requests
+
+| | before | after |
+| --- | --- | --- |
+| `project/list?sync=1`, every request except the first after the start | 0.67 - 0.77s | **0.044 - 0.047s** |
+| `project/sync?name=...stopsopa.github.io.git` | 0.64s | 0.017s |
+| first request after the start of the process (start + empty memo) | - | 1.5s |
+
+The answer is byte for byte the same as before the change (`cmp`). Memory of the process after it: 19 MB (rss).
+
+- the memo is a private field of `State` (`src/state.rs`), taken with **`state.line_costs()`**, once per request
+- who uses it: cmd `projects`, `project`, `snippets`, `match`, and the check of `project_delete`
+  (`Projects::status()`, `snippets_status()`, `remaining()`, `matching::run()` got it as the last argument)
+- who doesn't (still `LineCosts::new()`): `propagate.rs` (`project_sync()`, `locate_fuzzy()`), `add_snippet.rs`,
+  `matching::compare()` - they write files / run once after a save, not on every look at a tab. To give it to them:
+  one more argument of `propagate::update_md_file()`
+- memory: `state.line_costs()` drops the whole memo when it has more than `MAX_PAIRS` (2 000 000, up to ~70 MB) pairs
+  and writes it to the log of matcher. Checked only there = between requests, never in the middle of `find_match()`
+- `RefCell`, not `&mut State`: handlers which only read the state have to add pairs. `State` is behind the mutex
+  of the server, so one request at a time. Calling `state.line_costs()` twice in one expression = panic
+  (second borrow) - take it once
+- hasher of the memo: not touched
+- tests: the same 10 of 12 test files pass, `tests/008` and `tests/013` fail as before (see the end of this file)
+
+Outside of matcher, **not checked** (ui was not read): the tab "Projects" could show the list from the request
+without `?sync=1` (0.01s) at once and fill the "in sync" columns when the second one answers. Doesn't make
+anything faster, only not blocking.
+
 ## State of tests at that moment
 
 `test.sh` stops on the first failing test file, so the rest was run one by one

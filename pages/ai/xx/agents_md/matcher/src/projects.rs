@@ -549,7 +549,7 @@ impl Projects {
      * Snippets whose text is still in md files of a project: every matching one, listed or not (the rule of
      * "matching" from the top comment). A project can be deleted only when there are none.
      *
-     *   projects.remaining(&project, &state.snippets(), 77) -> Ok([("AGENTS.md", ["css/a.md"])])
+     *   projects.remaining(&project, &state.snippets(), 77, &mut state.line_costs()) -> Ok([("AGENTS.md", ["css/a.md"])])
      *
      * Md files without any are not in the result. Md file which is not on the disk: nothing is there.
      * Err: an md file exists but can't be read, so it is not known what is in it.
@@ -559,13 +559,14 @@ impl Projects {
         project: &Project,
         snippets: &[&Snippet],
         threshold: usize,
+        costs: &mut matching::LineCosts,
     ) -> Result<Vec<(String, Vec<String>)>, String> {
         let base = self.project_dir_abs(project);
 
         let mut result: Vec<(String, Vec<String>)> = Vec::new();
 
-        // costs of pairs of lines shared by all md files of the project (matching::LineCosts)
-        let mut costs = matching::LineCosts::new();
+        // costs of pairs of lines shared by all md files of the project (matching::LineCosts): `costs`, kept in
+        // State between requests (State::line_costs())
 
         for row in &project.md_files {
             let file = base.join(&row.md_file);
@@ -580,7 +581,7 @@ impl Projects {
                 continue;
             }
 
-            let found: Vec<String> = matching::matching_ranges(snippets, &content, threshold, &mut costs)
+            let found: Vec<String> = matching::matching_ranges(snippets, &content, threshold, costs)
                 .into_iter()
                 .map(|(path, _)| path)
                 .collect();
@@ -734,11 +735,18 @@ impl Projects {
      *      "stale":[{"snippet":"css/a.md","similarity":97}],"error":null}
      *   ]}
      */
-    pub fn status(&self, snippets: &[&Snippet], threshold: usize, only: Option<&str>, exclude_missing: bool) -> String {
+    pub fn status(
+        &self,
+        snippets: &[&Snippet],
+        threshold: usize,
+        only: Option<&str>,
+        exclude_missing: bool,
+        costs: &mut matching::LineCosts,
+    ) -> String {
         let mut items: Vec<String> = Vec::new();
 
-        // md files of projects are near copies of each other: costs of pairs of lines shared by all of them
-        let mut costs = matching::LineCosts::new();
+        // md files of projects are near copies of each other: costs of pairs of lines shared by all of them.
+        // `costs` is the memo of State (State::line_costs()), so they are shared also with the previous requests
 
         for (name, entry) in &self.entries {
             if only.is_some_and(|only| only != name) {
@@ -814,7 +822,7 @@ impl Projects {
                     missing,
                     extra,
                     conflicts,
-                } = md_sync(snippets, &content, &row.snippets, threshold, &mut costs);
+                } = md_sync(snippets, &content, &row.snippets, threshold, costs);
 
                 /*
                  * stale: listed and matching (similarity >= threshold, so not "missing"), but the text in the md
@@ -832,7 +840,7 @@ impl Projects {
                 let stale: Vec<(String, usize)> = if present.is_empty() || content.trim().is_empty() {
                     Vec::new()
                 } else {
-                    matching::similarities(&present, &content, &mut costs)
+                    matching::similarities(&present, &content, costs)
                         .into_iter()
                         .filter(|(_, similarity)| *similarity < 100)
                         .collect()
@@ -895,14 +903,14 @@ impl Projects {
      *      "similarity":93,"in_sync":false,"error":null}
      *   ]}
      */
-    pub fn snippets_status(&self, snippets: &[&Snippet]) -> String {
+    pub fn snippets_status(&self, snippets: &[&Snippet], costs: &mut matching::LineCosts) -> String {
         // key = path of the snippet, value = json of its rows (one per md file which lists it)
         let mut rows: BTreeMap<String, Vec<String>> = BTreeMap::new();
 
         let mut not_in_sync: BTreeSet<String> = BTreeSet::new();
 
-        // md files of projects are near copies of each other: costs of pairs of lines shared by all of them
-        let mut costs = matching::LineCosts::new();
+        // md files of projects are near copies of each other: costs of pairs of lines shared by all of them.
+        // `costs` is the memo of State (State::line_costs()), so they are shared also with the previous requests
 
         for (name, entry) in &self.entries {
             let project = match entry {
@@ -948,7 +956,7 @@ impl Projects {
                 let found: Vec<(String, usize)> = if content.trim().is_empty() {
                     listed.iter().map(|s| (s.path.clone(), 0)).collect()
                 } else {
-                    matching::similarities(&listed, &content, &mut costs)
+                    matching::similarities(&listed, &content, costs)
                 };
 
                 for (path, similarity) in found {
