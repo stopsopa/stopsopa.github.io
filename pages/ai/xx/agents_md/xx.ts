@@ -93,37 +93,34 @@ type Ctx = {
  *
  *   ai                              # main menu -> agents_md -> this menu
  *   ai agents_md                    # this menu straight away
- *   ai agents_md -- new_project     # pages/ai/xx/agents_md/cli/new_project.sh
- *   ai agents_md -- new_project --print   # only prints the url, no browser
- *   ai agents_md -- open_project    # pages/ai/xx/agents_md/cli/open_project.sh
- *   ai agents_md -- open_project --print  # only prints the url, no browser
+ *   ai agents_md -- new_project     # agentsmd new_project
+ *   ai agents_md -- new_project --print   # only prints the link, the app is not opened
+ *   ai agents_md -- open_project    # agentsmd open_project
+ *   ai agents_md -- open_project --print  # only prints the link, the app is not opened
  *
- * Shared logic of the scripts (env vars, url of the UI, name of a project from a git url): ./cli/lib.sh
+ * Both commands call "agentsmd": the globally installed command of AgentsMD Studio (agentsmd --help), which
+ * replaced the tools of this project (./cli/new_project.sh, ./cli/open_project.sh with ./cli/lib.sh and the UI
+ * served by the dev server). Those scripts are not used by this menu anymore.
  *
  * "--" separates levels: "agents_md" in pages/ai/xx.ts forwards XX_REST (what is after "--") to this config.
  *
- * All commands work on the directory where "ai" was typed, scripts are found through ctx.configPath.
- *
- * New tool: create script in ./cli and register it below as next command.
+ * All commands work on the directory where "ai" was typed.
  */
 export default (setup: Commands, ctx: Ctx): Commands => {
-  // directory of this file: pages/ai/xx/agents_md
-  const dir = ctx.configPath.replace(/\/[^/]*$/, "");
-
   return {
     [`new_project`]: {
       command: `
 set -e
-${run(`/bin/bash "${dir}/cli/new_project.sh" "\${@}"`)}
+${run(`agentsmd new_project "\${@}"`)}
 `,
-      description: `register the git repository of the current directory as a project of agents_md: opens the form "New project" of the UI (dev server has to run) filled with origin url, directory relative to AGENTS_MD_WORKDIR and AGENTS.md / CLAUDE.md found here. Nothing is saved until "Create project" is pressed. Arguments: --print (only print the url) | --help  [./cli/new_project.sh]`,
+      description: `register the git repository of the current directory (remote "origin") as a project of AgentsMD Studio, or open it when it is one already. Arguments: --print (only print the link, don't open the app)  [agentsmd new_project, see: agentsmd --help]`,
     },
     [`open_project`]: {
       command: `
 set -e
-${run(`/bin/bash "${dir}/cli/open_project.sh" "\${@}"`)}
+${run(`agentsmd open_project "\${@}"`)}
 `,
-      description: `open the project of the git repository of the current directory in the UI (tab "Project") for inspection: name of the project is derived from the origin url (git@github.com:owner/repo.git -> github.com:owner__repo.git). Dev server has to run. Arguments: --print (only print the url) | --help  [./cli/open_project.sh]`,
+      description: `open the project of the git repository of the current directory (remote "origin") in AgentsMD Studio. Arguments: --print (only print the link, don't open the app)  [agentsmd open_project, see: agentsmd --help]`,
     },
     ...setup,
   };
