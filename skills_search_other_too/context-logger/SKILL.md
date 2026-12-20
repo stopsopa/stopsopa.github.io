@@ -1,3 +1,13 @@
+---
+name: context-logger
+description: Maintain persistent memory of the current conversation in the context directory (decisions, reasoning, requirements, constraints, open questions, current working state), so a future AI session can resume work without access to the original conversation. Use when asked to log / save / update context, or to fix names of context files.
+license: GPL-2.0-only
+metadata:
+  author: stopsopa
+  version: "1.0.0"
+  website: https://github.com/stopsopa/stopsopa.github.io
+---
+
 
 <context-logger>
 
