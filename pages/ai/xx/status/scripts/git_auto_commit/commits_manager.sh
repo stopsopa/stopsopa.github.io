@@ -29,6 +29,10 @@
 #   peek                            prints the head message to stdout and leaves it. Exit code 1 when the queue is empty.
 #                                   For prepare-commit-msg: message is pulled (by post-commit) only when the commit happened
 #   count                           prints the number of messages
+#   drop <number>                   removes the message at that position of the file (from 1, 1 = head) without
+#                                   a commit, and prints it to stdout (so it is not lost without a trace).
+#                                   For a message which is not needed anymore: a duplicate, or its changes are
+#                                   committed already / gitignored. Created for AI agents, which can't use "tui"
 #   compose <number>...             prints one commit message built from given messages (numbers of their positions in
 #                                   the file, from 1), in given order. The file is not changed. The non interactive
 #                                   piece of "tui": how the message is built is described below
@@ -36,7 +40,7 @@
 #                                   one commit message on stdout, picked messages are removed from the file.
 #                                   Also deletes messages. Design and reasons: COMMITS_MANAGER_TUI.md
 #
-# Every command except peek, count and compose also says on stderr (pull, tui) or stdout (add, push) how many messages
+# Every command except peek, count and compose also says on stderr (pull, drop, tui) or stdout (add, push) how many messages
 # remain in the queue after it: "remaining in queue: N".
 #
 # tui:
@@ -119,6 +123,9 @@
 #   /bin/bash /path/to/commits_manager.sh count     # 1
 #   /bin/bash /path/to/commits_manager.sh --branch feat/x count     # the same for .git/__commits/feat/x
 #
+#   /bin/bash /path/to/commits_manager.sh drop 1
+#       # the head message is gone without a commit, printed to stdout (stderr: remaining in queue: 1)
+#
 #   /bin/bash /path/to/commits_manager.sh compose 2 1
 #       # message number 2 on top, number 1 as an indented block below it. Nothing is removed
 #
@@ -128,7 +135,7 @@
 # Exit code:
 #   0 - done (also: it was there already, or --if-changed found nothing to add). tui: enter with something picked
 #   1 - error (stderr): nothing on stdin, not a git repository, no branch (detached HEAD), file can't be written,
-#       queue is empty (pull, peek, compose, tui), wrong number (compose), no terminal (tui)
+#       queue is empty (pull, peek, drop, compose, tui), wrong number (drop, compose), no terminal (tui)
 #   2 - only tui: left without picking (esc, ctrl+c, or the last message was deleted), nothing on stdout
 #
 
@@ -213,6 +220,15 @@ case "${COMMAND}" in
       exit 1
     fi
     ;;
+  drop)
+
+    if [[ "${#}" != "1" || ! "${1}" =~ ^[1-9][0-9]*$ ]]; then
+
+      echo "${0} error: drop takes one number of a message (from 1), e.g. drop 1, got >${*}<" >&2
+
+      exit 1
+    fi
+    ;;
   compose)
 
     if [[ "${#}" = "0" ]]; then
@@ -234,7 +250,7 @@ case "${COMMAND}" in
     ;;
   *)
 
-    echo "${0} error: unknown command >${COMMAND}<, expected add, push, pull, peek, count, compose or tui" >&2
+    echo "${0} error: unknown command >${COMMAND}<, expected add, push, pull, peek, count, drop, compose or tui" >&2
 
     exit 1
     ;;
@@ -919,6 +935,36 @@ function tui_sync_picked {
 trap unlock EXIT
 
 case "${COMMAND}" in
+  drop)
+
+    lock || exit 1
+
+    load_queue
+
+    if [[ "${#QUEUE[@]}" = "0" ]]; then
+
+      echo "${0} error: queue is empty, FILE=>${FILE}<" >&2
+
+      exit 1
+    fi
+
+    if [[ "${1}" -gt "${#QUEUE[@]}" ]]; then
+
+      echo "${0} error: there is no message number >${1}<, messages in the queue: ${#QUEUE[@]}, FILE=>${FILE}<" >&2
+
+      exit 1
+    fi
+
+    DROPPED="${QUEUE[$((${1} - 1))]}"
+
+    QUEUE=("${QUEUE[@]:0:$((${1} - 1))}" "${QUEUE[@]:${1}}")
+
+    save_queue || fail_write
+
+    printf '%s\n' "${DROPPED}"
+
+    remaining >&2
+    ;;
   compose)
 
     load_queue

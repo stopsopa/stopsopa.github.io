@@ -35,8 +35,17 @@ Keep in mind:
 
 - yes, here you are allowed to run `git commit`. Don't push, don't touch files in `.git/__commits` by hand
 - a change which fits no line: leave it not committed and tell me about it at the end
-- a line with no changes left for it: stop and ask me
-- at the end tell me which commits you created and what is left
+- a line with no changes left for it, when you are sure why (its changes are committed already - name the commit,
+  its files are gitignored, or it repeats another line): don't stop, drop it without a commit and go on:
+
+  ```sh
+  /bin/bash "${REPO_DIR}/pages/ai/xx/status/scripts/git_auto_commit/commits_manager.sh" drop 1
+  ```
+
+  `drop <number>` removes the line at that position of my list (1 = the first waiting one) and prints its text.
+  Tell me at the end which lines you dropped and why
+- a line with no changes left for it and you are not sure why: stop and ask me
+- at the end tell me which commits you created, which lines you dropped and what is left
 
 If files are staged then first unstage them and then add to stage what goes to first commit and commit with right message, 
 then another changes to stage and commit ... and so on
