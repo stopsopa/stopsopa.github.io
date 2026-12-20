@@ -360,6 +360,8 @@ cmd+e    use .git/__commits/<branch>, if it doesn't exist then --amend
  
 cmd+a    git add .
  
+cmd+shift+a    git reset (unstage everything, files are not changed)
+ 
 cmd+g    git push
  
 cmd+n    git commit -m [no ci
