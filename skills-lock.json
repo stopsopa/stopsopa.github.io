@@ -1,10 +1,4 @@
 {
-  "skills": {
-    "commithelp": {
-      "computedHash": "efaa643d6fa65ab3ae261334927e53f6365e9c516316416000f07f924594993a",
-      "source": ".",
-      "sourceType": "local"
-    }
-  },
+  "skills": {},
   "version": 2
 }
