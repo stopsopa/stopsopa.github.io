@@ -40,6 +40,9 @@
 # remain in the queue after it: "remaining in queue: N".
 #
 # tui:
+#   - with 2+ messages a prompt for an AI agent is printed right under the list (AI_PROMPT): select the list and
+#     the prompt in the terminal with one selection, paste to the agent, it commits the messages one by one,
+#     each with its changes. Skipped when the terminal is too low to show all messages above it
 #   - the list is drawn on /dev/tty, stdout is only the final message, so it can be captured: MSG="$(... tui)"
 #   - keys: up / down - move the cursor, tab / space - pick the row (it gets the next number),
 #     enter - build the message from picked rows, remove them from the file, exit 0,
@@ -665,6 +668,43 @@ function tui_key {
   esac
 }
 
+# prompt for an AI agent shown under the list (2+ messages): the list and the prompt are selected in the terminal
+# with one selection and pasted to the agent, which then commits waiting messages one by one, each with its changes.
+# One line, wrapped to the width of the terminal by tui_wrap
+AI_PROMPT='Above are subjects of commit messages waiting in the queue of this git repository, the first one is the head of the queue. Commit the not committed changes one by one, in this order, each message with the changes which belong to it. For every message: 1. print the whole message with: /bin/bash "${REPO_DIR}/pages/ai/xx/status/scripts/git_auto_commit/commits_manager.sh" peek 2. stage only the files (or hunks) which belong to it 3. commit with exactly that message, not changed: save it to a temporary file and run git commit -F with it 4. only after a successful commit remove it from the queue: the same script with "pull" in place of "peek". Rules: here you are allowed to run git commit, never edit files in .git/__commits by hand, do not push. A change which fits no message: leave it not committed and list such changes at the end. A message with no changes left for it: stop and ask me.'
+
+WRAPPED=()
+
+# $1 - text of one line, $2 - width. Lines of words not longer than the width to WRAPPED
+function tui_wrap {
+
+  local WORD
+  local CURRENT=""
+
+  WRAPPED=()
+
+  for WORD in ${1}; do
+
+    if [[ -z "${CURRENT}" ]]; then
+
+      CURRENT="${WORD}"
+    elif [[ "$((${#CURRENT} + 1 + ${#WORD}))" -le "${2}" ]]; then
+
+      CURRENT+=" ${WORD}"
+    else
+
+      WRAPPED[${#WRAPPED[@]}]="${CURRENT}"
+
+      CURRENT="${WORD}"
+    fi
+  done
+
+  if [[ -n "${CURRENT}" ]]; then
+
+    WRAPPED[${#WRAPPED[@]}]="${CURRENT}"
+  fi
+}
+
 function tui_draw {
 
   local SIZE
@@ -680,6 +720,7 @@ function tui_draw {
   local ROOM
   local SHOWN
   local OUT
+  local PROMPT="0"
 
   SIZE="$(stty size <&3 2> /dev/null)"
 
@@ -720,7 +761,24 @@ function tui_draw {
     fi
   fi
 
-  LIST="$((ROWS - 5 - RESERVED))"
+  # prompt for AI (+ empty line above it): only with 2+ messages and when all of them still fit above it
+  if [[ "${#QUEUE[@]}" -gt 1 ]]; then
+
+    set -f
+
+    tui_wrap "${AI_PROMPT}" "$((COLS - 2))"
+
+    set +f
+
+    PROMPT="$((${#WRAPPED[@]} + 1))"
+
+    if [[ "$((ROWS - 5 - RESERVED - PROMPT))" -lt "${#QUEUE[@]}" ]]; then
+
+      PROMPT="0"
+    fi
+  fi
+
+  LIST="$((ROWS - 5 - RESERVED - PROMPT))"
 
   if [[ "${LIST}" -gt "${#QUEUE[@]}" ]]; then
 
@@ -790,6 +848,16 @@ function tui_draw {
 
     OUT+="${MARK} ${GREEN}$(printf '%-3s' "${NUMBER}")${RESET}  ${LINE}${GRAY}${EXTRA}${RESET}"$'\n'
   done
+
+  if [[ "${PROMPT}" -gt 0 ]]; then
+
+    OUT+=$'\n'
+
+    for LINE in "${WRAPPED[@]}"; do
+
+      OUT+=" ${LINE}"$'\n'
+    done
+  fi
 
   LINE=" tab / space pick   enter commit with picked   del remove   esc clear / exit"
 
