@@ -704,7 +704,6 @@ use:
 - assert.throws() - Test synchronous exceptions.
 - assert.rejects() - Test asynchronous exceptions.
 - assert.match() - Test string patterns.
-- 
 
 - When file named `xx.ts` or `xx.cjs` mentioned or generaly `xx` mentioned out of the blue then know to load `xx` skill.
 - when working with bash and generally any shell script absolutely always follow `bash-scripting` skill when editing and when creating new shell scripts
