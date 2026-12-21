@@ -13,6 +13,67 @@
   background: #f4f3f1;
   border-left: 1px solid #c9c9c9;
 
+  /* navigation on the very top: [ debug | saved ] + title of the saved macro held by the debugger */
+  .macro_debug_nav {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-family: "Open Sans", sans-serif;
+    font-size: 12px;
+    color: #3c4043;
+  }
+
+  .macro_debug_editing {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    justify-content: flex-end;
+  }
+
+  .macro_debug_editing_title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: bold;
+  }
+
+  /* specific enough to win with the look of gcp-css buttons */
+  .macro_debug_nav button.macro_debug_detach {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: #5f6368;
+    font: inherit;
+    line-height: 18px;
+    text-align: center;
+    cursor: pointer;
+
+    &:hover {
+      background: #fce8e6;
+      color: #d93025;
+    }
+  }
+
+  /* "signing in / sign in" screen of the storage of saved macros */
+  .macro_debug_gate {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+    background: #ffffff;
+    border: 1px solid #1a73e8;
+    border-radius: 4px;
+  }
+
   /* boundary between the page and the panel, drag it left/right */
   .macro_debug_resize {
     position: absolute;

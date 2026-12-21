@@ -49,7 +49,9 @@
 
   /* click selects the step as the next one to execute */
   .macro_stepper_row {
-    padding: 2px 8px;
+    display: flex;
+    align-items: center;
+    padding: 2px 4px 2px 8px;
     white-space: pre;
     cursor: pointer;
 
@@ -58,7 +60,66 @@
     }
   }
 
+  .macro_stepper_row_text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* removes the step, specific enough to win with the look of gcp-css buttons */
+  .macro_stepper_row button.macro_stepper_remove {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    margin: 0 0 0 6px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: #9aa0a6;
+    font: inherit;
+    font-weight: normal;
+    line-height: 18px;
+    text-align: center;
+    cursor: pointer;
+
+    &:hover {
+      background: #fce8e6;
+      color: #d93025;
+    }
+  }
+
+  /* adding a step written by hand */
+  .macro_stepper_add {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 10px 8px 6px;
+    border-top: 1px solid #dadce0;
+    --gcp-css-bg: #ffffff;
+    --gcp-css-font-size: 13px;
+
+    .input-wrapper {
+      flex: 1 1 auto;
+      min-width: 0;
+      margin-bottom: 0;
+    }
+
+    .input-wrapper input {
+      font-family: monospace;
+    }
+
+    .button-group {
+      flex: 0 0 auto;
+      white-space: nowrap;
+    }
+  }
+
   .macro_stepper_row_number {
+    flex: 0 0 auto;
     display: inline-block;
     min-width: 22px;
     margin-right: 6px;

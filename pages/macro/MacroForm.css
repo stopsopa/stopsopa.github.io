@@ -1,0 +1,58 @@
+/* styles of MacroForm.jsx - form of a saved macro in the debug panel (fields and buttons: gcp-css) */
+.macro_form {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0;
+  padding: 10px 10px 8px;
+  overflow: auto;
+  background: #ffffff;
+  border: 1px solid #1a73e8;
+  border-radius: 4px;
+  font-family: "Open Sans", sans-serif;
+  font-size: 12px;
+  color: #3c4043;
+  /* the floating label covers the border with this color, has to match the background above */
+  --gcp-css-bg: #ffffff;
+
+  .macro_form_heading {
+    flex: 0 0 auto;
+    margin-bottom: 12px;
+    font-size: 13px;
+    font-weight: bold;
+  }
+
+  /* textarea with steps takes the height left by the rest of the form */
+  .macro_form_steps {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 140px;
+
+    textarea {
+      flex: 1 1 auto;
+      min-height: 100px;
+      resize: none;
+      font-family: monospace;
+      font-size: 12px;
+      white-space: pre;
+    }
+  }
+
+  .macro_form_failure {
+    flex: 0 0 auto;
+    margin-bottom: 8px;
+    padding: 4px 8px;
+    background: #fce8e6;
+    color: #a50e0e;
+    white-space: pre-wrap;
+  }
+
+  .macro_form_buttons {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 6px;
+  }
+}

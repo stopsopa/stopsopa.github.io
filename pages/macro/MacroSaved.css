@@ -1,0 +1,157 @@
+/* styles of MacroSaved.jsx - list of saved macros in the debug panel (buttons: gcp-css) */
+.macro_saved {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-height: 0;
+  background: #ffffff;
+  border: 1px solid #1a73e8;
+  border-radius: 4px;
+  font-family: "Open Sans", sans-serif;
+  font-size: 12px;
+  color: #3c4043;
+
+  .macro_saved_bar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .macro_saved_count {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+
+  .macro_saved_error {
+    flex: 0 0 auto;
+    padding: 4px 8px;
+    background: #fce8e6;
+    color: #a50e0e;
+    white-space: pre-wrap;
+  }
+
+  .macro_saved_list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    border-top: 1px solid #dadce0;
+  }
+
+  .macro_saved_row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 4px 2px 8px;
+    border-bottom: 1px solid #f1f3f4;
+
+    &:hover {
+      background: #e8f0fe;
+    }
+  }
+
+  .macro_saved_title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+
+  .macro_saved_steps {
+    flex: 0 0 auto;
+    color: #5f6368;
+    white-space: nowrap;
+  }
+
+  .macro_saved_empty {
+    padding: 8px;
+    color: #5f6368;
+  }
+
+  /* the only button of a row: three dots, opens the menu with actions */
+  .macro_saved_menu_button {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: #1a73e8;
+    cursor: pointer;
+
+    &:hover {
+      background: #d2e3fc;
+    }
+  }
+
+  /* mdi:dots-vertical - shape used as a mask, color comes from the text color of the button */
+  .macro_saved_dots {
+    display: block;
+    width: 18px;
+    height: 18px;
+    background-color: currentColor;
+    mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 16a2 2 0 0 1 2 2a2 2 0 0 1-2 2a2 2 0 0 1-2-2a2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2a2 2 0 0 1-2 2a2 2 0 0 1-2-2a2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2a2 2 0 0 1-2 2a2 2 0 0 1-2-2a2 2 0 0 1 2-2"/></svg>')
+      center / contain no-repeat;
+  }
+}
+
+/* menu and confirmation are in the top layer (native popover), so not nested in .macro_saved on purpose.
+   NOTICE: no "display" here - it would show closed popovers */
+.macro_saved_menu {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  min-width: 110px;
+  border: 1px solid #dadce0;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  font-family: "Open Sans", sans-serif;
+  font-size: 13px;
+  color: #3c4043;
+  --popover-offset: 2px;
+
+  button {
+    width: 100%;
+    padding: 5px 12px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    text-align: start;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: #e8f0fe;
+    }
+  }
+}
+
+.macro_saved_confirm {
+  padding: 10px 12px;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  font-family: "Open Sans", sans-serif;
+  font-size: 13px;
+  color: #3c4043;
+
+  p {
+    margin: 0 0 8px;
+  }
+
+  .macro_saved_confirm_buttons {
+    text-align: right;
+    white-space: nowrap;
+  }
+}

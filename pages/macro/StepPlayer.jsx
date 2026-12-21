@@ -9,15 +9,21 @@
  * After the last step it goes back to the first one.
  * Click on any step of the list selects it as the one to execute - stepping can start/continue from any place.
  *
+ * The list is editable: "x" of a row removes that step, and a step written by hand as json
+ * (e.g. ["gotolineend"] or "text to type") can be added above or below the highlighted step.
+ * Every such change becomes the current macro at once (RecordLog.injectList), the highlight stays where it was.
+ *
  * Look: gcp-css (/css/gcp-css.css has to be linked in the html of the page).
  *
  * Usage:
  *   <StepPlayer onBeforeStep={() => setRecordOn(false)} />
  *     onBeforeStep - called just before a step is executed (to switch recording off, like "play" does)
  */
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 
 import RecordLog from "./RecordLog.js";
+
+import { parseSteps } from "./RecordedSteps.jsx";
 
 import "./StepPlayer.css";
 
@@ -41,12 +47,27 @@ export default function StepPlayer({ onBeforeStep }) {
 
   const listRef = useRef(null);
 
+  // step to highlight after the list was changed from here, null - list changed elsewhere: back to the first step
+  const keepIndexRef = useRef(null);
+
+  const [newStep, setNewStep] = useState(""); // json of the step to add by hand
+
+  const [addError, setAddError] = useState("");
+
+  const addId = useId();
+
   useEffect(() => {
     return RecordLog.subscribe((list) => {
       setSteps([...list]);
 
-      // different macro: start from the beginning
-      setIndex(0);
+      if (keepIndexRef.current === null) {
+        // different macro: start from the beginning
+        setIndex(0);
+      } else {
+        setIndex(keepIndexRef.current);
+
+        keepIndexRef.current = null;
+      }
     });
   }, []);
 
@@ -71,6 +92,51 @@ export default function StepPlayer({ onBeforeStep }) {
     const following = index + 1;
 
     setIndex(following < steps.length ? following : 0);
+  }
+
+  function change(list, highlighted) {
+    keepIndexRef.current = Math.max(0, Math.min(list.length - 1, highlighted));
+
+    RecordLog.injectList(list);
+  }
+
+  function remove(e, i) {
+    e.stopPropagation(); // not a click on the row: don't select it
+
+    const list = steps.filter((step, k) => k !== i);
+
+    // steps above the highlighted one are gone: it moves up together with them
+    change(list, i < index ? index - 1 : index);
+  }
+
+  /**
+   * where: "above" - before the highlighted step, new step becomes the highlighted one (next to execute)
+   *        "below" - after the highlighted step, highlight stays
+   */
+  function add(where) {
+    let added;
+
+    try {
+      added = parseSteps(`[${newStep}]`);
+    } catch (e) {
+      return setAddError(e.message);
+    }
+
+    if (added.length === 0) {
+      return setAddError(`write a step as json, e.g. ["gotolineend"] or "text to type"`);
+    }
+
+    const position = steps.length === 0 || where === "above" ? index : index + 1;
+
+    const list = [...steps];
+
+    list.splice(position, 0, ...added);
+
+    change(list, index);
+
+    setNewStep("");
+
+    setAddError("");
   }
 
   // don't take focus from the editor: cursor and selection stay visible while stepping
@@ -116,9 +182,49 @@ export default function StepPlayer({ onBeforeStep }) {
             onClick={() => setIndex(i)}
           >
             <span className="macro_stepper_row_number">{i + 1}</span>
-            {JSON.stringify(step)}
+            <span className="macro_stepper_row_text">{JSON.stringify(step)}</span>
+            <button
+              type="button"
+              className="macro_stepper_remove"
+              aria-label={`remove step ${i + 1}`}
+              onMouseDown={keepFocus}
+              onClick={(e) => remove(e, i)}
+              data-testid="macro-stepper-remove"
+            >
+              x
+            </button>
           </div>
         ))}
+      </div>
+      <div className="macro_stepper_add">
+        <div className="input-wrapper" data-error={addError ? "" : undefined}>
+          <input
+            type="text"
+            id={addId}
+            placeholder=" "
+            value={newStep}
+            onChange={(e) => {
+              setNewStep(e.target.value);
+
+              setAddError("");
+            }}
+            spellCheck={false}
+            aria-invalid={addError ? "true" : undefined}
+            data-testid="macro-stepper-add-input"
+          />
+          <label htmlFor={addId}>New step (json)</label>
+          <div className="error" data-testid="macro-stepper-add-error">
+            {addError}
+          </div>
+        </div>
+        <div className="button-group">
+          <button type="button" className="secondary" onClick={() => add("above")} data-testid="macro-stepper-add-above">
+            add above
+          </button>
+          <button type="button" className="secondary" onClick={() => add("below")} data-testid="macro-stepper-add-below">
+            add below
+          </button>
+        </div>
       </div>
     </div>
   );

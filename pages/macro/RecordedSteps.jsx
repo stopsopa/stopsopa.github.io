@@ -10,8 +10,12 @@
  * with button "load" - e.g. macro saved earlier from this panel. Text is validated first, see parseSteps().
  * While there is not loaded edit in the textarea, changes of the macro don't overwrite it ("cancel" drops the edit).
  *
+ * Button "save" (or "edit" when the debugger holds a macro of the library, label comes from the parent)
+ * hands the json over to the parent, which opens the form of the saved macro with it (MacroForm.jsx).
+ *
  * Usage:
- *   <RecordedSteps />
+ *   <RecordedSteps saveLabel="save" onSave={(text) => {}} />
+ *     text - what is in the textarea at the moment: json of the current macro or not loaded edit
  */
 import React, { useEffect, useRef, useState } from "react";
 
@@ -73,7 +77,7 @@ function snapshot(list) {
   };
 }
 
-export default function RecordedSteps() {
+export default function RecordedSteps({ saveLabel = "save", onSave }) {
   const [state, setState] = useState(() => snapshot(RecordLog.list().list));
 
   const textareaRef = useRef(null);
@@ -164,6 +168,9 @@ export default function RecordedSteps() {
             data-testid="macro-steps-cancel"
           >
             cancel
+          </button>
+          <button type="button" onClick={() => onSave(shown)} data-testid="macro-steps-save">
+            {saveLabel}
           </button>
         </span>
       </div>

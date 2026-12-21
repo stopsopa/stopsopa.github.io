@@ -927,6 +927,7 @@ const Main = ({ portal }) => {
             onRecordToggle={() => setRecordOn((x) => !x)}
             play={play}
             onBeforeStep={() => setRecordOn(false)}
+            storage="customState"
           />
           <a href="https://excalidraw.com">https://excalidraw.com</a>
         </>,
