@@ -9,6 +9,7 @@ Directory where to copy icon svg files in this project is `svg`
 - [detach, remove from projects](svg/uix-sharp-detach.svg) `uix-sharp:detach`
 - [paperclip, unlink, attach, add to projects](svg/fa6-solid-paperclip.svg) `fa6-solid:paperclip`
 - [github](svg/bxl-github.svg) `bxl:github`
+- [debug, bug, step into](svg/coolicons-bug.svg) `coolicons:bug`
 
 # context directory
 
