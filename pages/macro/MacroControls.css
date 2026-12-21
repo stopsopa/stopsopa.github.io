@@ -10,3 +10,33 @@
   font-family: "Open Sans", sans-serif;
   font-size: 14px;
 }
+
+/* dot in the record button: green = not recording, red and pulsing = recording */
+.macro_controls {
+  .macro_controls_dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background-color: #136913;
+    vertical-align: middle;
+  }
+
+  .macro_controls_dot_on {
+    background-color: #d93025;
+    animation: macro_controls_pulse 1.2s ease-out infinite;
+  }
+}
+
+@keyframes macro_controls_pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(217, 48, 37, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(217, 48, 37, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(217, 48, 37, 0);
+  }
+}

@@ -2,7 +2,7 @@
  * All buttons of the macro feature in one row, shared by pages of the editor (002multi_tabs, 003next):
  *   [ record ]  [ play | step by step ]  [ show steps ]     (small gcp-css buttons)
  *
- *   record       - switches recording on/off (red when recording)
+ *   record       - switches recording on/off (dot in the button: green = off, red and pulsing = recording)
  *   play         - executes the whole macro at once
  *   step by step - opens/closes StepPlayer.jsx, window to go through the macro one step at a time
  *   show steps   - opens/closes RecordedSteps.jsx, panel with the list of recorded steps
@@ -39,10 +39,15 @@ export default function MacroControls({ recordOn, onRecordToggle, play, onBefore
           type="button"
           onClick={onRecordToggle}
           data-testid="macro-record"
-          className={recordOn ? "gcp-error" : "secondary"}
+          className="secondary"
           aria-pressed={recordOn}
         >
           record
+          <span
+            className={recordOn ? "macro_controls_dot macro_controls_dot_on" : "macro_controls_dot"}
+            data-testid="macro-record-dot"
+            data-state={recordOn ? "on" : "off"}
+          ></span>
         </button>
         <div className="button-group">
           <button type="button" onClick={play} data-testid="macro-play" title="(cmd|ctrl)+r">
