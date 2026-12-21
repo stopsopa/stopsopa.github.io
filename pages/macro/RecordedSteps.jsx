@@ -1,29 +1,21 @@
 /**
- * Small panel fixed in the bottom right corner of the viewport with the list of steps of the macro,
+ * Lower box of the debug panel of the macro (MacroDebug.jsx): steps of the macro as json in a textarea,
  * updated live while recording (see RecordLog.js for shapes of the steps).
  *
  * Why: to see what exactly is recorded without calling tool.list() in the console - not every key press
  * ends in the macro (only supported ACE commands are recorded), and here it is visible immediately.
  *
+ * Button "copy" copies the json to the clipboard (to save the macro somewhere).
  * The textarea is editable: steps can be pasted (or corrected by hand) as json and loaded as the current macro
  * with button "load" - e.g. macro saved earlier from this panel. Text is validated first, see parseSteps().
  * While there is not loaded edit in the textarea, changes of the macro don't overwrite it ("cancel" drops the edit).
  *
- * Shown/hidden by the parent (button "steps" next to "play").
- * Resizable by dragging the handle in the top left corner: the panel is anchored to the bottom right corner
- * of the viewport, so native css "resize" (handle in the bottom right corner) would be useless here.
- * Rendered through portal to document.body, because position: fixed is broken inside of transformed parents.
- *
  * Usage:
- *   <RecordedSteps visible={stepsOn} />
+ *   <RecordedSteps />
  */
 import React, { useEffect, useRef, useState } from "react";
 
-import { createPortal } from "react-dom";
-
 import RecordLog from "./RecordLog.js";
-
-import useCornerResize from "./useCornerResize.js";
 
 import "./RecordedSteps.css";
 
@@ -81,16 +73,8 @@ function snapshot(list) {
   };
 }
 
-export default function RecordedSteps({ visible }) {
+export default function RecordedSteps() {
   const [state, setState] = useState(() => snapshot(RecordLog.list().list));
-
-  // moving the handle left/up makes it bigger, bottom right corner stays where it is
-  const { size, handleProps } = useCornerResize({
-    initial: { width: 420, height: 250 },
-    storageKey: "macro_steps_size",
-    horizontal: "left",
-    vertical: "up",
-  });
 
   const textareaRef = useRef(null);
 
@@ -99,7 +83,31 @@ export default function RecordedSteps({ visible }) {
 
   const [error, setError] = useState("");
 
+  const [copied, setCopied] = useState(false); // short confirmation in the label of the button "copy"
+
+  const copiedTimerRef = useRef(null);
+
   const editing = draft !== null;
+
+  const shown = editing ? draft : state.text;
+
+  useEffect(() => {
+    return () => clearTimeout(copiedTimerRef.current);
+  }, []);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(shown);
+
+      setCopied(true);
+
+      clearTimeout(copiedTimerRef.current);
+
+      copiedTimerRef.current = setTimeout(() => setCopied(false), 1500);
+    } catch (e) {
+      setError(`can't copy: ${e.message}`);
+    }
+  }
 
   useEffect(() => {
     return RecordLog.subscribe((list) => setState(snapshot(list)));
@@ -128,7 +136,7 @@ export default function RecordedSteps({ visible }) {
     if (textareaRef.current) {
       textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
     }
-  }, [state.text, visible]);
+  }, [state.text]);
 
   function onEdit(e) {
     setDraft(e.target.value);
@@ -136,50 +144,43 @@ export default function RecordedSteps({ visible }) {
     setError("");
   }
 
-  if (visible) {
-    return createPortal(
-      <div
-        className="macro_steps"
-        data-testid="macro-steps-box"
-        style={{ width: `${size.width}px`, height: `${size.height}px` }}
-      >
-        <div className="macro_steps_resize" data-testid="macro-steps-resize" {...handleProps} />
-        <div className="macro_steps_header">
-          <span>recorded steps: </span>
-          <span data-testid="macro-steps-count">{state.count}</span>
-          <span className="macro_steps_buttons gcp-css gcp-small">
-            <button type="button" onClick={load} disabled={!editing} data-testid="macro-steps-load">
-              load
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              onClick={cancel}
-              disabled={!editing}
-              data-testid="macro-steps-cancel"
-            >
-              cancel
-            </button>
-          </span>
+  return (
+    <div className="macro_steps" data-testid="macro-steps-box">
+      <div className="macro_steps_header">
+        <span>recorded steps: </span>
+        <span data-testid="macro-steps-count">{state.count}</span>
+        <span className="macro_steps_buttons gcp-css gcp-small">
+          <button type="button" className="secondary" onClick={copy} data-testid="macro-steps-copy">
+            {copied ? "copied" : "copy"}
+          </button>
+          <button type="button" onClick={load} disabled={!editing} data-testid="macro-steps-load">
+            load
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={cancel}
+            disabled={!editing}
+            data-testid="macro-steps-cancel"
+          >
+            cancel
+          </button>
+        </span>
+      </div>
+      {error && (
+        <div className="macro_steps_error" data-testid="macro-steps-error">
+          {error}
         </div>
-        {error && (
-          <div className="macro_steps_error" data-testid="macro-steps-error">
-            {error}
-          </div>
-        )}
-        <textarea
-          ref={textareaRef}
-          className="macro_steps_textarea"
-          data-testid="macro-steps"
-          value={editing ? draft : state.text}
-          onChange={onEdit}
-          placeholder="paste steps of the macro as json and press load"
-          spellCheck={false}
-        />
-      </div>,
-      document.body
-    );
-  }
-
-  return null;
+      )}
+      <textarea
+        ref={textareaRef}
+        className="macro_steps_textarea"
+        data-testid="macro-steps"
+        value={shown}
+        onChange={onEdit}
+        placeholder="paste steps of the macro as json and press load"
+        spellCheck={false}
+      />
+    </div>
+  );
 }

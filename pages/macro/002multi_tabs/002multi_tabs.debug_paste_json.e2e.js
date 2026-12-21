@@ -2,15 +2,16 @@
 import { test, expect } from "@playwright/test";
 
 /**
- * Loading a macro pasted as json into the textarea of the panel with recorded steps (RecordedSteps.jsx).
+ * Loading a macro pasted as json into the textarea of the box with recorded steps (RecordedSteps.jsx)
+ * of the debug panel (MacroDebug.jsx).
  * Checked: button "load" is enabled only when something was edited, wrong input is rejected with a reason
  * (not a json, not an array, wrong shape of a step) and the current macro stays untouched, "cancel" drops the edit,
  * valid json becomes the current macro (formatted in the textarea, counted), can be played
- * and is visible in the step by step window.
+ * and is visible in the list of the step by step player.
  *
- * /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.steps_panel_paste_json.e2e.js
- * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.steps_panel_paste_json.e2e.js
- * /bin/bash playwright.sh --target docker -- pages/macro/002multi_tabs/002multi_tabs.steps_panel_paste_json.e2e.js
+ * /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.debug_paste_json.e2e.js
+ * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.debug_paste_json.e2e.js
+ * /bin/bash playwright.sh --target docker -- pages/macro/002multi_tabs/002multi_tabs.debug_paste_json.e2e.js
  */
 
 import text from "./sampleText.js";
@@ -19,7 +20,7 @@ test.describe("adeeditor makro", () => {
   /**
    * Textarea of the panel with recorded steps is editable: steps pasted as json are loaded as the current macro
    */
-  test("panel with recorded steps: paste steps as json and load", async ({ page }) => {
+  test("debug panel: paste steps as json and load", async ({ page }) => {
     await page.goto(`/pages/macro/002multi_tabs/index.html?clicksecure`);
 
     await page.evaluate(
@@ -45,7 +46,7 @@ test.describe("adeeditor makro", () => {
 
     await page.keyboard.press("Meta+J"); // to focus on first ace editor
 
-    await page.getByTestId("macro-steps-toggle").click();
+    await page.getByTestId("macro-debug-toggle").click();
 
     const steps = page.getByTestId("macro-steps");
 
@@ -142,9 +143,7 @@ test.describe("adeeditor makro", () => {
       "ccc ujm ddd ujm yhn ol end ghj ccc",
     ]);
 
-    // ... and it is visible in the window of step by step player
-    await page.getByTestId("macro-stepper-toggle").click();
-
+    // ... and it is visible in the list of the step by step player (the other box of the same panel)
     await expect(page.getByTestId("macro-stepper-step")).toHaveCount(5);
   });
 });

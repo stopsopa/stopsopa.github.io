@@ -2,24 +2,24 @@
 import { test, expect } from "@playwright/test";
 
 /**
- * Panel with recorded steps in the bottom right corner of the viewport (RecordedSteps.jsx).
- * Checked: hidden by default, shown/hidden with the button "show steps", position: fixed, textarea and counter
+ * Box with recorded steps as json (RecordedSteps.jsx) in the debug panel on the right (MacroDebug.jsx).
+ * Checked: hidden by default, shown/hidden with the button "debug", textarea and counter
  * follow the recording live (step by step as commands are executed), steps stay after recording is switched off
  * and after hiding and showing the panel again.
  *
- * /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.steps_panel.e2e.js
- * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.steps_panel.e2e.js
- * /bin/bash playwright.sh --target docker -- pages/macro/002multi_tabs/002multi_tabs.steps_panel.e2e.js
+ * /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.debug_steps_live.e2e.js
+ * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.debug_steps_live.e2e.js
+ * /bin/bash playwright.sh --target docker -- pages/macro/002multi_tabs/002multi_tabs.debug_steps_live.e2e.js
  */
 
 import text from "./sampleText.js";
 
 test.describe("adeeditor makro", () => {
   /**
-   * Panel in the bottom right corner (RecordedSteps.jsx) shows steps live while recording,
-   * shown/hidden with the button next to "play"
+   * Lower box of the debug panel (RecordedSteps.jsx) shows steps live while recording,
+   * shown/hidden with the button "debug" next to "play"
    */
-  test("record: panel with recorded steps", async ({ page }) => {
+  test("debug panel: recorded steps as json, live while recording", async ({ page }) => {
     await page.goto(`/pages/macro/002multi_tabs/index.html?clicksecure`);
 
     await page.evaluate(
@@ -47,7 +47,7 @@ test.describe("adeeditor makro", () => {
 
     const steps = page.getByTestId("macro-steps");
 
-    const toggle = page.getByTestId("macro-steps-toggle");
+    const toggle = page.getByTestId("macro-debug-toggle");
 
     await expect(box).toHaveCount(0); // hidden by default
 
@@ -66,8 +66,6 @@ test.describe("adeeditor makro", () => {
     await page.keyboard.press("Meta+J");
 
     await expect(box).toBeVisible(); // switching record on doesn't hide it
-
-    await expect(box).toHaveCSS("position", "fixed");
 
     await page.evaluate(() => {
       const editor = window.editors.one.editor;

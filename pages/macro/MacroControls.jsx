@@ -1,11 +1,11 @@
 /**
  * All buttons of the macro feature in one row, shared by pages of the editor (002multi_tabs, 003next):
- *   [ record ]  [ play | step by step ]  [ show steps ]     (small gcp-css buttons)
+ *   [ record ]  [ play | debug ]     (small gcp-css buttons)
  *
  *   record       - switches recording on/off (dot in the button: green = off, red and pulsing = recording)
  *   play         - executes the whole macro at once
- *   step by step - opens/closes StepPlayer.jsx, window to go through the macro one step at a time
- *   show steps   - opens/closes RecordedSteps.jsx, panel with the list of recorded steps
+ *   debug        - opens/closes MacroDebug.jsx, panel on the right: recorded steps (copy / paste json)
+ *                  and playing the macro step by step
  *
  * /css/gcp-css.css has to be linked in the html of the page.
  * NOTICE: gcp-css styles only what is INSIDE of element with class "gcp-css", that is why there is a wrapper
@@ -21,16 +21,12 @@
  */
 import React, { useState } from "react";
 
-import StepPlayer from "./StepPlayer.jsx";
-
-import RecordedSteps from "./RecordedSteps.jsx";
+import MacroDebug from "./MacroDebug.jsx";
 
 import "./MacroControls.css";
 
 export default function MacroControls({ recordOn, onRecordToggle, play, onBeforeStep }) {
-  const [stepperOn, setStepperOn] = useState(false);
-
-  const [stepsOn, setStepsOn] = useState(false);
+  const [debugOn, setDebugOn] = useState(false);
 
   return (
     <>
@@ -56,25 +52,15 @@ export default function MacroControls({ recordOn, onRecordToggle, play, onBefore
           <button
             type="button"
             className="secondary"
-            onClick={() => setStepperOn((x) => !x)}
-            data-testid="macro-stepper-toggle"
-            aria-pressed={stepperOn}
+            onClick={() => setDebugOn((x) => !x)}
+            data-testid="macro-debug-toggle"
+            aria-pressed={debugOn}
           >
-            step by step
+            debug
           </button>
         </div>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => setStepsOn((x) => !x)}
-          data-testid="macro-steps-toggle"
-          aria-pressed={stepsOn}
-        >
-          {stepsOn ? "hide steps" : "show steps"}
-        </button>
       </span>
-      <StepPlayer visible={stepperOn} onBeforeStep={onBeforeStep} />
-      <RecordedSteps visible={stepsOn} />
+      {debugOn && <MacroDebug onBeforeStep={onBeforeStep} />}
     </>
   );
 }

@@ -2,25 +2,26 @@
 import { test, expect } from "@playwright/test";
 
 /**
- * Playing the macro step by step in the window in the top right corner of the viewport (StepPlayer.jsx),
- * opened with the right button of the group [ play | step by step ].
- * Checked: closed by default, position of the window, the step about to be executed is always highlighted,
+ * Playing the macro step by step in the upper box (StepPlayer.jsx) of the debug panel on the right (MacroDebug.jsx),
+ * opened with the right button of the group [ play | debug ].
+ * Checked: closed by default, the step about to be executed is always highlighted,
  * button "next" executes exactly one step (cursor / text of the editor after each press) and highlights the following one,
- * after the last step it goes back to the first, button "restart", and that "play" still runs the whole macro.
+ * after the last step it goes back to the first, button "restart", click on a step selects it as the next one
+ * (stepping from any place of the list), and that "play" still runs the whole macro.
  *
- * /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.stepper.e2e.js
- * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.stepper.e2e.js
- * /bin/bash playwright.sh --target docker -- pages/macro/002multi_tabs/002multi_tabs.stepper.e2e.js
+ * /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.debug_step_by_step.e2e.js
+ * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.debug_step_by_step.e2e.js
+ * /bin/bash playwright.sh --target docker -- pages/macro/002multi_tabs/002multi_tabs.debug_step_by_step.e2e.js
  */
 
 import text from "./sampleText.js";
 
 test.describe("adeeditor makro", () => {
   /**
-   * Window in the top right corner (StepPlayer.jsx), opened with the right button of the group [ play | step by step ].
+   * Upper box of the debug panel (StepPlayer.jsx), opened with the right button of the group [ play | debug ].
    * Step which is about to be executed is always highlighted, button "next" executes it and highlights following one.
    */
-  test("step by step: next step is always shown, next executes it", async ({ page }) => {
+  test("debug panel: step by step, next executes shown step, click selects a step", async ({ page }) => {
     await page.goto(`/pages/macro/002multi_tabs/index.html?clicksecure`);
 
     const makro = [["gotowordright"], "-", ["gotolineend"], "+"];
@@ -68,20 +69,9 @@ test.describe("adeeditor makro", () => {
 
     await expect(box).toHaveCount(0); // closed by default
 
-    await page.getByTestId("macro-stepper-toggle").click();
+    await page.getByTestId("macro-debug-toggle").click();
 
     await expect(box).toBeVisible();
-
-    await expect(box).toHaveCSS("position", "fixed");
-
-    // top right corner of the viewport
-    const viewport = page.viewportSize();
-
-    const position = await box.boundingBox();
-
-    expect(Math.round(position.y)).toEqual(10);
-
-    expect(Math.round(viewport.width - (position.x + position.width))).toEqual(10);
 
     await expect(rows).toHaveCount(4);
 
@@ -136,6 +126,39 @@ test.describe("adeeditor makro", () => {
     expect(await states()).toEqual(["done", "next", "waiting", "waiting"]);
 
     await page.getByTestId("macro-stepper-restart").click();
+
+    expect(await states()).toEqual(["next", "waiting", "waiting", "waiting"]);
+
+    // click on a step selects it: stepping continues from any place of the list
+    await rows.nth(2).click();
+
+    expect(await states()).toEqual(["done", "done", "next", "waiting"]);
+
+    await expect(current).toHaveText('["gotolineend"]');
+
+    await expect(counter).toHaveText("step 3 of 4");
+
+    const value = () => page.evaluate(() => window.editors.one.editor.getValue());
+
+    const before = await value();
+
+    await next.click(); // only ["gotolineend"] is executed: text not changed, cursor at the end of the line
+
+    expect(await states()).toEqual(["done", "done", "done", "next"]);
+
+    expect(await value()).toEqual(before);
+
+    const atTheEndOfLine = await page.evaluate(() => {
+      const editor = window.editors.one.editor;
+
+      const position = editor.getCursorPosition();
+
+      return position.column === editor.session.getLine(position.row).length;
+    });
+
+    expect(atTheEndOfLine).toEqual(true);
+
+    await rows.nth(0).click();
 
     expect(await states()).toEqual(["next", "waiting", "waiting", "waiting"]);
 

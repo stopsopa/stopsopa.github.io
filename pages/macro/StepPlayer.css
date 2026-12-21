@@ -1,19 +1,14 @@
-/* styles of StepPlayer.jsx - window in the top right corner to play macro step by step (buttons: gcp-css) */
+/* styles of StepPlayer.jsx - upper box of the debug panel, to play macro step by step (buttons: gcp-css) */
 .macro_stepper {
-  position: fixed;
-  top: 10px;
-  right: 10px;
-  z-index: 1000;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  /* width and height come from StepPlayer.jsx (resizing) */
-  max-width: calc(100vw - 20px);
-  max-height: calc(100vh - 20px);
+  /* shares the height of the debug panel (MacroDebug.css) with RecordedSteps.css */
+  flex: 1 1 0;
+  min-height: 0;
   background: #ffffff;
   border: 1px solid #1a73e8;
   border-radius: 4px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
   font-family: "Open Sans", sans-serif;
   font-size: 12px;
   color: #3c4043;
@@ -52,9 +47,15 @@
     font-family: monospace;
   }
 
+  /* click selects the step as the next one to execute */
   .macro_stepper_row {
     padding: 2px 8px;
     white-space: pre;
+    cursor: pointer;
+
+    &:hover {
+      background: #e8f0fe;
+    }
   }
 
   .macro_stepper_row_number {
@@ -69,23 +70,9 @@
     color: #9aa0a6;
   }
 
-  .macro_stepper_row_next {
+  .macro_stepper_row_next,
+  .macro_stepper_row_next:hover {
     background: #fff8c5;
     font-weight: bold;
-  }
-
-  /* handle in the bottom left corner, drag it to resize the window */
-  .macro_stepper_resize {
-    position: absolute;
-    bottom: -1px;
-    left: -1px;
-    width: 16px;
-    height: 16px;
-    cursor: nesw-resize;
-    touch-action: none;
-    border-bottom: 3px solid #1a73e8;
-    border-left: 3px solid #1a73e8;
-    border-radius: 0 0 0 4px;
-    box-sizing: border-box;
   }
 }
