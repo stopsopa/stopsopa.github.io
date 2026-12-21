@@ -25,6 +25,8 @@ import Ace, { languages, bringFocus, pokeEditorsToRerenderBecauseSometimesTheySt
 
 import RecordLog from "../RecordLog";
 
+import MacroControls from "../MacroControls.jsx";
+
 import "./003next.scss";
 
 import Modal from "../Modal.jsx";
@@ -920,18 +922,12 @@ const Main = ({ portal }) => {
         })()}
       {createPortal(
         <>
-          <button
-            onClick={() => setRecordOn((x) => !x)}
-            data-testid="macro-record"
-            className={classnames("record", {
-              on: recordOn,
-            })}
-          >
-            record
-          </button>
-          <button onClick={play} data-testid="macro-play" title="(cmd|ctrl)+r">
-            play
-          </button>
+          <MacroControls
+            recordOn={recordOn}
+            onRecordToggle={() => setRecordOn((x) => !x)}
+            play={play}
+            onBeforeStep={() => setRecordOn(false)}
+          />
           <a href="https://excalidraw.com">https://excalidraw.com</a>
         </>,
         portal

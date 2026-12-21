@@ -1,0 +1,12 @@
+/* styles of MacroControls.jsx - buttons of the macro feature next to each other in one row */
+.macro_controls {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+  vertical-align: middle;
+  white-space: nowrap;
+  font-family: "Open Sans", sans-serif;
+  font-size: 14px;
+}

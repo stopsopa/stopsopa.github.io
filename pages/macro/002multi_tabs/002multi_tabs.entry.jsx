@@ -12,6 +12,8 @@ import { debounce } from "lodash";
 
 import RecordLog from "../RecordLog";
 
+import MacroControls from "../MacroControls.jsx";
+
 import layoutTweaksHook from "../layoutTweaksHook.jsx";
 
 import "./002multi_tabs.scss";
@@ -245,18 +247,12 @@ const Main = () => {
     <div className="acelayout">
       <div className="top this_element_changes_height_and_together_with_header_affect_spacer">
         <div className="portal">
-          <button
-            onClick={() => setRecordOn((x) => !x)}
-            data-testid="macro-record"
-            className={classnames("record", {
-              on: recordOn,
-            })}
-          >
-            record
-          </button>
-          <button onClick={play} data-testid="macro-play" title="(cmd|ctrl)+r">
-            play
-          </button>
+          <MacroControls
+            recordOn={recordOn}
+            onRecordToggle={() => setRecordOn((x) => !x)}
+            play={play}
+            onBeforeStep={() => setRecordOn(false)}
+          />
         </div>
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <div className="tabs">
