@@ -2,6 +2,11 @@
 import { test, expect } from "@playwright/test";
 
 /**
+ * Playing a macro with one typed search followed by many "find next" jumps, some of them one after another
+ * without any other step in between: text is added after 1st, 3rd and 10th match of "ujm".
+ * Macro and expected text come from a real recording.
+ * Checked: text of the editor after one play.
+ *
  * /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.play_series_findnext.e2e.js
  * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.play_series_findnext.e2e.js
  * /bin/bash playwright.sh --target docker -- pages/macro/002multi_tabs/002multi_tabs.play_series_findnext.e2e.js

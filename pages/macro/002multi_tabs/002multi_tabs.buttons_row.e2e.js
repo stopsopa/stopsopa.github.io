@@ -2,6 +2,11 @@
 import { test, expect } from "@playwright/test";
 
 /**
+ * Layout of the buttons of the macro feature (MacroControls.jsx) on both pages of the editor:
+ * 002multi_tabs and 003next.
+ * Checked: record, play, "step by step" and "show steps" are in one row (not one under another), have the same height,
+ * don't overlap, play and "step by step" are stuck together as one group, and buttons are the small gcp-css ones.
+ *
  * /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.buttons_row.e2e.js
  * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.buttons_row.e2e.js
  * /bin/bash playwright.sh --target docker -- pages/macro/002multi_tabs/002multi_tabs.buttons_row.e2e.js

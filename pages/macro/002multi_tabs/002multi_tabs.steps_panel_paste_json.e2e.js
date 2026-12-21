@@ -2,6 +2,12 @@
 import { test, expect } from "@playwright/test";
 
 /**
+ * Loading a macro pasted as json into the textarea of the panel with recorded steps (RecordedSteps.jsx).
+ * Checked: button "load" is enabled only when something was edited, wrong input is rejected with a reason
+ * (not a json, not an array, wrong shape of a step) and the current macro stays untouched, "cancel" drops the edit,
+ * valid json becomes the current macro (formatted in the textarea, counted), can be played
+ * and is visible in the step by step window.
+ *
  * /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.steps_panel_paste_json.e2e.js
  * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.steps_panel_paste_json.e2e.js
  * /bin/bash playwright.sh --target docker -- pages/macro/002multi_tabs/002multi_tabs.steps_panel_paste_json.e2e.js

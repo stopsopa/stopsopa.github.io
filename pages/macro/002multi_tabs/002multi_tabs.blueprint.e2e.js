@@ -2,6 +2,12 @@
 import { test, expect } from "@playwright/test";
 
 /**
+ * Playing a macro given as ready list of steps (tool.injectList(), no recording), 6 times in a row with cmd+r.
+ * One run of the macro edits one line: wraps two "ujm" and one "yhn" with dashes (typed search + find next),
+ * duplicates the first word of the line (select, copy, paste) and moves to the next line.
+ * Checked: text of the editor after all 6 runs.
+ * The oldest test of the macro feature - the base other tests were modeled on.
+ *
  * /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.blueprint.e2e.js
  * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.blueprint.e2e.js
  * /bin/bash playwright.sh --target docker -- pages/macro/002multi_tabs/002multi_tabs.blueprint.e2e.js

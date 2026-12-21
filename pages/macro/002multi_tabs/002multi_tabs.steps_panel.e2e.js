@@ -2,6 +2,11 @@
 import { test, expect } from "@playwright/test";
 
 /**
+ * Panel with recorded steps in the bottom right corner of the viewport (RecordedSteps.jsx).
+ * Checked: hidden by default, shown/hidden with the button "show steps", position: fixed, textarea and counter
+ * follow the recording live (step by step as commands are executed), steps stay after recording is switched off
+ * and after hiding and showing the panel again.
+ *
  * /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.steps_panel.e2e.js
  * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.steps_panel.e2e.js
  * /bin/bash playwright.sh --target docker -- pages/macro/002multi_tabs/002multi_tabs.steps_panel.e2e.js

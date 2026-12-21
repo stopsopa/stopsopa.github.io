@@ -2,6 +2,10 @@
 import { test, expect } from "@playwright/test";
 
 /**
+ * Resizing of the step by step window (StepPlayer.jsx) by dragging the handle in its bottom left corner.
+ * Checked: state with no macro ("nothing recorded", button "next" disabled), width and height grow by the distance
+ * of the drag, top right corner stays in place, the window closes with the same button which opened it.
+ *
  * /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.stepper_resize.e2e.js
  * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.stepper_resize.e2e.js
  * /bin/bash playwright.sh --target docker -- pages/macro/002multi_tabs/002multi_tabs.stepper_resize.e2e.js

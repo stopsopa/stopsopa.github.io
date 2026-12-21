@@ -2,6 +2,12 @@
 import { test, expect } from "@playwright/test";
 
 /**
+ * Recording of jumps to the next match made INSIDE the search box of ACE (Enter).
+ * The search box handles Enter on its own, not through commands of the editor, so these jumps used to be missed
+ * by the recorder and play of the macro searched one match too early (result different than during recording).
+ * Typing in the search box, Enter and Escape are real key presses here.
+ * Checked: list of recorded steps, text after recording, and that play from the original text gives the same text.
+ *
  * /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.record_searchbox_enter.e2e.js
  * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.record_searchbox_enter.e2e.js
  * /bin/bash playwright.sh --target docker -- pages/macro/002multi_tabs/002multi_tabs.record_searchbox_enter.e2e.js

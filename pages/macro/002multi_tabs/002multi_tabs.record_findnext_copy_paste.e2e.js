@@ -2,6 +2,13 @@
 import { test, expect } from "@playwright/test";
 
 /**
+ * Recording with the "record" button and playing the recorded macro twice.
+ * Recorded are:
+ *   - find next (cmd+g) of the phrase which was searched BEFORE recording was switched on
+ *   - select + copy + paste in another place (on play pastes what was copied on play, different in every line)
+ *   - paste of text which was not copied during recording (always the same text)
+ * Checked: list of recorded steps and text of the editor after two plays.
+ *
  * /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.record_findnext_copy_paste.e2e.js
  * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.record_findnext_copy_paste.e2e.js
  * /bin/bash playwright.sh --target docker -- pages/macro/002multi_tabs/002multi_tabs.record_findnext_copy_paste.e2e.js

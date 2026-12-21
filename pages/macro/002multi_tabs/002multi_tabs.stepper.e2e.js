@@ -2,6 +2,12 @@
 import { test, expect } from "@playwright/test";
 
 /**
+ * Playing the macro step by step in the window in the top right corner of the viewport (StepPlayer.jsx),
+ * opened with the right button of the group [ play | step by step ].
+ * Checked: closed by default, position of the window, the step about to be executed is always highlighted,
+ * button "next" executes exactly one step (cursor / text of the editor after each press) and highlights the following one,
+ * after the last step it goes back to the first, button "restart", and that "play" still runs the whole macro.
+ *
  * /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.stepper.e2e.js
  * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.stepper.e2e.js
  * /bin/bash playwright.sh --target docker -- pages/macro/002multi_tabs/002multi_tabs.stepper.e2e.js

@@ -2,6 +2,10 @@
 import { test, expect } from "@playwright/test";
 
 /**
+ * Resizing of the panel with recorded steps (RecordedSteps.jsx) by dragging the handle in its top left corner.
+ * Checked: width and height grow by the distance of the drag, bottom right corner stays in place,
+ * mouse moved after release changes nothing, textarea follows the size of the panel.
+ *
  * /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.steps_panel_resize.e2e.js
  * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.steps_panel_resize.e2e.js
  * /bin/bash playwright.sh --target docker -- pages/macro/002multi_tabs/002multi_tabs.steps_panel_resize.e2e.js

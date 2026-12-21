@@ -2,6 +2,11 @@
 import { test, expect } from "@playwright/test";
 
 /**
+ * Sizes of both floating boxes - panel with recorded steps (RecordedSteps.jsx) and step by step window
+ * (StepPlayer.jsx) - are kept in localStorage.
+ * Checked: both boxes are resized by dragging their handles, and after reload of the page they open
+ * with the same sizes.
+ *
  * /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.boxes_sizes_remembered.e2e.js
  * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/002multi_tabs/002multi_tabs.boxes_sizes_remembered.e2e.js
  * /bin/bash playwright.sh --target docker -- pages/macro/002multi_tabs/002multi_tabs.boxes_sizes_remembered.e2e.js
