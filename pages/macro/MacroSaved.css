@@ -134,6 +134,19 @@
       background: #e8f0fe;
     }
   }
+
+  /* icon before the name of the action */
+  button svg {
+    width: 15px;
+    height: 15px;
+    margin-right: 8px;
+    vertical-align: -3px;
+    color: #1a73e8;
+  }
+
+  button[data-testid="macro-saved-delete"] svg {
+    color: #d93025;
+  }
 }
 
 .macro_saved_confirm {

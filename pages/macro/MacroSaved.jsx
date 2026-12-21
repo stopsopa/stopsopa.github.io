@@ -29,6 +29,66 @@ import "../../lib/popover/popover.css";
 
 import "./MacroSaved.css";
 
+/**
+ * Icons of the actions in the menu of a row. Svg files of the project (list: ai.md, section "stopsopa-icon")
+ * inlined, so they take the color of the text (currentColor).
+ */
+const icons = {
+  // svg/fa7-solid-edit.svg - fa7-solid:edit
+  edit: (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 640 640">
+      <path
+        fill="currentColor"
+        d="M535.6 85.7c-21.9-21.9-57.3-21.9-79.2 0L432 110.1l97.9 97.9l24.4-24.4c21.9-21.9 21.9-57.3 0-79.2zm-299.2 220c-6.1 6.1-10.8 13.6-13.5 21.9l-29.6 88.8c-2.9 8.6-.6 18.1 5.8 24.6s15.9 8.7 24.6 5.8l88.8-29.6c8.2-2.7 15.7-7.4 21.9-13.5L496 241.9L398.1 144zM160 128c-53 0-96 43-96 96v256c0 53 43 96 96 96h256c53 0 96-43 96-96v-96c0-17.7-14.3-32-32-32s-32 14.3-32 32v96c0 17.7-14.3 32-32 32H160c-17.7 0-32-14.3-32-32V224c0-17.7 14.3-32 32-32h96c17.7 0 32-14.3 32-32s-14.3-32-32-32z"
+      />
+    </svg>
+  ),
+  // no icon picked yet (stopsopa_icons skill: placeholder until the icon is chosen)
+  debug: (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      data-icon-placeholder="debug"
+    >
+      <rect x="3" y="3" width="18" height="18" rx="3" strokeDasharray="3 3" />
+      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.2M12 16.5h.01" />
+    </svg>
+  ),
+  // svg/coolicons-copy.svg - coolicons:copy
+  clone: (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="2"
+        d="M3 9a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm4-6h12a2 2 0 0 1 2 2v12"
+      />
+    </svg>
+  ),
+  // svg/gg-trash.svg - gg:trash
+  delete: (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+      <g fill="currentColor">
+        <path
+          fillRule="evenodd"
+          d="M17 5V4a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v1H4a1 1 0 0 0 0 2h1v11a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3V7h1a1 1 0 1 0 0-2zm-2-1H9v1h6zm2 3H7v11a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1z"
+          clipRule="evenodd"
+        />
+        <path d="M9 9h2v8H9zm4 0h2v8h-2z" />
+      </g>
+    </svg>
+  ),
+};
+
 export default function MacroSaved({ library, onCreate, onEdit, onDebug, onClone, onDeleted }) {
   const [records, setRecords] = useState(null); // null - not loaded yet
 
@@ -165,21 +225,25 @@ export default function MacroSaved({ library, onCreate, onEdit, onDebug, onClone
       >
         <li>
           <button type="button" onClick={() => act(onEdit)} data-testid="macro-saved-edit">
+            {icons.edit}
             edit
           </button>
         </li>
         <li>
           <button type="button" onClick={() => act(onDebug)} data-testid="macro-saved-debug">
+            {icons.debug}
             debug
           </button>
         </li>
         <li>
           <button type="button" onClick={() => act(onClone)} data-testid="macro-saved-clone">
+            {icons.clone}
             clone
           </button>
         </li>
         <li>
           <button type="button" onClick={askDelete} data-testid="macro-saved-delete">
+            {icons.delete}
             delete
           </button>
         </li>
