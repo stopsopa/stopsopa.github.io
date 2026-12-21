@@ -84,9 +84,22 @@ if (envcheck("BASE_URL", true)) {
     throw th(`process.env.NODE_API_PROTOCOL should be http or https`);
   }
 
-  process.env.BASE_URL = `${process.env.NODE_API_PROTOCOL}://${process.env.NODE_API_HOST}`;
+  // 0.0.0.0 is the address server binds to, not the one to visit. Locally the server is reachable under the domain
+  // from LOCAL_HOSTS (it is in /etc/hosts), so tests run against the same url I use in the browser.
+  // Not in CI: there is no entry for that domain in /etc/hosts there.
+  let host = process.env.NODE_API_HOST;
 
-  if (envcheck("NODE_API_PORT", true)) {
+  if (host === "0.0.0.0" && envcheck("LOCAL_HOSTS", true) && envcheck("CI", true) === false) {
+    host = process.env.LOCAL_HOSTS.trim();
+  }
+
+  process.env.BASE_URL = `${process.env.NODE_API_PROTOCOL}://${host}`;
+
+  // server.ts listens with http on NODE_API_PORT and with https on NODE_API_PORT_HTTPS,
+  // https request sent to http port ends with net::ERR_SSL_PROTOCOL_ERROR
+  if (process.env.NODE_API_PROTOCOL === "https" && envcheck("NODE_API_PORT_HTTPS", true)) {
+    process.env.BASE_URL += `:${process.env.NODE_API_PORT_HTTPS}`;
+  } else if (envcheck("NODE_API_PORT", true)) {
     process.env.BASE_URL += `:${process.env.NODE_API_PORT}`;
   }
 
