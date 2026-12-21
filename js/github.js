@@ -348,7 +348,9 @@ body .github-menu {
   left: 2px;
   background-color: white;
   top: 2px;
-  z-index: 1;
+  /* z-index here creates the stacking context: z-index of .list inside counts only within this element,
+     so this value decides what the opened list covers. ACE editor has layers up to z-index 99 (gutter, search box) */
+  z-index: 100;
   & > * {
     border: 1px solid #2d2d2d;
   }
@@ -400,7 +402,7 @@ body .github-menu {
     <span></span>
     <span></span>
   </div>
-  <div class="list" data-no-link-popup>
+  <div class="list" data-no-link-popup style="z-index: 1000">
   <a href="//github.com/stopsopa">github.com/stopsopa</a>
   <a href="//github.com/stopsopa/stopsopa.github.io">github.com/stopsopa/stopsopa.github.io</a>
   <a href="//github.com/stopsopa/stopsopa.github.io/actions">Actions</a>
