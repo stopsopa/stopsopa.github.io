@@ -92,9 +92,11 @@ import delay from "nlab/delay.js";
  *   ["findprevious", { ...same }]
  *     cmd+g / cmd+shift+g: phrase might have been searched before record was switched on,
  *     so there is no "_delegation_typefind" in the list to look for - last search of the editor is stored in the step
+ *     Play works like cmd+g in ACE: not empty selection is searched first, otherwise the phrase from the step
  *   ["paste", { text }]
  *     paste of something what was copied before recording (or outside of the editor) - fixed text.
- *     Plain ["paste"] means: there was copy/cut earlier in this recording, so paste what play copied (dynamic)
+ *     Plain ["paste"] means: pasted text is what was copied/cut earlier in this recording,
+ *     so paste what play copied (dynamic)
  *   ["cut"] works like ["copy"] + removing the selection
  *
  * NOTICE: only keyboard is recorded (ACE commands). Selection or moving cursor with mouse is not recorded.
@@ -141,9 +143,13 @@ function lastSearchSnapshot() {
   }
 }
 
-function hasCopyOrCut(steps) {
-  return steps.some((x) => Array.isArray(x) && (x[0] === "copy" || x[0] === "cut"));
-}
+/**
+ * What was copied during current recording, to tell on paste if it is "our" text (dynamic paste) or foreign one
+ *   null   - nothing copied in this recording yet
+ *   true   - cut happened: text is not reachable in afterExec (selection already removed), assume next paste is ours
+ *   string - text of the last recorded copy
+ */
+let recordClipboard = null;
 
 const tool = {
   injectList: (newList) => {
@@ -152,6 +158,7 @@ const tool = {
   reset: () => {
     tool.injectList([]); // use injectList because I don't wan't to be treeshaken
     stopAdding = false;
+    recordClipboard = null;
   },
   setFocusedEditor: (ed) => (editor = ed),
   position: (pos) => (prevPos = pos),
@@ -212,10 +219,15 @@ const tool = {
               if (options) {
                 const { needle, ...rest } = options;
 
-                editor.find(needle, { ...rest, skipCurrent: true, backwards });
+                // only restore the state of the search, the command itself decides what to look for
+                // (the same as on cmd+g: selected text first, then last phrase)
+                editor.$search.set({ needle, ...rest });
+              }
+
+              if (backwards) {
+                editor.findPrevious();
               } else {
-                // nothing known - let editor use its own last search
-                editor.execCommand(command[0]);
+                editor.findNext();
               }
             }
             break;
@@ -350,20 +362,24 @@ const tool = {
         clipboard = editor.getSelectedText();
         // copy in case if we would just paste from that point
 
+        recordClipboard = clipboard;
+
         list.push([name]);
         break;
       case "cut":
         // selection is already removed here (afterExec), play will take the text from its own selection
+        recordClipboard = true;
+
         list.push([name]);
         break;
       case "paste":
-        if (hasCopyOrCut(list)) {
-          list.push([name]);
-        } else {
-          // copied before the recording or outside of the editor - keep the text itself
+        {
           const text = typeof args === "string" ? args : args && args.text;
 
-          if (typeof text === "string" && text.length > 0) {
+          const foreign = typeof text === "string" && text.length > 0 && recordClipboard !== true && recordClipboard !== text;
+
+          if (foreign) {
+            // copied before the recording or outside of the editor - keep the text itself
             list.push([name, { text }]);
           } else {
             list.push([name]);

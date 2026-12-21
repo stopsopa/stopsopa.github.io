@@ -922,13 +922,14 @@ const Main = ({ portal }) => {
         <>
           <button
             onClick={() => setRecordOn((x) => !x)}
+            data-testid="macro-record"
             className={classnames("record", {
               on: recordOn,
             })}
           >
             record
           </button>
-          <button onClick={play} title="(cmd|ctrl)+r">
+          <button onClick={play} data-testid="macro-play" title="(cmd|ctrl)+r">
             play
           </button>
           <a href="https://excalidraw.com">https://excalidraw.com</a>
