@@ -87,6 +87,20 @@ import delay from "nlab/delay.js";
 ]
  * 
  * 
+ * Search steps - "search for this phrase" or "search for whatever is in the clipboard":
+ *   ["_delegation_typefind", { needle, wrap, caseSensitive, wholeWord, regExp }]
+ *     phrase typed (or pasted) in the search box of ACE, fixed: play always searches for "needle".
+ *     Recorded when the recorder didn't witness copying of that phrase.
+ *   ["search_clipboard", { wrap, caseSensitive, wholeWord, regExp }]
+ *   ["search_clipboard", { trim: true, wrap, caseSensitive, wholeWord, regExp }]
+ *     the same, but the phrase is not stored: play searches for what was copied/cut by the steps played before
+ *     (dynamic, like plain ["paste"]). Recorded when the searched phrase is exactly what was copied earlier
+ *     in this recording. "trim: true" - the phrase was the copied text without surrounding white spaces
+ *     (word selected together with the space before it).
+ *   ["findnext", { clipboard: true, wrap, ... }] / ["findprevious", { clipboard: true, ... }]
+ *     jump to next/previous match of what is in the clipboard of the macro, for the same reason
+ *     ("trim: true" works here too)
+ *
  * Shapes of recorded steps which carry a snapshot taken at record time:
  *   ["findnext", { needle, wrap, caseSensitive, wholeWord, regExp }]
  *   ["findprevious", { ...same }]
@@ -144,6 +158,45 @@ function lastSearchSnapshot() {
 }
 
 /**
+ * Record time: when the phrase is what was copied earlier in this recording, it is replaced with the reference
+ * to the clipboard: { needle, ...rest } -> { clipboard: true, ...rest }, so play will search for what it copied.
+ * Otherwise options are returned untouched (fixed phrase).
+ */
+function needleToClipboard(options) {
+  if (options && typeof recordClipboard === "string" && recordClipboard.length > 0) {
+    const { needle, ...rest } = options;
+
+    if (needle === recordClipboard) {
+      return { clipboard: true, ...rest };
+    }
+
+    if (needle === recordClipboard.trim() && needle.length > 0) {
+      return { clipboard: true, trim: true, ...rest };
+    }
+  }
+
+  return options;
+}
+
+/**
+ * Play time, the opposite of needleToClipboard(): { clipboard: true, ...rest } -> { needle, ...rest }
+ * with what was copied by the steps played so far. Options with fixed phrase are returned untouched.
+ */
+function clipboardToNeedle(options) {
+  if (options && options.clipboard) {
+    const { clipboard: flag, trim, ...rest } = options;
+
+    return { needle: trim ? clipboard.trim() : clipboard, ...rest };
+  }
+
+  return options;
+}
+
+function isSearchStep(step) {
+  return Array.isArray(step) && (step[0] === "_delegation_typefind" || step[0] === "search_clipboard");
+}
+
+/**
  * What was copied during current recording, to tell on paste if it is "our" text (dynamic paste) or foreign one
  *   null   - nothing copied in this recording yet
  *   true   - cut happened: text is not reachable in afterExec (selection already removed), assume next paste is ours
@@ -166,8 +219,17 @@ function execStep(i) {
   } else {
     switch (command[0]) {
       case "_delegation_typefind":
+      case "search_clipboard":
         {
-          const { needle, ...rest } = command[1];
+          const { needle, ...rest } =
+            command[0] === "search_clipboard" ? clipboardToNeedle({ clipboard: true, ...command[1] }) : command[1];
+
+          if (typeof needle !== "string" || needle.length === 0) {
+            log("skipping search_clipboard, nothing copied by the macro so far");
+
+            break;
+          }
+
           // log("triggering find", JSON.stringify([needle, rest]));
 
           // editor.execCommand("find", command[1]);
@@ -192,14 +254,20 @@ function execStep(i) {
 
           // log("reverse", JSON.stringify(slice, null, 4));
 
-          const lastFindType = slice.find((x) => Array.isArray(x) && x[0] === "_delegation_typefind");
+          const lastFindType = slice.find(isSearchStep);
 
           // log(`findnext`, JSON.stringify(lastFindType, null, 4));
 
           // snapshot from the record time first, then last typed search from the list
-          const options = command[1] || (lastFindType && lastFindType[1]);
+          let options = command[1];
 
-          if (options) {
+          if (!options && lastFindType) {
+            options = lastFindType[0] === "search_clipboard" ? { clipboard: true, ...lastFindType[1] } : lastFindType[1];
+          }
+
+          options = clipboardToNeedle(options);
+
+          if (options && typeof options.needle === "string" && options.needle.length > 0) {
             const { needle, ...rest } = options;
 
             // only restore the state of the search, the command itself decides what to look for
@@ -388,7 +456,7 @@ const tool = {
       case "findprevious":
         {
           // afterExec: search options already hold the phrase which was used by this jump
-          const snapshot = lastSearchSnapshot();
+          const snapshot = needleToClipboard(lastSearchSnapshot());
 
           if (snapshot) {
             list.push([name, snapshot]);
@@ -399,16 +467,23 @@ const tool = {
         break;
       case "_delegation_typefind":
         {
-          let last = list.at(-1);
-          if (Array.isArray(last) && last[0] === "_delegation_typefind") {
-            log("last is _delegation_typefind", last, "args", args);
-            last = list.pop();
-            last = ["_delegation_typefind", args];
-            list.push(last);
-          } else {
-            log("last is NOT _delegation_typefind", last, "args", args);
-            list.push(["_delegation_typefind", args]);
+          // phrase copied in this recording: reference to the clipboard instead of the fixed phrase
+          const options = needleToClipboard(args);
+
+          let step = ["_delegation_typefind", args];
+
+          if (options.clipboard) {
+            const { clipboard: flag, ...rest } = options;
+
+            step = ["search_clipboard", rest];
           }
+
+          // every key typed in the search box gives new event: keep only the last one
+          if (isSearchStep(list.at(-1))) {
+            list.pop();
+          }
+
+          list.push(step);
         }
         break;
       case "copy":
