@@ -29,6 +29,10 @@
 #   peek                            prints the head message to stdout and leaves it. Exit code 1 when the queue is empty.
 #                                   For prepare-commit-msg: message is pulled (by post-commit) only when the commit happened
 #   count                           prints the number of messages
+#   view                            the screen of tui without its keys: the list of messages and the prompt for
+#                                   an AI agent (also with one message), only to look at and to copy. esc (or
+#                                   ctrl+c) leaves, up / down scroll a long list. Always exit code 2, nothing on stdout.
+#                                   add_q.sh opens it for cmd+s when nothing is staged
 #   drop <number>                   removes the message at that position of the file (from 1, 1 = head) without
 #                                   a commit, and prints it to stdout (so it is not lost without a trace).
 #                                   For a message which is not needed anymore: a duplicate, or its changes are
@@ -211,7 +215,7 @@ case "${COMMAND}" in
       exit 1
     fi
     ;;
-  tui)
+  tui | view)
 
     if [[ "${#}" != "0" ]]; then
 
@@ -250,7 +254,7 @@ case "${COMMAND}" in
     ;;
   *)
 
-    echo "${0} error: unknown command >${COMMAND}<, expected add, push, pull, peek, count, drop, compose or tui" >&2
+    echo "${0} error: unknown command >${COMMAND}<, expected add, push, pull, peek, count, view, drop, compose or tui" >&2
 
     exit 1
     ;;
@@ -778,8 +782,8 @@ function tui_draw {
     fi
   fi
 
-  # prompt for AI (+ empty line above it): only with 2+ messages and when all of them still fit above it
-  if [[ "${#QUEUE[@]}" -gt 1 ]]; then
+  # prompt for AI (+ empty line above it): only with 2+ messages (view: always) and when all of them still fit above it
+  if [[ "${#QUEUE[@]}" -gt 1 || "${COMMAND}" = "view" ]]; then
 
     set -f
 
@@ -877,6 +881,11 @@ function tui_draw {
   fi
 
   LINE=" tab / space pick   enter commit with picked   del remove   esc clear / exit"
+
+  if [[ "${COMMAND}" = "view" ]]; then
+
+    LINE=" nothing is staged: only the list, to copy it   esc exit"
+  fi
 
   OUT+=$'\n'"${GRAY}${LINE:0:$((COLS - 1))}${RESET}"$'\n'
 
@@ -992,7 +1001,7 @@ case "${COMMAND}" in
 
     printf '%s\n' "${COMPOSED}"
     ;;
-  tui)
+  tui | view)
 
     load_queue
 
@@ -1039,6 +1048,12 @@ case "${COMMAND}" in
       tui_draw
 
       tui_key
+
+      # view: the list can only be looked at (and scrolled), nothing is picked or removed
+      if [[ "${COMMAND}" = "view" && "${KEY}" != "eof" && "${KEY}" != "up" && "${KEY}" != "down" && "${KEY}" != "esc" ]]; then
+
+        continue
+      fi
 
       case "${KEY}" in
         eof)

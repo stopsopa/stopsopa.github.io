@@ -72,6 +72,8 @@
 #   5. code 0: git commit with "message" (commit failed: the message is put back to the queue),
 #      code 2: nothing picked, nothing is committed, anything else: error
 # One message in the queue: no window, the commit is created with it at once.
+# Nothing is staged (and there is at least one message): no commit is possible, the window shows "commits_manager.sh view":
+# the list of waiting messages and the prompt for an AI agent, only to copy them. esc closes it, nothing is committed.
 #
 # COMMITS_MANAGER_TERMINAL: env var, or (Sublime Merge started from the Dock has no variables of my shell) a line
 # COMMITS_MANAGER_TERMINAL="..." of .env in the root of the repository this script lives in:
@@ -461,20 +463,25 @@ TUI_BRANCH="$(git branch --show-current 2> /dev/null)"
 
 TUI_TERMINAL="none"
 
-if [[ -n "${COMMIT}" && -n "${NOTES}" && -n "${TUI_BRANCH}" && "$(/bin/bash "${QUEUE}" count 2> /dev/null)" -ge 2 ]]; then
+# tui: pick messages for the commit. view: nothing is staged, so no commit can be created: the window shows only
+# the list of waiting messages with the prompt for an AI agent (to copy it), esc closes it
+TUI_MODE="tui"
 
-  TUI_TERMINAL="$(tui_terminal)"
+if [[ -n "${COMMIT}" && -n "${NOTES}" && -n "${TUI_BRANCH}" ]]; then
+
+  if git diff --cached --quiet && ! git rev-parse -q --verify MERGE_HEAD > /dev/null 2>&1; then
+
+    TUI_MODE="view"
+  fi
+
+  # view: also with one message. tui: one message is committed at once, without the window
+  if [[ "${TUI_MODE}" = "view" || "$(/bin/bash "${QUEUE}" count 2> /dev/null)" -ge 2 ]]; then
+
+    TUI_TERMINAL="$(tui_terminal)"
+  fi
 fi
 
 if [[ "${TUI_TERMINAL}" != "none" ]]; then
-
-  # checked before the window: picking messages for a commit which can't be created makes no sense
-  if git diff --cached --quiet && ! git rev-parse -q --verify MERGE_HEAD > /dev/null 2>&1; then
-
-    echo "${0} error: nothing to commit, there are no staged changes" >&2
-
-    exit 1
-  fi
 
   if ! TUI_TMP="$(mktemp -d)"; then
 
@@ -487,7 +494,7 @@ if [[ "${TUI_TERMINAL}" != "none" ]]; then
   cat > "${TUI_TMP}/run.sh" <<EEE
 echo "\${\$}" > "${TUI_TMP}/pid"
 cd "$(pwd)" || exit 1
-/bin/bash "${QUEUE}" --branch "${TUI_BRANCH}" tui > "${TUI_TMP}/message" 2> "${TUI_TMP}/error"
+/bin/bash "${QUEUE}" --branch "${TUI_BRANCH}" ${TUI_MODE} > "${TUI_TMP}/message" 2> "${TUI_TMP}/error"
 echo "\${?}" > "${TUI_TMP}/code"
 EEE
 
@@ -543,7 +550,13 @@ EEE
 
     tui_cleanup
 
-    echo "nothing picked, nothing is committed"
+    if [[ "${TUI_MODE}" = "view" ]]; then
+
+      echo "nothing is staged, nothing is committed (the list of waiting messages was shown)"
+    else
+
+      echo "nothing picked, nothing is committed"
+    fi
 
     exit 0
   fi

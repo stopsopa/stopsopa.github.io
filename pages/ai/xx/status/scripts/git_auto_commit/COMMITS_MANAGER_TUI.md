@@ -162,6 +162,8 @@ First use: macOS asks once to allow Sublime Merge to control iTerm / Terminal (A
 ### Keys
 
 - `cmd+s`, `cmd+e`: as above, the window when there are 2+ messages
+- `cmd+s`, `cmd+e` with nothing staged and 1+ messages: the window with `commits_manager.sh view` - the same list and
+  the prompt for an AI agent, but nothing can be picked or removed, `esc` closes it and nothing is committed
 - proposal `cmd+shift+s`: always the window, also with one message (to delete it or to look), nothing is committed
   without `enter`
 

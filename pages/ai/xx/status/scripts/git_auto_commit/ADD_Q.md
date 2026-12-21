@@ -20,6 +20,8 @@ The keys below use it, or add changes to the last commit when there are no notes
 | `cmd+u`  | `git push`                                           | ordinary push of the current branch, never forced    |
 
 `cmd+s` and `cmd+e` work on staged changes only, nothing is staged automatically.
+Nothing staged and at least one message waiting: no commit, a window of the terminal shows the list of waiting
+messages with the prompt for an AI agent (`commits_manager.sh view`), only to copy it. `esc` closes it.
 
 ### cmd+s
 
@@ -79,6 +81,7 @@ Only the message is changed, staged changes and notes stay. Markers are read by
 `.github/workflows/pipeline.yml` (skip tests, job for skills).
 
 The list comes from the first place which has it:
+
 
 1. section `# add_q` of `ai.md` in the root of the repository, own list of the project:
 
@@ -350,6 +353,7 @@ Text outside of the block (like this one) and next code blocks of the section ar
 
 ```
 cmd+s    use note .git/__commits/<branch>, --amend if not pushed and .git/__commits/<branch> is not there
+         nothing staged: only shows the list of waiting messages (esc closes it)
          stops when no .git/__commits/<branch> and pushed
          (LENIENT MODE - avoiding push --force)
  
