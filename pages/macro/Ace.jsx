@@ -378,9 +378,48 @@ export default ({ id, content, onChange, onInit, recordOn, lang, wrap, passRefTo
     };
   }, []);
 
+  function onExec() {
+    refId.current.insideCommand = true;
+  }
+
   function onAfterExec(e) {
+    refId.current.insideCommand = false;
     // RecordLog.add(refId.current.editor.getCursorPosition(), e);
     RecordLog.add(e);
+  }
+
+  /**
+   * Search box of ACE has own keyboard handler: Enter, Shift+Enter, cmd+g, cmd+shift+g and its buttons call
+   * editor.find() directly, not through editor.commands - so "afterExec" never sees these jumps.
+   * While recording editor.find() is wrapped to catch them. Calls made by commands ("findnext" pressed in the editor)
+   * are skipped here, these are recorded in onAfterExec.
+   * Only jumps to next/previous match are taken (skipCurrent), typing in the search field is handled by onFindType.
+   */
+  function patchFind() {
+    const editor = refId.current.editor;
+
+    const original = editor.find;
+
+    editor.find = function (needle, options, animate) {
+      const result = original.call(this, needle, options, animate);
+
+      try {
+        const merged = { ...(isObject(needle) ? needle : {}), ...(options || {}) };
+
+        if (!refId.current.insideCommand && merged.skipCurrent && !merged.preventScroll) {
+          RecordLog.add({
+            command: { name: merged.backwards ? "findprevious" : "findnext" },
+          });
+        }
+      } catch (e) {
+        log("registering find from search box error: ", e);
+      }
+
+      return result;
+    };
+
+    // own property shadows the method from the prototype, removing it brings the original back
+    refId.current.unpatchFind = () => delete editor.find;
   }
 
   function onFindType(e) {
@@ -411,7 +450,13 @@ export default ({ id, content, onChange, onInit, recordOn, lang, wrap, passRefTo
   function turnRecordOn() {
     RecordLog.reset();
 
+    refId.current.insideCommand = false;
+
+    refId.current.editor.commands.on("exec", onExec);
+
     refId.current.editor.commands.on("afterExec", onAfterExec);
+
+    patchFind();
 
     divRef.current.addEventListener("input", onFindType);
 
@@ -420,7 +465,15 @@ export default ({ id, content, onChange, onInit, recordOn, lang, wrap, passRefTo
 
   function turnRecordOff() {
     try {
+      refId.current.editor.commands.off("exec", onExec);
+
       refId.current.editor.commands.off("afterExec", onAfterExec);
+
+      if (refId.current.unpatchFind) {
+        refId.current.unpatchFind();
+
+        refId.current.unpatchFind = undefined;
+      }
 
       divRef.current.removeEventListener("input", onFindType);
 

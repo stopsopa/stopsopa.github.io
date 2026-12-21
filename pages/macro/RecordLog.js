@@ -215,7 +215,9 @@ const tool = {
               // log("triggering find", JSON.stringify([needle, rest]));
 
               // editor.execCommand("find", command[1]);
-              editor.find(needle, rest);
+              // like typing in the search box: match under the cursor counts.
+              // Explicit, because skipCurrent: true stays in the options of the editor after every find next
+              editor.find(needle, { ...rest, skipCurrent: false, backwards: false });
             }
 
             break;
