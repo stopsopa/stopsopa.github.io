@@ -63,9 +63,6 @@ test.describe("adeeditor makro", () => {
 
       await searchField.waitFor();
 
-      // ACE focuses the field itself, but not always before the next key is pressed here
-      await searchField.focus();
-
       await expect(searchField).toBeFocused();
 
       await page.keyboard.press("Meta+A");
@@ -109,6 +106,11 @@ test.describe("adeeditor makro", () => {
       await page.locator('[data-record="1"]').first().waitFor();
 
       await page.keyboard.press("Meta+J");
+
+      // editor.focus() of ACE (behind Meta+J) focuses its input once more from a timer (setTimeout 0).
+      // The search box opened before that timer fires loses the focus back to the editor,
+      // so let the timer go first: this one is queued after it
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 20)));
     };
 
     // NOTICE: recording is not switched off by hand before play: button play does it itself

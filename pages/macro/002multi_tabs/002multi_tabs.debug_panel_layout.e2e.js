@@ -18,7 +18,14 @@ test.describe("adeeditor makro", () => {
     test(`debug panel: on the right, page moved to the left, boundary draggable: ${url}`, async ({ page }) => {
       await page.goto(url);
 
-      const viewport = page.viewportSize();
+      // width without the vertical scrollbar of the page: position: fixed is laid out inside of it.
+      // Headed browser has classic scrollbar taking 15px (in headless mode scrollbars take no space), and it shows up
+      // only when the page gets taller than the window - e.g. after the panel made it narrower. So measured when needed.
+      const viewport = () =>
+        page.evaluate(() => ({
+          width: document.documentElement.clientWidth,
+          height: window.innerHeight,
+        }));
 
       const toggle = page.getByTestId("macro-debug-toggle");
 
@@ -54,9 +61,9 @@ test.describe("adeeditor makro", () => {
       // right side of the viewport, full height
       expect(Math.round(box.y)).toEqual(0);
 
-      expect(Math.round(box.height)).toEqual(viewport.height);
+      expect(Math.round(box.height)).toEqual((await viewport()).height);
 
-      expect(Math.round(box.x + box.width)).toEqual(viewport.width);
+      expect(Math.round(box.x + box.width)).toEqual((await viewport()).width);
 
       // both boxes inside of the panel, one above another, sharing the height
       const stepper = await page.getByTestId("macro-stepper-box").boundingBox();
@@ -109,7 +116,7 @@ test.describe("adeeditor makro", () => {
 
       expect(Math.abs(wider.width - (box.width + 150))).toBeLessThan(2);
 
-      expect(Math.round(wider.x + wider.width)).toEqual(viewport.width);
+      expect(Math.round(wider.x + wider.width)).toEqual((await viewport()).width);
 
       await expect.poll(pageEndsAtPanel).toEqual(true);
 
