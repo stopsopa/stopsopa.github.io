@@ -86,18 +86,26 @@ if (envcheck("BASE_URL", true)) {
 
   // 0.0.0.0 is the address server binds to, not the one to visit. Locally the server is reachable under the domain
   // from LOCAL_HOSTS (it is in /etc/hosts), so tests run against the same url I use in the browser.
-  // Not in CI: there is no entry for that domain in /etc/hosts there.
+  // Not in CI and not inside of the container (--target docker): there is no entry for that domain in /etc/hosts there.
+  // NOTICE: env var CI is not passed to the container, that is why the container is detected separately.
+  const insideContainer = fs.existsSync("/.dockerenv") || fs.existsSync("/run/.containerenv");
+
   let host = process.env.NODE_API_HOST;
 
-  if (host === "0.0.0.0" && envcheck("LOCAL_HOSTS", true) && envcheck("CI", true) === false) {
+  if (host === "0.0.0.0" && envcheck("LOCAL_HOSTS", true) && envcheck("CI", true) === false && !insideContainer) {
     host = process.env.LOCAL_HOSTS.trim();
   }
 
   process.env.BASE_URL = `${process.env.NODE_API_PROTOCOL}://${host}`;
 
   // server.ts listens with http on NODE_API_PORT and with https on NODE_API_PORT_HTTPS,
-  // https request sent to http port ends with net::ERR_SSL_PROTOCOL_ERROR
-  if (process.env.NODE_API_PROTOCOL === "https" && envcheck("NODE_API_PORT_HTTPS", true)) {
+  // https request sent to http port ends with net::ERR_SSL_PROTOCOL_ERROR.
+  // Exception: jasmine/test.sh starts its own server (jasmine/server_koa.js) which listens with https on NODE_API_PORT
+  // (usually overridden: NODE_API_PORT=4273 /bin/bash jasmine/test.sh ...). That run is recognised by
+  // PLAYWRIGHT_TEST_MATCH set by jasmine/test.sh - it is one of few env vars passed also to the container.
+  const jasmineRun = (process.env.PLAYWRIGHT_TEST_MATCH || "").startsWith("jasmine/");
+
+  if (process.env.NODE_API_PROTOCOL === "https" && envcheck("NODE_API_PORT_HTTPS", true) && !jasmineRun) {
     process.env.BASE_URL += `:${process.env.NODE_API_PORT_HTTPS}`;
   } else if (envcheck("NODE_API_PORT", true)) {
     process.env.BASE_URL += `:${process.env.NODE_API_PORT}`;
