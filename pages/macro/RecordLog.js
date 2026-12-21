@@ -152,6 +152,99 @@ function lastSearchSnapshot() {
 let recordClipboard = null;
 
 /**
+ * Executes step number i of the list in the focused editor
+ */
+function execStep(i) {
+  const command = list[i];
+
+  if (typeof command === "string") {
+    // log(`typing >${command}<`);
+    Array.from(command).forEach((letter) => {
+      // log(`letter >${letter}<`);
+      editor.execCommand("insertstring", letter);
+    });
+  } else {
+    switch (command[0]) {
+      case "_delegation_typefind":
+        {
+          const { needle, ...rest } = command[1];
+          // log("triggering find", JSON.stringify([needle, rest]));
+
+          // editor.execCommand("find", command[1]);
+          // like typing in the search box: match under the cursor counts.
+          // Explicit, because skipCurrent: true stays in the options of the editor after every find next
+          editor.find(needle, { ...rest, skipCurrent: false, backwards: false });
+        }
+
+        break;
+      case "findnext":
+      case "findprevious":
+        {
+          const backwards = command[0] === "findprevious";
+
+          const copy = Array.from(list);
+
+          const slice = copy.slice(0, i + 1);
+
+          // log("find ------ slice", JSON.stringify(slice, null, 4));
+
+          slice.reverse();
+
+          // log("reverse", JSON.stringify(slice, null, 4));
+
+          const lastFindType = slice.find((x) => Array.isArray(x) && x[0] === "_delegation_typefind");
+
+          // log(`findnext`, JSON.stringify(lastFindType, null, 4));
+
+          // snapshot from the record time first, then last typed search from the list
+          const options = command[1] || (lastFindType && lastFindType[1]);
+
+          if (options) {
+            const { needle, ...rest } = options;
+
+            // only restore the state of the search, the command itself decides what to look for
+            // (the same as on cmd+g: selected text first, then last phrase)
+            editor.$search.set({ needle, ...rest });
+          }
+
+          if (backwards) {
+            editor.findPrevious();
+          } else {
+            editor.findNext();
+          }
+        }
+        break;
+      case "copy":
+        clipboard = editor.getSelectedText();
+        // log(`copy >${clipboard}<`);
+        break;
+      case "cut":
+        clipboard = editor.getSelectedText();
+
+        editor.execCommand("cut");
+        break;
+      case "paste":
+        // log(`paste >${clipboard}<`, JSON.stringify(tool.list(), null, 4));
+        {
+          const text = command[1] ? command[1].text : clipboard;
+
+          if (typeof text === "string" && text.length > 0) {
+            editor.execCommand("paste", text);
+          }
+        }
+        break;
+      default:
+        if (command.length === 1) {
+          editor.execCommand(command[0]);
+        } else {
+          editor.execCommand(command[0], command[1]);
+        }
+        break;
+    }
+  }
+}
+
+/**
  * Listeners called with the list every time it changes (RecordedSteps.jsx shows it live)
  */
 const listeners = new Set();
@@ -195,98 +288,32 @@ const tool = {
 
     editor.focus();
 
-    for (let [i, command] of list.entries()) {
+    for (let i = 0; i < list.length; i += 1) {
       if (window.debug) {
         // log(JSON.stringify(command));
 
         await delay(3000);
       }
-      if (typeof command === "string") {
-        // log(`typing >${command}<`);
-        Array.from(command).forEach((letter) => {
-          // log(`letter >${letter}<`);
-          editor.execCommand("insertstring", letter);
-        });
-      } else {
-        switch (command[0]) {
-          case "_delegation_typefind":
-            {
-              const { needle, ...rest } = command[1];
-              // log("triggering find", JSON.stringify([needle, rest]));
 
-              // editor.execCommand("find", command[1]);
-              // like typing in the search box: match under the cursor counts.
-              // Explicit, because skipCurrent: true stays in the options of the editor after every find next
-              editor.find(needle, { ...rest, skipCurrent: false, backwards: false });
-            }
-
-            break;
-          case "findnext":
-          case "findprevious":
-            {
-              const backwards = command[0] === "findprevious";
-
-              const copy = Array.from(list);
-
-              const slice = copy.slice(0, i + 1);
-
-              // log("find ------ slice", JSON.stringify(slice, null, 4));
-
-              slice.reverse();
-
-              // log("reverse", JSON.stringify(slice, null, 4));
-
-              const lastFindType = slice.find((x) => Array.isArray(x) && x[0] === "_delegation_typefind");
-
-              // log(`findnext`, JSON.stringify(lastFindType, null, 4));
-
-              // snapshot from the record time first, then last typed search from the list
-              const options = command[1] || (lastFindType && lastFindType[1]);
-
-              if (options) {
-                const { needle, ...rest } = options;
-
-                // only restore the state of the search, the command itself decides what to look for
-                // (the same as on cmd+g: selected text first, then last phrase)
-                editor.$search.set({ needle, ...rest });
-              }
-
-              if (backwards) {
-                editor.findPrevious();
-              } else {
-                editor.findNext();
-              }
-            }
-            break;
-          case "copy":
-            clipboard = editor.getSelectedText();
-            // log(`copy >${clipboard}<`);
-            break;
-          case "cut":
-            clipboard = editor.getSelectedText();
-
-            editor.execCommand("cut");
-            break;
-          case "paste":
-            // log(`paste >${clipboard}<`, JSON.stringify(tool.list(), null, 4));
-            {
-              const text = command[1] ? command[1].text : clipboard;
-
-              if (typeof text === "string" && text.length > 0) {
-                editor.execCommand("paste", text);
-              }
-            }
-            break;
-          default:
-            if (command.length === 1) {
-              editor.execCommand(command[0]);
-            } else {
-              editor.execCommand(command[0], command[1]);
-            }
-            break;
-        }
-      }
+      execStep(i);
     }
+  },
+  /**
+   * Executes only one step of the macro (StepPlayer.jsx - playing step by step)
+   */
+  playStep: (i) => {
+    stopAdding = true;
+    if (!editor) {
+      return log("skipping playStep, no editor set");
+    }
+
+    if (i < 0 || i >= list.length) {
+      return log(`skipping playStep, no step with index ${i}`);
+    }
+
+    editor.focus();
+
+    execStep(i);
   },
   add: (e, prevPos) => {
     // more: https://github.com/ajaxorg/ace/wiki/Embedding---API#api

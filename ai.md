@@ -23,3 +23,7 @@ Directory where to copy icon svg files in this project is `svg`
 # gitignore_source.sh
 
 global
+
+# gcp-css
+
+- [gcp-css.css](css/gcp-css.css)

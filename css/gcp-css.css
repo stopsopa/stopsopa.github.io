@@ -14,6 +14,8 @@
      url.html   <link rel="stylesheet" href="/css/gcp-css.css" />
      pages/services/urlbreakdown.html   <link rel="stylesheet" href="/css/gcp-css.css" />
      pages/services/font_compare/index.html   <link rel="stylesheet" href="/css/gcp-css.css" />
+     pages/macro/002multi_tabs/index.html   <link rel="stylesheet" href="/css/gcp-css.css" />
+     pages/macro/003next/index.html   <link rel="stylesheet" href="/css/gcp-css.css" />
 
    How to use it in this project:
      - static file, served as it is from /css/gcp-css.css. Link it with <link> in the html of
