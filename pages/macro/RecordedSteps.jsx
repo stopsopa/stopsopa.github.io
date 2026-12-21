@@ -87,6 +87,7 @@ export default function RecordedSteps({ visible }) {
   // moving the handle left/up makes it bigger, bottom right corner stays where it is
   const { size, handleProps } = useCornerResize({
     initial: { width: 420, height: 250 },
+    storageKey: "macro_steps_size",
     horizontal: "left",
     vertical: "up",
   });

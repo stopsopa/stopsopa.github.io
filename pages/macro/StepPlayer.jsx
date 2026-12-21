@@ -46,6 +46,7 @@ export default function StepPlayer({ visible, onBeforeStep }) {
 
   const { size, handleProps } = useCornerResize({
     initial: { width: 420, height: 300 },
+    storageKey: "macro_stepper_size",
     horizontal: "left",
     vertical: "down",
   });
