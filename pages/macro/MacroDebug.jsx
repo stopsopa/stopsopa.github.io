@@ -16,6 +16,8 @@
  *
  * Boundary between the page and the panel can be dragged left/right (handle on the left edge of the panel).
  * Width is remembered in localStorage (key "macro_debug_width").
+ * Border between the two boxes can be dragged up/down too (handle between them): it changes how the height
+ * of the panel is divided. Remembered in localStorage (key "macro_debug_split") as a fraction taken by the upper box.
  * After every change of the width "resize" event is dispatched on window, ACE editors listen to it.
  *
  * Mount it to show the panel, unmount to hide.
@@ -61,6 +63,37 @@ function restore() {
   return clamp(defaultWidth);
 }
 
+const splitStorageKey = "macro_debug_split";
+
+const defaultSplit = 0.5; // both boxes the same height
+
+function clampSplit(split) {
+  return Math.max(0.1, Math.min(0.9, split));
+}
+
+/**
+ * Fraction of the height taken by the upper box: saved earlier or the default one
+ */
+function restoreSplit() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(splitStorageKey));
+
+    if (Number.isFinite(saved)) {
+      return clampSplit(saved);
+    }
+  } catch (e) {}
+
+  return defaultSplit;
+}
+
+function saveSplit(split) {
+  try {
+    localStorage.setItem(splitStorageKey, JSON.stringify(split));
+  } catch (e) {
+    console.log("MacroDebug.jsx error: can't save the split: ", e);
+  }
+}
+
 function save(width) {
   try {
     localStorage.setItem(storageKey, JSON.stringify(width));
@@ -75,6 +108,14 @@ export default function MacroDebug({ onBeforeStep }) {
   const widthRef = useRef(width); // the newest width for onPointerEnd, state there might be one render behind
 
   const dragRef = useRef(null); // { x, width } from the moment when dragging started
+
+  const [split, setSplit] = useState(restoreSplit);
+
+  const splitRef = useRef(split); // the newest split for onSplitEnd
+
+  const splitDragRef = useRef(null); // { y, top, total } heights of the boxes from the moment when dragging started
+
+  const panelRef = useRef(null);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -125,8 +166,47 @@ export default function MacroDebug({ onBeforeStep }) {
     dragRef.current = null;
   }
 
+  function onSplitDown(e) {
+    e.preventDefault();
+
+    e.currentTarget.setPointerCapture(e.pointerId);
+
+    // heights of the boxes, not of the panel: padding and the handle itself are not divided
+    const top = panelRef.current.querySelector(".macro_stepper").getBoundingClientRect().height;
+
+    const bottom = panelRef.current.querySelector(".macro_steps").getBoundingClientRect().height;
+
+    splitDragRef.current = { y: e.clientY, top, total: top + bottom };
+  }
+
+  function onSplitMove(e) {
+    const start = splitDragRef.current;
+
+    if (start) {
+      // the border follows the pointer: upper box changes its height by the distance of the move
+      const next = clampSplit((start.top + e.clientY - start.y) / start.total);
+
+      splitRef.current = next;
+
+      setSplit(next);
+    }
+  }
+
+  function onSplitEnd() {
+    if (splitDragRef.current) {
+      saveSplit(splitRef.current);
+    }
+
+    splitDragRef.current = null;
+  }
+
   return createPortal(
-    <div className="macro_debug" data-testid="macro-debug-panel" style={{ width: `${width}px` }}>
+    <div
+      className="macro_debug"
+      data-testid="macro-debug-panel"
+      ref={panelRef}
+      style={{ width: `${width}px`, "--macro-debug-top": split, "--macro-debug-bottom": 1 - split }}
+    >
       <div
         className="macro_debug_resize"
         data-testid="macro-debug-resize"
@@ -136,6 +216,14 @@ export default function MacroDebug({ onBeforeStep }) {
         onPointerCancel={onPointerEnd}
       />
       <StepPlayer onBeforeStep={onBeforeStep} />
+      <div
+        className="macro_debug_split"
+        data-testid="macro-debug-split"
+        onPointerDown={onSplitDown}
+        onPointerMove={onSplitMove}
+        onPointerUp={onSplitEnd}
+        onPointerCancel={onSplitEnd}
+      />
       <RecordedSteps />
     </div>,
     document.body
