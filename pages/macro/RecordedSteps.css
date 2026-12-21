@@ -32,7 +32,28 @@
     box-sizing: border-box;
   }
 
+  .macro_steps_buttons {
+    display: inline-flex;
+    gap: 6px;
+    margin-left: auto;
+    /* gcp-css takes colors of secondary button from these, panel is dark */
+    --gcp-css-primary: #0ccbf9;
+    --gcp-css-primary-hover: #5fdcfb;
+  }
+
+  /* reason why pasted json was not loaded */
+  .macro_steps_error {
+    flex: 0 0 auto;
+    padding: 4px 8px;
+    background: #5c1d18;
+    color: #ffd7d2;
+    white-space: pre-wrap;
+  }
+
   .macro_steps_header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
     flex: 0 0 auto;
     padding: 3px 8px 3px 20px;
     color: #d0d0d0;
