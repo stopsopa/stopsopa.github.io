@@ -87,6 +87,18 @@ import delay from "nlab/delay.js";
 ]
  * 
  * 
+ * Shapes of recorded steps which carry a snapshot taken at record time:
+ *   ["findnext", { needle, wrap, caseSensitive, wholeWord, regExp }]
+ *   ["findprevious", { ...same }]
+ *     cmd+g / cmd+shift+g: phrase might have been searched before record was switched on,
+ *     so there is no "_delegation_typefind" in the list to look for - last search of the editor is stored in the step
+ *   ["paste", { text }]
+ *     paste of something what was copied before recording (or outside of the editor) - fixed text.
+ *     Plain ["paste"] means: there was copy/cut earlier in this recording, so paste what play copied (dynamic)
+ *   ["cut"] works like ["copy"] + removing the selection
+ *
+ * NOTICE: only keyboard is recorded (ACE commands). Selection or moving cursor with mouse is not recorded.
+ *
  * test data for editor:
 
 aaa abc ujm ddd ujm yhn ol end
@@ -107,6 +119,31 @@ let editor;
 let stopAdding = false;
 
 let clipboard = "";
+
+/**
+ * Last search of the editor (what cmd+g is going to use), in the shape of "_delegation_typefind" args
+ */
+function lastSearchSnapshot() {
+  try {
+    const { needle, wrap, caseSensitive, wholeWord, regExp } = editor.$search.$options;
+
+    if (typeof needle === "string" && needle.length > 0) {
+      return {
+        needle,
+        wrap,
+        caseSensitive: caseSensitive || false,
+        wholeWord: wholeWord || false,
+        regExp: regExp || false,
+      };
+    }
+  } catch (e) {
+    log("RecordLog.js error: lastSearchSnapshot: ", e);
+  }
+}
+
+function hasCopyOrCut(steps) {
+  return steps.some((x) => Array.isArray(x) && (x[0] === "copy" || x[0] === "cut"));
+}
 
 const tool = {
   injectList: (newList) => {
@@ -151,7 +188,10 @@ const tool = {
 
             break;
           case "findnext":
+          case "findprevious":
             {
+              const backwards = command[0] === "findprevious";
+
               const copy = Array.from(list);
 
               const slice = copy.slice(0, i + 1);
@@ -166,19 +206,36 @@ const tool = {
 
               // log(`findnext`, JSON.stringify(lastFindType, null, 4));
 
-              const { needle, ...rest } = lastFindType[1];
+              // snapshot from the record time first, then last typed search from the list
+              const options = command[1] || (lastFindType && lastFindType[1]);
 
-              editor.find(needle, rest);
+              if (options) {
+                const { needle, ...rest } = options;
+
+                editor.find(needle, { ...rest, skipCurrent: true, backwards });
+              } else {
+                // nothing known - let editor use its own last search
+                editor.execCommand(command[0]);
+              }
             }
             break;
           case "copy":
             clipboard = editor.getSelectedText();
             // log(`copy >${clipboard}<`);
             break;
+          case "cut":
+            clipboard = editor.getSelectedText();
+
+            editor.execCommand("cut");
+            break;
           case "paste":
             // log(`paste >${clipboard}<`, JSON.stringify(tool.list(), null, 4));
-            if (typeof clipboard === "string" && clipboard.length > 0) {
-              editor.execCommand("paste", clipboard);
+            {
+              const text = command[1] ? command[1].text : clipboard;
+
+              if (typeof text === "string" && text.length > 0) {
+                editor.execCommand("paste", text);
+              }
             }
             break;
           default:
@@ -250,10 +307,29 @@ const tool = {
       case "selectwordright":
       case "selectlineend":
       case "selectlinestart":
-      case "findnext":
+      case "selectup":
+      case "selectdown":
+      case "selecttostart":
+      case "selecttoend":
+      case "selectall":
+      case "gotostart":
+      case "gotoend":
       case "del":
       case "backspace":
         list.push([name]);
+        break;
+      case "findnext":
+      case "findprevious":
+        {
+          // afterExec: search options already hold the phrase which was used by this jump
+          const snapshot = lastSearchSnapshot();
+
+          if (snapshot) {
+            list.push([name, snapshot]);
+          } else {
+            list.push([name]);
+          }
+        }
         break;
       case "_delegation_typefind":
         {
@@ -276,8 +352,23 @@ const tool = {
 
         list.push([name]);
         break;
-      case "paste":
+      case "cut":
+        // selection is already removed here (afterExec), play will take the text from its own selection
         list.push([name]);
+        break;
+      case "paste":
+        if (hasCopyOrCut(list)) {
+          list.push([name]);
+        } else {
+          // copied before the recording or outside of the editor - keep the text itself
+          const text = typeof args === "string" ? args : args && args.text;
+
+          if (typeof text === "string" && text.length > 0) {
+            list.push([name, { text }]);
+          } else {
+            list.push([name]);
+          }
+        }
         break;
       default:
         log(`RecordLog.js error: unhandled: ${name}`);
