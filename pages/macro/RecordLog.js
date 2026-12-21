@@ -151,9 +151,34 @@ function lastSearchSnapshot() {
  */
 let recordClipboard = null;
 
+/**
+ * Listeners called with the list every time it changes (RecordedSteps.jsx shows it live)
+ */
+const listeners = new Set();
+
+function notify() {
+  listeners.forEach((fn) => {
+    try {
+      fn(list);
+    } catch (e) {
+      log("RecordLog.js error: listener: ", e);
+    }
+  });
+}
+
 const tool = {
+  /**
+   * const unsubscribe = tool.subscribe((list) => {});
+   */
+  subscribe: (fn) => {
+    listeners.add(fn);
+
+    return () => listeners.delete(fn);
+  },
   injectList: (newList) => {
     list = newList;
+
+    notify();
   },
   reset: () => {
     tool.injectList([]); // use injectList because I don't wan't to be treeshaken
@@ -390,6 +415,8 @@ const tool = {
         log(`RecordLog.js error: unhandled: ${name}`);
         break;
     }
+
+    notify();
   },
   list: () => {
     return {
