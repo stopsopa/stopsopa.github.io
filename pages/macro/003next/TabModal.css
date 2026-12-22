@@ -21,17 +21,16 @@
   .tab_modal_delete {
     --gcp-css-primary: #d93025;
     --gcp-css-primary-hover: #b3261e;
-    /* only the icon inside: narrow paddings, icon centered */
+    /* trash icon before the label */
     display: inline-flex;
     align-items: center;
-    justify-content: center;
+    gap: 6px;
     padding-left: 8px;
-    padding-right: 8px;
 
     svg {
       display: block;
-      width: 20px;
-      height: 20px;
+      width: 18px;
+      height: 18px;
     }
   }
 }

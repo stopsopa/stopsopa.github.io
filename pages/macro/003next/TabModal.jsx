@@ -7,7 +7,7 @@
  * with the field and buttons in gcp-css (/css/gcp-css.css has to be linked in the html of the page).
  *
  * The modal stays mounted while closed (requirement of PopoverModal), so render it always and drive it with "open".
- * "delete" (button with only the trash icon) is confirmed in a popconfirm next to the button (popover-react-popconfirm skill).
+ * "delete" (button with the trash icon and the label) is confirmed in a popconfirm next to the button (popover-react-popconfirm skill).
  *
  * Usage:
  *   <TabModal
@@ -112,7 +112,6 @@ export default function TabModal({
             <button
               type="button"
               className="secondary gcp-error tab_modal_delete"
-              aria-label="delete this tab"
               onClick={askDelete}
               data-testid={`${testid}-delete`}
             >
@@ -127,6 +126,7 @@ export default function TabModal({
                   <path d="M9 9h2v8H9zm4 0h2v8h-2z" />
                 </g>
               </svg>
+              delete
             </button>
           )}
           <span className="tab_modal_buttons">
