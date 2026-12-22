@@ -23,7 +23,9 @@
  * until a directory of the disk is picked (component DirectoryGate), and everything fetched from Iconify is cached
  * there: result of the search per phrase and the list of collections for 7 days, pictures forever (./dirCache.ts).
  * In a regular browser tab there is no gate and no cache - every search goes to Iconify.
- * There (and only there) is the third tab "Install" with a button installing the app (component InstallTab).
+ * The third tab: "Install" in a regular browser tab (button installing the app, component InstallTab), "Cache" in
+ * the installed app (directory of the cache and the button to pick another one, component CacheTab).
+ * In the installed app the link "index" of index.html is hidden (class "icons_pwa" on <html>).
  *
  * Clicks on cards are handled by one listener on the grid (data-action on buttons, data-id on the card):
  * there can be thousands of cards, this way they need no callbacks and React.memo keeps them from rerendering.
@@ -55,6 +57,7 @@ import {
 
 import {
   createDirCache,
+  displayMode,
   isPwa,
   isSupported,
   permission,
@@ -176,8 +179,6 @@ type SearchTabProps = {
   saved: Record<string, SavedIcon> | null;
   /** null: regular browser tab, nothing is cached */
   cache: DirCache | null;
-  /** opens the picker to change the directory of the cache */
-  onChangeDirectory: () => void;
   copy: CopyFn;
   onSave: (draft: Draft) => void;
 };
@@ -187,7 +188,7 @@ type PictureJob = { prefix: string; names: string[] };
 /**
  * The picker of the stopsopa_icons skill
  */
-function SearchTab({ saved, cache, onChangeDirectory, copy, onSave }: SearchTabProps) {
+function SearchTab({ saved, cache, copy, onSave }: SearchTabProps) {
   const [query, setQuery] = useState(() => new URLSearchParams(location.search).get("q") ?? "");
   const [ids, setIds] = useState<string[]>([]); // found icons, sorted
   const [svgs, setSvgs] = useState<Record<string, string>>({});
@@ -556,14 +557,6 @@ function SearchTab({ saved, cache, onChangeDirectory, copy, onSave }: SearchTabP
         <p className="icons_status" role="status" data-testid="icon-status">
           {visible.length} of {ids.length} icons. {message}
         </p>
-        {cache && (
-          <p className="icons_status icons_cache" data-testid="icon-cache-info">
-            Cache directory: <b data-testid="icon-cache-directory">{cache.name}</b>
-            <button type="button" className="secondary" onClick={onChangeDirectory} data-testid="icon-cache-change">
-              change
-            </button>
-          </p>
-        )}
       </div>
       <div
         ref={gridRef}
@@ -873,6 +866,45 @@ window.addEventListener("appinstalled", () => {
   install.listeners.forEach((listener) => listener());
 });
 
+if (isPwa()) {
+  // installed app: hides the link "index" of index.html (icons.entry.css)
+  document.documentElement.classList.add("icons_pwa");
+}
+
+/**
+ * What the browser reports - to see why the page does or doesn't behave as the installed app
+ */
+function Environment() {
+  return (
+    <p className="icons_environment" data-testid="icon-environment">
+      display mode: {displayMode()} | secure context: {window.isSecureContext ? "yes" : "no"} | access to
+      directories: {isSupported() ? "yes" : "no"}
+    </p>
+  );
+}
+
+/**
+ * Tab "Cache" - rendered only in the installed app
+ */
+function CacheTab({ cache, onChangeDirectory }: { cache: DirCache; onChangeDirectory: () => void }) {
+  return (
+    <div className="gcp-css icons_install" data-testid="icon-cache">
+      <p>
+        Cache directory: <b data-testid="icon-cache-directory">{cache.name}</b>
+      </p>
+      <p>
+        Stored there: results of searches per phrase and the list of collections (valid 7 days), svg of every icon
+        seen once (valid forever). To search a phrase in Iconify again before that time delete its file in
+        directory "search". Picking another directory starts the search from scratch.
+      </p>
+      <button type="button" onClick={onChangeDirectory} data-testid="icon-cache-change">
+        Pick another directory
+      </button>
+      <Environment />
+    </div>
+  );
+}
+
 /**
  * Tab "Install" - rendered only in a regular browser tab
  */
@@ -927,6 +959,7 @@ function InstallTab() {
         </>
       )}
       {message && <p data-testid="icon-install-message">{message}</p>}
+      <Environment />
     </div>
   );
 }
@@ -1165,13 +1198,7 @@ const App = ({ cache, onChangeDirectory }: AppProps) => {
     <div className="icons_app">
       <Tabs>
         <Tab label="Search" buttonProps={{ "data-testid": "icons-tab-search" }}>
-          <SearchTab
-            saved={saved}
-            cache={cache}
-            onChangeDirectory={onChangeDirectory}
-            copy={copy}
-            onSave={openModal}
-          />
+          <SearchTab saved={saved} cache={cache} copy={copy} onSave={openModal} />
         </Tab>
         <Tab label={`Library (${count})`} buttonProps={{ "data-testid": "icons-tab-library" }}>
           {error || !ready ? (
@@ -1181,9 +1208,13 @@ const App = ({ cache, onChangeDirectory }: AppProps) => {
           )}
         </Tab>
         {/* cache === null: regular browser tab, not the installed app */}
-        {cache === null && (
+        {cache === null ? (
           <Tab label="Install" buttonProps={{ "data-testid": "icons-tab-install" }}>
             <InstallTab />
+          </Tab>
+        ) : (
+          <Tab label="Cache" buttonProps={{ "data-testid": "icons-tab-cache" }}>
+            <CacheTab cache={cache} onChangeDirectory={onChangeDirectory} />
           </Tab>
         )}
       </Tabs>

@@ -118,22 +118,19 @@ body {
   }
 }
 
-.icons_app .icons_header .icons_cache {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #5f6368;
-
-  button {
-    height: 24px;
-    padding: 0 8px;
-    font-size: 13px;
-  }
-}
-
 .icons_install {
   max-width: 640px;
   padding: 18px 0;
+
+  .icons_environment {
+    color: #5f6368;
+    font-size: 12px;
+  }
+}
+
+/* installed app (class added to <html> by icons.entry.tsx): no navigation to the rest of the site */
+.icons_pwa .icons_index_link {
+  display: none;
 }
 
 /* installed app without a directory for the cache: shown instead of the app */

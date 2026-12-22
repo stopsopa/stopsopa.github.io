@@ -57,12 +57,23 @@ export type DirCache = {
 };
 
 /**
- * Installed app (own window) and not a tab of the browser
+ * Display mode of the window as the browser reports it: "browser" = regular tab, anything else = app window.
+ * Shown in the ui (tab "Install" / "Cache") to see why the page does or doesn't behave as the installed app.
+ */
+export function displayMode(): string {
+  const modes = ["standalone", "minimal-ui", "window-controls-overlay", "fullscreen", "tabbed", "borderless"];
+  return modes.find((mode) => window.matchMedia(`(display-mode: ${mode})`).matches) ?? "browser";
+}
+
+/**
+ * Installed app (own window) and not a tab of the browser.
+ * Two signals, one is enough:
+ *   - display mode of the window is not "browser"
+ *   - ?pwa in the url: start_url of manifest.webmanifest has it, so the installed app is recognised even when the
+ *     browser reports its window as "browser". Typed by hand in a regular tab it switches the same behaviour on
  */
 export function isPwa(): boolean {
-  return ["standalone", "minimal-ui", "window-controls-overlay"].some(
-    (mode) => window.matchMedia(`(display-mode: ${mode})`).matches,
-  );
+  return displayMode() !== "browser" || new URLSearchParams(location.search).has("pwa");
 }
 
 export const isSupported = () => typeof (window as any).showDirectoryPicker === "function";

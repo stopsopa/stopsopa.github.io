@@ -3,7 +3,7 @@
   "name": "Icons - search and library",
   "short_name": "Icons",
   "description": "Search of svg icons in Iconify with a cache in a directory of the disk and a library of saved icons",
-  "start_url": "/pages/services/icons/index.html",
+  "start_url": "/pages/services/icons/index.html?pwa",
   "scope": "/pages/services/icons/",
   "display": "standalone",
   "theme_color": "#ffffff",
