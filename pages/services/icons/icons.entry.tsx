@@ -12,6 +12,9 @@
  *                 Card: click / "copy name" - symbol (e.g. "tabler:trash") to clipboard, "copy svg", "save".
  *   - "Library" - icons saved in firebase, filtered locally by symbol and phrases. Copy name / svg, edit, delete.
  *
+ *   - "ai.md"   - section "# stopsopa-icon" of ai.md (list of icons of a project, format of the stopsopa_icons
+ *                 skill) assembled from all saved icons, in a read only textarea with a copy button above it.
+ *
  * "save" / "edit" open a modal (lib/popover/PopoverModal.tsx) with: icon name (the symbol, read only - it is
  * the key of the record, saving the same icon again updates it), search phrases, preview of the icon.
  *
@@ -712,6 +715,86 @@ function LibraryTab({ saved, copy, onEdit, onDelete }: LibraryTabProps) {
   );
 }
 
+type AiMdTabProps = {
+  saved: Record<string, SavedIcon> | null;
+  copy: CopyFn;
+};
+
+/**
+ * Section "# stopsopa-icon" of ai.md assembled from every saved icon, ready to paste into ai.md of a project.
+ * Format (stopsopa_icons skill): - [phrases](<directory>/<prefix>-<name>.svg) `<prefix>:<name>`
+ */
+function AiMdTab({ saved, copy }: AiMdTabProps) {
+  const [directory, setDirectory] = useState("svg");
+
+  const directoryId = useId();
+  const textId = useId();
+
+  if (saved === null) {
+    return <div data-testid="aimd-loading">Loading the library…</div>;
+  }
+
+  // as in ai.md: relative to the root of the project, without leading "/" or "./" and without "/" at the end
+  const dir = directory.trim().replace(/^(\.?\/)+/, "").replace(/\/+$/, "");
+
+  const lines = Object.values(saved)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt)) // oldest first, as a list grown by appending
+    .map((icon) => {
+      const file = `${icon.id.replace(":", "-")}.svg`;
+      return `- [${icon.phrases}](${dir ? `${dir}/` : ""}${file}) \`${icon.id}\``;
+    });
+
+  const text = [
+    "# stopsopa-icon",
+    "",
+    `Directory where to copy icon svg files in this project is \`${dir}\``,
+    "",
+    ...lines,
+    "",
+  ].join("\n");
+
+  return (
+    <div className="gcp-css icons_aimd" data-testid="aimd">
+      <div className="icons_aimd_bar">
+        <button
+          type="button"
+          className="icons_aimd_copy"
+          onClick={(e) => copy(text, e.currentTarget)}
+          data-testid="aimd-copy"
+        >
+          {/* svg/coolicons-copy.svg - coolicons:copy (list of icons of the project: ai.md), inlined to follow the color of the text */}
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              fill="none"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M3 9a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm4-6h12a2 2 0 0 1 2 2v12"
+            />
+          </svg>
+          copy
+        </button>
+        <div className="input-wrapper">
+          <input
+            type="text"
+            id={directoryId}
+            placeholder=" "
+            value={directory}
+            onChange={(e) => setDirectory(e.target.value)}
+            data-testid="aimd-directory"
+          />
+          <label htmlFor={directoryId}>Directory of svg files in the project</label>
+        </div>
+      </div>
+      <div className="input-wrapper">
+        <textarea id={textId} placeholder=" " rows={Math.max(8, lines.length + 6)} value={text} readOnly data-testid="aimd-text" />
+        <label htmlFor={textId}>ai.md - {lines.length} saved icons</label>
+      </div>
+    </div>
+  );
+}
+
 type SaveModalProps = {
   open: boolean;
   draft: Draft | null;
@@ -1205,6 +1288,13 @@ const App = ({ cache, onChangeDirectory }: AppProps) => {
             <CustomStateGate ready={ready} error={error} signIn={signIn} />
           ) : (
             <LibraryTab saved={saved} copy={copy} onEdit={openModal} onDelete={remove} />
+          )}
+        </Tab>
+        <Tab label="ai.md" buttonProps={{ "data-testid": "icons-tab-aimd" }}>
+          {error || !ready ? (
+            <CustomStateGate ready={ready} error={error} signIn={signIn} />
+          ) : (
+            <AiMdTab saved={saved} copy={copy} />
           )}
         </Tab>
         {/* cache === null: regular browser tab, not the installed app */}

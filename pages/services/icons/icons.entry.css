@@ -118,6 +118,44 @@ body {
   }
 }
 
+/* tab "ai.md": copy button + directory above the textarea */
+.icons_aimd {
+  padding: 18px 0;
+
+  .icons_aimd_bar {
+    --gcp-css-field-gap: 0px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 19px;
+
+    .input-wrapper {
+      flex: 1;
+      max-width: 360px;
+    }
+  }
+
+  /* copy icon before the label */
+  .icons_aimd_copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding-left: 8px;
+
+    svg {
+      display: block;
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  textarea {
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 13px;
+    white-space: pre;
+  }
+}
+
 .icons_install {
   max-width: 640px;
   padding: 18px 0;
@@ -127,6 +165,7 @@ body {
     font-size: 12px;
   }
 }
+
 
 /* installed app (class added to <html> by icons.entry.tsx): no navigation to the rest of the site */
 .icons_pwa .icons_index_link {
