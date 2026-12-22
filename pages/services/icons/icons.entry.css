@@ -131,6 +131,11 @@ body {
   }
 }
 
+.icons_install {
+  max-width: 640px;
+  padding: 18px 0;
+}
+
 /* installed app without a directory for the cache: shown instead of the app */
 .icons_gate {
   max-width: 520px;

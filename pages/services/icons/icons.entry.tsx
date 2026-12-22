@@ -23,6 +23,7 @@
  * until a directory of the disk is picked (component DirectoryGate), and everything fetched from Iconify is cached
  * there: result of the search per phrase and the list of collections for 7 days, pictures forever (./dirCache.ts).
  * In a regular browser tab there is no gate and no cache - every search goes to Iconify.
+ * There (and only there) is the third tab "Install" with a button installing the app (component InstallTab).
  *
  * Clicks on cards are handled by one listener on the grid (data-action on buttons, data-id on the card):
  * there can be thousands of cards, this way they need no callbacks and React.memo keeps them from rerendering.
@@ -851,6 +852,85 @@ function SaveModal({ open, draft, exists, ready, onSubmit, onClose }: SaveModalP
   );
 }
 
+// Installation of the page as an app. Chrome fires "beforeinstallprompt" once, when the page can be installed,
+// possibly before React renders anything: so it is caught here, at the level of the module.
+// The event is the only way to open the install dialog of the browser from a button of the page.
+const install = {
+  event: null as any, // BeforeInstallPromptEvent, not in the DOM types
+  installed: false,
+  listeners: new Set<() => void>(),
+};
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault(); // no automatic banner of the browser, the button of the page opens the dialog
+  install.event = event;
+  install.listeners.forEach((listener) => listener());
+});
+
+window.addEventListener("appinstalled", () => {
+  install.event = null;
+  install.installed = true;
+  install.listeners.forEach((listener) => listener());
+});
+
+/**
+ * Tab "Install" - rendered only in a regular browser tab
+ */
+function InstallTab() {
+  const [, setTick] = useState(0);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    const listener = () => setTick((tick) => tick + 1);
+    install.listeners.add(listener);
+    return () => {
+      install.listeners.delete(listener);
+    };
+  }, []);
+
+  async function run() {
+    const event = install.event;
+    // the event can be used once: after a refusal the browser fires a new one (not always at once)
+    install.event = null;
+    setTick((tick) => tick + 1);
+    try {
+      await event.prompt();
+      const choice = await event.userChoice;
+      setMessage(choice.outcome === "accepted" ? "" : "Installation was cancelled.");
+    } catch (error) {
+      console.error(error);
+      setMessage(`Installation failed: ${String(error)}`);
+    }
+  }
+
+  return (
+    <div className="gcp-css icons_install" data-testid="icon-install">
+      <p>
+        Installed as an app this page opens in its own window and keeps a cache in a directory of the disk picked on
+        the first start: results of searches (for 7 days) and svg of every icon seen once, so Iconify is not asked
+        for them again. In this browser tab nothing is cached.
+      </p>
+      {install.installed ? (
+        <p data-testid="icon-install-done">Installed. Open the app "Icons" from the list of apps of the system.</p>
+      ) : (
+        <>
+          <button type="button" onClick={run} disabled={install.event === null} data-testid="icon-install-button">
+            Install app
+          </button>
+          {install.event === null && (
+            <p data-testid="icon-install-unavailable">
+              The browser doesn't offer the installation now: the app is already installed, the installation was just
+              cancelled (reload the page), or the browser doesn't support it. In Chrome try the install icon at the
+              right side of the address bar, or menu "Cast, save and share" - "Install page as app".
+            </p>
+          )}
+        </>
+      )}
+      {message && <p data-testid="icon-install-message">{message}</p>}
+    </div>
+  );
+}
+
 /** state of the directory of the cache. Regular browser tab: always "off" */
 type DirectoryState =
   | { status: "off" } // regular browser tab: no cache
@@ -1100,6 +1180,12 @@ const App = ({ cache, onChangeDirectory }: AppProps) => {
             <LibraryTab saved={saved} copy={copy} onEdit={openModal} onDelete={remove} />
           )}
         </Tab>
+        {/* cache === null: regular browser tab, not the installed app */}
+        {cache === null && (
+          <Tab label="Install" buttonProps={{ "data-testid": "icons-tab-install" }}>
+            <InstallTab />
+          </Tab>
+        )}
       </Tabs>
 
       <SaveModal
