@@ -1,0 +1,860 @@
+/**
+ * Service "Icons": search of svg icons in all collections of Iconify + private library of picked icons.
+ *
+ * Why: the picker page of the `stopsopa_icons` skill (search -> look -> copy the name of the icon for AI) lives
+ * only in the skill and opens as a temporary file. This is the same picker as a regular page of the project, with
+ * a memory: an icon once picked is saved (symbol + search phrases + the svg itself) with useCustomState
+ * (pages/CUSTOM_STATE.md, section "icons_library"). The svg is stored too, because Iconify has rate limits
+ * (429 after a burst of requests) - the library never asks Iconify for anything.
+ *
+ * Two tabs (pages/tabs/Tabs.tsx):
+ *   - "Search"  - the picker of the skill (logic: ./iconify.ts). Works without signing in.
+ *                 Card: click / "copy name" - symbol (e.g. "tabler:trash") to clipboard, "copy svg", "save".
+ *   - "Library" - icons saved in firebase, filtered locally by symbol and phrases. Copy name / svg, edit, delete.
+ *
+ * "save" / "edit" open a modal (lib/popover/PopoverModal.tsx) with: icon name (the symbol, read only - it is
+ * the key of the record, saving the same icon again updates it), search phrases, preview of the icon.
+ *
+ * Stored tree: icons/<symbol> = SavedIcon. Symbols of Iconify are [a-z0-9-]:[a-z0-9-], so safe as firebase key.
+ *
+ * Url: ?q=trash,delete starts the search on load (as in the skill).
+ *
+ * Clicks on cards are handled by one listener on the grid (data-action on buttons, data-id on the card):
+ * there can be thousands of cards, this way they need no callbacks and React.memo keeps them from rerendering.
+ */
+import React, { memo, useEffect, useId, useMemo, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+
+import useCustomState from "../../useCustomState";
+import CustomStateGate from "../../CustomStateGate";
+import { Tabs, Tab } from "../../tabs/Tabs.tsx";
+import { Modal } from "../../../lib/popover/PopoverModal.tsx";
+
+import "../../tabs/vanilla-tabs.css";
+import "../../../lib/popover/popover.css";
+import "./icons.entry.css";
+
+import {
+  API_LIMIT,
+  ICONS_PER_REQUEST,
+  PARALLEL,
+  getJson,
+  loadSvgs,
+  parsePhrases,
+  prefixOf,
+  score,
+  searchAll,
+  type IconifyCollections,
+} from "./iconify";
+
+interface SavedIcon {
+  /** symbol of the icon in Iconify: "tabler:trash" */
+  id: string;
+  /** phrases to find the icon in the library, separated by commas */
+  phrases: string;
+  /** the icon itself */
+  svg: string;
+  license: string;
+  createdAt: string;
+}
+
+/**
+ * Type of the whole tree stored in the section
+ */
+interface IconsState {
+  icons?: Record<string, SavedIcon>;
+}
+
+const section = "icons_library";
+
+/** what the modal is opened with */
+type Draft = Pick<SavedIcon, "id" | "phrases" | "svg" | "license">;
+
+type CopyFn = (text: string, anchor: HTMLElement | null) => Promise<boolean>;
+
+const UNKNOWN_LICENSE = "unknown license";
+
+// As <img> with a data URL, an icon can't run scripts or clash with ids of other icons.
+const toSrc = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
+
+/**
+ * One listener for all cards of a grid: finds the card (data-id) and the pressed button (data-action).
+ * Click on the card outside of the buttons = "name".
+ */
+function gridClick(e: React.MouseEvent, onAction: (action: string, id: string, anchor: HTMLElement | null) => void) {
+  const target = e.target as HTMLElement;
+  const card = target.closest<HTMLElement>("[data-id]");
+
+  if (card) {
+    const button = target.closest<HTMLElement>("[data-action]");
+    const action = button?.dataset.action ?? "name";
+
+    onAction(action, card.dataset.id as string, button ?? card.querySelector<HTMLElement>('[data-action="name"]'));
+  }
+}
+
+type CardProps = {
+  id: string;
+  svg?: string;
+  license: string;
+  picked?: boolean;
+  /** search tab: already in the library */
+  saved?: boolean;
+  /** library tab: phrases of the saved icon. Given = card of the library (edit / delete instead of save) */
+  phrases?: string;
+  testid: string;
+};
+
+const Card = memo(function Card({ id, svg, license, picked, saved, phrases, testid }: CardProps) {
+  const src = svg ? toSrc(svg) : undefined;
+  const library = typeof phrases === "string";
+
+  return (
+    <div className={`icons_card${picked ? " icons_picked" : ""}`} data-id={id} data-testid={`${testid}-${id}`}>
+      <span className="icons_sizes">
+        {[64, 24].map((size) => (
+          <img key={size} alt="" height={size} style={{ maxWidth: `${size * 1.5}px` }} src={src} />
+        ))}
+      </span>
+      <div className="icons_name" data-testid={`${testid}-name-${id}`}>
+        {id}
+      </div>
+      {library && (
+        <div className="icons_phrases" data-testid={`${testid}-phrases-${id}`}>
+          {phrases}
+        </div>
+      )}
+      <span className="icons_license">{license}</span>
+      <div className="icons_actions">
+        <button type="button" className="secondary" data-action="name" data-testid={`${testid}-copy-name-${id}`}>
+          copy name
+        </button>
+        <button type="button" className="secondary" data-action="svg" data-testid={`${testid}-copy-svg-${id}`}>
+          copy svg
+        </button>
+        {library ? (
+          <>
+            <button type="button" className="secondary" data-action="edit" data-testid={`${testid}-edit-${id}`}>
+              edit
+            </button>
+            <button
+              type="button"
+              className="secondary icons_red"
+              data-action="delete"
+              data-testid={`${testid}-delete-${id}`}
+            >
+              delete
+            </button>
+          </>
+        ) : (
+          <button type="button" className="secondary" data-action="save" data-testid={`${testid}-save-${id}`}>
+            {saved ? "saved ✓" : "save"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+});
+
+type SearchTabProps = {
+  saved: Record<string, SavedIcon> | null;
+  copy: CopyFn;
+  onSave: (draft: Draft) => void;
+};
+
+type PictureJob = { prefix: string; names: string[] };
+
+/**
+ * The picker of the stopsopa_icons skill
+ */
+function SearchTab({ saved, copy, onSave }: SearchTabProps) {
+  const [query, setQuery] = useState(() => new URLSearchParams(location.search).get("q") ?? "");
+  const [ids, setIds] = useState<string[]>([]); // found icons, sorted
+  const [svgs, setSvgs] = useState<Record<string, string>>({});
+  const [collections, setCollections] = useState<IconifyCollections | null>(null);
+  const [message, setMessage] = useState("Type a phrase to search.");
+  const [name, setName] = useState("");
+  const [collection, setCollection] = useState("");
+  const [license, setLicense] = useState("");
+  const [picked, setPicked] = useState("");
+
+  // state of the search which doesn't render anything by itself
+  const engine = useRef({
+    searchId: 0,
+    phrases: [] as string[],
+    icons: new Set<string>(),
+    collections: null as IconifyCollections | null,
+    timer: null as ReturnType<typeof setTimeout> | null,
+    // pictures: a card close to the viewport requests all missing pictures of its collection
+    requested: new Set<string>(),
+    queue: [] as PictureJob[],
+    workers: 0,
+  }).current;
+
+  const gridRef = useRef<HTMLDivElement>(null);
+  const observerRef = useRef<IntersectionObserver | null>(null);
+
+  const queryId = useId();
+  const nameId = useId();
+  const collectionId = useId();
+  const licenseId = useId();
+
+  const licenseOf = (id: string) => collections?.[prefixOf(id)]?.license?.title ?? UNKNOWN_LICENSE;
+
+  async function pictureWorker() {
+    engine.workers += 1;
+    while (engine.queue.length) {
+      const { prefix, names } = engine.queue.shift() as PictureJob;
+      try {
+        const found = await loadSvgs(prefix, names);
+        setSvgs((prev) => ({ ...prev, ...found }));
+      } catch (error) {
+        console.error(error);
+        // Allows another try on the next render, e.g. after a new search or a filter change.
+        names.forEach((n) => engine.requested.delete(`${prefix}:${n}`));
+      }
+    }
+    engine.workers -= 1;
+  }
+
+  function requestCollection(prefix: string) {
+    const names = [...engine.icons]
+      .filter((id) => prefixOf(id) === prefix && engine.requested.has(id) === false)
+      .map((id) => id.slice(prefix.length + 1));
+    for (let i = 0; i < names.length; i += ICONS_PER_REQUEST) {
+      engine.queue.push({ prefix, names: names.slice(i, i + ICONS_PER_REQUEST) });
+    }
+    names.forEach((n) => engine.requested.add(`${prefix}:${n}`));
+    while (engine.workers < PARALLEL && engine.queue.length > 0) {
+      pictureWorker();
+    }
+  }
+
+  async function start(text: string) {
+    const searchId = ++engine.searchId;
+    const phrases = parsePhrases(text);
+    engine.phrases = phrases;
+    engine.icons = new Set();
+    engine.queue.forEach(({ prefix, names }) => names.forEach((n) => engine.requested.delete(`${prefix}:${n}`)));
+    engine.queue = [];
+    setIds([]);
+    setPicked("");
+
+    if (phrases.length === 0) {
+      setMessage("Type a phrase to search.");
+      return;
+    }
+    setMessage("Searching…");
+
+    if (engine.collections === null) {
+      try {
+        engine.collections = await getJson("/collections");
+        setCollections(engine.collections);
+      } catch (error) {
+        console.error(error);
+        setMessage("Can't reach Iconify. Check the connection and search again.");
+        return;
+      }
+    }
+
+    const flush = () => {
+      engine.timer = null;
+      if (searchId === engine.searchId) {
+        setIds([...engine.icons].sort((a, b) => score(a, phrases) - score(b, phrases) || a.localeCompare(b)));
+      }
+    };
+
+    const result = await searchAll(
+      phrases,
+      Object.keys(engine.collections as IconifyCollections),
+      (found) => {
+        found.forEach((icon) => engine.icons.add(icon));
+        // Batches arrive many times per second, so rendering is grouped.
+        engine.timer ??= setTimeout(flush, 400);
+      },
+      () => searchId === engine.searchId,
+    );
+
+    if (searchId === engine.searchId) {
+      let text = "Click an icon to copy its name.";
+      if (result.capped.length) {
+        text += ` Only the first ${API_LIMIT} shown from: ${result.capped.join(", ")}.`;
+      }
+      if (result.failed) {
+        text += ` ${result.failed} requests failed, so some icons may be missing. Search again to retry.`;
+      }
+      setMessage(text);
+      if (engine.timer) {
+        clearTimeout(engine.timer);
+      }
+      flush();
+    }
+  }
+
+  // options of the selects: only what was found
+  const collectionOptions = useMemo(() => {
+    const map = new Map(ids.map((id) => [prefixOf(id), collections?.[prefixOf(id)]?.name ?? prefixOf(id)]));
+    return [...map].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [ids, collections]);
+
+  const licenseOptions = useMemo(() => [...new Set(ids.map(licenseOf))].sort(), [ids, collections]);
+
+  const visible = useMemo(() => {
+    const text = name.trim().toLowerCase();
+    return ids.filter(
+      (id) =>
+        id.includes(text) &&
+        (collection === "" || prefixOf(id) === collection) &&
+        (license === "" || licenseOf(id) === license),
+    );
+  }, [ids, collections, name, collection, license]);
+
+  useEffect(() => {
+    observerRef.current = new IntersectionObserver(
+      (entries) => {
+        const prefixes = entries
+          .filter((entry) => entry.isIntersecting)
+          .map((entry) => prefixOf((entry.target as HTMLElement).dataset.id as string));
+        new Set(prefixes).forEach(requestCollection);
+      },
+      { rootMargin: "400px" },
+    );
+
+    if (query) {
+      start(query);
+    }
+
+    return () => observerRef.current?.disconnect();
+  }, []);
+
+  // watch cards which still have no picture
+  useEffect(() => {
+    const observer = observerRef.current;
+    if (observer && gridRef.current) {
+      observer.disconnect();
+      gridRef.current.querySelectorAll<HTMLElement>("[data-id]").forEach((card) => {
+        if (engine.requested.has(card.dataset.id as string) === false) {
+          observer.observe(card);
+        }
+      });
+    }
+  }, [visible]);
+
+  // picture of one icon: loaded already, saved in the library, or fetched now
+  async function svgOf(id: string): Promise<string | undefined> {
+    const known = svgs[id] ?? saved?.[id]?.svg;
+    if (known) {
+      return known;
+    }
+    const prefix = prefixOf(id);
+    const found = await loadSvgs(prefix, [id.slice(prefix.length + 1)]);
+    setSvgs((prev) => ({ ...prev, ...found }));
+    return found[id];
+  }
+
+  async function onAction(action: string, id: string, anchor: HTMLElement | null) {
+    setPicked(id);
+
+    if (action === "name") {
+      const copied = await copy(id, anchor);
+      setMessage(copied ? `Copied ${id}.` : `Picked ${id}. Copying was blocked.`);
+      return;
+    }
+
+    let svg: string | undefined;
+    try {
+      svg = await svgOf(id);
+    } catch (error) {
+      console.error(error);
+    }
+    if (svg === undefined) {
+      setMessage(`Can't load the svg of ${id} from Iconify. Try again in a moment.`);
+      return;
+    }
+
+    if (action === "svg") {
+      const copied = await copy(svg, anchor);
+      setMessage(copied ? `Copied svg of ${id}.` : `Copying of svg of ${id} was blocked.`);
+    }
+
+    if (action === "save") {
+      onSave({ id, svg, license: licenseOf(id), phrases: saved?.[id]?.phrases ?? engine.phrases.join(", ") });
+    }
+  }
+
+  return (
+    <div className="icons_search">
+      <div className="gcp-css icons_header">
+        <form
+          data-testid="icon-search-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            start(query);
+          }}
+        >
+          <div className="input-wrapper">
+            <input
+              type="text"
+              id={queryId}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="trash, delete, bin"
+              data-testid="icon-search-query"
+            />
+            <label htmlFor={queryId}>Phrases, separated by commas</label>
+          </div>
+          <button type="submit" data-testid="icon-search-submit">
+            Search
+          </button>
+        </form>
+        <div className="icons_filters">
+          <div className="input-wrapper">
+            <input
+              type="text"
+              id={nameId}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. outline"
+              data-testid="icon-filter-name"
+            />
+            <label htmlFor={nameId}>Filter by name</label>
+          </div>
+          {/* The empty first option means "all": gcp-css then shows the label inside the field. */}
+          <div className="input-wrapper">
+            <select
+              id={collectionId}
+              value={collection}
+              onChange={(e) => setCollection(e.target.value)}
+              data-testid="icon-filter-collection"
+            >
+              <option value=""></option>
+              {collectionOptions.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <label htmlFor={collectionId}>Collection</label>
+          </div>
+          <div className="input-wrapper">
+            <select
+              id={licenseId}
+              value={license}
+              onChange={(e) => setLicense(e.target.value)}
+              data-testid="icon-filter-license"
+            >
+              <option value=""></option>
+              {licenseOptions.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+            <label htmlFor={licenseId}>License</label>
+          </div>
+        </div>
+        <p className="icons_status" role="status" data-testid="icon-status">
+          {visible.length} of {ids.length} icons. {message}
+        </p>
+      </div>
+      <div
+        ref={gridRef}
+        className="gcp-css icons_grid"
+        data-testid="icon-grid"
+        onClick={(e) => gridClick(e, onAction)}
+      >
+        {visible.map((id) => (
+          <Card
+            key={id}
+            id={id}
+            svg={svgs[id] ?? saved?.[id]?.svg}
+            license={licenseOf(id)}
+            picked={picked === id}
+            saved={Boolean(saved?.[id])}
+            testid="icon"
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type LibraryTabProps = {
+  saved: Record<string, SavedIcon> | null;
+  copy: CopyFn;
+  onEdit: (draft: Draft) => void;
+  onDelete: (id: string) => Promise<void>;
+};
+
+/**
+ * Icons saved in firebase
+ */
+function LibraryTab({ saved, copy, onEdit, onDelete }: LibraryTabProps) {
+  const [filter, setFilter] = useState("");
+  const [picked, setPicked] = useState("");
+  const [toDelete, setToDelete] = useState("");
+  const [message, setMessage] = useState("");
+
+  const confirmRef = useRef<HTMLDivElement>(null);
+
+  const filterId = useId();
+
+  if (saved === null) {
+    return <div data-testid="library-loading">Loading the library…</div>;
+  }
+
+  const all = Object.values(saved).sort((a, b) => a.id.localeCompare(b.id));
+
+  // every word of the filter has to be in the symbol or in the phrases
+  const words = filter.toLowerCase().split(/[\s,]+/).filter(Boolean);
+  const visible = all.filter((icon) => {
+    const text = `${icon.id} ${icon.phrases}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+
+  function closeConfirm() {
+    confirmRef.current?.hidePopover();
+  }
+
+  async function onAction(action: string, id: string, anchor: HTMLElement | null) {
+    const icon = (saved as Record<string, SavedIcon>)[id];
+    setPicked(id);
+
+    if (action === "name") {
+      const copied = await copy(id, anchor);
+      setMessage(copied ? `Copied ${id}.` : `Picked ${id}. Copying was blocked.`);
+    }
+
+    if (action === "svg") {
+      const copied = await copy(icon.svg, anchor);
+      setMessage(copied ? `Copied svg of ${id}.` : `Copying of svg of ${id} was blocked.`);
+    }
+
+    if (action === "edit") {
+      onEdit({ id, svg: icon.svg, license: icon.license, phrases: icon.phrases });
+    }
+
+    if (action === "delete") {
+      setToDelete(id);
+      // @ts-ignore - "source" (the element the popover is positioned to) is newer than the types of the project
+      confirmRef.current?.showPopover({ source: anchor });
+    }
+  }
+
+  return (
+    <div className="icons_library">
+      <div className="gcp-css icons_header">
+        <div className="input-wrapper">
+          <input
+            type="text"
+            id={filterId}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder="e.g. trash"
+            data-testid="library-filter"
+          />
+          <label htmlFor={filterId}>Search saved icons by name or phrase</label>
+        </div>
+        <p className="icons_status" role="status" data-testid="library-status">
+          {visible.length} of {all.length} saved icons. {message}
+        </p>
+      </div>
+      <div className="gcp-css icons_grid" data-testid="library-grid" onClick={(e) => gridClick(e, onAction)}>
+        {visible.map((icon) => (
+          <Card
+            key={icon.id}
+            id={icon.id}
+            svg={icon.svg}
+            license={icon.license}
+            phrases={icon.phrases}
+            picked={picked === icon.id}
+            testid="library"
+          />
+        ))}
+      </div>
+
+      {/* confirmation of delete, one for all cards - next to the pressed "delete", click outside and Esc mean "no" */}
+      <div
+        ref={confirmRef}
+        popover="auto"
+        data-popover
+        className="top-left icons_confirm gcp-css"
+        data-testid="library-delete-confirm"
+      >
+        <p>
+          Remove <b>{toDelete}</b> from the library?
+        </p>
+        <div className="icons_confirm_buttons">
+          <button type="button" className="secondary" onClick={closeConfirm} data-testid="library-delete-no">
+            no
+          </button>
+          <button
+            type="button"
+            className="icons_red"
+            onClick={async () => {
+              closeConfirm();
+              try {
+                await onDelete(toDelete);
+                setMessage(`Removed ${toDelete}.`);
+              } catch (error) {
+                console.error(error);
+                setMessage(`Removing of ${toDelete} failed: ${String(error)}`);
+              }
+            }}
+            data-testid="library-delete-yes"
+          >
+            yes, delete
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type SaveModalProps = {
+  open: boolean;
+  draft: Draft | null;
+  /** already in the library: the form updates it */
+  exists: boolean;
+  /** false: not signed in, nothing can be saved */
+  ready: boolean;
+  onSubmit: (phrases: string) => Promise<void>;
+  onClose: () => void;
+};
+
+/**
+ * Form of one icon of the library: icon name (read only), search phrases, preview.
+ * Stays mounted while closed (requirement of PopoverModal), driven by "open".
+ */
+function SaveModal({ open, draft, exists, ready, onSubmit, onClose }: SaveModalProps) {
+  const [phrases, setPhrases] = useState("");
+  const [invalid, setInvalid] = useState(false); // empty phrases were submitted
+  const [failure, setFailure] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const phrasesRef = useRef<HTMLInputElement>(null);
+
+  const nameId = useId();
+  const phrasesId = useId();
+
+  useEffect(() => {
+    if (open && draft) {
+      setPhrases(draft.phrases);
+      setInvalid(false);
+      setFailure("");
+    }
+  }, [open, draft]);
+
+  async function submit(e?: React.FormEvent) {
+    e?.preventDefault();
+
+    const value = parsePhrases(phrases).join(", ");
+
+    if (value.length === 0) {
+      setInvalid(true);
+      phrasesRef.current?.focus();
+      return;
+    }
+
+    setSaving(true);
+    setFailure("");
+    try {
+      await onSubmit(value);
+    } catch (error) {
+      console.error(error);
+      setFailure(`Saving failed: ${String(error)}`);
+    }
+    setSaving(false);
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      onToggle={(isOpen) => {
+        if (isOpen) {
+          // the modal stays mounted, so autoFocus would work only once
+          phrasesRef.current?.focus();
+        }
+      }}
+      header={exists ? "Edit saved icon" : "Save icon to the library"}
+      width="460px"
+      // "class", not "className": Modal renders custom element <popover-modal> and passes this prop to it,
+      // and React 18 writes className of a custom element as attribute "classname" (fixed in React 19)
+      {...({ class: "gcp-css icons_modal" } as object)}
+      data-testid="icon-save-modal"
+      footer={
+        <>
+          <button type="button" className="secondary" onClick={onClose} data-testid="icon-save-cancel">
+            cancel
+          </button>
+          <button type="button" onClick={() => submit()} disabled={saving || !ready} data-testid="icon-save-submit">
+            {exists ? "update" : "save"}
+          </button>
+        </>
+      }
+    >
+      <form onSubmit={submit} noValidate>
+        <div className="icons_modal_preview" data-testid="icon-save-preview">
+          {draft && [96, 48, 24].map((size) => <img key={size} alt="" height={size} src={toSrc(draft.svg)} />)}
+        </div>
+        <div className="input-wrapper">
+          <input
+            type="text"
+            id={nameId}
+            placeholder=" "
+            value={draft?.id ?? ""}
+            readOnly
+            data-testid="icon-save-name"
+          />
+          <label htmlFor={nameId}>Icon name</label>
+        </div>
+        <div className="input-wrapper" data-error={invalid ? "" : undefined}>
+          <input
+            ref={phrasesRef}
+            type="text"
+            id={phrasesId}
+            placeholder="trash, delete, bin"
+            value={phrases}
+            onChange={(e) => {
+              setPhrases(e.target.value);
+              setInvalid(false);
+            }}
+            aria-invalid={invalid ? "true" : undefined}
+            data-testid="icon-save-phrases"
+          />
+          <label htmlFor={phrasesId}>Search phrases, separated by commas *</label>
+          <div className="error" data-testid="icon-save-phrases-error">
+            at least one phrase is required
+          </div>
+          <div className="helper-text">The icon is found in the library by these phrases and by its name</div>
+        </div>
+        {!ready && (
+          <p className="icons_modal_failure" data-testid="icon-save-not-ready">
+            Not signed in: open the tab "Library" and sign in to save icons.
+          </p>
+        )}
+        {failure && (
+          <p className="icons_modal_failure" data-testid="icon-save-failure">
+            {failure}
+          </p>
+        )}
+      </form>
+    </Modal>
+  );
+}
+
+const Main = () => {
+  const [saved, setSaved] = useState<Record<string, SavedIcon> | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [modal, setModal] = useState(false);
+
+  const copiedRef = useRef<HTMLDivElement>(null);
+  const copiedState = useRef({
+    anchor: null as HTMLElement | null,
+    timer: null as ReturnType<typeof setTimeout> | null,
+  }).current;
+
+  const { error, ready, get, set, del, signIn } = useCustomState<IconsState>({ section });
+
+  useEffect(() => {
+    if (ready) {
+      (async () => {
+        const data = await get("icons");
+        setSaved(data || {});
+      })();
+    }
+  }, [ready]);
+
+  // copies and shows "Copied" above the anchor (the pressed button). JS moves the anchor name to it.
+  const copy: CopyFn = async (text, anchor) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      return false;
+    }
+
+    const tooltip = copiedRef.current;
+    if (tooltip && anchor) {
+      if (copiedState.timer) {
+        clearTimeout(copiedState.timer);
+      }
+      tooltip.hidePopover();
+      copiedState.anchor?.style.removeProperty("anchor-name");
+      copiedState.anchor = anchor;
+      anchor.style.setProperty("anchor-name", "--icons-copied");
+      tooltip.showPopover();
+      copiedState.timer = setTimeout(() => tooltip.hidePopover(), 1500);
+    }
+    return true;
+  };
+
+  function openModal(icon: Draft) {
+    setDraft(icon);
+    setModal(true);
+  }
+
+  async function save(phrases: string) {
+    const icon = draft as Draft;
+
+    const data: SavedIcon = {
+      id: icon.id,
+      phrases,
+      svg: icon.svg,
+      license: icon.license,
+      createdAt: saved?.[icon.id]?.createdAt ?? new Date().toISOString(),
+    };
+
+    await set({ key: ["icons", icon.id], data });
+
+    setSaved((prev) => ({ ...(prev || {}), [icon.id]: data }));
+    setModal(false);
+  }
+
+  async function remove(id: string) {
+    await del(["icons", id]);
+
+    setSaved((prev) => {
+      const next = { ...(prev || {}) };
+      delete next[id];
+      return next;
+    });
+  }
+
+  const count = saved ? Object.keys(saved).length : 0;
+
+  return (
+    <div className="icons_app">
+      <Tabs>
+        <Tab label="Search" buttonProps={{ "data-testid": "icons-tab-search" }}>
+          <SearchTab saved={saved} copy={copy} onSave={openModal} />
+        </Tab>
+        <Tab label={`Library (${count})`} buttonProps={{ "data-testid": "icons-tab-library" }}>
+          {error || !ready ? (
+            <CustomStateGate ready={ready} error={error} signIn={signIn} />
+          ) : (
+            <LibraryTab saved={saved} copy={copy} onEdit={openModal} onDelete={remove} />
+          )}
+        </Tab>
+      </Tabs>
+
+      <SaveModal
+        open={modal}
+        draft={draft}
+        exists={Boolean(draft && saved?.[draft.id])}
+        ready={ready && !error}
+        onSubmit={save}
+        onClose={() => setModal(false)}
+      />
+
+      <div ref={copiedRef} popover="manual" className="icons_copied" data-testid="icon-copied-tooltip">
+        Copied
+      </div>
+    </div>
+  );
+};
+
+const appContainer = document.getElementById("root");
+if (appContainer) {
+  createRoot(appContainer).render(<Main />);
+}

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Icons - search and library</title>
+    <link rel="stylesheet" href="/css/gcp-css.css" />
+    <link rel="stylesheet" href="/dist/icons.entry.bundle.css" />
+  </head>
+  <body>
+    <!--
+      Service "Icons": search of svg icons in Iconify (the picker of the stopsopa_icons skill) + library of
+      picked icons saved with useCustomState. Everything is in icons.entry.tsx (see the comment at its top).
+      No /js/github.js on purpose: it would run vanilla-tabs on markup rendered by the React <Tabs>.
+    -->
+    <div class="gcp-css"><a href="/index.html" data-testid="link-index">index</a></div>
+
+    <div id="root"></div>
+
+    <hr />
+    <div class="gcp-css">
+      saved icons are stored with useCustomState (section "icons_library"):
+      <a href="/viewer.html?file=%2Fpages%2FCUSTOM_STATE.md" data-testid="link-usage">CUSTOM_STATE.md</a>
+    </div>
+    <div class="gcp-css">
+      current implementation is firebase:
+      <a href="https://console.firebase.google.com/" data-testid="link-firebase-dashboard"
+        >https://console.firebase.google.com/</a
+      >
+    </div>
+
+    <script src="/public/preprocessed.js?icons"></script>
+    <script type="module" src="/dist/firebase.core.entry.bundle.js"></script>
+    <script type="module" src="/dist/icons.entry.bundle.js"></script>
+  </body>
+</html>

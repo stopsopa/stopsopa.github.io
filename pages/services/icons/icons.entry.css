@@ -1,0 +1,184 @@
+/*
+  Styles of the service "Icons" (icons.entry.tsx), bundled to /dist/icons.entry.bundle.css.
+  Fields and buttons: gcp-css (/css/gcp-css.css linked in index.html), tabs: pages/tabs/vanilla-tabs.css,
+  modal: lib/popover/PopoverModal.tsx. Here only the layout: header with the search form, grid of cards.
+  All classes have prefix "icons_".
+*/
+body {
+  margin: 0;
+  padding: 16px;
+  font: 14px/1.4 "Google Sans", Roboto, system-ui, sans-serif;
+  color: #1c1c1c;
+  background: #fff;
+}
+
+.icons_app {
+  .icons_header {
+    --gcp-css-field-gap: 0px;
+    padding: 18px 0 12px;
+    border-bottom: 1px solid #ddd;
+
+    form,
+    .icons_filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .icons_filters {
+      margin-top: 12px;
+    }
+
+    .input-wrapper {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .icons_status {
+      margin: 8px 0 0;
+    }
+  }
+
+  .icons_grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+    gap: 8px;
+    padding: 16px 0;
+  }
+
+  .icons_card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    cursor: pointer;
+    /* thousands of cards: the browser skips the ones far from the viewport */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 190px;
+
+    &:hover,
+    &:focus-within {
+      border-color: #0b62d6;
+    }
+
+    &.icons_picked {
+      background: #e3efff;
+      border-color: #0b62d6;
+    }
+
+    .icons_sizes {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-height: 64px;
+
+      /* no picture yet: no "broken image" frame */
+      img:not([src]) {
+        visibility: hidden;
+      }
+    }
+
+    .icons_name {
+      max-width: 100%;
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+      text-align: center;
+    }
+
+    .icons_phrases {
+      max-width: 100%;
+      color: #3c4043;
+      overflow-wrap: anywhere;
+      text-align: center;
+    }
+
+    .icons_license {
+      font-size: 12px;
+      color: #666;
+    }
+
+    .icons_actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 2px;
+
+      button {
+        height: 28px;
+        padding: 0 8px;
+        font-size: 13px;
+      }
+    }
+  }
+}
+
+/* red button. The copy of gcp-css in this project (/css/gcp-css.css) is older than class "gcp-error",
+   so it is made red through the variables gcp-css takes its colors from (text, hover, focus ring) */
+.icons_red {
+  --gcp-css-primary: #d93025;
+  --gcp-css-primary-hover: #b3261e;
+}
+
+/* "Copied" - in the top layer, above the pressed button, below it when there is no room.
+   JS moves the anchor name to that button. NOTICE: no "display" here - it would show the closed popover */
+.icons_copied {
+  position-anchor: --icons-copied;
+  inset: auto;
+  bottom: calc(anchor(top) + 6px);
+  justify-self: anchor-center;
+  position-try-fallbacks: flip-block;
+  margin: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: #3c4043;
+  color: #fff;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+/* confirmation of delete is in the top layer (native popover). NOTICE: no "display" here, as above */
+.icons_confirm {
+  padding: 10px 12px;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  font-size: 13px;
+  color: #3c4043;
+
+  p {
+    margin: 0 0 8px;
+  }
+
+  .icons_confirm_buttons {
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+.icons_modal {
+  form {
+    margin: 0;
+  }
+
+  .icons_modal_preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    min-height: 96px;
+    margin-bottom: 24px;
+  }
+
+  .icons_modal_failure {
+    margin: 0;
+    color: #d93025;
+  }
+}
