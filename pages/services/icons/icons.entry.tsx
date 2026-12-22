@@ -28,7 +28,6 @@
  * In a regular browser tab there is no gate and no cache - every search goes to Iconify.
  * The third tab: "Install" in a regular browser tab (button installing the app, component InstallTab), "Cache" in
  * the installed app (directory of the cache and the button to pick another one, component CacheTab).
- * In the installed app the link "index" of index.html is hidden (class "icons_pwa" on <html>).
  *
  * Clicks on cards are handled by one listener on the grid (data-action on buttons, data-id on the card):
  * there can be thousands of cards, this way they need no callbacks and React.memo keeps them from rerendering.
@@ -961,11 +960,6 @@ window.addEventListener("appinstalled", () => {
   install.installed = true;
   install.listeners.forEach((listener) => listener());
 });
-
-if (isPwa()) {
-  // installed app: hides the link "index" of index.html (icons.entry.css)
-  document.documentElement.classList.add("icons_pwa");
-}
 
 /**
  * What the browser reports - to see why the page does or doesn't behave as the installed app
