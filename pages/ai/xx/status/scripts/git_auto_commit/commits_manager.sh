@@ -53,6 +53,10 @@
 #     each with its changes. Skipped when the terminal is too low to show all messages above it.
 #     Together with the prompt a line "/btw" (AI_PREFIX) is printed right above the list, from the first column:
 #     the selection starts with it, so the agent takes the pasted text as a side question (slash command /btw)
+#   - at the very bottom, when nothing is picked and the terminal is high enough: a ready to copy example how to
+#     add messages to the queue with this script (3 x push, with the real path of this script). Printed from the
+#     first column: indented lines would break the heredocs after copying. Lowest priority - it never takes
+#     room from the list, from the prompt or from the preview
 #   - the list is drawn on /dev/tty, stdout is only the final message, so it can be captured: MSG="$(... tui)"
 #   - keys: up / down - move the cursor, tab / space - pick the row (it gets the next number),
 #     enter - build the message from picked rows, remove them from the file, exit 0,
@@ -160,6 +164,26 @@ GRAY=$'\033[38;5;244m'
 GREEN=$'\033[32m'
 BOLD=$'\033[1m'
 RESET=$'\033[0m'
+
+# location of this script: printed in the example of tui / view how to add messages (PUSH_HELP)
+_SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
+_SHELL="$(basename ${_SHELL//-/})"
+case ${_SHELL} in
+  zsh)
+    _DIR="$( cd "$( dirname "${(%):-%x}" )" && pwd -P )"
+    _0="$( basename "${(%):-%N}" )"
+    ;;
+  sh)
+    # be carefull this will not work when sourcing this file in sh shell
+    # will though work when called /bin/sh my_script.sh from any shell
+    _DIR="$( cd "$( dirname "${0}" )" && pwd -P )"
+    _0="$( basename "${0}" )"
+    ;;
+  *)
+    _DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+    _0="$( basename "${BASH_SOURCE[0]}" )"
+    ;;
+esac
 
 BRANCH_OVERRIDE=""
 
@@ -700,6 +724,36 @@ AI_PROMPT='commithelp'
 # the first thing of the pasted text
 AI_PREFIX='/btw'
 
+# example shown at the bottom of tui / view: how to add messages to the queue, each push = separate future commit.
+# Lines start in the first column on purpose: it is to be selected in the terminal and pasted to a shell,
+# and an indented "EEE" doesn't end a heredoc
+PUSH_HELP="$(cat <<EOF
+CM="${_DIR}/${_0}"
+/bin/bash "\${CM}" push <<'EEE'
+feat(scope): first message
+
+- change one
+- change two
+EEE
+/bin/bash "\${CM}" push <<'EEE'
+fix(scope): second message
+
+- what was fixed
+EEE
+/bin/bash "\${CM}" push <<'EEE'
+docs(scope): third message
+EEE
+EOF
+)"
+
+# number of lines of PUSH_HELP
+PUSH_HELP_LINES="0"
+
+while IFS= read -r LINE; do
+
+  PUSH_HELP_LINES="$((PUSH_HELP_LINES + 1))"
+done <<< "${PUSH_HELP}"
+
 WRAPPED=()
 
 # $1 - text of one line, $2 - width. Lines of words not longer than the width to WRAPPED
@@ -748,6 +802,7 @@ function tui_draw {
   local SHOWN
   local OUT
   local PROMPT="0"
+  local USED
 
   SIZE="$(stty size <&3 2> /dev/null)"
 
@@ -924,6 +979,22 @@ function tui_draw {
 
       OUT+=$'\n'"${LINE:0:$((COLS - 1))}"
     done <<< "${COMPOSED}"
+  fi
+
+  # how to add messages: only when nothing is picked (the preview is not shown) and all of it fits below.
+  # 3 more lines: empty, title, empty
+  USED="$((5 + PROMPT + LIST))"
+
+  if [[ "${RESERVED}" = "0" && "$((ROWS - USED))" -ge "$((PUSH_HELP_LINES + 3))" ]]; then
+
+    LINE=" how to add messages to this queue, each push = separate future commit (cd to the repository first):"
+
+    OUT+=$'\n'"${GRAY}${LINE:0:$((COLS - 1))}${RESET}"$'\n'
+
+    while IFS= read -r LINE; do
+
+      OUT+=$'\n'"${LINE}"
+    done <<< "${PUSH_HELP}"
   fi
 
   printf '%s' "${OUT}" >&3

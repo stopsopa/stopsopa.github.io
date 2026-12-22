@@ -53,6 +53,30 @@ lines when it has a body.
 - first column: empty, or the number in which the row was picked (1, 2, 3 ...)
 - `>` is the cursor
 - below the list: preview of the message which would be created now (updated after every `tab` / `space`)
+- at the very bottom, when nothing is picked and the terminal is high enough: example how to add messages to the
+  queue with `commits_manager.sh` (3 x `push`, with the real path of the script), ready to select and paste to a
+  shell. It starts in the first column on purpose - an indented `EEE` doesn't end a heredoc. Lowest priority: it
+  never takes room from the list, the prompt for AI or the preview
+
+  ```
+   how to add messages to this queue, each push = separate future commit (cd to the repository first):
+
+  CM="/path/to/commits_manager.sh"
+  /bin/bash "${CM}" push <<'EEE'
+  feat(scope): first message
+
+  - change one
+  - change two
+  EEE
+  /bin/bash "${CM}" push <<'EEE'
+  fix(scope): second message
+
+  - what was fixed
+  EEE
+  /bin/bash "${CM}" push <<'EEE'
+  docs(scope): third message
+  EEE
+  ```
 
 ## Keys
 
