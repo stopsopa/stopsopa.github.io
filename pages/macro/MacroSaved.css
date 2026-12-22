@@ -167,4 +167,11 @@
     text-align: right;
     white-space: nowrap;
   }
+
+  /* red button "yes, delete". The copy of gcp-css in this project (/css/gcp-css.css) is older than class "gcp-error",
+     so it is made red through the variables gcp-css takes its colors from */
+  .gcp-error {
+    --gcp-css-primary: #d93025;
+    --gcp-css-primary-hover: #b3261e;
+  }
 }

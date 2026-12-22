@@ -1,0 +1,53 @@
+/* styles of TabModal.jsx - modal with the form of a tab (the modal itself: PopoverModal, fields and buttons: gcp-css) */
+.tab_modal {
+  font-family: "Open Sans", sans-serif;
+
+  form {
+    margin: 0;
+    padding-top: 6px; /* room for the floating label above the field */
+  }
+
+  .input-wrapper {
+    margin-bottom: 0;
+  }
+
+  .tab_modal_buttons {
+    display: inline-flex;
+    gap: 8px;
+  }
+
+  /* red text button. The copy of gcp-css in this project (/css/gcp-css.css) is older than class "gcp-error",
+     so the button is made red here: through the variables gcp-css takes its colors from (text, hover, focus ring) */
+  .tab_modal_delete {
+    --gcp-css-primary: #d93025;
+    --gcp-css-primary-hover: #b3261e;
+  }
+}
+
+/* confirmation of delete is in the top layer (native popover).
+   NOTICE: no "display" here - it would show the closed popover */
+.tab_modal_confirm {
+  padding: 10px 12px;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  font-family: "Open Sans", sans-serif;
+  font-size: 13px;
+  color: #3c4043;
+
+  p {
+    margin: 0 0 8px;
+  }
+
+  .tab_modal_confirm_buttons {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  /* red button, see the comment of .tab_modal_delete */
+  .tab_modal_confirm_yes {
+    --gcp-css-primary: #d93025;
+    --gcp-css-primary-hover: #b3261e;
+  }
+}

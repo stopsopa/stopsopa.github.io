@@ -29,7 +29,7 @@ import MacroControls from "../MacroControls.jsx";
 
 import "./003next.scss";
 
-import Modal from "../Modal.jsx";
+import TabModal from "./TabModal.jsx";
 
 import { DndContext, closestCenter, MouseSensor, TouchSensor, useSensor, useSensors } from "@dnd-kit/core";
 
@@ -287,9 +287,7 @@ const Main = ({ portal }) => {
     const newList = allTabsDataExceptValues.filter((t) => t.index != index);
 
     debugger;
-    if (!confirm("Are you sure you want to remove that tab?")) {
-      return;
-    }
+    // confirmation: popconfirm next to the button "delete" in TabModal.jsx
     newList.forEach((r, i) => (r.zeroIndexOrderTab = i));
 
     setAllTabsDataExceptValuesDontUseDirectly(() => newList);
@@ -853,73 +851,46 @@ const Main = ({ portal }) => {
       tabIndex={0}
     >
       {conflict && <div className="conflict">conflict</div>}
-      {createModal && ( // one modal for create mode
-        <Modal title="Create tab" onClose={() => setCreateModal(false)}>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
+      {/* one modal for create mode */}
+      <TabModal
+        open={createModal}
+        heading="Create tab"
+        submitLabel="create"
+        label={label}
+        onLabelChange={setLabel}
+        onSubmit={() => {
+          const lab = label.trim();
+          const newList = [...allTabsDataExceptValues, generateDefaultTab({ label: lab })];
+          setAllTabsDataExceptValuesDontUseDirectly(() => newList);
+          setCreateModal(false);
+        }}
+        onClose={() => setCreateModal(false)}
+        testid="tab-create"
+      />
+      {/* second modal for edit mode */}
+      {(function () {
+        const found = allTabsDataExceptValues.find((t) => t.index == editIndex);
+
+        return (
+          <TabModal
+            open={Boolean(editIndex && found)}
+            heading={found ? `Edit tab: ${found.label}` : "Edit tab"}
+            submitLabel="save"
+            label={label}
+            onLabelChange={setLabel}
+            onSubmit={() => {
               const lab = label.trim();
-              if (lab) {
-                const newList = [...allTabsDataExceptValues, generateDefaultTab({ label: lab })];
-                setAllTabsDataExceptValuesDontUseDirectly(() => newList);
-                setCreateModal(false);
-              }
+              setAllTabsDataExceptValues(editIndex, "label", lab);
+              setEditIndex(false);
             }}
-          >
-            <label>
-              label: &nbsp;
-              <input
-                type="text"
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
-                style={{ width: "50%" }}
-                autoFocus
-              />
-              <button type="submit">Create</button>
-            </label>
-          </form>
-        </Modal>
-      )}
-      {editIndex && // second modal for edit mode
-        (function () {
-          const found = allTabsDataExceptValues.find((t) => t.index == editIndex);
-          if (found) {
-            return (
-              <Modal title={`Edit tab: ${found.label}`} onClose={() => setEditIndex(false)}>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const lab = label.trim();
-                    if (lab) {
-                      setAllTabsDataExceptValues(editIndex, "label", lab);
-                      setEditIndex(false);
-                    }
-                  }}
-                >
-                  <label>
-                    label: &nbsp;
-                    <input
-                      type="text"
-                      value={label}
-                      onChange={(e) => setLabel(e.target.value)}
-                      style={{ width: "50%" }}
-                      autoFocus
-                    />
-                    <button type="submit">Edit</button>
-                  </label>
-                </form>
-                <button
-                  style={{ float: "right" }}
-                  onClick={() => {
-                    deleteTab(editIndex);
-                  }}
-                >
-                  delete
-                </button>
-              </Modal>
-            );
-          }
-        })()}
+            onClose={() => setEditIndex(false)}
+            onDelete={() => {
+              deleteTab(editIndex);
+            }}
+            testid="tab-edit"
+          />
+        );
+      })()}
       {createPortal(
         <>
           <MacroControls
@@ -942,6 +913,7 @@ const Main = ({ portal }) => {
                   setCreateModal(true);
                 }}
                 className="add"
+                data-testid="tab-create-open"
               >
                 +
               </div>
@@ -1100,7 +1072,9 @@ function SortableTabElement(props) {
         <div onClick={() => setIndexOnTheRight(indexOnTheRight === iterateIndex ? false : iterateIndex)}>
           {indexOnTheRight === iterateIndex ? "◄" : "►"}
         </div>
-        <div onClick={() => setEditIndex(iterateIndex)}>▤</div>
+        <div onClick={() => setEditIndex(iterateIndex)} data-testid="tab-edit-open">
+          ▤
+        </div>
       </div>
     </div>
   );
