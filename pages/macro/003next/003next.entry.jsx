@@ -27,6 +27,8 @@ import RecordLog from "../RecordLog";
 
 import MacroControls from "../MacroControls.jsx";
 
+import EditorToolbar from "../EditorToolbar.jsx";
+
 import "./003next.scss";
 
 import TabModal from "./TabModal.jsx";
@@ -965,31 +967,13 @@ const Main = ({ portal }) => {
               })}
             >
               <div>
-                <label>
-                  lang:
-                  <select
-                    value={lang}
-                    onChange={(e) => {
-                      setAllTabsDataExceptValues(iterateIndex, "lang", e.target.value);
-                    }}
-                  >
-                    {languages.map((l) => (
-                      <option key={l} value={l}>
-                        {l}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  wrap:
-                  <input
-                    type="checkbox"
-                    checked={wrap}
-                    onChange={(e) => {
-                      setAllTabsDataExceptValues(iterateIndex, "wrap", e.target.checked);
-                    }}
-                  />
-                </label>
+                <EditorToolbar
+                  languages={languages}
+                  lang={lang}
+                  onLang={(value) => setAllTabsDataExceptValues(iterateIndex, "lang", value)}
+                  wrap={wrap}
+                  onWrap={(value) => setAllTabsDataExceptValues(iterateIndex, "wrap", value)}
+                />
               </div>
               <Ace
                 id={iterateIndex}

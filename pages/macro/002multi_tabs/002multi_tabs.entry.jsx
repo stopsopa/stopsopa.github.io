@@ -14,6 +14,8 @@ import RecordLog from "../RecordLog";
 
 import MacroControls from "../MacroControls.jsx";
 
+import EditorToolbar from "../EditorToolbar.jsx";
+
 import layoutTweaksHook from "../layoutTweaksHook.jsx";
 
 import "./002multi_tabs.scss";
@@ -302,26 +304,13 @@ const Main = () => {
               })}
             >
               <div>
-                <label>
-                  lang:
-                  <select value={getValue(tab_, "lang")} onChange={(e) => setValue(tab_, "lang", e.target.value)}>
-                    {languages.map((l) => (
-                      <option key={l} value={l}>
-                        {l}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  wrap:
-                  <input
-                    type="checkbox"
-                    checked={Boolean(getValue(tab_, "wrap"))}
-                    onChange={(e) => {
-                      setValue(tab_, "wrap", e.target.checked);
-                    }}
-                  />
-                </label>
+                <EditorToolbar
+                  languages={languages}
+                  lang={getValue(tab_, "lang")}
+                  onLang={(value) => setValue(tab_, "lang", value)}
+                  wrap={Boolean(getValue(tab_, "wrap"))}
+                  onWrap={(value) => setValue(tab_, "wrap", value)}
+                />
               </div>
               <Ace
                 id={tab_}
