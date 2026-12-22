@@ -118,6 +118,38 @@ body {
   }
 }
 
+.icons_app .icons_header .icons_cache {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #5f6368;
+
+  button {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+}
+
+/* installed app without a directory for the cache: shown instead of the app */
+.icons_gate {
+  max-width: 520px;
+  margin: 48px auto;
+  padding: 24px;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+
+  h1 {
+    margin: 0 0 8px;
+    font-size: 18px;
+    font-weight: 500;
+  }
+
+  .icons_gate_failure {
+    color: #d93025;
+  }
+}
+
 /* red button. The copy of gcp-css in this project (/css/gcp-css.css) is older than class "gcp-error",
    so it is made red through the variables gcp-css takes its colors from (text, hover, focus ring) */
 .icons_red {

@@ -19,6 +19,11 @@
  *
  * Url: ?q=trash,delete starts the search on load (as in the skill).
  *
+ * Installed as an app (PWA: manifest.webmanifest, "Install" in the address bar of Chrome): the app doesn't start
+ * until a directory of the disk is picked (component DirectoryGate), and everything fetched from Iconify is cached
+ * there: result of the search per phrase and the list of collections for 7 days, pictures forever (./dirCache.ts).
+ * In a regular browser tab there is no gate and no cache - every search goes to Iconify.
+ *
  * Clicks on cards are handled by one listener on the grid (data-action on buttons, data-id on the card):
  * there can be thousands of cards, this way they need no callbacks and React.memo keeps them from rerendering.
  */
@@ -46,6 +51,16 @@ import {
   searchAll,
   type IconifyCollections,
 } from "./iconify";
+
+import {
+  createDirCache,
+  isPwa,
+  isSupported,
+  permission,
+  pickDirectory,
+  restoreDirectory,
+  type DirCache,
+} from "./dirCache";
 
 interface SavedIcon {
   /** symbol of the icon in Iconify: "tabler:trash" */
@@ -158,6 +173,10 @@ const Card = memo(function Card({ id, svg, license, picked, saved, phrases, test
 
 type SearchTabProps = {
   saved: Record<string, SavedIcon> | null;
+  /** null: regular browser tab, nothing is cached */
+  cache: DirCache | null;
+  /** opens the picker to change the directory of the cache */
+  onChangeDirectory: () => void;
   copy: CopyFn;
   onSave: (draft: Draft) => void;
 };
@@ -167,7 +186,7 @@ type PictureJob = { prefix: string; names: string[] };
 /**
  * The picker of the stopsopa_icons skill
  */
-function SearchTab({ saved, copy, onSave }: SearchTabProps) {
+function SearchTab({ saved, cache, onChangeDirectory, copy, onSave }: SearchTabProps) {
   const [query, setQuery] = useState(() => new URLSearchParams(location.search).get("q") ?? "");
   const [ids, setIds] = useState<string[]>([]); // found icons, sorted
   const [svgs, setSvgs] = useState<Record<string, string>>({});
@@ -207,6 +226,7 @@ function SearchTab({ saved, copy, onSave }: SearchTabProps) {
       const { prefix, names } = engine.queue.shift() as PictureJob;
       try {
         const found = await loadSvgs(prefix, names);
+        cache?.addIcons(prefix, found);
         setSvgs((prev) => ({ ...prev, ...found }));
       } catch (error) {
         console.error(error);
@@ -217,14 +237,38 @@ function SearchTab({ saved, copy, onSave }: SearchTabProps) {
     engine.workers -= 1;
   }
 
-  function requestCollection(prefix: string) {
-    const names = [...engine.icons]
+  async function requestCollection(prefix: string) {
+    let names = [...engine.icons]
       .filter((id) => prefixOf(id) === prefix && engine.requested.has(id) === false)
       .map((id) => id.slice(prefix.length + 1));
+    // before the first await: the same icon is never requested twice
+    names.forEach((n) => engine.requested.add(`${prefix}:${n}`));
+
+    if (cache) {
+      // pictures cached in the directory are shown at once, Iconify is asked only for the rest
+      let shard: Record<string, string> = {};
+      try {
+        shard = await cache.getIcons(prefix);
+      } catch (error) {
+        // directory not readable (moved, access taken back): everything comes from Iconify
+        console.error(error);
+      }
+      const found: Record<string, string> = {};
+      names = names.filter((n) => {
+        if (shard[n]) {
+          found[`${prefix}:${n}`] = shard[n];
+          return false;
+        }
+        return true;
+      });
+      if (Object.keys(found).length > 0) {
+        setSvgs((prev) => ({ ...prev, ...found }));
+      }
+    }
+
     for (let i = 0; i < names.length; i += ICONS_PER_REQUEST) {
       engine.queue.push({ prefix, names: names.slice(i, i + ICONS_PER_REQUEST) });
     }
-    names.forEach((n) => engine.requested.add(`${prefix}:${n}`));
     while (engine.workers < PARALLEL && engine.queue.length > 0) {
       pictureWorker();
     }
@@ -248,7 +292,13 @@ function SearchTab({ saved, copy, onSave }: SearchTabProps) {
 
     if (engine.collections === null) {
       try {
-        engine.collections = await getJson("/collections");
+        const cached = cache ? await cache.getCollections() : null;
+        if (cached) {
+          engine.collections = cached;
+        } else {
+          engine.collections = await getJson("/collections");
+          cache?.setCollections(engine.collections).catch(console.error);
+        }
         setCollections(engine.collections);
       } catch (error) {
         console.error(error);
@@ -264,11 +314,37 @@ function SearchTab({ saved, copy, onSave }: SearchTabProps) {
       }
     };
 
+    // phrases with a valid result in the directory are not searched in Iconify at all
+    const fromCache: string[] = [];
+    const cachedCapped: string[] = [];
+    const toFetch: string[] = [];
+    for (const phrase of phrases) {
+      const entry = cache ? await cache.getSearch(phrase) : null;
+      if (entry) {
+        fromCache.push(phrase);
+        cachedCapped.push(...entry.capped);
+        entry.ids.forEach((icon) => engine.icons.add(icon));
+      } else {
+        toFetch.push(phrase);
+      }
+    }
+    if (searchId !== engine.searchId) {
+      return;
+    }
+    if (fromCache.length > 0) {
+      flush();
+    }
+
+    const perPhrase = new Map<string, Set<string>>(toFetch.map((phrase) => [phrase, new Set<string>()]));
+
     const result = await searchAll(
-      phrases,
+      toFetch,
       Object.keys(engine.collections as IconifyCollections),
-      (found) => {
-        found.forEach((icon) => engine.icons.add(icon));
+      (found, phrase) => {
+        found.forEach((icon) => {
+          engine.icons.add(icon);
+          perPhrase.get(phrase)?.add(icon);
+        });
         // Batches arrive many times per second, so rendering is grouped.
         engine.timer ??= setTimeout(flush, 400);
       },
@@ -276,7 +352,22 @@ function SearchTab({ saved, copy, onSave }: SearchTabProps) {
     );
 
     if (searchId === engine.searchId) {
+      if (cache) {
+        // only complete results: the search was not interrupted (checked above) and no request of the phrase failed
+        for (const phrase of toFetch) {
+          if (result.failedPhrases.has(phrase) === false) {
+            const capped = result.capped.filter((item) => item.endsWith(` (${phrase})`));
+            cache.setSearch(phrase, [...(perPhrase.get(phrase) as Set<string>)], capped).catch(console.error);
+          }
+        }
+      }
+
+      result.capped.push(...cachedCapped);
+
       let text = "Click an icon to copy its name.";
+      if (fromCache.length > 0) {
+        text += ` From cache: ${fromCache.join(", ")}.`;
+      }
       if (result.capped.length) {
         text += ` Only the first ${API_LIMIT} shown from: ${result.capped.join(", ")}.`;
       }
@@ -347,7 +438,15 @@ function SearchTab({ saved, copy, onSave }: SearchTabProps) {
       return known;
     }
     const prefix = prefixOf(id);
-    const found = await loadSvgs(prefix, [id.slice(prefix.length + 1)]);
+    const iconName = id.slice(prefix.length + 1);
+    if (cache) {
+      const shard = await cache.getIcons(prefix);
+      if (shard[iconName]) {
+        return shard[iconName];
+      }
+    }
+    const found = await loadSvgs(prefix, [iconName]);
+    cache?.addIcons(prefix, found);
     setSvgs((prev) => ({ ...prev, ...found }));
     return found[id];
   }
@@ -456,6 +555,14 @@ function SearchTab({ saved, copy, onSave }: SearchTabProps) {
         <p className="icons_status" role="status" data-testid="icon-status">
           {visible.length} of {ids.length} icons. {message}
         </p>
+        {cache && (
+          <p className="icons_status icons_cache" data-testid="icon-cache-info">
+            Cache directory: <b data-testid="icon-cache-directory">{cache.name}</b>
+            <button type="button" className="secondary" onClick={onChangeDirectory} data-testid="icon-cache-change">
+              change
+            </button>
+          </p>
+        )}
       </div>
       <div
         ref={gridRef}
@@ -744,7 +851,158 @@ function SaveModal({ open, draft, exists, ready, onSubmit, onClose }: SaveModalP
   );
 }
 
+/** state of the directory of the cache. Regular browser tab: always "off" */
+type DirectoryState =
+  | { status: "off" } // regular browser tab: no cache
+  | { status: "loading" } // checking the directory picked last time
+  | { status: "unsupported" } // browser without the File System Access API
+  | { status: "pick" } // no directory yet
+  | { status: "allow"; handle: any } // directory known, the browser wants the permission to be confirmed
+  | { status: "ready"; cache: DirCache; id: number }; // id: changes with every picked directory
+
+/**
+ * Directory of the cache (./dirCache.ts): needed only when the page runs installed as an app.
+ */
+function useDirectory() {
+  const [state, setState] = useState<DirectoryState>(() => {
+    if (isPwa()) {
+      return isSupported() ? { status: "loading" } : { status: "unsupported" };
+    }
+    return { status: "off" };
+  });
+  const [failure, setFailure] = useState("");
+
+  async function use(handle: any, ask: boolean) {
+    const granted = await permission(handle, ask);
+    if (granted) {
+      setState({ status: "ready", cache: createDirCache(handle), id: Date.now() });
+    } else {
+      setState({ status: "allow", handle });
+    }
+  }
+
+  useEffect(() => {
+    if (state.status === "loading") {
+      (async () => {
+        try {
+          const handle = await restoreDirectory();
+          if (handle) {
+            await use(handle, false);
+          } else {
+            setState({ status: "pick" });
+          }
+        } catch (error) {
+          console.error(error);
+          setState({ status: "pick" });
+        }
+      })();
+    }
+  }, []);
+
+  // both need a click of the user: the browser shows its own dialog
+  async function pick() {
+    setFailure("");
+    try {
+      const handle = await pickDirectory();
+      await use(handle, true);
+    } catch (error: any) {
+      // AbortError: the picker was closed, nothing changes
+      if (error?.name !== "AbortError") {
+        console.error(error);
+        setFailure(String(error));
+      }
+    }
+  }
+
+  async function allow() {
+    setFailure("");
+    try {
+      if (state.status === "allow") {
+        await use(state.handle, true);
+      }
+    } catch (error) {
+      console.error(error);
+      setFailure(String(error));
+    }
+  }
+
+  return { state, failure, pick, allow };
+}
+
+type DirectoryGateProps = {
+  state: DirectoryState;
+  failure: string;
+  pick: () => void;
+  allow: () => void;
+};
+
+/**
+ * Screen shown instead of the app while the installed app has no directory for its cache
+ */
+function DirectoryGate({ state, failure, pick, allow }: DirectoryGateProps) {
+  return (
+    <div className="gcp-css icons_gate" data-testid="icon-directory-gate">
+      <h1>Icons</h1>
+      {state.status === "loading" && <p>Checking the cache directory…</p>}
+      {state.status === "unsupported" && (
+        <p data-testid="icon-directory-unsupported">
+          This browser can't work with directories of the disk (File System Access API), and the installed app needs
+          one for its cache. Use Chrome or Edge on a desktop, or open the page in a regular browser tab.
+        </p>
+      )}
+      {state.status === "pick" && (
+        <>
+          <p>
+            Pick a directory for the cache. Results of searches (for 7 days) and svg of every icon seen once are
+            stored there, so Iconify is not asked for them again. The app doesn't start without it.
+          </p>
+          <button type="button" onClick={pick} data-testid="icon-directory-pick">
+            Pick directory
+          </button>
+        </>
+      )}
+      {state.status === "allow" && (
+        <>
+          <p>
+            The browser needs the access to the cache directory <b>{state.handle.name}</b> to be confirmed again.
+          </p>
+          <button type="button" onClick={allow} data-testid="icon-directory-allow">
+            Allow access
+          </button>{" "}
+          <button type="button" className="secondary" onClick={pick} data-testid="icon-directory-pick">
+            Pick another directory
+          </button>
+        </>
+      )}
+      {failure && (
+        <p className="icons_gate_failure" data-testid="icon-directory-failure">
+          {failure}
+        </p>
+      )}
+    </div>
+  );
+}
+
 const Main = () => {
+  const directory = useDirectory();
+
+  if (directory.state.status === "off" || directory.state.status === "ready") {
+    const cache = directory.state.status === "ready" ? directory.state.cache : null;
+    const id = directory.state.status === "ready" ? directory.state.id : 0;
+
+    // key: another directory = fresh state of the search (pictures and results belong to the old cache)
+    return <App key={id} cache={cache} onChangeDirectory={directory.pick} />;
+  }
+
+  return <DirectoryGate {...directory} />;
+};
+
+type AppProps = {
+  cache: DirCache | null;
+  onChangeDirectory: () => void;
+};
+
+const App = ({ cache, onChangeDirectory }: AppProps) => {
   const [saved, setSaved] = useState<Record<string, SavedIcon> | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [modal, setModal] = useState(false);
@@ -827,7 +1085,13 @@ const Main = () => {
     <div className="icons_app">
       <Tabs>
         <Tab label="Search" buttonProps={{ "data-testid": "icons-tab-search" }}>
-          <SearchTab saved={saved} copy={copy} onSave={openModal} />
+          <SearchTab
+            saved={saved}
+            cache={cache}
+            onChangeDirectory={onChangeDirectory}
+            copy={copy}
+            onSave={openModal}
+          />
         </Tab>
         <Tab label={`Library (${count})`} buttonProps={{ "data-testid": "icons-tab-library" }}>
           {error || !ready ? (

@@ -148,13 +148,20 @@ export function score(id: string, phrases: string[]): number {
   return Math.min(...scores) * 1000 + name.length;
 }
 
-export type SearchAllResult = { capped: string[]; failed: number };
+export type SearchAllResult = {
+  /** "<prefix> (<phrase>)": collections where only the first API_LIMIT icons of the phrase could be fetched */
+  capped: string[];
+  /** number of failed requests */
+  failed: number;
+  /** phrases with at least one failed request: their result is not complete */
+  failedPhrases: Set<string>;
+};
 
-// Calls onIcons(ids) with each batch. Returns what could not be fetched completely.
+// Calls onIcons(ids, phrase) with each batch. Returns what could not be fetched completely.
 export async function searchAll(
   phrases: string[],
   prefixes: string[],
-  onIcons: (ids: string[]) => void,
+  onIcons: (ids: string[], phrase: string) => void,
   isCurrent: () => boolean = () => true,
 ): Promise<SearchAllResult> {
   type Job = { phrase: string; prefixes: string[] | null };
@@ -166,13 +173,13 @@ export async function searchAll(
     }
   }
 
-  const result: SearchAllResult = { capped: [], failed: 0 };
+  const result: SearchAllResult = { capped: [], failed: 0, failedPhrases: new Set() };
 
   async function run(job: Job) {
     try {
       const icons = await search(job.phrase, job.prefixes);
       if (isCurrent()) {
-        onIcons(icons);
+        onIcons(icons, job.phrase);
       }
       if (job.prefixes && icons.length >= API_LIMIT) {
         if (job.prefixes.length > 1) {
@@ -186,6 +193,7 @@ export async function searchAll(
     } catch (error) {
       console.error(error);
       result.failed += 1;
+      result.failedPhrases.add(job.phrase);
     }
   }
 
