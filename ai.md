@@ -10,6 +10,7 @@ Directory where to copy icon svg files in this project is `svg`
 - [paperclip, unlink, attach, add to projects](svg/fa6-solid-paperclip.svg) `fa6-solid:paperclip`
 - [github](svg/bxl-github.svg) `bxl:github`
 - [debug, bug, step into](svg/coolicons-bug.svg) `coolicons:bug`
+- [branch, app icon of pwa icons service](svg/logos-branch-icon.svg) `logos:branch-icon`
 
 # context directory
 
