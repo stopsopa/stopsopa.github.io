@@ -722,7 +722,8 @@ AI_PROMPT='commithelp'
 
 # line printed right above the list, only together with AI_PROMPT. No indentation: a slash command has to be
 # the first thing of the pasted text
-AI_PREFIX='/btw'
+# AI_PREFIX='/btw'
+AI_PREFIX=''
 
 # example shown at the bottom of tui / view: how to add messages to the queue, each push = separate future commit.
 # Lines start in the first column on purpose: it is to be selected in the terminal and pasted to a shell,
