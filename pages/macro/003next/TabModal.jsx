@@ -7,7 +7,7 @@
  * with the field and buttons in gcp-css (/css/gcp-css.css has to be linked in the html of the page).
  *
  * The modal stays mounted while closed (requirement of PopoverModal), so render it always and drive it with "open".
- * "delete" is confirmed in a popconfirm next to the button (popover-react-popconfirm skill).
+ * "delete" (button with only the trash icon) is confirmed in a popconfirm next to the button (popover-react-popconfirm skill).
  *
  * Usage:
  *   <TabModal
@@ -109,8 +109,24 @@ export default function TabModal({
       footer={
         <>
           {withDelete && (
-            <button type="button" className="secondary gcp-error tab_modal_delete" onClick={askDelete} data-testid={`${testid}-delete`}>
-              delete
+            <button
+              type="button"
+              className="secondary gcp-error tab_modal_delete"
+              aria-label="delete this tab"
+              onClick={askDelete}
+              data-testid={`${testid}-delete`}
+            >
+              {/* svg/gg-trash.svg - gg:trash (list of icons of the project: ai.md), inlined to follow the color of the text */}
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+                <g fill="currentColor">
+                  <path
+                    fillRule="evenodd"
+                    d="M17 5V4a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v1H4a1 1 0 0 0 0 2h1v11a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3V7h1a1 1 0 1 0 0-2zm-2-1H9v1h6zm2 3H7v11a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1z"
+                    clipRule="evenodd"
+                  />
+                  <path d="M9 9h2v8H9zm4 0h2v8h-2z" />
+                </g>
+              </svg>
             </button>
           )}
           <span className="tab_modal_buttons">

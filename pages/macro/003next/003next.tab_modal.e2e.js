@@ -11,7 +11,7 @@ import { test, expect } from "@playwright/test";
  *   - empty label is rejected with an error, "cancel" and Esc close the modal without creating anything
  *   - "create" adds the tab, Enter in the field works the same
  *   - edit button of a tab opens the modal with its label, "save" renames the tab
- *   - "delete" asks in a popconfirm: "no" keeps the tab, "yes, delete" removes it
+ *   - "delete" is a button with only the trash icon, it asks in a popconfirm: "no" keeps the tab, "yes, delete" removes it
  *
  * /bin/bash playwright.sh -- pages/macro/003next/003next.tab_modal.e2e.js
  * PWDEBUG=1 /bin/bash playwright.sh -- pages/macro/003next/003next.tab_modal.e2e.js
@@ -143,6 +143,13 @@ test.describe("adeeditor 003next", () => {
     await tabs.nth(before).click();
 
     await expect(page.getByTestId("tab-edit-delete")).toHaveCSS("color", "rgb(217, 48, 37)");
+
+    // only the icon, no text
+    await expect(page.getByTestId("tab-edit-delete")).toHaveText("");
+
+    await expect(page.getByTestId("tab-edit-delete").locator("svg")).toBeVisible();
+
+    await expect(page.getByTestId("tab-edit-delete")).toHaveAttribute("aria-label", "delete this tab");
 
     await page.getByTestId("tab-edit-delete").click();
 
