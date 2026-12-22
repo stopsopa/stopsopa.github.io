@@ -50,7 +50,9 @@
 # tui:
 #   - with 2+ messages a prompt for an AI agent is printed right under the list (AI_PROMPT): select the list and
 #     the prompt in the terminal with one selection, paste to the agent, it commits the messages one by one,
-#     each with its changes. Skipped when the terminal is too low to show all messages above it
+#     each with its changes. Skipped when the terminal is too low to show all messages above it.
+#     Together with the prompt a line "/btw" (AI_PREFIX) is printed right above the list, from the first column:
+#     the selection starts with it, so the agent takes the pasted text as a side question (slash command /btw)
 #   - the list is drawn on /dev/tty, stdout is only the final message, so it can be captured: MSG="$(... tui)"
 #   - keys: up / down - move the cursor, tab / space - pick the row (it gets the next number),
 #     enter - build the message from picked rows, remove them from the file, exit 0,
@@ -694,6 +696,10 @@ function tui_key {
 # AI_PROMPT='Above are subjects of commit messages waiting in the queue of this git repository, the first one is the head of the queue. Commit the not committed changes one by one, in this order, each message with the changes which belong to it. For every message: 1. print the whole message with: /bin/bash "${REPO_DIR}/pages/ai/xx/status/scripts/git_auto_commit/commits_manager.sh" peek 2. stage only the files (or hunks) which belong to it 3. commit with exactly that message, not changed: save it to a temporary file and run git commit -F with it 4. only after a successful commit remove it from the queue: the same script with "pull" in place of "peek". Rules: here you are allowed to run git commit, never edit files in .git/__commits by hand, do not push. A change which fits no message: leave it not committed and list such changes at the end. A message with no changes left for it: stop and ask me.'
 AI_PROMPT='commithelp'
 
+# line printed right above the list, only together with AI_PROMPT. No indentation: a slash command has to be
+# the first thing of the pasted text
+AI_PREFIX='/btw'
+
 WRAPPED=()
 
 # $1 - text of one line, $2 - width. Lines of words not longer than the width to WRAPPED
@@ -782,7 +788,7 @@ function tui_draw {
     fi
   fi
 
-  # prompt for AI (+ empty line above it): only with 2+ messages (view: always) and when all of them still fit above it
+  # prompt for AI (+ empty line above it + line of AI_PREFIX above the list): only with 2+ messages (view: always) and when all of them still fit above it
   if [[ "${#QUEUE[@]}" -gt 1 || "${COMMAND}" = "view" ]]; then
 
     set -f
@@ -791,7 +797,7 @@ function tui_draw {
 
     set +f
 
-    PROMPT="$((${#WRAPPED[@]} + 1))"
+    PROMPT="$((${#WRAPPED[@]} + 2))"
 
     if [[ "$((ROWS - 5 - RESERVED - PROMPT))" -lt "${#QUEUE[@]}" ]]; then
 
@@ -833,6 +839,11 @@ function tui_draw {
   LINE=" commits of ${FILE}    ${#QUEUE[@]} messages"
 
   OUT+="${GRAY}${LINE:0:$((COLS - 1))}${RESET}"$'\n\n'
+
+  if [[ "${PROMPT}" -gt 0 ]]; then
+
+    OUT+="${AI_PREFIX}"$'\n'
+  fi
 
   for ((INDEX = TOP; INDEX < TOP + LIST; INDEX++)); do
 
