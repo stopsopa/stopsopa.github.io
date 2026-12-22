@@ -13,7 +13,7 @@
  *   - "Library" - icons saved in firebase, filtered locally by symbol and phrases. Copy name / svg, edit, delete.
  *
  *   - "ai.md"   - section "# stopsopa-icon" of ai.md (list of icons of a project, format of the stopsopa_icons
- *                 skill) assembled from all saved icons, in a read only textarea with a copy button above it.
+ *                 skill) assembled from all saved icons, in an editable textarea with a copy button above it.
  *
  * "save" / "edit" open a modal (lib/popover/PopoverModal.tsx) with: icon name (the symbol, read only - it is
  * the key of the record, saving the same icon again updates it), search phrases, preview of the icon.
@@ -726,18 +726,16 @@ type AiMdTabProps = {
  */
 function AiMdTab({ saved, copy }: AiMdTabProps) {
   const [directory, setDirectory] = useState("svg");
+  // content of the textarea: the generated list, free to edit by hand before copying
+  const [value, setValue] = useState("");
 
   const directoryId = useId();
   const textId = useId();
 
-  if (saved === null) {
-    return <div data-testid="aimd-loading">Loading the library…</div>;
-  }
-
   // as in ai.md: relative to the root of the project, without leading "/" or "./" and without "/" at the end
   const dir = directory.trim().replace(/^(\.?\/)+/, "").replace(/\/+$/, "");
 
-  const lines = Object.values(saved)
+  const lines = Object.values(saved ?? {})
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt)) // oldest first, as a list grown by appending
     .map((icon) => {
       const file = `${icon.id.replace(":", "-")}.svg`;
@@ -753,13 +751,23 @@ function AiMdTab({ saved, copy }: AiMdTabProps) {
     "",
   ].join("\n");
 
+  // the list changed (icon saved / edited / removed, another directory): the textarea starts from it again,
+  // edits made by hand are dropped
+  useEffect(() => {
+    setValue(text);
+  }, [text]);
+
+  if (saved === null) {
+    return <div data-testid="aimd-loading">Loading the library…</div>;
+  }
+
   return (
     <div className="gcp-css icons_aimd" data-testid="aimd">
       <div className="icons_aimd_bar">
         <button
           type="button"
           className="icons_aimd_copy"
-          onClick={(e) => copy(text, e.currentTarget)}
+          onClick={(e) => copy(value, e.currentTarget)}
           data-testid="aimd-copy"
         >
           {/* svg/coolicons-copy.svg - coolicons:copy (list of icons of the project: ai.md), inlined to follow the color of the text */}
@@ -788,7 +796,12 @@ function AiMdTab({ saved, copy }: AiMdTabProps) {
         </div>
       </div>
       <div className="input-wrapper">
-        <textarea id={textId} placeholder=" " rows={Math.max(8, lines.length + 6)} value={text} readOnly data-testid="aimd-text" />
+        <textarea id={textId} placeholder=" " rows={Math.max(8, value.split("\n").length + 1)}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          spellCheck={false}
+          data-testid="aimd-text"
+        />
         <label htmlFor={textId}>ai.md - {lines.length} saved icons</label>
       </div>
     </div>
