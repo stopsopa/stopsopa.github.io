@@ -527,12 +527,12 @@ function run_branch {
 }
 
 MENU="$(cat <<EEE
+view:full screen list of messages, read only, to look at and to copy (esc leaves)
 add:add lines to the tail message (the one being built), queue empty = first message
 push:put a new message at the end = a separate future commit
 pull:print the head message and remove it
 peek:print the head message and leave it
 count:print the number of messages
-view:full screen list of messages, read only, to look at and to copy (esc leaves)
 drop:pick a message and remove it without a commit (it is printed)
 compose:pick messages in any order and print one commit message built from them, queue not changed
 tui:full screen manager: pick messages -> one commit message, picked are removed. Also deletes messages
@@ -541,7 +541,7 @@ exit:leave (also esc)
 EEE
 )"
 
-LAST="add"
+LAST="view"
 
 # directory of the files of queues, only to show the path and to mark which branches have a file (never written here).
 # --git-common-dir: in a linked worktree the files are in .git of the main one, the same as in commits_manager.sh

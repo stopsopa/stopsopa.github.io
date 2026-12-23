@@ -136,14 +136,14 @@ export default (setup: Commands, ctx: Ctx): Commands => {
 set -e
 ${run(`/bin/bash "${dir}/xx/status/scripts/git_auto_commit/commits_manager_interactive.sh" "\${@}"`)}
 `,
-      description: `interactive manager of the queue of commit messages .git/__commits/[branch]: menus for all commands of commits_manager.sh (add, push, pull, peek, count, view, drop, compose, tui, branch). Arguments: --branch [name] | --help`,
+      description: `Manage commit messages waiting in .git/__commits/[branch] of this repository: look at them, add, remove, merge into one commit message. Everything through menus, nothing to remember. Arguments: --branch [name] | --help`,
     },
     [`status`]: {
       command: `
 set -e
 ${run(`/bin/bash "${dir}/xx/status/status.sh" "\${@}"`)}
 `,
-      description: `menu of checks of the repository in current directory: ERROR / CORRECT, pick one to fix it. List comes from pages/ai/xx/status/scripts/*.sh`,
+      description: `Check if this repository is set up the way I like (hooks, configs ...): list of checks marked ERROR / CORRECT, pick one to fix it. Checks: pages/ai/xx/status/scripts/*.sh`,
     },
     [`skills`]: {
       command: `
@@ -151,14 +151,14 @@ set -e
 shopt -s expand_aliases && source ~/.bashrc
 ${run(`xx --config "${dir}/xx/skills/xx.ts" "\${XX_REST[@]}"`)}
 `,
-      description: `group of commands for skills (pages/ai/xx/skills/xx.ts): report (table of skills + validation of AGENTS.md / CLAUDE.md), fix claude links. Direct call: ai skills -- [name of command from the group] [its args]`,
+      description: `Submenu: skills of AI agents in this repository - report (table of skills + validation of AGENTS.md / CLAUDE.md), fix claude links. Direct call: ai skills -- [command of the submenu] [its args]`,
     },
     [`linkrepo`]: {
       command: `
 set -e
 ${run(`/bin/bash "${dir}/xx/linkrepo/linkrepo.sh" "\${@}"`)}
 `,
-      description: `pick directories from WORKSPACE_DIR and link them in ./__linked. Arguments: restore [path/to/__linked.json] | --help`,
+      description: `Give AI agents access to other repositories from here: pick directories of WORKSPACE_DIR, they are linked in ./__linked. Arguments: restore [path/to/__linked.json] | --help`,
     },
     [`git`]: {
       command: `
@@ -166,7 +166,7 @@ set -e
 shopt -s expand_aliases && source ~/.bashrc
 ${run(`xx --config "${dir}/xx/git/xx.ts" "\${XX_REST[@]}"`)}
 `,
-      description: `group of git commands (pages/ai/xx/git/xx.ts): squash, reword, config table... Direct call: ai git -- [name of command from the group] [its args]`,
+      description: `Submenu: git helpers for this repository - squash, reword, config table... Direct call: ai git -- [command of the submenu] [its args]`,
     },
     [`agents_md`]: {
       command: `
@@ -174,14 +174,14 @@ set -e
 shopt -s expand_aliases && source ~/.bashrc
 ${run(`xx --config "${dir}/xx/agents_md/xx.ts" "\${XX_REST[@]}"`)}
 `,
-      description: `group of commands of agents_md - library of snippets for AGENTS.md / CLAUDE.md (pages/ai/xx/agents_md/xx.ts): new_project (register the repository of the current directory in the UI)... Direct call: ai agents_md -- [name of command from the group] [its args]`,
+      description: `Submenu: agents_md, library of snippets for AGENTS.md / CLAUDE.md - new_project (register this repository in its UI)... Direct call: ai agents_md -- [command of the submenu] [its args]`,
     },
     [`context`]: {
       command: `
 set -e
 ${run(`/bin/bash "${dir}/context.sh" "\${@}"`)}
 `,
-      description: `CONTEXT skill: find context directory through ./ai.md (created if missing) and rename memory files listed in [context]/names.yaml from random names to their suggested 'filename' (pages/ai/context.sh)`,
+      description: `Give memory files of the AI context readable names: finds the context directory through ./ai.md (created if missing) and renames files listed in [context]/names.yaml from random names to their suggested 'filename'`,
     },
     ...setup,
   };
