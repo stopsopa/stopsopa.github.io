@@ -57,6 +57,9 @@
 #     add messages to the queue with this script (3 x push, with the real path of this script). Printed from the
 #     first column: indented lines would break the heredocs after copying. Lowest priority - it never takes
 #     room from the list, from the prompt or from the preview
+#   - right under the line of keys (tui and view): how to call commits_manager_interactive.sh, the interactive
+#     front of this script for humans (menus for all commands). Path relative to current directory when possible,
+#     otherwise with "~/" in place of the home directory
 #   - the list is drawn on /dev/tty, stdout is only the final message, so it can be captured: MSG="$(... tui)"
 #   - keys: up / down - move the cursor, tab / space - pick the row (it gets the next number),
 #     enter - build the message from picked rows, remove them from the file, exit 0,
@@ -747,6 +750,25 @@ EEE
 EOF
 )"
 
+# line shown right under the line of keys of tui / view: how to call the interactive front of this script
+# (commits_manager_interactive.sh: the whole api as menus). Path relative to current directory when the script
+# is inside of it (shorter, usual case: called from the root of this project), otherwise starting with "~/"
+# when it is in the home directory, otherwise absolute
+INTERACTIVE_HELP="${_DIR}/commits_manager_interactive.sh"
+
+_PWD="$(pwd -P)"
+
+if [[ "${INTERACTIVE_HELP}" = "${_PWD}/"* ]]; then
+
+  INTERACTIVE_HELP="${INTERACTIVE_HELP#"${_PWD}/"}"
+elif [[ -n "${HOME}" && "${INTERACTIVE_HELP}" = "${HOME}/"* ]]; then
+
+  # "~" is expanded by the shell after pasting, because the path is printed without quotes
+  INTERACTIVE_HELP="~/${INTERACTIVE_HELP#"${HOME}/"}"
+fi
+
+INTERACTIVE_HELP="/bin/bash ${INTERACTIVE_HELP}"
+
 # number of lines of PUSH_HELP
 PUSH_HELP_LINES="0"
 
@@ -830,7 +852,7 @@ function tui_draw {
     done <<< "${COMPOSED}"
   fi
 
-  # 5 lines are taken by: header, empty, empty, keys, and one spare at the bottom.
+  # 7 lines are taken by: header, empty, empty, keys, empty, call of the interactive script, and one spare at the bottom.
   # The preview (+ empty line and its title) gets at most half of the rest, the list what is left
   RESERVED="0"
 
@@ -838,9 +860,9 @@ function tui_draw {
 
     RESERVED="$((PREVIEW + 2))"
 
-    if [[ "${RESERVED}" -gt "$(((ROWS - 5) / 2))" ]]; then
+    if [[ "${RESERVED}" -gt "$(((ROWS - 7) / 2))" ]]; then
 
-      RESERVED="$(((ROWS - 5) / 2))"
+      RESERVED="$(((ROWS - 7) / 2))"
     fi
   fi
 
@@ -855,13 +877,13 @@ function tui_draw {
 
     PROMPT="$((${#WRAPPED[@]} + 2))"
 
-    if [[ "$((ROWS - 5 - RESERVED - PROMPT))" -lt "${#QUEUE[@]}" ]]; then
+    if [[ "$((ROWS - 7 - RESERVED - PROMPT))" -lt "${#QUEUE[@]}" ]]; then
 
       PROMPT="0"
     fi
   fi
 
-  LIST="$((ROWS - 5 - RESERVED - PROMPT))"
+  LIST="$((ROWS - 7 - RESERVED - PROMPT))"
 
   if [[ "${LIST}" -gt "${#QUEUE[@]}" ]]; then
 
@@ -956,6 +978,10 @@ function tui_draw {
 
   OUT+=$'\n'"${GRAY}${LINE:0:$((COLS - 1))}${RESET}"$'\n'
 
+  LINE=" ${INTERACTIVE_HELP}"
+
+  OUT+=$'\n'"${GRAY}${LINE:0:$((COLS - 1))}${RESET}"$'\n'
+
   if [[ "${RESERVED}" -gt 0 ]]; then
 
     LINE=" message of the commit:"
@@ -984,7 +1010,7 @@ function tui_draw {
 
   # how to add messages: only when nothing is picked (the preview is not shown) and all of it fits below.
   # 3 more lines: empty, title, empty
-  USED="$((5 + PROMPT + LIST))"
+  USED="$((7 + PROMPT + LIST))"
 
   if [[ "${RESERVED}" = "0" && "$((ROWS - USED))" -ge "$((PUSH_HELP_LINES + 3))" ]]; then
 

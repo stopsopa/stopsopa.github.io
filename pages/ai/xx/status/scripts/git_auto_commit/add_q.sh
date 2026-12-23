@@ -467,6 +467,9 @@ TUI_TERMINAL="none"
 # the list of waiting messages with the prompt for an AI agent (to copy it), esc closes it
 TUI_MODE="tui"
 
+# minimal width (columns) of the window of the terminal opened for the TUI
+TUI_COLS="150"
+
 if [[ -n "${COMMIT}" && -n "${NOTES}" && -n "${TUI_BRANCH}" ]]; then
 
   if git diff --cached --quiet && ! git rev-parse -q --verify MERGE_HEAD > /dev/null 2>&1; then
@@ -490,10 +493,18 @@ if [[ "${TUI_TERMINAL}" != "none" ]]; then
     exit 1
   fi
 
-  # a file instead of a long command: nothing to escape for AppleScript
+  # a file instead of a long command: nothing to escape for AppleScript.
+  # Before the TUI the window is widened to TUI_COLS columns when it is narrower (escape sequence "CSI 8 ; rows ; cols t",
+  # height not changed): the last line of the TUI is the long path of commits_manager_interactive.sh and it was cut.
+  # iTerm ignores it when "Disable session-initiated window resizing" is on (Settings > Profiles > Terminal)
   cat > "${TUI_TMP}/run.sh" <<EEE
 echo "\${\$}" > "${TUI_TMP}/pid"
 cd "$(pwd)" || exit 1
+TUI_SIZE="\$(stty size 2> /dev/null)"
+if [[ "\${TUI_SIZE}" =~ ^[0-9]+[[:space:]][0-9]+\$ && "\${TUI_SIZE#* }" -lt "${TUI_COLS}" ]]; then
+  printf '\033[8;%s;%st' "\${TUI_SIZE% *}" "${TUI_COLS}"
+  sleep 0.3
+fi
 /bin/bash "${QUEUE}" --branch "${TUI_BRANCH}" ${TUI_MODE} > "${TUI_TMP}/message" 2> "${TUI_TMP}/error"
 echo "\${?}" > "${TUI_TMP}/code"
 EEE
