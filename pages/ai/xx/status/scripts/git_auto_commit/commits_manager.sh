@@ -53,10 +53,6 @@
 #     each with its changes. Skipped when the terminal is too low to show all messages above it.
 #     Together with the prompt a line "/btw" (AI_PREFIX) is printed right above the list, from the first column:
 #     the selection starts with it, so the agent takes the pasted text as a side question (slash command /btw)
-#   - at the very bottom, when nothing is picked and the terminal is high enough: a ready to copy example how to
-#     add messages to the queue with this script (3 x push, with the real path of this script). Printed from the
-#     first column: indented lines would break the heredocs after copying. Lowest priority - it never takes
-#     room from the list, from the prompt or from the preview
 #   - right under the line of keys (tui and view): how to call commits_manager_interactive.sh, the interactive
 #     front of this script for humans (menus for all commands). Path relative to current directory when possible,
 #     otherwise with "~/" in place of the home directory
@@ -168,23 +164,20 @@ GREEN=$'\033[32m'
 BOLD=$'\033[1m'
 RESET=$'\033[0m'
 
-# location of this script: printed in the example of tui / view how to add messages (PUSH_HELP)
+# location of this script: commits_manager_interactive.sh is next to it (INTERACTIVE_HELP)
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
 _SHELL="$(basename ${_SHELL//-/})"
 case ${_SHELL} in
   zsh)
     _DIR="$( cd "$( dirname "${(%):-%x}" )" && pwd -P )"
-    _0="$( basename "${(%):-%N}" )"
     ;;
   sh)
     # be carefull this will not work when sourcing this file in sh shell
     # will though work when called /bin/sh my_script.sh from any shell
     _DIR="$( cd "$( dirname "${0}" )" && pwd -P )"
-    _0="$( basename "${0}" )"
     ;;
   *)
     _DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
-    _0="$( basename "${BASH_SOURCE[0]}" )"
     ;;
 esac
 
@@ -728,28 +721,6 @@ AI_PROMPT='commithelp'
 # AI_PREFIX='/btw'
 AI_PREFIX=''
 
-# example shown at the bottom of tui / view: how to add messages to the queue, each push = separate future commit.
-# Lines start in the first column on purpose: it is to be selected in the terminal and pasted to a shell,
-# and an indented "EEE" doesn't end a heredoc
-PUSH_HELP="$(cat <<EOF
-CM="${_DIR}/${_0}"
-/bin/bash "\${CM}" push <<'EEE'
-feat(scope): first message
-
-- change one
-- change two
-EEE
-/bin/bash "\${CM}" push <<'EEE'
-fix(scope): second message
-
-- what was fixed
-EEE
-/bin/bash "\${CM}" push <<'EEE'
-docs(scope): third message
-EEE
-EOF
-)"
-
 # line shown right under the line of keys of tui / view: how to call the interactive front of this script
 # (commits_manager_interactive.sh: the whole api as menus). Path relative to current directory when the script
 # is inside of it (shorter, usual case: called from the root of this project), otherwise starting with "~/"
@@ -768,14 +739,6 @@ elif [[ -n "${HOME}" && "${INTERACTIVE_HELP}" = "${HOME}/"* ]]; then
 fi
 
 INTERACTIVE_HELP="/bin/bash ${INTERACTIVE_HELP}"
-
-# number of lines of PUSH_HELP
-PUSH_HELP_LINES="0"
-
-while IFS= read -r LINE; do
-
-  PUSH_HELP_LINES="$((PUSH_HELP_LINES + 1))"
-done <<< "${PUSH_HELP}"
 
 WRAPPED=()
 
@@ -825,7 +788,6 @@ function tui_draw {
   local SHOWN
   local OUT
   local PROMPT="0"
-  local USED
 
   SIZE="$(stty size <&3 2> /dev/null)"
 
@@ -1006,22 +968,6 @@ function tui_draw {
 
       OUT+=$'\n'"${LINE:0:$((COLS - 1))}"
     done <<< "${COMPOSED}"
-  fi
-
-  # how to add messages: only when nothing is picked (the preview is not shown) and all of it fits below.
-  # 3 more lines: empty, title, empty
-  USED="$((7 + PROMPT + LIST))"
-
-  if [[ "${RESERVED}" = "0" && "$((ROWS - USED))" -ge "$((PUSH_HELP_LINES + 3))" ]]; then
-
-    LINE=" how to add messages to this queue, each push = separate future commit (cd to the repository first):"
-
-    OUT+=$'\n'"${GRAY}${LINE:0:$((COLS - 1))}${RESET}"$'\n'
-
-    while IFS= read -r LINE; do
-
-      OUT+=$'\n'"${LINE}"
-    done <<< "${PUSH_HELP}"
   fi
 
   printf '%s' "${OUT}" >&3
