@@ -112,6 +112,8 @@ type Ctx = {
  *   cd /any/project/directory
  *   ai                      # menu
  *   ai commit               # git commit -m . (message from .git/__commits/[current branch])
+ *   ai commits              # pages/ai/xx/status/scripts/git_auto_commit/commits_manager_interactive.sh
+ *   ai commits --branch feat/x
  *   ai report               # pages/ai/xx/report.sh
  *   ai linkrepo             # pages/ai/xx/linkrepo/linkrepo.sh
  *   ai linkrepo restore
@@ -136,6 +138,13 @@ set -e
 ${run(`git commit -m .`)}
 `,
       description: `git commit -m .   commits staged changes with the message from .git/__commits/[current branch], hooks have to be installed: ai status -> git auto commit message`,
+    },
+    [`commits`]: {
+      command: `
+set -e
+${run(`/bin/bash "${dir}/xx/status/scripts/git_auto_commit/commits_manager_interactive.sh" "\${@}"`)}
+`,
+      description: `interactive manager of the queue of commit messages .git/__commits/[branch]: menus for all commands of commits_manager.sh (add, push, pull, peek, count, view, drop, compose, tui, branch). Arguments: --branch [name] | --help`,
     },
     [`status`]: {
       command: `
