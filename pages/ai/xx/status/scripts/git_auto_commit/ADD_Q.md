@@ -155,7 +155,7 @@ Don't pull before that, it brings the old version of the commit back. Scripts ne
   `count`. Every change prints `remaining in queue: N`. Scripts of `pages/ai` report their changes with
   `echo "- my change" | /bin/bash commits_manager.sh add` (`pages/ai/PROMPT.md`)
 - `list.md` - markers for `cmd+d` in section `# add_q` (the same format as in `ai.md`), for projects without section `# add_q` in `ai.md`
-- `prepare-commit-msg`, `post-commit` - git hooks, only for commits made without the keys (plain `git commit`, `ai commit`,
+- `prepare-commit-msg`, `post-commit` - git hooks, only for commits made without the keys (plain `git commit`, `git commit -m .`,
   message `.` typed by hand): put the first message of the queue (`peek`) into the commit message / pull it from the queue
   after the commit (`commits_manager.sh` is copied next to them). Without them message `.` stays `.`. Copies are in
   `.git/hooks`, installed by `ai status` -> `git auto commit message` (`../git_auto_commit.sh`)
@@ -335,7 +335,7 @@ expanded, and without quotes it is expanded from `HOME`, which is the thing miss
 ## Good to know
 
 - Amending is done by the script, not by the hook: a hook can't amend while a commit is running.
-  That is why message `.` typed by hand (or `ai commit`) without notes ends with `Create commit message manually`
+  That is why message `.` typed by hand (or `git commit -m .`) without notes ends with `Create commit message manually`
 - "Pushed" = the commit is on any remote branch known locally (`git branch -r --contains HEAD`)
 - `cmd+s` replaced "stash", `cmd+e` "use selection for find", `cmd+d` "select next occurrence" and `cmd+u` "soft undo" of Sublime Merge. In its merge tool the keys work as before
 

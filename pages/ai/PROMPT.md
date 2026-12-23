@@ -149,7 +149,7 @@ A branch which doesn't pass `"\${@}"` always shows its menu - don't create such 
 
 ## Commit notes: a leaf which changes the project reports it
 
-Message of the next commit is collected while working, in `.git/__commits/<branch>` ("notes", a queue of messages managed only by `commits_manager.sh`), and used by one key or `ai commit`
+Message of the next commit is collected while working, in `.git/__commits/<branch>` ("notes", a queue of messages managed only by `commits_manager.sh`), and used by one key or `git commit -m .`
 (design: `xx/status/scripts/git_auto_commit/ADD_Q.md`). Changes made by leaves land in the same commit as everything else, so a leaf
 which doesn't report them leaves files in the commit which nobody described. That is why **every leaf which changes files of the
 project in cwd has to add a note at the end**, with `xx/status/scripts/git_auto_commit/commits_manager.sh`:

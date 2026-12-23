@@ -175,5 +175,5 @@ First use: macOS asks once to allow Sublime Merge to control iTerm / Terminal (A
 3. exit code 2 for "left without picking": ok?
 4. one message in the file: skip the window (proposed) or always show it?
 5. name of the env var `COMMITS_MANAGER_TERMINAL` and its default `iterm`
-6. hooks (`prepare-commit-msg` / `post-commit`, for plain `git commit` and `ai commit`) keep taking the first message.
+6. hooks (`prepare-commit-msg` / `post-commit`, for plain `git commit` and `git commit -m .`) keep taking the first message.
    They have no place for a window. Ok?
