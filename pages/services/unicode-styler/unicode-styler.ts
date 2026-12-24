@@ -122,14 +122,7 @@ math("bfr", "Bold fraktur", 0x1d56c, 0x1d586, null);
 math("ds", "Double-struck", 0x1d538, 0x1d552, 0x1d7d8, pairs("CHNPQRZ", "ℂℍℕℙℚℝℤ"));
 
 // all printable ascii except space: ! (U+0021) ... ~ (U+007E) -> U+FF01 ... U+FF5E
-font(
-  "fw",
-  "Fullwidth",
-  run(
-    Array.from({ length: 94 }, (_, i) => String.fromCodePoint(0x21 + i)).join(""),
-    0xff01,
-  ),
-);
+font("fw", "Fullwidth", run(Array.from({ length: 94 }, (_, i) => String.fromCodePoint(0x21 + i)).join(""), 0xff01));
 font("ci", "Circled", run(UPPER, 0x24b6), run(LOWER, 0x24d0), run("123456789", 0x2460), pairs("0", "⓪"));
 // capital letters only: there are no negative circled small letters
 font("nci", "Negative circled", run(UPPER, 0x1f150), run("123456789", 0x2776), pairs("0", "⓿"));
@@ -144,7 +137,7 @@ font(
   "Superscript",
   pairs("ABDEGHIJKLMNOPRTUVW", "ᴬᴮᴰᴱᴳᴴᴵᴶᴷᴸᴹᴺᴼᴾᴿᵀᵁⱽᵂ"),
   pairs("abcdefghijklmnoprstuvwxyz", "ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻ"),
-  pairs("0123456789+-=()", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾"),
+  pairs("0123456789+-=()", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾")
 );
 font("sub", "Subscript", pairs("aehijklmnoprstuvx", "ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ"), pairs("0123456789+-=()", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎"));
 

@@ -6,7 +6,7 @@
     <title>stopsopa.github.io</title>
     <!--
       Unicode styler: "formatting" of parts of plain text with Unicode lookalike characters (𝐛𝐨𝐥𝐝, 𝑖𝑡𝑎𝑙𝑖𝑐,
-      𝚖𝚘𝚗𝚘𝚜𝚙𝚊𝚌𝚎, s̶t̶r̶i̶k̶e̶...), to paste in places which accept only plain text (titles, bios, chats, commits).
+      𝚖𝚘𝚗𝚘𝚜𝚙𝚊𝚌𝚎...), to paste in places which accept only plain text (titles, bios, chats, commits).
       How and why it works: ./README.md
 
       Conversion itself (list STYLES, encode(), decode(), apply(), reset()) lives in ./unicode-styler.ts, tests in
@@ -21,9 +21,9 @@
          preview: first few words of the selection written in that style. Selection too short to judge the
          style: some lorem ipsum is added after "   | "
       3. click on a style changes the selected part in the textarea. The selection and the menu stay, so next
-         style can be tried or stacked:
-           - fonts (bold, script, monospace...) replace each other: a character has one font
-           - marks (strikethrough, underline...) are added on top of the font and of each other
+         style can be tried: fonts replace each other, a character has one font.
+         Only styles of kind "font" are offered. The module also has kind "mark" (combining characters:
+         strikethrough, underline...), deliberately not in the menu
       4. "Reset formatting", first position of the menu, turns the selected part back into plain text.
          Button "Reset all formatting" above the textarea does it for the whole text
       5. state kept in the url: only the final text, as it is in the textarea (?t=..., compressed with lz-string).
@@ -84,14 +84,6 @@
 
         &[hidden] {
           display: none;
-        }
-
-        .ustyler_group {
-          padding: 8px 8px 2px;
-          font-size: 11px;
-          letter-spacing: 0.5px;
-          text-transform: uppercase;
-          color: #5f6368;
         }
 
         .ustyler_item {
@@ -237,13 +229,6 @@
       */
       const previews = []; // [{ id, element }]
 
-      function addGroup(label) {
-        const group = document.createElement("div");
-        group.className = "ustyler_group";
-        group.textContent = label;
-        menu.append(group);
-      }
-
       function addItem(id, name, testid) {
         const item = document.createElement("button");
         item.type = "button";
@@ -266,15 +251,10 @@
       resetItem.item.classList.add("ustyler_reset");
       resetItem.preview.textContent = "Reset formatting";
 
-      for (const [kind, label] of [
-        ["font", "Fonts (replace each other)"],
-        ["mark", "Marks (added on top)"],
-      ]) {
-        addGroup(label);
-        for (const style of STYLES.filter((item) => item.kind === kind)) {
-          const { preview } = addItem(style.id, style.label, `ustyler-menu-${style.id}`);
-          previews.push({ id: style.id, element: preview });
-        }
+      // only fonts: styles of kind "mark" are not offered
+      for (const style of STYLES.filter((item) => item.kind === "font")) {
+        const { preview } = addItem(style.id, style.label, `ustyler-menu-${style.id}`);
+        previews.push({ id: style.id, element: preview });
       }
 
       // Text shown in the menu in every style: beginning of the selection as plain text in one line.
