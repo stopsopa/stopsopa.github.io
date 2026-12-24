@@ -12,9 +12,10 @@
       Conversion itself (list STYLES, encode(), decode(), apply(), reset()) lives in ./unicode-styler.ts, tests in
       ./unicode-styler.test.ts. Only reversible transformations are done, see the top comment there.
 
-      Self contained page: deliberately without /js/github.js (no header, TOC, ACE), it uses the full viewport.
+      Self contained page: deliberately without /js/github.js (no header, TOC, ACE).
 
-      1. one textarea: paste / type the text
+      1. one textarea: paste / type the text. Its height follows the content (textarea-resize, attribute
+         data-textareaautoresize), the page scrolls, not the textarea
       2. select a part of it: menu with all styles shows up in that place (next to the mouse; for a selection
          made with the keyboard in the top right corner of the textarea). Every position of the menu is a
          preview: first few words of the selection written in that style. Selection too short to judge the
@@ -31,16 +32,12 @@
 
       External files: ./unicode-styler.js (transpiled from ./unicode-styler.ts, native esm import),
       /css/gcp-css.css (look of the field and the buttons), /lib/queryparams (state in the url),
-      lz-string from esm.sh.
+      /cdn/textarea-resize/textareaResize.js (height of the textarea), lz-string from esm.sh.
     -->
     <link rel="stylesheet" href="/css/gcp-css.css" />
     <style>
-      html,
       body {
-        height: 100%;
         margin: 0;
-      }
-      body {
         font-family: "Open Sans", Arial, sans-serif;
         box-sizing: border-box;
         padding: 16px;
@@ -50,7 +47,6 @@
         display: flex;
         flex-direction: column;
         gap: 12px;
-        height: 100%;
 
         .ustyler_bar {
           display: flex;
@@ -64,15 +60,9 @@
           }
         }
 
-        .input-wrapper {
-          flex: 1;
-          min-height: 0;
-
-          textarea {
-            height: 100%;
-            resize: none;
-            box-sizing: border-box;
-          }
+        /* height of the textarea is set by textarea-resize: no height here, it would win */
+        .input-wrapper textarea {
+          box-sizing: border-box;
         }
       }
 
@@ -165,7 +155,14 @@
         </p>
       </div>
       <div class="input-wrapper">
-        <textarea id="ustyler_text" data-testid="ustyler-text" placeholder=" " autofocus></textarea>
+        <textarea
+          id="ustyler_text"
+          data-testid="ustyler-text"
+          data-textareaautoresize="ustyler_text"
+          rows="8"
+          placeholder=" "
+          autofocus
+        ></textarea>
         <label for="ustyler_text">Paste text here, then select a part of it</label>
       </div>
     </div>
@@ -174,6 +171,8 @@
     <div class="ustyler_menu" id="ustyler_menu" data-testid="ustyler-menu" role="menu" hidden></div>
 
     <script type="module">
+      // first: it patches the setter of textarea.value, has to be loaded before anything sets the value
+      import "/cdn/textarea-resize/textareaResize.js";
       import LZString from "https://esm.sh/lz-string@1.5.0";
       import { createQueryParams } from "/lib/queryparams/core/queryParams.js";
       import { createLocationStore } from "/lib/queryparams/core/locationStore.js";
