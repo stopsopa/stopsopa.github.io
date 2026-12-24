@@ -4,9 +4,11 @@
 #
 #   CHECK: directory ./__linked doesn't exist (nothing to ignore, settings are not even read),
 #          or .vscode/settings.json has everything from vscode_settings.rules.json
-#          and "git check-ignore -q __linked" returns 0
-#   FIX:   1. not ignored by git: menu (bash/prompt/radio.sh) with gitignore files used here
+#          and "git check-ignore -q --no-index __linked" returns 0 and nothing from __linked is tracked
+#   FIX:   1. no rule in git: menu (bash/prompt/radio.sh) with gitignore files used here
 #             (bash/git/list-gitignores.sh), "/__linked/" is added at the end of the picked one. esc = skip
+#             rule is there but something from __linked is tracked: nothing is added, only the command to untrack
+#             is printed (it changes the index, so it is left to the user)
 #          2. adds to .vscode/settings.json what is missing in place (bash/node/json/jsonInPlace.ts, comments stay),
 #             creates the file if needed
 #
@@ -14,7 +16,9 @@
 #   Skipped when cwd is not a git repository
 # - .gitignore of the root of the repository is on the menu also when it doesn't exist yet (it is created then)
 # - without terminal the menu returns its first position: that .gitignore
-# - still not ignored after the rule is added = something from __linked is tracked already: git rm -r --cached __linked
+# - --no-index on purpose: without it git says "not ignored" about tracked paths even when the rule matches,
+#   which looked like a missing rule and the rule was added again and again
+# - tracked files stay tracked no matter the rule, to untrack: git rm -r --cached __linked
 # - "files.exclude" is not used on purpose: the directory has to stay visible in explorer
 # - not covered: language server of TypeScript, add __linked to "exclude" of tsconfig.json by hand
 # - forks of vscode (antigravity, cursor ...) read the same file
@@ -116,7 +120,8 @@ function check {
   return 1
 }
 
-# sets GIT_REASON (empty = git part doesn't apply here), returns 0 = as expected, 1 = fix is needed
+# sets GIT_REASON (empty = git part doesn't apply here), returns 0 = as expected, 1 = no rule (fix is needed),
+# 3 = rule is there but something from __linked is tracked already (no rule will help, it has to be untracked)
 function check_git {
 
   GIT_REASON=""
@@ -131,16 +136,39 @@ function check_git {
     return 0
   fi
 
-  if git check-ignore -q __linked 2> /dev/null; then
+  if ! git check-ignore -q --no-index __linked 2> /dev/null; then
 
-    GIT_REASON="ignored by git"
+    GIT_REASON="not ignored by git"
 
-    return 0
+    return 1
   fi
 
-  GIT_REASON="not ignored by git"
+  if [[ -n "$(git ls-files -- __linked 2> /dev/null | head -n 1)" ]]; then
 
-  return 1
+    GIT_REASON="ignored by git but something from it is tracked already"
+
+    return 3
+  fi
+
+  GIT_REASON="ignored by git"
+
+  return 0
+}
+
+# rule can't help here, prints what is tracked and how to untrack it
+function tracked_git {
+
+  cat <<EEE >&2
+${RED}
+__linked: rule ignoring it is already there, nothing is added to any gitignore file.
+But these are tracked by git (rules don't apply to tracked files):
+
+$(git ls-files -- __linked | head -n 20)
+
+to untrack them (files stay on the disk) run and commit:
+  git rm -r --cached __linked
+${RESET}
+EEE
 }
 
 # asks in which gitignore file the rule should land and adds it there
@@ -197,14 +225,11 @@ EEE
     echo "chore(git): ignore __linked in .gitignore" | /bin/bash "${COMMITS_MANAGER}" add --if-changed "${PICKED}" || true
   fi
 
-  if ! git check-ignore -q __linked 2> /dev/null; then
+  check_git
 
-    cat <<EEE >&2
-${RED}
-__linked: still not ignored by git, probably something from it is tracked already, try:
-  git rm -r --cached __linked
-${RESET}
-EEE
+  if [[ "${?}" = "3" ]]; then
+
+    tracked_git
   fi
 }
 
@@ -244,7 +269,13 @@ case "${1}" in
       echo "CORRECT ${SUBJECT}: ${REASON}${GIT_REASON:+, and ${GIT_REASON}}"
     elif [[ "${CODE}" = "0" ]]; then
 
-      echo "ERROR   ${SUBJECT}: is fine, but directory ./__linked is ${GIT_REASON}, pick to choose gitignore file for the rule"
+      if [[ "${GIT_CODE}" = "3" ]]; then
+
+        echo "ERROR   ${SUBJECT}: is fine, but directory ./__linked is ${GIT_REASON}, pick to see how to untrack"
+      else
+
+        echo "ERROR   ${SUBJECT}: is fine, but directory ./__linked is ${GIT_REASON}, pick to choose gitignore file for the rule"
+      fi
     elif [[ "${GIT_CODE}" = "0" ]]; then
 
       echo "ERROR   ${SUBJECT}: ${REASON}"
@@ -256,11 +287,17 @@ case "${1}" in
   "")
 
     # first: the rest might end with an error (settings which can't be parsed) and this part doesn't depend on it
-    if ! check_git; then
+    check_git
+    GIT_CODE="${?}"
+
+    if [[ "${GIT_CODE}" = "1" ]]; then
 
       fix_git
 
       echo ""
+    elif [[ "${GIT_CODE}" = "3" ]]; then
+
+      tracked_git
     fi
 
     check
