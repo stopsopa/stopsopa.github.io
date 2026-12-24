@@ -125,6 +125,15 @@ pages/services/strikethrough/*
 !pages/services/strikethrough/strikethrough.ts
 # --- END: strikethrough text generator ---
 
+# --- BEGIN: unicode styler ---
+# Transpile only pages/services/unicode-styler/unicode-styler.ts -> unicode-styler.js (right next to it),
+# loaded by pages/services/unicode-styler/index.html (unicode-styler.test.ts stays ignored, node runs it directly).
+# Relies on 'pages/*' and on '!pages/services/' + 'pages/services/*' from the blocks above.
+!pages/services/unicode-styler/
+pages/services/unicode-styler/*
+!pages/services/unicode-styler/unicode-styler.ts
+# --- END: unicode styler ---
+
 # --- BEGIN: fonts side by side comparison ---
 # Transpile only pages/services/font_compare/font_compare.ts -> font_compare.js (right next to it),
 # loaded by pages/services/font_compare/index.html.
