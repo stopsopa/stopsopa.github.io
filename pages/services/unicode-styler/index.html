@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>stopsopa.github.io</title>
+    <!--
+      Unicode styler: "formatting" of parts of plain text with Unicode lookalike characters (𝐛𝐨𝐥𝐝, 𝑖𝑡𝑎𝑙𝑖𝑐,
+      𝚖𝚘𝚗𝚘𝚜𝚙𝚊𝚌𝚎, s̶t̶r̶i̶k̶e̶...), to paste in places which accept only plain text (titles, bios, chats, commits).
+      How and why it works: ./README.md
+
+      Conversion itself (list STYLES, encode(), decode(), apply(), reset()) lives in ./unicode-styler.ts, tests in
+      ./unicode-styler.test.ts. Only reversible transformations are done, see the top comment there.
+
+      Self contained page: deliberately without /js/github.js (no header, TOC, ACE), it uses the full viewport.
+
+      1. one textarea: paste / type the text
+      2. select a part of it: menu with all styles shows up in that place (next to the mouse; for a selection
+         made with the keyboard in the top right corner of the textarea). Every position of the menu is a
+         preview: first few words of the selection written in that style. Selection too short to judge the
+         style: some lorem ipsum is added after "   | "
+      3. click on a style changes the selected part in the textarea. The selection and the menu stay, so next
+         style can be tried or stacked:
+           - fonts (bold, script, monospace...) replace each other: a character has one font
+           - marks (strikethrough, underline...) are added on top of the font and of each other
+      4. "Reset formatting", first position of the menu, turns the selected part back into plain text.
+         Button "Reset all formatting" above the textarea does it for the whole text
+      5. state kept in the url: only the final text, as it is in the textarea (?t=..., compressed with lz-string).
+         No list of transformations is stored: styled characters are the state, the module can always revert them
+      6. "Copy" puts the text in the clipboard, "Clear" removes the text (and the state from the url)
+
+      External files: ./unicode-styler.js (transpiled from ./unicode-styler.ts, native esm import),
+      /css/gcp-css.css (look of the field and the buttons), /lib/queryparams (state in the url),
+      lz-string from esm.sh.
+    -->
+    <link rel="stylesheet" href="/css/gcp-css.css" />
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        font-family: "Open Sans", Arial, sans-serif;
+        box-sizing: border-box;
+        padding: 16px;
+      }
+      .ustyler_page {
+        --gcp-css-field-gap: 0px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        height: 100%;
+
+        .ustyler_bar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px 12px;
+
+          p {
+            flex: 1 1 320px;
+            margin: 0;
+          }
+        }
+
+        .input-wrapper {
+          flex: 1;
+          min-height: 0;
+
+          textarea {
+            height: 100%;
+            resize: none;
+            box-sizing: border-box;
+          }
+        }
+      }
+
+      /* menu with styles, shown next to the selection */
+      .ustyler_menu {
+        position: fixed;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+        width: min(460px, calc(100vw - 16px));
+        max-height: min(70vh, 560px);
+        overflow-y: auto;
+        padding: 4px;
+        border: 1px solid #dadce0;
+        border-radius: 6px;
+        background: #ffffff;
+        box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
+
+        &[hidden] {
+          display: none;
+        }
+
+        .ustyler_group {
+          padding: 8px 8px 2px;
+          font-size: 11px;
+          letter-spacing: 0.5px;
+          text-transform: uppercase;
+          color: #5f6368;
+        }
+
+        .ustyler_item {
+          display: flex;
+          align-items: baseline;
+          justify-content: space-between;
+          gap: 16px;
+          padding: 5px 8px;
+          border: 0;
+          border-radius: 4px;
+          background: none;
+          font: inherit;
+          font-size: 15px;
+          color: #3c4043;
+          text-align: left;
+          cursor: pointer;
+
+          &:hover,
+          &:focus-visible {
+            background: #e8f0fe;
+            outline: none;
+          }
+
+          /* the selection written in the style */
+          .ustyler_preview {
+            overflow: hidden;
+            white-space: pre;
+            text-overflow: ellipsis;
+          }
+
+          /* name of the style */
+          .ustyler_name {
+            flex: none;
+            font-size: 11px;
+            color: #5f6368;
+          }
+
+          &.ustyler_reset {
+            color: #d93025;
+            border-bottom: 1px solid #dadce0;
+            border-radius: 4px 4px 0 0;
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="gcp-css ustyler_page">
+      <div class="ustyler_bar">
+        <button type="button" id="ustyler_copy" data-testid="ustyler-copy">Copy</button>
+        <button type="button" class="secondary" id="ustyler_reset_all" data-testid="ustyler-reset-all">
+          Reset all formatting
+        </button>
+        <button type="button" class="secondary gcp-error" id="ustyler_clear" data-testid="ustyler-clear">Clear</button>
+        <p>
+          Not a font: letters are swapped for Unicode lookalikes, so the result is plain text you can paste anywhere.
+          Paste the text, select a part of it and pick a style from the menu. The text is saved in the url.
+          <a href="https://github.com/stopsopa/stopsopa.github.io/blob/master/pages/services/unicode-styler/README.md" target="_blank"
+            >How it works</a
+          >
+        </p>
+      </div>
+      <div class="input-wrapper">
+        <textarea id="ustyler_text" data-testid="ustyler-text" placeholder=" " autofocus></textarea>
+        <label for="ustyler_text">Paste text here, then select a part of it</label>
+      </div>
+    </div>
+
+    <!-- outside of .gcp-css: positions of the menu are buttons with their own look -->
+    <div class="ustyler_menu" id="ustyler_menu" data-testid="ustyler-menu" role="menu" hidden></div>
+
+    <script type="module">
+      import LZString from "https://esm.sh/lz-string@1.5.0";
+      import { createQueryParams } from "/lib/queryparams/core/queryParams.js";
+      import { createLocationStore } from "/lib/queryparams/core/locationStore.js";
+      // transpiled from ./unicode-styler.ts
+      import { STYLES, encode, apply, reset } from "./unicode-styler.js";
+
+      // preview in the menu: that many first words of the selection, not longer than that many characters
+      const PREVIEW_WORDS = 5;
+      const PREVIEW_LENGTH = 34;
+      // selection shorter than this gets FILLER appended, to have enough text to judge the style
+      const PREVIEW_MIN = 14;
+      const FILLER = "   | Lorem ipsum dolor 123";
+
+      const qp = createQueryParams({
+        // the final text, exactly as in the textarea (with all styled characters)
+        text: {
+          default: "",
+          key: "t",
+          fastChanging: true,
+          encode: (value) => LZString.compressToEncodedURIComponent(value),
+          decode: (value) => {
+            const text = LZString.decompressFromEncodedURIComponent(value);
+            if (typeof text !== "string" || text === "") throw new Error("not lz-string");
+            return text;
+          },
+        },
+      });
+
+      const store = createLocationStore(qp);
+
+      const textarea = document.querySelector("#ustyler_text");
+      const menu = document.querySelector("#ustyler_menu");
+      const copy = document.querySelector("#ustyler_copy");
+      const resetAll = document.querySelector("#ustyler_reset_all");
+      const clear = document.querySelector("#ustyler_clear");
+
+      // url -> textarea
+      function render() {
+        const { text } = store.getParams();
+        // assigning the same value again would move the caret while typing
+        if (textarea.value !== text) textarea.value = text;
+      }
+      store.subscribe(render);
+      render();
+
+      // textarea -> url
+      textarea.addEventListener("input", () => {
+        store.setParam("text", textarea.value);
+        syncMenu();
+      });
+
+      // Changes the text from code: new value, the url, and the selection put back (assigning .value drops it).
+      function change(text, start, end) {
+        textarea.value = text;
+        store.setParam("text", text);
+        textarea.focus();
+        textarea.setSelectionRange(start, end);
+      }
+
+      /*
+        Menu: built once (list of styles is static), only the previews are rewritten for every new selection.
+      */
+      const previews = []; // [{ id, element }]
+
+      function addGroup(label) {
+        const group = document.createElement("div");
+        group.className = "ustyler_group";
+        group.textContent = label;
+        menu.append(group);
+      }
+
+      function addItem(id, name, testid) {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "ustyler_item";
+        item.setAttribute("role", "menuitem");
+        item.dataset.style = id;
+        item.dataset.testid = testid;
+        const preview = document.createElement("span");
+        preview.className = "ustyler_preview";
+        const label = document.createElement("span");
+        label.className = "ustyler_name";
+        label.textContent = name;
+        item.append(preview, label);
+        menu.append(item);
+        return { item, preview };
+      }
+
+      // first position: reset. dataset.style empty = no style
+      const resetItem = addItem("", "selected text", "ustyler-menu-reset");
+      resetItem.item.classList.add("ustyler_reset");
+      resetItem.preview.textContent = "Reset formatting";
+
+      for (const [kind, label] of [
+        ["font", "Fonts (replace each other)"],
+        ["mark", "Marks (added on top)"],
+      ]) {
+        addGroup(label);
+        for (const style of STYLES.filter((item) => item.kind === kind)) {
+          const { preview } = addItem(style.id, style.label, `ustyler-menu-${style.id}`);
+          previews.push({ id: style.id, element: preview });
+        }
+      }
+
+      // Text shown in the menu in every style: beginning of the selection as plain text in one line.
+      function sample(selected) {
+        const words = reset(selected).trim().split(/\s+/).filter(Boolean);
+        let text = words.slice(0, PREVIEW_WORDS).join(" ");
+        if (text.length > PREVIEW_LENGTH) text = text.slice(0, PREVIEW_LENGTH);
+        if (text.length < PREVIEW_MIN) text += FILLER;
+        return text;
+      }
+
+      function updatePreviews() {
+        const text = sample(textarea.value.slice(textarea.selectionStart, textarea.selectionEnd));
+        for (const { id, element } of previews) {
+          element.textContent = encode(text, 0, text.length, id);
+        }
+      }
+
+      const hasSelection = () => textarea.selectionStart !== textarea.selectionEnd;
+
+      // x, y: viewport coordinates of the place the menu should show up at (kept inside of the viewport)
+      function showMenu(x, y) {
+        updatePreviews();
+        menu.hidden = false;
+        const rect = menu.getBoundingClientRect();
+        const margin = 8;
+        const left = Math.max(margin, Math.min(x, window.innerWidth - rect.width - margin));
+        let top = y + 14;
+        // doesn't fit below the mouse: above it, or stuck to the bottom when it fits nowhere
+        if (top + rect.height > window.innerHeight - margin) top = y - rect.height - 14;
+        if (top < margin) top = Math.max(margin, window.innerHeight - rect.height - margin);
+        menu.style.left = `${left}px`;
+        menu.style.top = `${top}px`;
+      }
+
+      function hideMenu() {
+        menu.hidden = true;
+      }
+
+      // Selection can also change or vanish without the mouse (typing, arrows): keep the opened menu up to date.
+      function syncMenu() {
+        if (menu.hidden) return;
+        if (hasSelection()) {
+          updatePreviews();
+        } else {
+          hideMenu();
+        }
+      }
+
+      // Selection made with the mouse: menu next to the place the button was released at (also outside of the
+      // textarea, a drag can end anywhere).
+      let selecting = false;
+      textarea.addEventListener("mousedown", () => (selecting = true));
+      document.addEventListener("mouseup", (event) => {
+        if (!selecting) return;
+        selecting = false;
+        // the browser collapses the selection after mouseup of a plain click: check it after that
+        setTimeout(() => {
+          if (hasSelection()) {
+            showMenu(event.clientX, event.clientY);
+          } else {
+            hideMenu();
+          }
+        }, 0);
+      });
+
+      // Selection made with the keyboard (shift + arrows, ctrl + a): no mouse position, top right corner
+      // of the textarea. Already opened menu is not moved.
+      textarea.addEventListener("keyup", (event) => {
+        if (event.key === "Escape") return;
+        if (hasSelection() && menu.hidden) {
+          const rect = textarea.getBoundingClientRect();
+          showMenu(rect.right - menu.offsetWidth - 16, rect.top - 6);
+          // offsetWidth of hidden menu is 0: now it is visible, so the second call puts it in the right place
+          showMenu(rect.right - menu.offsetWidth - 16, rect.top - 6);
+        } else {
+          syncMenu();
+        }
+      });
+
+      // mousedown on the menu would take the focus (and visible selection) from the textarea
+      menu.addEventListener("mousedown", (event) => event.preventDefault());
+
+      menu.addEventListener("click", (event) => {
+        const item = event.target.closest(".ustyler_item");
+        if (!item) return;
+        const before = textarea.value;
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const style = item.dataset.style;
+        const after = style === "" ? reset(before, start, end) : apply(before, start, end, style);
+        // styled characters have different length (surrogate pairs, marks): the selection follows the section
+        change(after, start, end + (after.length - before.length));
+      });
+
+      // click outside of the menu and of the textarea closes the menu
+      document.addEventListener("mousedown", (event) => {
+        if (menu.contains(event.target) || event.target === textarea) return;
+        hideMenu();
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") hideMenu();
+      });
+
+      window.addEventListener("resize", hideMenu);
+
+      resetAll.addEventListener("click", () => {
+        hideMenu();
+        const text = reset(textarea.value);
+        change(text, text.length, text.length);
+      });
+
+      // null = back to default: key removed from the url
+      clear.addEventListener("click", () => {
+        hideMenu();
+        store.setParam("text", null);
+        textarea.value = "";
+        textarea.focus();
+      });
+
+      copy.addEventListener("click", async () => {
+        await navigator.clipboard.writeText(textarea.value);
+        copy.textContent = "Copied";
+        setTimeout(() => (copy.textContent = "Copy"), 1200);
+      });
+    </script>
+  </body>
+</html>

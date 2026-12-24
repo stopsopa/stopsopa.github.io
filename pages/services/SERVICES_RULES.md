@@ -7,6 +7,10 @@ When directed to this skill aks me first which mode to use and then stick to it.
 Every time you create a new service, link it in `/index.html` (project root) as part of the same task, without asking.
 It applies to every mode below.
 
+The same every time this file (`pages/services/SERVICES_RULES.md`) is thrown into the context, also when the task is
+only a change in an existing service: check if the service you work on is linked in `/index.html` and when it is not,
+link it.
+
 Add one `<li>` to the list under `<h2>Services</h2>`:
 
 ```html
