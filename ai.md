@@ -11,6 +11,17 @@ Directory where to copy icon svg files in this project is `svg`
 - [github](svg/bxl-github.svg) `bxl:github`
 - [debug, bug, step into](svg/coolicons-bug.svg) `coolicons:bug`
 - [branch, app icon of pwa icons service](svg/logos-branch-icon.svg) `logos:branch-icon`
+- [iconamoon, moon](svg/andrsrxn-moon.svg) `andrsrxn:moon`
+- [solar, sun](svg/andrsrxn-sun.svg) `andrsrxn:sun`
+- [remix, remixicon](svg/devicon-remix.svg) `devicon:remix`
+- [phosphor](svg/thesvg-color-phosphor-icons.svg) `thesvg-color:phosphor-icons`
+- [tabler](svg/tabler-brand-tabler.svg) `tabler:brand-tabler`
+- [heroicons, hero](svg/token-hero.svg) `token:hero`
+- [material design, mdi, pictogrammers](svg/thesvg-color-material-design-icons.svg) `thesvg-color:material-design-icons`
+- [lucide](svg/thesvg-color-lucide.svg) `thesvg-color:lucide`
+- [iconify](svg/thesvg-color-iconify.svg) `thesvg-color:iconify`
+- [dashboard, homelab, selfhosted](svg/andrsrxn-dashboard.svg) `andrsrxn:dashboard`
+- [vscode, visual studio code, codicon](svg/devicon-vscode.svg) `devicon:vscode`
 
 # context directory
 
