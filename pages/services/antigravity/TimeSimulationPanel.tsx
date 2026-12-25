@@ -66,15 +66,16 @@ export default function TimeSimulationPanel({ time }: { time: ReturnType<typeof 
   return (
     <div className="cf-sim-panel" data-active={isEnabled} data-testid="time-simulation-panel">
       <div className="cf-sim-row">
-        <label className="cf-sim-toggle">
+        <div className="gcp-css checkbox-wrapper cf-sim-toggle">
           <input
+            id="fakeTimeEnabledInput"
             type="checkbox"
             checked={isEnabled}
             onChange={(e) => setEnabled(e.target.checked)}
             data-testid="checkbox-fake-time-enabled"
           />
-          Simulate Future Time
-        </label>
+          <label htmlFor="fakeTimeEnabledInput">Simulate Future Time</label>
+        </div>
 
         {isEnabled ? (
           <div className="cf-sim-slider">

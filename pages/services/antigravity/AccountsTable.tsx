@@ -79,6 +79,10 @@ export default function AccountsTable({
     />
   );
 
+  function toggleCurrent(encodedEmail: string) {
+    withPending("current", () => data.toggleCurrentAccount(encodedEmail));
+  }
+
   function askExpiredNow(button: HTMLElement, encodedEmail: string, modelName: string) {
     expiredConfirm.ask(button, {
       question: (
@@ -179,15 +183,24 @@ export default function AccountsTable({
                     data-testid={`row-account-${encodedEmail}`}
                   >
                     <td className="cf-td-center">
-                      <button
-                        type="button"
-                        className="cf-current-toggle"
-                        aria-pressed={isCurrent}
-                        aria-label="Current account"
-                        onClick={() => withPending("current", () => data.toggleCurrentAccount(encodedEmail))}
-                        {...tipOf("Click to select as current account (or click again to unselect)")}
-                        data-testid={`radio-current-${encodedEmail}`}
-                      />
+                      <div className="gcp-css radio-wrapper cf-current-radio">
+                        <input
+                          type="radio"
+                          checked={isCurrent}
+                          readOnly
+                          aria-label="Current account"
+                          onClick={() => toggleCurrent(encodedEmail)}
+                          onKeyDown={(e) => {
+                            // natively a selected radio can't be unselected from the keyboard
+                            if (e.key === " " && isCurrent) {
+                              e.preventDefault();
+                              toggleCurrent(encodedEmail);
+                            }
+                          }}
+                          {...tipOf("Click to select as current account (or click again to unselect)")}
+                          data-testid={`radio-current-${encodedEmail}`}
+                        />
+                      </div>
                     </td>
                     <td>
                       <strong>{emailLabel(encodedEmail)}</strong>

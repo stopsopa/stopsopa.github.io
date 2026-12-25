@@ -133,19 +133,19 @@ export default function EditAccountModal({ data, encodedEmail, emailLabel, onClo
           ) : null}
         </div>
 
-        <div className="cf-form-group cf-disable-group">
-          <label className="cf-check-label">
-            <input
-              type="checkbox"
-              checked={disabled}
-              onChange={(e) => setDisabled(e.target.checked)}
-              data-testid="checkbox-edit-account-disabled"
-            />
-            Mark account as disabled
-          </label>
-          <span className="cf-help-text">
+        <div className="gcp-css checkbox-wrapper cf-disable-group">
+          <input
+            id="accountDisabledInput"
+            type="checkbox"
+            checked={disabled}
+            onChange={(e) => setDisabled(e.target.checked)}
+            aria-describedby="accountDisabledInput-helper"
+            data-testid="checkbox-edit-account-disabled"
+          />
+          <label htmlFor="accountDisabledInput">Mark account as disabled</label>
+          <div className="helper-text" id="accountDisabledInput-helper">
             Disabled accounts are hidden from view unless "Show disabled accounts" is checked.
-          </span>
+          </div>
         </div>
 
         {/* Two-stage explanation notice */}

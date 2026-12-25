@@ -88,22 +88,11 @@
       }
     }
 
-    /* toggle button looking like a radio (a real radio can't be unselected) */
-    .cf-current-toggle {
-      width: 14px;
-      height: 14px;
-      padding: 0;
-      border: 1px solid #767676;
-      border-radius: 50%;
-      background: #ffffff;
-      vertical-align: middle;
-      cursor: pointer;
-
-      &[aria-pressed="true"] {
-        border-color: var(--cf-orange);
-        background: var(--cf-orange);
-        box-shadow: inset 0 0 0 2px #ffffff;
-      }
+    /* look: gcp-css (radio-wrapper), here only the place: no label, centered in the cell */
+    .cf-current-radio {
+      grid-template-columns: auto;
+      justify-content: center;
+      --gcp-css-field-gap: 0px;
     }
 
     .cf-note-icon {

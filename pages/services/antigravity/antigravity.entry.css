@@ -605,14 +605,12 @@ body {
     gap: 0.75rem;
   }
 
+  /* look: gcp-css (checkbox-wrapper) */
   .cf-panel-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 0.85rem;
     font-weight: 600;
-    color: #475569;
-    cursor: pointer;
+    --gcp-css-field-gap: 0px;
+    --gcp-css-font-size: 0.85rem;
+    --gcp-css-text: #475569;
   }
 
   .cf-btn {
@@ -655,16 +653,11 @@ body {
     color: #334155;
   }
 
+  /* look: gcp-css (checkbox-wrapper) */
   .cf-disable-group {
     margin-top: 0.5rem;
-  }
-
-  .cf-check-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.9rem;
-    cursor: pointer;
+    --gcp-css-field-gap: 0px;
+    --gcp-css-font-size: 0.9rem;
   }
 
   .cf-two-stage-notice {

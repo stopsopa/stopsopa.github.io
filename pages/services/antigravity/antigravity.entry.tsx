@@ -184,15 +184,16 @@ export function AntigravityTracker() {
                 </button>
               </div>
               <div className="cf-panel-actions">
-                <label className="cf-panel-toggle">
+                <div className="gcp-css checkbox-wrapper cf-panel-toggle">
                   <input
+                    id="showDisabledAccountsInput"
                     type="checkbox"
                     checked={showDisabledAccounts}
                     onChange={(e) => setShowDisabledAccounts(e.target.checked)}
                     data-testid="checkbox-show-disabled-accounts"
                   />
-                  Show disabled accounts
-                </label>
+                  <label htmlFor="showDisabledAccountsInput">Show disabled accounts</label>
+                </div>
                 <button
                   type="button"
                   className="cf-btn cf-btn-secondary cf-btn-sm"

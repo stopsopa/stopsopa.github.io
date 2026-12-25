@@ -22,13 +22,11 @@
     gap: 1rem;
   }
 
+  /* look: gcp-css (checkbox-wrapper) */
   .cf-sim-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
     font-weight: 600;
-    font-size: 0.9rem;
-    cursor: pointer;
+    --gcp-css-field-gap: 0px;
+    --gcp-css-font-size: 0.9rem;
   }
 
   .cf-sim-slider {

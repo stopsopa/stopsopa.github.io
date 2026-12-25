@@ -510,7 +510,7 @@ Fixed 2026-12-25. What was changed:
 
 Fixed 2026-12-25. What was changed:
 
-- "current" is a button with `aria-pressed` (looks like a radio), sorting by email is a button inside of `<th>`,
+- "current" is a radio with the gcp-css look, Space unselects it too. Checkboxes use gcp-css as well. Sorting by email is a button inside of `<th>`,
   `aria-sort` on sortable headers, note icon is a button, close and remove buttons have `aria-label`.
 - `data-testid` stayed the same (`radio-current-*`, `header-sort-email`, `icon-note-*`).
 
