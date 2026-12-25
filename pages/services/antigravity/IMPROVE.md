@@ -77,7 +77,8 @@ can be saved - then "Expired Now" renews immediately and the simulation slider h
 **Issue.** (line 369)
 
 - Switching back to the tab fires `focus` + `visibilitychange` (+ `pageshow` on load) -> 2-3 parallel `get([])`.
-- No `ready` check: before sign-in / after sign-out it calls `get` anyway and logs an error.
+- ~~No `ready` check: before sign-in / after sign-out it calls `get` anyway and logs an error.~~
+  Fixed 2026-12-25: `loadData` returns early when `ready` is false. Rest of B4 still open.
 - Every refresh greys out the table and blocks clicks (`pointerEvents: none`) for request time + 300ms, on every focus.
 - No ordering: a response of an older request can land after a newer one, or after a local write, and replace state with
   older data. It also runs while a drag or modal edit is in progress.

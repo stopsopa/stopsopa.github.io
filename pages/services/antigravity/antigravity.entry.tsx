@@ -332,6 +332,11 @@ export function AntigravityTracker() {
    * Refreshes settings and list from Firebase Realtime Database
    */
   async function loadData() {
+    // focus / visibilitychange / pageshow fire also before sign in and after sign out - state methods throw then
+    if (!ready) {
+      return;
+    }
+
     setIsRefreshing(true);
     try {
       // no key = whole section, type AntigravityDatabaseData | null comes from useCustomState<AntigravityDatabaseData>
