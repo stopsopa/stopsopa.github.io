@@ -29,28 +29,6 @@ Recommendation: the simple one.
 
 ## B. Bugs / wrong behaviour
 
-### B1. Progress bar drag: draft value can stick forever, and it flickers
-
-**Issue.** (`handleDraftPercentChange` line 773, `flushDraftPercent` line 789, handlers on the bar line 1506)
-
-- The draft is cleared only in `onMouseUp` **of the bar**. Press on the bar, move the cursor outside, release: no
-  `mouseup` on the bar, so `draftPercents[key]` stays. The delayed write happens, but the draft keeps overriding what is
-  displayed until page reload - also after the quota renews or after a refresh brings another value.
-- `flushDraftPercent` removes the draft **before** the write finishes, so the bar jumps back to the old value and then to the
-  new one (visible because of the `width` transition).
-- Dragging stops as soon as the cursor leaves the 10px high bar.
-- Mouse only: no touch, no keyboard.
-- Comments call it "throttle", the code is a debounce (timer is reset on every event).
-
-**Fix.**
-
-1. Switch to pointer events: `onPointerDown` -> `e.currentTarget.setPointerCapture(e.pointerId)`, `onPointerMove`,
-   `onPointerUp` + `onPointerCancel`. With capture the bar gets move/up events also outside of its box, mouse and touch.
-2. Keep the draft only while dragging; write once on pointer up (no timer needed at all); remove the draft after
-   the write resolved and local state is updated.
-3. Add `role="slider"`, `tabIndex={0}`, `aria-valuenow/min/max`, arrow keys = +-1, and `touch-action: none` in css.
-4. Remove `THROTTLE_MS` and `throttleTimers`.
-
 ### B2. Percent number input writes to Firebase on every keystroke
 
 **Issue.** (line 1471) `onChange` calls `handleDirectPercentChange` directly:

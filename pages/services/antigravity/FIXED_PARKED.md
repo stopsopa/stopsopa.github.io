@@ -59,6 +59,40 @@ Whether `useFirebase` strips `undefined` was not checked - not needed anymore, n
 1. Write leaves: `set({ key: ["settings", "renewalHours"], data })`, `set({ key: ["settings", "models"], data })`.
 2. In `loadData` build the object without the `current` key when there is no value.
 
+### B1. Progress bar drag: draft value can stick forever, and it flickers
+
+Fixed 2026-12-25. What was changed:
+
+- bar uses pointer events with `setPointerCapture`: drag works outside of the bar, with mouse and touch (`touch-action: none`).
+- no timer: moves change only the local draft, ONE write on pointer up; draft is removed after the write finished.
+  `pointercancel` drops the draft without a write.
+- `draftSequence` ref: a slow write doesn't remove the draft of a newer drag.
+- bar is `role="slider"`, focusable, with `aria-value*`; keys: arrows +-1, PageUp/PageDown +-10, Home, End
+  (draft on key down, one write on key up).
+- removed `THROTTLE_MS`, `throttleTimers`, `flushDraftPercent`.
+
+Not covered: `title` on the bar stays (C1), inline styles stay (C3).
+
+**Issue.** (`handleDraftPercentChange` line 773, `flushDraftPercent` line 789, handlers on the bar line 1506)
+
+- The draft is cleared only in `onMouseUp` **of the bar**. Press on the bar, move the cursor outside, release: no
+  `mouseup` on the bar, so `draftPercents[key]` stays. The delayed write happens, but the draft keeps overriding what is
+  displayed until page reload - also after the quota renews or after a refresh brings another value.
+- `flushDraftPercent` removes the draft **before** the write finishes, so the bar jumps back to the old value and then to the
+  new one (visible because of the `width` transition).
+- Dragging stops as soon as the cursor leaves the 10px high bar.
+- Mouse only: no touch, no keyboard.
+- Comments call it "throttle", the code is a debounce (timer is reset on every event).
+
+**Fix.**
+
+1. Switch to pointer events: `onPointerDown` -> `e.currentTarget.setPointerCapture(e.pointerId)`, `onPointerMove`,
+   `onPointerUp` + `onPointerCancel`. With capture the bar gets move/up events also outside of its box, mouse and touch.
+2. Keep the draft only while dragging; write once on pointer up (no timer needed at all); remove the draft after
+   the write resolved and local state is updated.
+3. Add `role="slider"`, `tabIndex={0}`, `aria-valuenow/min/max`, arrow keys = +-1, and `touch-action: none` in css.
+4. Remove `THROTTLE_MS` and `throttleTimers`.
+
 ---
 
 ## Parked

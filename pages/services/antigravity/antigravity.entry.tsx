@@ -121,12 +121,11 @@ export function AntigravityTracker() {
   const [draftPercents, setDraftPercents] = useState<Record<string, number>>({});
 
   /*
-   * Throttle timer refs for progress bar drag — one timer per bar (same key format).
-   * Prevents flooding Firebase on every mousemove pixel.
-   * The pending call fires at most once per THROTTLE_MS; a final flush fires on mouseUp.
+   * Number of the last interaction (drag or keyboard) per bar (same key format).
+   * A write started by interaction N removes the draft only when N is still the last one -
+   * otherwise it would wipe the draft of a newer drag started before the write finished.
    */
-  const THROTTLE_MS = 500;
-  const throttleTimers = React.useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const draftSequence = React.useRef<Record<string, number>>({});
 
   // Time simulation state
   const [isFakeTimeEnabled, setIsFakeTimeEnabled] = useState<boolean>(false);
@@ -847,43 +846,69 @@ export function AntigravityTracker() {
   }
 
   /*
-   * Throttled wrapper for progress bar drag interaction.
-   * - Updates draftPercents immediately so the bar moves without lag.
-   * - Schedules a Firebase write that fires THROTTLE_MS after the last drag event.
-   * - Call flushDraftPercent on mouseUp to force an immediate final write and clear the draft.
+   * Progress bar interaction (pointer drag or keyboard), three steps:
+   * 1. startDraftPercent - beginning of an interaction (pointer down / first key down)
+   * 2. handleDraftPercentChange - every move: only local draft, the bar follows without any write
+   * 3. commitDraftPercent - end of the interaction (pointer up / key up): ONE Firebase write,
+   *    the draft is removed after the write finished, so the bar never jumps back to the old value.
+   *    cancelDraftPercent - interaction interrupted (pointercancel): draft removed, nothing written.
    */
+  function startDraftPercent(encodedEmail: string, modelName: string) {
+    const key = `${encodedEmail}::${modelName}`;
+    draftSequence.current[key] = (draftSequence.current[key] || 0) + 1;
+  }
+
   function handleDraftPercentChange(encodedEmail: string, modelName: string, newPercent: number) {
     const key = `${encodedEmail}::${modelName}`;
     const safePercent = Math.max(0, Math.min(100, isNaN(newPercent) ? 0 : newPercent));
 
-    // Update optimistic UI immediately
     setDraftPercents((prev) => ({ ...prev, [key]: safePercent }));
-
-    // Clear any pending throttle timer and schedule a new write
-    clearTimeout(throttleTimers.current[key]);
-    throttleTimers.current[key] = setTimeout(() => {
-      delete throttleTimers.current[key];
-      handleDirectPercentChange(encodedEmail, modelName, safePercent);
-    }, THROTTLE_MS);
   }
 
-  /* Flush the pending throttled write immediately (call on mouseUp). */
-  function flushDraftPercent(encodedEmail: string, modelName: string) {
-    const key = `${encodedEmail}::${modelName}`;
-    const pending = draftPercents[key];
-    if (pending === undefined) return;
-
-    clearTimeout(throttleTimers.current[key]);
-    delete throttleTimers.current[key];
-
-    // Clear draft first so UI falls back to Firebase state after write
+  function removeDraftPercent(key: string) {
     setDraftPercents((prev) => {
       const next = { ...prev };
       delete next[key];
       return next;
     });
+  }
 
-    handleDirectPercentChange(encodedEmail, modelName, pending);
+  async function commitDraftPercent(encodedEmail: string, modelName: string, percent: number) {
+    const key = `${encodedEmail}::${modelName}`;
+    const sequence = draftSequence.current[key];
+
+    // doesn't throw - failed write is handled inside, the bar then falls back to the stored value
+    await handleDirectPercentChange(encodedEmail, modelName, percent);
+
+    if (draftSequence.current[key] === sequence) {
+      removeDraftPercent(key);
+    }
+  }
+
+  function cancelDraftPercent(encodedEmail: string, modelName: string) {
+    removeDraftPercent(`${encodedEmail}::${modelName}`);
+  }
+
+  /**
+   * Keyboard control of the progress bar (role="slider"): arrows +-1, PageUp/PageDown +-10, Home 0, End 100.
+   * Returns undefined for other keys.
+   */
+  function percentFromKey(key: string, current: number): number | undefined {
+    const steps: Record<string, number> = {
+      ArrowRight: current + 1,
+      ArrowUp: current + 1,
+      ArrowLeft: current - 1,
+      ArrowDown: current - 1,
+      PageUp: current + 10,
+      PageDown: current - 10,
+      Home: 0,
+      End: 100,
+    };
+    const target = steps[key];
+    if (target === undefined) {
+      return undefined;
+    }
+    return Math.max(0, Math.min(100, target));
   }
 
   /**
@@ -1579,20 +1604,54 @@ export function AntigravityTracker() {
                                         cursor: "pointer",
                                         position: "relative",
                                         userSelect: "none",
+                                        // without it touch drag scrolls the page instead of moving the bar
+                                        touchAction: "none",
                                       }}
                                       title="Click or drag to adjust percentage"
-                                      onMouseDown={(e) => {
+                                      role="slider"
+                                      tabIndex={0}
+                                      aria-label={`${modelName} available percentage`}
+                                      aria-valuemin={0}
+                                      aria-valuemax={100}
+                                      aria-valuenow={displayPct}
+                                      onPointerDown={(e) => {
+                                        // capture: move / up events come to the bar also when the pointer is outside of it
+                                        e.currentTarget.setPointerCapture(e.pointerId);
+                                        startDraftPercent(encodedEmail, modelName);
                                         const newPct = calculatePercentFromEvent(e);
                                         handleDraftPercentChange(encodedEmail, modelName, newPct);
                                       }}
-                                      onMouseMove={(e) => {
-                                        if (e.buttons === 1) {
+                                      onPointerMove={(e) => {
+                                        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                                           const newPct = calculatePercentFromEvent(e);
                                           handleDraftPercentChange(encodedEmail, modelName, newPct);
                                         }
                                       }}
-                                      onMouseUp={() => {
-                                        flushDraftPercent(encodedEmail, modelName);
+                                      onPointerUp={(e) => {
+                                        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                                          e.currentTarget.releasePointerCapture(e.pointerId);
+                                          const newPct = calculatePercentFromEvent(e);
+                                          commitDraftPercent(encodedEmail, modelName, newPct);
+                                        }
+                                      }}
+                                      onPointerCancel={() => {
+                                        cancelDraftPercent(encodedEmail, modelName);
+                                      }}
+                                      onKeyDown={(e) => {
+                                        const newPct = percentFromKey(e.key, displayPct);
+                                        if (newPct !== undefined) {
+                                          e.preventDefault();
+                                          if (!e.repeat) {
+                                            startDraftPercent(encodedEmail, modelName);
+                                          }
+                                          handleDraftPercentChange(encodedEmail, modelName, newPct);
+                                        }
+                                      }}
+                                      onKeyUp={(e) => {
+                                        const pending = draftPercents[draftKey];
+                                        if (pending !== undefined && percentFromKey(e.key, pending) !== undefined) {
+                                          commitDraftPercent(encodedEmail, modelName, pending);
+                                        }
                                       }}
                                       data-testid={`progressbar-wrapper-${encodedEmail}-${modelName}`}
                                     >
