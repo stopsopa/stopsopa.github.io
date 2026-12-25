@@ -185,6 +185,34 @@ Fixed 2026-12-25. What was changed:
 **Fix.** Keep `percent` as string (like `hoursUntilRenew`), parse on save. Initial percent = value displayed in the row.
 Require `hours > 0`, or show "0h = renewed, percentage is ignored".
 
+### B9. Table: empty state, colSpan, sorting
+
+Fixed 2026-12-25. What was changed:
+
+- disabled accounts are filtered before sorting, new message when all accounts are disabled and hidden
+  (`data-testid="cell-empty-table"`).
+- `colSpan` = number of columns really rendered (one less in compact mode).
+- sort by "Renews" compares time left, renewed models and models without data are equal.
+- status used for sorting is computed once per account. Rows still compute their own statuses for display.
+
+
+**Issue.**
+
+- Disabled accounts are filtered inside `.map` (`return null`, line 1392). When all accounts are disabled and hidden,
+  `accountEntries.length > 0`, so the table is empty without any message.
+- `colSpan={settings.models.length + 4}` (line 1659) is one too many in compact mode.
+- Sort by "Renews": renewed models are compared by a timestamp from the past, models without data by `0` - the order
+  between them means nothing.
+- `getModelStatus` (date parsing + `toLocaleString`) runs inside the sort comparator.
+
+**Fix.**
+
+1. Filter first: `visibleEntries = entries.filter(...)`, render from it, empty message depends on it
+   ("N disabled accounts hidden" when that is the reason).
+2. `colSpan` from the real number of rendered columns.
+3. Sort "Renews" by `remainingMs` (renewed = 0).
+4. Compute status once per account/model before sorting, sort and render from that.
+
 ---
 
 ## Parked

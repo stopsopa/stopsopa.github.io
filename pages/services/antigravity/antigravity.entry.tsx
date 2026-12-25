@@ -1114,8 +1114,23 @@ export function AntigravityTracker() {
   if (ready) {
     const rawAccountEntries = Object.entries(accounts);
 
+    // Disabled accounts are removed here, before sorting and rendering - the empty state has to know what is really visible
+    const visibleAccountEntries = rawAccountEntries.filter(([, acc]) => showDisabledAccounts || !acc.disabled);
+    const hiddenDisabledCount = rawAccountEntries.length - visibleAccountEntries.length;
+
+    // Status of the model used for sorting: computed once per account, not on every comparison
+    const sortStatuses = new Map<string, ReturnType<typeof getModelStatus>>();
+    if (sortConfig && sortConfig.modelName) {
+      for (const [encodedEmail, acc] of visibleAccountEntries) {
+        sortStatuses.set(encodedEmail, getModelStatus(acc, sortConfig.modelName));
+      }
+    }
+
+    // Columns really rendered: current, email, note, one per model + actions (hidden in compact mode)
+    const renderedColumnsCount = settings.models.length + (compactMode ? 3 : 4);
+
     // Sort accounts dynamically: if an account is marked 'current', it stays on top.
-    const accountEntries = [...rawAccountEntries].sort((a, b) => {
+    const accountEntries = [...visibleAccountEntries].sort((a, b) => {
       const aIsCurrent = settings.current === a[0];
       const bIsCurrent = settings.current === b[0];
 
@@ -1130,8 +1145,9 @@ export function AntigravityTracker() {
         }
 
         if (!sortConfig.modelName) return 0;
-        const statusA = getModelStatus(a[1], sortConfig.modelName);
-        const statusB = getModelStatus(b[1], sortConfig.modelName);
+        const statusA = sortStatuses.get(a[0]);
+        const statusB = sortStatuses.get(b[0]);
+        if (!statusA || !statusB) return 0;
 
         let valA = 0;
         let valB = 0;
@@ -1140,8 +1156,10 @@ export function AntigravityTracker() {
           valA = statusA.percentage;
           valB = statusB.percentage;
         } else {
-          valA = statusA.renewsAtMs;
-          valB = statusB.renewsAtMs;
+          // time left, not the timestamp: renewed models and models without data are all 0 (equal),
+          // timestamp from the past or 0 would order them by something what means nothing
+          valA = statusA.remainingMs;
+          valB = statusB.remainingMs;
         }
 
         if (valA < valB) {
@@ -1659,11 +1677,6 @@ export function AntigravityTracker() {
                         const isDisabled = Boolean(acc.disabled);
                         const hasNote = Boolean(acc.notes && acc.notes.trim().length > 0);
 
-                        // If account is disabled and user has not ticked "Show disabled accounts", hide it
-                        if (isDisabled && !showDisabledAccounts) {
-                          return null;
-                        }
-
                         // Background: highlighted orange tint if current, gray if disabled, normal white
                         let rowBackground: string | undefined = undefined;
                         if (isCurrent) {
@@ -1974,10 +1987,13 @@ export function AntigravityTracker() {
                     ) : (
                       <tr>
                         <td
-                          colSpan={settings.models.length + 4}
+                          colSpan={renderedColumnsCount}
                           style={{ textAlign: "center", padding: "2rem", color: "#64748b" }}
+                          data-testid="cell-empty-table"
                         >
-                          No Antigravity accounts registered yet. Use the form above to add an account.
+                          {hiddenDisabledCount > 0
+                            ? `All accounts are disabled (${hiddenDisabledCount} hidden). Tick "Show disabled accounts" to see them.`
+                            : "No Antigravity accounts registered yet. Use the form above to add an account."}
                         </td>
                       </tr>
                     )}

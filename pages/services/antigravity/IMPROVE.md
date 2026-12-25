@@ -67,25 +67,6 @@ Recommendation: the simple one.
 3. Pointer events + `setPointerCapture` as in B1.
 4. On load keep only entries where the value is a finite number.
 
-### B9. Table: empty state, colSpan, sorting
-
-**Issue.**
-
-- Disabled accounts are filtered inside `.map` (`return null`, line 1392). When all accounts are disabled and hidden,
-  `accountEntries.length > 0`, so the table is empty without any message.
-- `colSpan={settings.models.length + 4}` (line 1659) is one too many in compact mode.
-- Sort by "Renews": renewed models are compared by a timestamp from the past, models without data by `0` - the order
-  between them means nothing.
-- `getModelStatus` (date parsing + `toLocaleString`) runs inside the sort comparator.
-
-**Fix.**
-
-1. Filter first: `visibleEntries = entries.filter(...)`, render from it, empty message depends on it
-   ("N disabled accounts hidden" when that is the reason).
-2. `colSpan` from the real number of rendered columns.
-3. Sort "Renews" by `remainingMs` (renewed = 0).
-4. Compute status once per account/model before sorting, sort and render from that.
-
 ### B10. "Hide Emails" leaks emails in modals
 
 **Issue.** `maskEmail` is used in the table and header only. Headings of the Set Quota, Edit Account, Confirm and Note
@@ -293,7 +274,7 @@ popconfirm text. Rename / reorder only if needed.
 2. A4 (A2, A3 fixed).
 3. B1, B2, B3 - fixed.
 4. B4, B5 (B6, B7 fixed).
-5. B9 - B11 (B8 fixed).
+5. B10, B11 (B8, B9 fixed).
 6. D1 split + D6 tests, then C3 (styles move together with the split).
 7. C1, C2, C5 (skills), C4.
 8. D3 - D5, D7, E.
