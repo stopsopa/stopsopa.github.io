@@ -115,6 +115,20 @@ writes the same value twice (harmless).
 **Fix.** Local string draft per input, commit on `blur` and on `Enter`, `Escape` restores. Don't write when the value is
 empty or unchanged. Reuse the same commit function as the bar (B1).
 
+### B3. Renewal hours input can't be edited normally
+
+Fixed 2026-12-25. What was changed:
+
+- typing goes to local text (`renewalHoursDraft`), field can be cleared and retyped.
+- `commitRenewalHoursDraft` on blur and Enter: one write, clamped to 1..168. Empty / not a number / same as saved:
+  no write. Escape restores.
+
+**Issue.** (line 1082) saved on every keystroke, `NaN` falls back to `24`: it is impossible to clear the field to type a new
+number (deleting `24` gives `2`, then jumps back to `24`). `min`/`max` attributes are not enforced, `0` or a negative number
+can be saved - then "Expired Now" renews immediately and the simulation slider has `max=0`.
+
+**Fix.** Local string draft, commit on blur / Enter, clamp to 1..168, ignore empty.
+
 ---
 
 ## Parked

@@ -29,14 +29,6 @@ Recommendation: the simple one.
 
 ## B. Bugs / wrong behaviour
 
-### B3. Renewal hours input can't be edited normally
-
-**Issue.** (line 1082) saved on every keystroke, `NaN` falls back to `24`: it is impossible to clear the field to type a new
-number (deleting `24` gives `2`, then jumps back to `24`). `min`/`max` attributes are not enforced, `0` or a negative number
-can be saved - then "Expired Now" renews immediately and the simulation slider has `max=0`.
-
-**Fix.** Local string draft, commit on blur / Enter, clamp to 1..168, ignore empty.
-
 ### B4. Refresh on focus: duplicated, unguarded, can overwrite fresher local state
 
 **Issue.** (line 369)
@@ -325,7 +317,7 @@ popconfirm text. Rename / reorder only if needed.
 
 1. D2 (one write helper). A1 (leaf writes) is parked - see `FIXED_PARKED.md`.
 2. A4 (A2, A3 fixed).
-3. B1, B2, B3 (all three use the same "draft, commit once" pattern).
+3. B1, B2, B3 - fixed.
 4. B4, B5, B6, B7.
 5. B8 - B11.
 6. D1 split + D6 tests, then C3 (styles move together with the split).

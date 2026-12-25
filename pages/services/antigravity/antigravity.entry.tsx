@@ -120,6 +120,9 @@ export function AntigravityTracker() {
    */
   const [draftPercents, setDraftPercents] = useState<Record<string, number>>({});
 
+  // Text typed into the renewal hours input and not saved yet (null = nothing typed), see commitRenewalHoursDraft
+  const [renewalHoursDraft, setRenewalHoursDraft] = useState<string | null>(null);
+
   // Text typed into percent number inputs and not saved yet (same key format), see commitPercentInput
   const [percentInputDrafts, setPercentInputDrafts] = useState<Record<string, string>>({});
 
@@ -436,6 +439,36 @@ export function AntigravityTracker() {
     } catch (err) {
       console.error("Failed to update renewal hours:", err);
     }
+  }
+
+  /*
+   * Renewal hours input: typing changes only the local text (renewalHoursDraft), so the field can be cleared
+   * and retyped freely. Commit on blur and on Enter = ONE Firebase write, Escape restores the saved value.
+   * Empty / not a number / the same value as saved: no write. Value is clamped to RENEWAL_HOURS_MIN..RENEWAL_HOURS_MAX
+   * (0 or negative would make "Expired Now" renew immediately and the simulation slider would have max 0).
+   */
+  const RENEWAL_HOURS_MIN = 1;
+  const RENEWAL_HOURS_MAX = 168;
+
+  async function commitRenewalHoursDraft() {
+    const text = renewalHoursDraft;
+    if (text === null) {
+      return;
+    }
+
+    const parsed = parseInt(text, 10);
+    const safeHours = Math.max(RENEWAL_HOURS_MIN, Math.min(RENEWAL_HOURS_MAX, parsed));
+
+    if (isNaN(parsed) || safeHours === settings.renewalHours) {
+      setRenewalHoursDraft(null);
+      return;
+    }
+
+    // doesn't throw - failed write is handled inside, the input then falls back to the saved value
+    await handleSaveRenewalHours(safeHours);
+
+    // text is removed only when the user didn't type something new during the write
+    setRenewalHoursDraft((prev) => (prev === text ? null : prev));
   }
 
   /**
@@ -1232,10 +1265,17 @@ export function AntigravityTracker() {
                         type="number"
                         min="1"
                         max="168"
-                        value={settings.renewalHours}
-                        onChange={(e) => {
-                          const val = parseInt(e.target.value, 10);
-                          handleSaveRenewalHours(isNaN(val) ? 24 : val);
+                        value={renewalHoursDraft ?? String(settings.renewalHours)}
+                        onChange={(e) => setRenewalHoursDraft(e.target.value)}
+                        onBlur={() => commitRenewalHoursDraft()}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            commitRenewalHoursDraft();
+                          } else if (e.key === "Escape") {
+                            // not to close anything else listening for Escape - here it only restores the value
+                            e.stopPropagation();
+                            setRenewalHoursDraft(null);
+                          }
                         }}
                         data-testid="input-renewal-hours"
                       />
