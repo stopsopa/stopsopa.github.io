@@ -357,6 +357,31 @@ modals print the full email (lines 1679, 1762, 1914, 1918, 1980).
 
 **Fix.** Use `maskEmail(...)` in these headings. The email input of the edit modal stays as is.
 
+### B11. Clock
+
+Fixed 2026-12-25. What was changed:
+
+- clock is updated also right after returning to the tab; both clocks in the panel are shown without seconds.
+- `maxOffsetHours`, `offsetHours` (offset limited to the max) and `effectiveNow` are computed once, at the top of the
+  component; the offset label is counted from `currentTime`.
+- simulation on: notice in the panel (`data-testid="notice-simulation-editing-disabled"`), percent input, progress bar,
+  "Set Quota..." and "Expired Now" are disabled.
+
+Not covered: note, edit account, settings and "current" still work during simulation - they don't depend on time.
+
+**Issue.**
+
+- `currentTime` ticks every 30s but "Real Time" is shown with seconds - looks frozen.
+- Background tabs throttle timers: after returning to the tab the countdowns are stale up to 30s.
+- Offset label (line 1045) uses `Date.now()` while everything else uses `currentTime`.
+- `fakeTimeOffsetHours` is not clamped when `renewalHours` gets smaller (offset above slider max).
+- Edits use real `Date.now()` while the table shows simulated time, so editing during simulation gives confusing results.
+- `effectiveNow` is computed in two places (lines 813, 907).
+
+**Fix.** `setCurrentTime(Date.now())` also on `visibilitychange`; show time without seconds; compute `effectiveNow` once
+and pass it to `getModelStatus`; clamp the offset when max changes; while simulation is on show a visible "simulation -
+editing disabled" state and disable the editing controls.
+
 ---
 
 ## Parked

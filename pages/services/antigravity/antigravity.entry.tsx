@@ -218,6 +218,13 @@ export function AntigravityTracker() {
 
   const [fakeTimeOffsetHours, setFakeTimeOffsetHours] = useState<number>(0);
 
+  // Offset is limited here, not in the state: max gets smaller when renewal hours are changed in settings
+  const maxOffsetHours = settings.renewalHours * 2;
+  const offsetHours = Math.min(fakeTimeOffsetHours, maxOffsetHours);
+
+  // The only "now" used for displaying. Writes use Date.now(), that's why quota can't be edited during simulation
+  const effectiveNow = isFakeTimeEnabled ? currentTime + offsetHours * 60 * 60 * 1000 : currentTime;
+
   // Account Edit Modal state (for editing email, disabled state, or deleting)
   const [editingAccountKey, setEditingAccountKey] = useState<string | null>(null);
   const [editedEmailValue, setEditedEmailValue] = useState<string>("");
@@ -625,11 +632,25 @@ export function AntigravityTracker() {
   }, []);
 
   // Periodic ticker to recalculate dynamic remaining countdown every 30 seconds
+  // and right after returning to the tab - browsers slow timers down in background tabs
   useEffect(() => {
-    const timer = setInterval(() => {
+    function tick() {
       setCurrentTime(Date.now());
-    }, 30000);
-    return () => clearInterval(timer);
+    }
+
+    function handleVisibilityChange() {
+      if (!document.hidden) {
+        tick();
+      }
+    }
+
+    const timer = setInterval(tick, 30000);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, []);
 
   /*
@@ -1244,8 +1265,6 @@ export function AntigravityTracker() {
    * Otherwise: model is in cooldown -> displays stored modelPercentage and time left.
    */
   function getModelStatus(account: AccountUsage, modelName: string) {
-    const effectiveNow = isFakeTimeEnabled ? currentTime + fakeTimeOffsetHours * 60 * 60 * 1000 : currentTime;
-
     const modelKey = encodeModelKey(modelName);
     const modelData = account.models ? account.models[modelKey] : undefined;
 
@@ -1356,8 +1375,6 @@ export function AntigravityTracker() {
     });
 
     const consoleUrl = firebaseConsoleUrl(userId);
-    const maxOffsetHours = settings.renewalHours * 2;
-    const effectiveNow = isFakeTimeEnabled ? currentTime + fakeTimeOffsetHours * 60 * 60 * 1000 : currentTime;
 
     return (
       <div className="cf-app-container" data-testid="antigravity-app">
@@ -1446,7 +1463,7 @@ export function AntigravityTracker() {
                   min="0"
                   max={maxOffsetHours}
                   step="0.1"
-                  value={fakeTimeOffsetHours}
+                  value={offsetHours}
                   onChange={(e) => setFakeTimeOffsetHours(parseFloat(e.target.value))}
                   style={{ flex: 1, accentColor: "#f38020", cursor: "pointer" }}
                   data-testid="range-fake-time-offset"
@@ -1460,7 +1477,7 @@ export function AntigravityTracker() {
                   }}
                   data-testid="text-offset-display"
                 >
-                  +{fakeTimeOffsetHours.toFixed(1)}h
+                  +{offsetHours.toFixed(1)}h
                 </span>
                 <span
                   style={{
@@ -1487,13 +1504,14 @@ export function AntigravityTracker() {
               <span>
                 Active Simulated Clock:{" "}
                 <strong style={{ color: isFakeTimeEnabled ? "#f38020" : "#0f172a" }}>
-                  {new Date(effectiveNow).toLocaleString()}
+                  {/* no seconds: the clock ticks every 30s, with seconds it looks frozen */}
+                  {new Date(effectiveNow).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}
                 </strong>
                 {isFakeTimeEnabled ? " (Fast-forwarded)" : " (Real time)"}
                 {" — "}
                 <span style={{ color: "#64748b" }}>
                   {(() => {
-                    const diffMs = effectiveNow - Date.now();
+                    const diffMs = effectiveNow - currentTime;
                     const totalHours = Math.floor(Math.abs(diffMs) / (1000 * 60 * 60));
                     const days = Math.floor(totalHours / 24);
                     const hours = totalHours % 24;
@@ -1506,8 +1524,13 @@ export function AntigravityTracker() {
                   })()}
                 </span>
               </span>
-              <span>Real Time: {new Date(currentTime).toLocaleTimeString()}</span>
+              <span>Real Time: {new Date(currentTime).toLocaleTimeString(undefined, { timeStyle: "short" })}</span>
             </div>
+            {isFakeTimeEnabled ? (
+              <div className="cf-simulation-notice" data-testid="notice-simulation-editing-disabled">
+                Simulation is on - editing of quota is disabled. Untick "Simulate Future Time" to edit.
+              </div>
+            ) : null}
           </div>
 
           {/* Settings Modal — opened via ⚙ Settings button in the header */}
@@ -1938,6 +1961,7 @@ export function AntigravityTracker() {
                                         type="number"
                                         min="0"
                                         max="100"
+                                        disabled={isFakeTimeEnabled}
                                         value={percentInputDrafts[draftKey] ?? String(displayPct)}
                                         onChange={(e) => {
                                           const text = e.target.value;
@@ -1973,7 +1997,7 @@ export function AntigravityTracker() {
                                         backgroundColor: "#e2e8f0",
                                         borderRadius: "5px",
                                         overflow: "hidden",
-                                        cursor: "pointer",
+                                        cursor: isFakeTimeEnabled ? "not-allowed" : "pointer",
                                         position: "relative",
                                         userSelect: "none",
                                         // without it touch drag scrolls the page instead of moving the bar
@@ -1986,7 +2010,12 @@ export function AntigravityTracker() {
                                       aria-valuemin={0}
                                       aria-valuemax={100}
                                       aria-valuenow={displayPct}
+                                      aria-disabled={isFakeTimeEnabled}
                                       onPointerDown={(e) => {
+                                        // no capture = move and up are ignored too
+                                        if (isFakeTimeEnabled) {
+                                          return;
+                                        }
                                         // capture: move / up events come to the bar also when the pointer is outside of it
                                         e.currentTarget.setPointerCapture(e.pointerId);
                                         startDraftPercent(encodedEmail, modelName);
@@ -2011,7 +2040,7 @@ export function AntigravityTracker() {
                                       }}
                                       onKeyDown={(e) => {
                                         const newPct = percentFromKey(e.key, displayPct);
-                                        if (newPct !== undefined) {
+                                        if (newPct !== undefined && !isFakeTimeEnabled) {
                                           e.preventDefault();
                                           if (!e.repeat) {
                                             startDraftPercent(encodedEmail, modelName);
@@ -2106,6 +2135,7 @@ export function AntigravityTracker() {
                                               hoursUntilRenew: initialHours,
                                             });
                                           }}
+                                          disabled={isFakeTimeEnabled}
                                           title="Set model percentage and hours until renew"
                                           data-testid={`btn-set-quota-${encodedEmail}-${modelName}`}
                                         >
@@ -2116,7 +2146,7 @@ export function AntigravityTracker() {
                                           className="cf-btn cf-btn-secondary cf-btn-sm"
                                           style={{ fontSize: "0.7rem", padding: "2px 5px" }}
                                           onClick={(e) => openExpiredConfirm(e.currentTarget, encodedEmail, modelName)}
-                                          disabled={pending[`expired::${draftKey}`]}
+                                          disabled={isFakeTimeEnabled || pending[`expired::${draftKey}`]}
                                           title={`Mark expired now (0%, renews in ${settings.renewalHours}h)`}
                                           data-testid={`btn-expired-now-${encodedEmail}-${modelName}`}
                                         >

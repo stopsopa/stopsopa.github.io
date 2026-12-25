@@ -17,20 +17,7 @@ Nothing open - A2, A3 fixed, A1, A4 parked, see `FIXED_PARKED.md`.
 
 ## B. Bugs / wrong behaviour
 
-### B11. Clock
-
-**Issue.**
-
-- `currentTime` ticks every 30s but "Real Time" is shown with seconds - looks frozen.
-- Background tabs throttle timers: after returning to the tab the countdowns are stale up to 30s.
-- Offset label (line 1045) uses `Date.now()` while everything else uses `currentTime`.
-- `fakeTimeOffsetHours` is not clamped when `renewalHours` gets smaller (offset above slider max).
-- Edits use real `Date.now()` while the table shows simulated time, so editing during simulation gives confusing results.
-- `effectiveNow` is computed in two places (lines 813, 907).
-
-**Fix.** `setCurrentTime(Date.now())` also on `visibilitychange`; show time without seconds; compute `effectiveNow` once
-and pass it to `getModelStatus`; clamp the offset when max changes; while simulation is on show a visible "simulation -
-editing disabled" state and disable the editing controls.
+Nothing open - B1 - B11 fixed, see `FIXED_PARKED.md`.
 
 ---
 
@@ -178,7 +165,7 @@ popconfirm text. Rename / reorder only if needed.
 2. A2, A3 - fixed, A4 - parked.
 3. B1, B2, B3 - fixed.
 4. B4 - B7 - fixed.
-5. B11 (B8 - B10 fixed).
+5. B8 - B11 - fixed.
 6. D1 split + D6 tests, then C3 (styles move together with the split).
 7. C1, C2, C5 (skills), C4.
 8. D3 - D5, D7, E1, E2 (E3 - E7 fixed).

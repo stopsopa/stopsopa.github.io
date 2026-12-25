@@ -590,6 +590,16 @@ body {
   cursor: progress;
 }
 
+/* visible as long as "Simulate Future Time" is on */
+.cf-simulation-notice {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--cf-amber-bg);
+  border: 1px solid var(--cf-amber-border);
+  border-radius: 4px;
+}
+
 /* small question next to the button (native popover, placed by lib/popover/popover.css) */
 .cf-popconfirm {
   max-width: 320px;
