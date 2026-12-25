@@ -382,9 +382,175 @@ Not covered: note, edit account, settings and "current" still work during simula
 and pass it to `getModelStatus`; clamp the offset when max changes; while simulation is on show a visible "simulation -
 editing disabled" state and disable the editing controls.
 
+### C1. `title` attribute
+
+Fixed 2026-12-25. What was changed:
+
+- no `title` attribute anywhere. `HoverTips.tsx`: `{...tipOf("text")}` = one shared dark tooltip (popover-react-tooltip
+  skill, `lib/popover/popover.js` + `popover.css`).
+- note icon: hover card with the whole text of the note (`{...noteCardOf(note)}`, popover-react-hover-card skill).
+
+Not covered: "Set Quota..." and "Expired Now" have no tooltip while disabled by the simulation - the notice explains it.
+
+**Issue.** Used ~15 times (lines 929, 1185, 1215, 1229, 1287, 1343, 1360, 1421, 1432, 1505, 1563, 1602, 1612, 1633, 1646,
+1845, 1861, 2022). Rule: never `title`.
+
+**Fix.** Replace with `popover-react-tooltip` skill. The note icon (line 1432, shows the note text) fits
+`popover-react-hover-card` better.
+
+### C3. Inline styles
+
+Fixed 2026-12-25. What was changed:
+
+- all inline styles moved to css, colors use the existing `--cf-*` variables, states are data attributes
+  (`data-active`, `data-current`, `data-disabled`, `data-refreshing`).
+- new parts have css next to the component: `TimeSimulationPanel.css`, `AccountsTable.css`, `ModelCell.css`,
+  `HoverTips.css`, `Popconfirm.css`; the rest is in `antigravity.entry.css`.
+- inline stay only: width of a column, width and color of the bar.
+
+**Issue.** Around 60 `style={{...}}` blocks, hex colors repeated (`#f38020`, `#64748b`, `#cbd5e1`, `#0284c7`...). Rule: styles
+in the css file of the component, nested css.
+
+**Fix.** Move to `antigravity.entry.css` (or css file per component after D1) as nested classes. Colors as css variables
+on `.cf-app-container`. Leave inline only the dynamic values: column width, bar width, bar color.
+State variants as classes / data attributes (`data-current`, `data-disabled`, `data-active`).
+
+### D1. One component, 2000 lines
+
+Fixed 2026-12-25. What was changed:
+
+- `antigravity.entry.tsx` (about 300 lines): gate, layout, which modal is open. List of all files is in its top comment.
+- drafts, validation messages and pending flags live in the component which uses them, not in the page.
+- `Modal.tsx` is the frame of all modals (one place to change for C2).
+
+Small change of behaviour: after a failed "disable" / "delete" the edit modal stays open in its previous state.
+
+**Issue.** State of 5 modals, table, settings, resizing, sorting and time simulation lives in one function. Types and
+constants (`ConfirmDialogState`, `ModalQuotaState`, `SortConfig`, `THROTTLE_MS`, `STORAGE_KEY_COL_WIDTHS`) are declared
+inside the component body, so they are re-created on every render.
+
+**Fix.** Split, each with own css file next to it:
+
+- `antigravity.lib.ts` - pure functions: `encodeEmailKey`, `decodeEmailKey`, `encodeModelKey`, `formatTimeLeft`,
+  `getProgressColor`, `maskEmail(email, hide)`, `getModelStatus(account, modelName, now)`, sort comparator, types.
+- `TimeSimulationPanel.tsx`, `SettingsModal.tsx`, `AccountsTable.tsx`, `ModelCell.tsx` (input + bar + labels + buttons),
+  `QuotaModal.tsx`, `EditAccountModal.tsx`, `NoteModal.tsx`.
+- `antigravity.entry.tsx` keeps: `useCustomState`, data loading, the gate, composition.
+
+Do it after A and B, otherwise the same bugs are moved around.
+
+### D2. The same write boilerplate 7 times
+
+Fixed 2026-12-25. What was changed:
+
+- `useAntigravityData.ts`: `attempt(message, write)` = try / catch + report, `patchAccount()` = the only write of an existing
+  account, `patchModel()` on top of it. All actions are a few lines each.
+
+Still writes the whole account - A1 is parked, now it would be a change in `patchAccount()` only.
+
+**Issue.** "take account, spread, set field, `set`, `setAccounts`, `catch console.error`" is copied in 7 handlers.
+
+**Fix.** One helper implementing A1 + B6 + B7:
+
+```ts
+async function writeLeaf(key: string[], data: unknown, patch: (prev: Accounts) => Accounts, errorMessage: string);
+```
+
+Handlers become one call each.
+
+### D3. Dead code
+
+Fixed 2026-12-25. What was changed:
+
+- removed `handleToggleAccountDisabled`, `else` branch of `formatTimeLeft`, `timeLeftLabel` and `renewsAtMs` of the status.
+
+**Issue.**
+
+- `handleToggleAccountDisabled` (line 573) is never called.
+- `formatTimeLeft` `else` branch and `timeLeftLabel` of renewed states are never displayed (UI prints "Renewed").
+
+**Fix.** Remove both.
+
+### D4. Defaults defined twice, differently
+
+Fixed 2026-12-25. What was changed:
+
+- `DEFAULT_SETTINGS` in `antigravity.lib.ts` (24h, 3 models) used before loading and by `normalizeSettings()` for fields
+  missing in the database. The second list (2 models, without claude) is gone.
+
+Worth knowing: firebase doesn't store empty arrays, so removing all models brings the default ones back after refresh
+(it was like that before too).
+
+**Issue.** Initial state has 3 default models (line 106), fallback in `loadData` has 2 (line 339). `24` is repeated 3 times.
+
+**Fix.** One `DEFAULT_SETTINGS` constant in `antigravity.lib.ts`.
+
+### D5. localStorage boilerplate
+
+Fixed 2026-12-25. What was changed:
+
+- `useLocalStorageState(key, initial, parse)` used for compact mode, hidden emails, simulation and widths of columns.
+  The same keys and format, so stored values still work.
+
+**Issue.** `compactMode` and `hideEmails` (lines 157-197) are the same 20 lines twice, `colWidths` is a third variant.
+
+**Fix.** Small `useLocalStorageState<T>(key, initial)` hook, used 3 times.
+
+### D7. Mixed React imports
+
+Fixed 2026-12-25. What was changed:
+
+- hooks are imported by name in all files. `React` is imported only for JSX and types.
+
+**Issue.** `useState`, `useEffect` are imported by name, `React.useRef` through the namespace.
+
+**Fix.** Import `useRef` by name.
+
+### E1. Semantics / keyboard
+
+Fixed 2026-12-25. What was changed:
+
+- "current" is a button with `aria-pressed` (looks like a radio), sorting by email is a button inside of `<th>`,
+  `aria-sort` on sortable headers, note icon is a button, close and remove buttons have `aria-label`.
+- `data-testid` stayed the same (`radio-current-*`, `header-sort-email`, `icon-note-*`).
+
+**Issue.**
+
+- "Current" is `<input type="radio" readOnly onClick>` (line 1415) used as a toggle. `readOnly` does nothing on a radio,
+  and a radio can't be unselected by keyboard.
+- Note icon is a clickable `<span>` (line 1430) - not focusable.
+- Sortable "Account Email" header is a clickable `<th>` (line 1280) - not focusable.
+- Close buttons contain only `×`, no accessible name.
+
+**Fix.** Toggle button with `aria-pressed` for "current"; `<button>` for the note icon and inside the `<th>`
+(+ `aria-sort` on the `<th>`); `aria-label="Close"` on close buttons (solved by C2 when the skill provides it).
+
+### E2. Models management
+
+Fixed 2026-12-25. What was changed:
+
+- popconfirm on removing a model (`popconfirm-remove-model`). Decision: data stays in the accounts and the question says so.
+- `Popconfirm.tsx` is shared with "Expired Now".
+
+Not covered: rename and reorder of models - not needed so far.
+
+**Issue.** Removing a model keeps its data in every account (`list/*/models/<key>`); adding the same name later brings
+old values back. No rename, no reorder. Removal is one click without confirmation.
+
+**Fix.** Popconfirm on remove. Decide: delete the model data from all accounts on removal, or keep it and say so in the
+popconfirm text. Rename / reorder only if needed.
+
 ---
 
 ## Parked
+
+### C5. Icons as emoji / text
+
+Parked 2026-12-25, no reason given.
+
+**Issue.** `⚙`, `↻`, `⊞`, `⊟`, `👁`, `🙈`, `📝`, `×`, `▲▼↕` render differently per OS.
+
+**Fix.** svg icons through the `stopsopa_icons` skill.
 
 ### A4. Email key encoding handles only `.`
 
@@ -404,7 +570,7 @@ Recommendation: the simple one.
 
 ### A1. Every write replaces the whole account, built from a stale copy
 
-Parked 2026-12-25, no reason given. Items D2, E3, E7 in `IMPROVE.md` refer to it.
+Parked 2026-12-25, no reason given. After D2 all these writes go through `patchAccount()` in `useAntigravityData.ts`.
 
 **Issue.** All handlers (`handleDirectPercentChange`, `handleSaveQuotaModal`, `handleMarkModelExpiredNow`,
 `handleSaveAccountNote`, `handleSaveEditedAccount`, confirm dialog "disable") do the same thing: take `accounts[encodedEmail]`

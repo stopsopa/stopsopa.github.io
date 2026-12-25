@@ -1,0 +1,83 @@
+.cf-sim-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.4rem 1.25rem;
+  background: var(--cf-card-bg);
+  border: 1px solid var(--cf-border-darker);
+  border-radius: 6px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+
+  &[data-active="true"] {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    padding: 1rem 1.25rem;
+  }
+
+  .cf-sim-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  .cf-sim-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+
+  .cf-sim-slider {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 260px;
+  }
+
+  .cf-sim-range {
+    flex: 1;
+    accent-color: var(--cf-orange);
+    cursor: pointer;
+  }
+
+  .cf-sim-offset {
+    min-width: 65px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: var(--cf-orange);
+  }
+
+  .cf-sim-max {
+    font-size: 0.75rem;
+    color: var(--cf-text-muted);
+    white-space: nowrap;
+  }
+
+  .cf-sim-clocks {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    color: var(--cf-text-muted);
+  }
+
+  .cf-sim-now {
+    color: var(--cf-orange);
+  }
+
+  /* visible as long as "Simulate Future Time" is on */
+  .cf-simulation-notice {
+    padding: 0.35rem 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    background: var(--cf-amber-bg);
+    border: 1px solid var(--cf-amber-border);
+    border-radius: 4px;
+  }
+}

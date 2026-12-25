@@ -1,0 +1,86 @@
+.cf-app-container .cf-quota-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+
+  .cf-percent {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .cf-percent-input {
+    width: 44px;
+    padding: 2px 4px;
+    font-size: 0.8rem;
+    text-align: right;
+    border: 1px solid var(--cf-border-darker);
+    border-radius: 4px;
+  }
+
+  .cf-percent-sign {
+    color: var(--cf-text-muted);
+    font-weight: 600;
+    font-size: 0.8rem;
+  }
+
+  .cf-bar {
+    flex: 1 1 80px;
+    min-width: 60px;
+    height: 10px;
+    overflow: hidden;
+    position: relative;
+    background-color: var(--cf-border);
+    border-radius: 5px;
+    cursor: pointer;
+    user-select: none;
+    /* without it touch drag scrolls the page instead of moving the bar */
+    touch-action: none;
+
+    &[aria-disabled="true"] {
+      cursor: not-allowed;
+    }
+  }
+
+  /* width and color are set inline */
+  .cf-bar-fill {
+    height: 100%;
+    pointer-events: none;
+    transition: width 0.1s ease, background-color 0.25s ease;
+  }
+
+  .cf-time-left,
+  .cf-renews-at {
+    flex-shrink: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    color: var(--cf-text-muted);
+  }
+
+  .cf-time-left {
+    width: 90px;
+  }
+
+  .cf-renews-at {
+    width: 160px;
+  }
+
+  .cf-renewed {
+    color: var(--cf-green);
+  }
+
+  .cf-quota-buttons {
+    display: inline-flex;
+    gap: 4px;
+    flex-shrink: 0;
+
+    .cf-btn.cf-btn-sm {
+      font-size: 0.7rem;
+      padding: 2px 5px;
+    }
+  }
+}

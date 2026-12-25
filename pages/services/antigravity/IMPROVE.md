@@ -5,7 +5,7 @@ Not reviewed: `antigravity.entry.css`, `PLAN.md`, `pages/databases/firebase/useF
 
 Order = priority. Section A can lose or corrupt data, B is broken behaviour, C is project rules, D is structure, E is small stuff.
 
-Line numbers refer to `antigravity.entry.tsx` at the time of the review.
+Line numbers refer to `antigravity.entry.tsx` at the time of the review, before it was split into files (D1).
 
 ---
 
@@ -23,31 +23,16 @@ Nothing open - B1 - B11 fixed, see `FIXED_PARKED.md`.
 
 ## C. Project rules (AGENTS.md)
 
-### C1. `title` attribute
-
-**Issue.** Used ~15 times (lines 929, 1185, 1215, 1229, 1287, 1343, 1360, 1421, 1432, 1505, 1563, 1602, 1612, 1633, 1646,
-1845, 1861, 2022). Rule: never `title`.
-
-**Fix.** Replace with `popover-react-tooltip` skill. The note icon (line 1432, shows the note text) fits
-`popover-react-hover-card` better.
-
 ### C2. Hand-made modals
 
 **Issue.** 5 modals built from `cf-modal-backdrop` divs: no `Esc`, no focus trap, no focus return, no backdrop click,
 no `role="dialog"` / `aria-modal`, page behind stays reachable with Tab. The confirm modal is stacked with `zIndex: 1100`.
 
+All of them use `Modal.tsx` now, so it is one place to change.
+
 **Fix.** `popover-react-modal-dialog` skill for Settings, Set Quota, Edit Account, Note.
 Delete / disable confirmation: `popover-react-popconfirm` skill on the button (rule for delete buttons) - the separate
 confirm modal and `confirmDialog` state go away.
-
-### C3. Inline styles
-
-**Issue.** Around 60 `style={{...}}` blocks, hex colors repeated (`#f38020`, `#64748b`, `#cbd5e1`, `#0284c7`...). Rule: styles
-in the css file of the component, nested css.
-
-**Fix.** Move to `antigravity.entry.css` (or css file per component after D1) as nested classes. Colors as css variables
-on `.cf-app-container`. Leave inline only the dynamic values: column width, bar width, bar color.
-State variants as classes / data attributes (`data-current`, `data-disabled`, `data-active`).
 
 ### C4. `data-testid`
 
@@ -60,64 +45,9 @@ State variants as classes / data attributes (`data-current`, `data-disabled`, `d
 **Fix.** Add the missing ids. Build ids from `encodeModelKey(modelName)`.
 If e2e tests for this page already exist, update selectors in the same change.
 
-### C5. Icons as emoji / text
-
-**Issue.** `⚙`, `↻`, `⊞`, `⊟`, `👁`, `🙈`, `📝`, `×`, `▲▼↕` render differently per OS.
-
-**Fix.** svg icons through the `stopsopa_icons` skill.
-
 ---
 
 ## D. Structure / maintainability
-
-### D1. One component, 2000 lines
-
-**Issue.** State of 5 modals, table, settings, resizing, sorting and time simulation lives in one function. Types and
-constants (`ConfirmDialogState`, `ModalQuotaState`, `SortConfig`, `THROTTLE_MS`, `STORAGE_KEY_COL_WIDTHS`) are declared
-inside the component body, so they are re-created on every render.
-
-**Fix.** Split, each with own css file next to it:
-
-- `antigravity.lib.ts` - pure functions: `encodeEmailKey`, `decodeEmailKey`, `encodeModelKey`, `formatTimeLeft`,
-  `getProgressColor`, `maskEmail(email, hide)`, `getModelStatus(account, modelName, now)`, sort comparator, types.
-- `TimeSimulationPanel.tsx`, `SettingsModal.tsx`, `AccountsTable.tsx`, `ModelCell.tsx` (input + bar + labels + buttons),
-  `QuotaModal.tsx`, `EditAccountModal.tsx`, `NoteModal.tsx`.
-- `antigravity.entry.tsx` keeps: `useCustomState`, data loading, the gate, composition.
-
-Do it after A and B, otherwise the same bugs are moved around.
-
-### D2. The same write boilerplate 7 times
-
-**Issue.** "take account, spread, set field, `set`, `setAccounts`, `catch console.error`" is copied in 7 handlers.
-
-**Fix.** One helper implementing A1 + B6 + B7:
-
-```ts
-async function writeLeaf(key: string[], data: unknown, patch: (prev: Accounts) => Accounts, errorMessage: string);
-```
-
-Handlers become one call each.
-
-### D3. Dead code
-
-**Issue.**
-
-- `handleToggleAccountDisabled` (line 573) is never called.
-- `formatTimeLeft` `else` branch and `timeLeftLabel` of renewed states are never displayed (UI prints "Renewed").
-
-**Fix.** Remove both.
-
-### D4. Defaults defined twice, differently
-
-**Issue.** Initial state has 3 default models (line 106), fallback in `loadData` has 2 (line 339). `24` is repeated 3 times.
-
-**Fix.** One `DEFAULT_SETTINGS` constant in `antigravity.lib.ts`.
-
-### D5. localStorage boilerplate
-
-**Issue.** `compactMode` and `hideEmails` (lines 157-197) are the same 20 lines twice, `colWidths` is a third variant.
-
-**Fix.** Small `useLocalStorageState<T>(key, initial)` hook, used 3 times.
 
 ### D6. Tests
 
@@ -126,46 +56,18 @@ Handlers become one call each.
 **Fix.** After D1 add `antigravity.lib.test.ts` with `node:test` + `node:assert`, register it in `test__node.sh`.
 Cases: encode/decode round trip, forbidden characters, renewed vs cooldown at the boundary, sort order, `maskEmail`.
 
-### D7. Mixed React imports
-
-**Issue.** `useState`, `useEffect` are imported by name, `React.useRef` through the namespace.
-
-**Fix.** Import `useRef` by name.
-
 ---
 
 ## E. Smaller things
 
-### E1. Semantics / keyboard
-
-**Issue.**
-
-- "Current" is `<input type="radio" readOnly onClick>` (line 1415) used as a toggle. `readOnly` does nothing on a radio,
-  and a radio can't be unselected by keyboard.
-- Note icon is a clickable `<span>` (line 1430) - not focusable.
-- Sortable "Account Email" header is a clickable `<th>` (line 1280) - not focusable.
-- Close buttons contain only `×`, no accessible name.
-
-**Fix.** Toggle button with `aria-pressed` for "current"; `<button>` for the note icon and inside the `<th>`
-(+ `aria-sort` on the `<th>`); `aria-label="Close"` on close buttons (solved by C2 when the skill provides it).
-
-### E2. Models management
-
-**Issue.** Removing a model keeps its data in every account (`list/*/models/<key>`); adding the same name later brings
-old values back. No rename, no reorder. Removal is one click without confirmation.
-
-**Fix.** Popconfirm on remove. Decide: delete the model data from all accounts on removal, or keep it and say so in the
-popconfirm text. Rename / reorder only if needed.
+Nothing open - E1 - E7 fixed, see `FIXED_PARKED.md`.
 
 ---
 
 ## Suggested order of work
 
-1. D2 (one write helper). A1 (leaf writes) is parked - see `FIXED_PARKED.md`.
-2. A2, A3 - fixed, A4 - parked.
-3. B1, B2, B3 - fixed.
-4. B4 - B7 - fixed.
-5. B8 - B11 - fixed.
-6. D1 split + D6 tests, then C3 (styles move together with the split).
-7. C1, C2, C5 (skills), C4.
-8. D3 - D5, D7, E1, E2 (E3 - E7 fixed).
+1. C2 (modals, only `Modal.tsx` and the confirmation in `EditAccountModal.tsx`).
+2. D6 (tests of `antigravity.lib.ts`).
+3. C4 (test ids).
+
+Parked: A1, A4, C5. Everything else is fixed, see `FIXED_PARKED.md`.

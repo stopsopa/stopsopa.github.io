@@ -590,40 +590,100 @@ body {
   cursor: progress;
 }
 
-/* visible as long as "Simulate Future Time" is on */
-.cf-simulation-notice {
-  padding: 0.35rem 0.75rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  background: var(--cf-amber-bg);
-  border: 1px solid var(--cf-amber-border);
-  border-radius: 4px;
-}
-
-/* small question next to the button (native popover, placed by lib/popover/popover.css) */
-.cf-popconfirm {
-  max-width: 320px;
-  padding: 12px 16px;
-  font-size: 0.85rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-
-  p {
-    margin: 0 0 0.75rem;
-    line-height: 1.4;
-  }
-
-  .cf-popconfirm-buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
-  }
-}
-
 /* static text in index.html, visible until react renders the app */
 .cf-boot-loading {
   margin: 4rem 0;
   text-align: center;
   color: #64748b;
+}
+
+/* parts of the panel header and of the modals */
+.cf-app-container {
+  .cf-panel-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .cf-panel-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #475569;
+    cursor: pointer;
+  }
+
+  .cf-btn {
+    /* toggle button which is on */
+    &.cf-btn-secondary[data-active="true"] {
+      background: var(--cf-blue);
+      border-color: var(--cf-blue);
+      color: #ffffff;
+    }
+
+    &.cf-btn-warning {
+      background: var(--cf-amber-bg);
+      border-color: var(--cf-amber-border);
+      color: #d97706;
+    }
+  }
+
+  /* question on top of another modal */
+  .cf-modal-backdrop.cf-modal-backdrop-top {
+    z-index: 1100;
+  }
+
+  .cf-modal-backdrop .cf-modal-dialog {
+    &.cf-modal-dialog-narrow {
+      max-width: 420px;
+    }
+
+    .cf-modal-footer.cf-modal-footer-split {
+      justify-content: space-between;
+    }
+  }
+
+  .cf-modal-footer-group {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .cf-confirm-text {
+    font-size: 0.9rem;
+    color: #334155;
+  }
+
+  .cf-disable-group {
+    margin-top: 0.5rem;
+  }
+
+  .cf-check-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+
+  .cf-two-stage-notice {
+    padding: 0.75rem;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    color: #475569;
+    background-color: #f8fafc;
+    border: 1px solid var(--cf-border);
+    border-radius: 4px;
+  }
+
+  .cf-note-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.5rem;
+    font-family: inherit;
+    font-size: 0.9rem;
+    border: 1px solid var(--cf-border-darker);
+    border-radius: 4px;
+  }
 }
