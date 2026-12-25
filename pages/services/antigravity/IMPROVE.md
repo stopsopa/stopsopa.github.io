@@ -49,24 +49,6 @@ Recommendation: the simple one.
 4. Dim the table only for the manual "Refresh" button; background refresh stays silent.
 5. `data === null` -> `setAccounts({})`.
 
-### B5. Column resize can crash and writes localStorage on every pixel
-
-**Issue.** (line 271)
-
-- `resizingRef.current!.colKey` is read inside the `setColWidths` updater. Updaters run later, during render;
-  when `mouseup` sets the ref to `null` first -> `TypeError` and the whole app unmounts (no error boundary).
-- `localStorage.setItem` is a side effect inside the updater (runs on every mousemove, twice in StrictMode).
-- Widths of removed models stay in localStorage forever. Parsed JSON is not validated.
-- Mouse only.
-
-**Fix.**
-
-1. Copy `colKey`, `startX`, `startWidth` to local constants in `handleResizeMouseDown`, use them in the listeners,
-   delete `resizingRef`.
-2. Persist once in `handleMouseUp` (or in `useEffect` on `colWidths`).
-3. Pointer events + `setPointerCapture` as in B1.
-4. On load keep only entries where the value is a finite number.
-
 ### B10. "Hide Emails" leaks emails in modals
 
 **Issue.** `maskEmail` is used in the table and header only. Headings of the Set Quota, Edit Account, Confirm and Note

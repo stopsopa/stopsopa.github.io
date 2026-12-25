@@ -185,6 +185,33 @@ Fixed 2026-12-25. What was changed:
 **Fix.** Keep `percent` as string (like `hoursUntilRenew`), parse on save. Initial percent = value displayed in the row.
 Require `hours > 0`, or show "0h = renewed, percentage is ignored".
 
+### B5. Column resize can crash and writes localStorage on every pixel
+
+Fixed 2026-12-25. What was changed:
+
+- `handleResizePointerDown`: pointer events with capture (mouse and touch), values of the drag are local constants,
+  `resizingRef` removed - nothing to crash on.
+- localStorage is written once, at the end of the drag.
+- widths read from localStorage: only finite positive numbers are taken.
+- removing a model in settings removes the width of its column.
+
+
+**Issue.** (line 271)
+
+- `resizingRef.current!.colKey` is read inside the `setColWidths` updater. Updaters run later, during render;
+  when `mouseup` sets the ref to `null` first -> `TypeError` and the whole app unmounts (no error boundary).
+- `localStorage.setItem` is a side effect inside the updater (runs on every mousemove, twice in StrictMode).
+- Widths of removed models stay in localStorage forever. Parsed JSON is not validated.
+- Mouse only.
+
+**Fix.**
+
+1. Copy `colKey`, `startX`, `startWidth` to local constants in `handleResizeMouseDown`, use them in the listeners,
+   delete `resizingRef`.
+2. Persist once in `handleMouseUp` (or in `useEffect` on `colWidths`).
+3. Pointer events + `setPointerCapture` as in B1.
+4. On load keep only entries where the value is a finite number.
+
 ### B9. Table: empty state, colSpan, sorting
 
 Fixed 2026-12-25. What was changed:

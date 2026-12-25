@@ -301,66 +301,91 @@ export function AntigravityTracker() {
    */
   const STORAGE_KEY_COL_WIDTHS = "antigravity_table_col_widths_v2";
   const [colWidths, setColWidths] = useState<Record<string, number>>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_COL_WIDTHS);
-      if (saved) {
-        return JSON.parse(saved);
-      }
-    } catch (e) {
-      console.error("Failed to parse column widths from localStorage", e);
-    }
-    return {
+    const widths: Record<string, number> = {
       current: 60,
       note: 60,
       actions: 120,
     };
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_COL_WIDTHS);
+      if (saved) {
+        // content of localStorage is not trusted: only finite positive numbers are taken
+        Object.entries(JSON.parse(saved) || {}).forEach(([colKey, width]) => {
+          if (typeof width === "number" && Number.isFinite(width) && width > 0) {
+            widths[colKey] = width;
+          }
+        });
+      }
+    } catch (e) {
+      console.error("Failed to parse column widths from localStorage", e);
+    }
+    return widths;
   });
 
-  const resizingRef = React.useRef<{
-    colKey: string;
-    startX: number;
-    startWidth: number;
-  } | null>(null);
+  function storeColWidths(widths: Record<string, number>) {
+    try {
+      localStorage.setItem(STORAGE_KEY_COL_WIDTHS, JSON.stringify(widths));
+    } catch (err) {
+      // ignore localStorage quota error
+    }
+  }
 
   /**
-   * Starts dragging column resizer handle
+   * Starts dragging column resizer handle (mouse and touch).
+   * Pointer is captured by the handle, so all events of the drag come to it also when the pointer is outside.
+   * Moves change only the state, localStorage is written once - at the end of the drag.
    */
-  function handleResizeMouseDown(e: React.MouseEvent, colKey: string) {
+  function handleResizePointerDown(e: React.PointerEvent<HTMLElement>, colKey: string) {
+    if (e.button !== 0) {
+      return;
+    }
+
     e.preventDefault();
     e.stopPropagation();
-    const th = (e.currentTarget as HTMLElement).closest("th");
-    const currentWidth = th ? th.getBoundingClientRect().width : colWidths[colKey] || 150;
+    const handle = e.currentTarget;
+    const pointerId = e.pointerId;
+    const th = handle.closest("th");
+    const startX = e.clientX;
+    const startWidth = th ? th.getBoundingClientRect().width : colWidths[colKey] || 150;
+    let lastWidth: number | null = null;
 
-    resizingRef.current = {
-      colKey,
-      startX: e.clientX,
-      startWidth: currentWidth,
-    };
-
-    function handleMouseMove(moveEv: MouseEvent) {
-      if (resizingRef.current) {
-        const delta = moveEv.clientX - resizingRef.current.startX;
-        const newWidth = Math.max(50, Math.round(resizingRef.current.startWidth + delta));
-        setColWidths((prev) => {
-          const updated = { ...prev, [resizingRef.current!.colKey]: newWidth };
-          try {
-            localStorage.setItem(STORAGE_KEY_COL_WIDTHS, JSON.stringify(updated));
-          } catch (err) {
-            // ignore localStorage quota error
-          }
-          return updated;
-        });
+    function handlePointerMove(moveEv: PointerEvent) {
+      if (moveEv.pointerId === pointerId) {
+        const newWidth = Math.max(50, Math.round(startWidth + moveEv.clientX - startX));
+        lastWidth = newWidth;
+        setColWidths((prev) => ({ ...prev, [colKey]: newWidth }));
       }
     }
 
-    function handleMouseUp() {
-      resizingRef.current = null;
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
+    function handlePointerEnd(endEv: PointerEvent) {
+      if (endEv.pointerId === pointerId) {
+        handle.removeEventListener("pointermove", handlePointerMove);
+        handle.removeEventListener("pointerup", handlePointerEnd);
+        handle.removeEventListener("pointercancel", handlePointerEnd);
+        if (lastWidth !== null) {
+          storeColWidths({ ...colWidths, [colKey]: lastWidth });
+        }
+      }
     }
 
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseup", handleMouseUp);
+    handle.setPointerCapture(pointerId);
+    handle.addEventListener("pointermove", handlePointerMove);
+    handle.addEventListener("pointerup", handlePointerEnd);
+    handle.addEventListener("pointercancel", handlePointerEnd);
+  }
+
+  /**
+   * Forgets widths of columns of models removed from settings, otherwise they stay in localStorage forever
+   */
+  function removeModelColWidths(removedModels: string[]) {
+    if (removedModels.length > 0) {
+      const widths = { ...colWidths };
+      removedModels.forEach((model) => {
+        delete widths[`model_${encodeModelKey(model)}`];
+      });
+      setColWidths(widths);
+      storeColWidths(widths);
+    }
   }
 
   /**
@@ -544,6 +569,7 @@ export function AntigravityTracker() {
         ...prev,
         models,
       }));
+      removeModelColWidths(settings.models.filter((model) => !models.includes(model)));
     } catch (err) {
       reportError("Failed to update models", err);
     }
@@ -1564,7 +1590,7 @@ export function AntigravityTracker() {
                         }}
                       >
                         Current
-                        <div className="cf-col-resizer" onMouseDown={(e) => handleResizeMouseDown(e, "current")} />
+                        <div className="cf-col-resizer" onPointerDown={(e) => handleResizePointerDown(e, "current")} />
                       </th>
                       <th
                         style={{
@@ -1587,7 +1613,7 @@ export function AntigravityTracker() {
                         }}
                       >
                         Note
-                        <div className="cf-col-resizer" onMouseDown={(e) => handleResizeMouseDown(e, "note")} />
+                        <div className="cf-col-resizer" onPointerDown={(e) => handleResizePointerDown(e, "note")} />
                       </th>
                       {settings.models.map((modelName) => {
                         const isSortedPct =
@@ -1653,7 +1679,7 @@ export function AntigravityTracker() {
                                 </button>
                               </div>
                             </div>
-                            <div className="cf-col-resizer" onMouseDown={(e) => handleResizeMouseDown(e, colKey)} />
+                            <div className="cf-col-resizer" onPointerDown={(e) => handleResizePointerDown(e, colKey)} />
                           </th>
                         );
                       })}
@@ -1665,7 +1691,7 @@ export function AntigravityTracker() {
                         }}
                       >
                         Actions
-                        <div className="cf-col-resizer" onMouseDown={(e) => handleResizeMouseDown(e, "actions")} />
+                        <div className="cf-col-resizer" onPointerDown={(e) => handleResizePointerDown(e, "actions")} />
                       </th>
                     </tr>
                   </thead>
