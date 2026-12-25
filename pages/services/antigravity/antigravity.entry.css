@@ -545,3 +545,38 @@ body {
   border: 1px solid var(--cf-danger, #ef4444);
   border-radius: 4px;
 }
+
+/* errors reported by reportError(): stack of <alert-box> above everything, also above modals */
+.cf-error-stack {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 2000;
+  width: min(420px, calc(100vw - 2rem));
+  max-height: 60vh;
+  overflow-y: auto;
+
+  alert-box {
+    margin: 0.5rem 0 0;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  }
+
+  .cf-error-detail {
+    margin-top: 0.25rem;
+    font-size: 0.8rem;
+    word-break: break-word;
+    opacity: 0.8;
+  }
+
+  .cf-btn {
+    margin-top: 0.5rem;
+  }
+}
+
+/* screen rendered by AntigravityErrorBoundary when the app crashed */
+.cf-crash-screen {
+  max-width: 480px;
+  margin: 4rem auto;
+  padding: 1.5rem;
+  text-align: center;
+}

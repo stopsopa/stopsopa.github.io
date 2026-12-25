@@ -67,14 +67,6 @@ Recommendation: the simple one.
 3. Pointer events + `setPointerCapture` as in B1.
 4. On load keep only entries where the value is a finite number.
 
-### B6. Errors are only in the console
-
-**Issue.** Every `catch` does `console.error`. Failed save / load / delete looks exactly like a success: modal stays open
-or closes, nothing is said.
-
-**Fix.** One `reportError(message, err)` which shows an alert (`alert-webcomponent` skill) and logs. Use it in all handlers.
-Add an error boundary around the app with a "Reload" button.
-
 ### B7. No pending state, double submit possible
 
 **Issue.** Buttons stay enabled during `await set(...)`: "Save", "Add Account", "Yes, Permanently Delete" can be clicked twice.

@@ -146,6 +146,35 @@ export function AntigravityTracker() {
   const [addAccountError, setAddAccountError] = useState<string | null>(null);
   const [editAccountError, setEditAccountError] = useState<string | null>(null);
 
+  /*
+   * Errors visible to the user (stack of <alert-box> in the corner, each with "Dismiss").
+   * Before a failed load / save / delete was only in the console and looked exactly like a success.
+   * The same message is not added twice (e.g. refresh on focus failing again and again while offline).
+   */
+  interface ReportedError {
+    id: number;
+    message: string;
+    detail: string;
+  }
+  const [reportedErrors, setReportedErrors] = useState<ReportedError[]>([]);
+  const reportedErrorId = React.useRef(0);
+
+  function reportError(message: string, err?: unknown) {
+    console.error(`${message}:`, err);
+    const detail = err instanceof Error ? err.message : "";
+    setReportedErrors((prev) => {
+      if (prev.some((item) => item.message === message)) {
+        return prev;
+      }
+      reportedErrorId.current += 1;
+      return [...prev, { id: reportedErrorId.current, message, detail }];
+    });
+  }
+
+  function dismissError(id: number) {
+    setReportedErrors((prev) => prev.filter((item) => item.id !== id));
+  }
+
   // Confirmation dialog state for two-stage disabling & deletion
   type ConfirmActionType = "disable" | "delete";
   interface ConfirmDialogState {
@@ -365,7 +394,7 @@ export function AntigravityTracker() {
         }
       }
     } catch (err) {
-      console.error("Failed to load Antigravity data from Firebase:", err);
+      reportError("Failed to load Antigravity data from Firebase", err);
     } finally {
       setTimeout(() => {
         setIsRefreshing(false);
@@ -437,7 +466,7 @@ export function AntigravityTracker() {
         renewalHours,
       }));
     } catch (err) {
-      console.error("Failed to update renewal hours:", err);
+      reportError("Failed to update renewal hours", err);
     }
   }
 
@@ -485,7 +514,7 @@ export function AntigravityTracker() {
         models,
       }));
     } catch (err) {
-      console.error("Failed to update models:", err);
+      reportError("Failed to update models", err);
     }
   }
 
@@ -530,8 +559,7 @@ export function AntigravityTracker() {
           setAddAccountError(null);
         }
       } catch (err) {
-        console.error("Failed to add account:", err);
-        setAddAccountError("Failed to add account - see console for details.");
+        reportError("Failed to add account", err);
       }
     }
   }
@@ -568,7 +596,7 @@ export function AntigravityTracker() {
         return copy;
       });
     } catch (err) {
-      console.error("Failed to delete account:", err);
+      reportError("Failed to delete account", err);
     }
   }
 
@@ -599,7 +627,7 @@ export function AntigravityTracker() {
             }));
             setEditingAccountKey(null);
           } catch (err) {
-            console.error("Failed to update account:", err);
+            reportError("Failed to update account", err);
           }
         } else {
           /*
@@ -641,8 +669,7 @@ export function AntigravityTracker() {
               setEditingAccountKey(null);
             }
           } catch (err) {
-            console.error("Failed to update account email:", err);
-            setEditAccountError("Rename failed part way - the list was reloaded, check it before trying again.");
+            reportError("Failed to rename account - the list was reloaded, check it before trying again", err);
             // local state might not match the database after a partial rename - show what is really there
             loadData();
           }
@@ -666,7 +693,7 @@ export function AntigravityTracker() {
           return copy;
         });
       } catch (err) {
-        console.error("Failed to remove current account:", err);
+        reportError("Failed to remove current account", err);
       }
     } else {
       try {
@@ -679,7 +706,7 @@ export function AntigravityTracker() {
           current: encodedEmail,
         }));
       } catch (err) {
-        console.error("Failed to set current account:", err);
+        reportError("Failed to set current account", err);
       }
     }
   }
@@ -707,7 +734,7 @@ export function AntigravityTracker() {
         [encodedEmail]: updatedAccount,
       }));
     } catch (err) {
-      console.error("Failed to toggle disabled state:", err);
+      reportError("Failed to toggle disabled state", err);
     }
   }
 
@@ -734,7 +761,7 @@ export function AntigravityTracker() {
         }));
         setEditingNoteKey(null);
       } catch (err) {
-        console.error("Failed to save note:", err);
+        reportError("Failed to save note", err);
       }
     }
   }
@@ -779,7 +806,7 @@ export function AntigravityTracker() {
         }));
         setActiveQuotaModal(null);
       } catch (err) {
-        console.error("Failed to update model quota:", err);
+        reportError("Failed to update model quota", err);
       }
     }
   }
@@ -818,7 +845,7 @@ export function AntigravityTracker() {
         [encodedEmail]: updatedAccount,
       }));
     } catch (err) {
-      console.error("Failed to mark model expired now:", err);
+      reportError("Failed to mark model expired now", err);
     }
   }
 
@@ -877,7 +904,7 @@ export function AntigravityTracker() {
         [encodedEmail]: updatedAccount,
       }));
     } catch (err) {
-      console.error("Failed to update percentage directly:", err);
+      reportError("Failed to update percentage directly", err);
     }
   }
 
@@ -2194,7 +2221,7 @@ export function AntigravityTracker() {
                           [targetKey]: updatedAccount,
                         }));
                       } catch (err) {
-                        console.error("Failed to disable account:", err);
+                        reportError("Failed to disable account", err);
                       }
                       setConfirmDialog(null);
                     }
@@ -2281,6 +2308,29 @@ export function AntigravityTracker() {
           </div>
         ) : null}
 
+        {/* Errors reported by reportError() - <alert-box> web component is loaded in index.html (alert-box.js) */}
+        {reportedErrors.length > 0 ? (
+          <div className="cf-error-stack" data-testid="error-stack">
+            {reportedErrors.map((item) =>
+              // createElement: custom element is not known to JSX types
+              React.createElement(
+                "alert-box",
+                { key: item.id, type: "caution", alert: "Error", role: "alert", "data-testid": `error-${item.id}` },
+                <div>{item.message}</div>,
+                item.detail ? <div className="cf-error-detail">{item.detail}</div> : null,
+                <button
+                  type="button"
+                  className="cf-btn cf-btn-secondary cf-btn-sm"
+                  onClick={() => dismissError(item.id)}
+                  data-testid={`button-dismiss-error-${item.id}`}
+                >
+                  Dismiss
+                </button>,
+              ),
+            )}
+          </div>
+        ) : null}
+
         {/* Footer with Firebase console dashboard link */}
         <footer className="cf-footer" data-testid="footer-container">
           Firebase Console:{" "}
@@ -2307,8 +2357,51 @@ export function AntigravityTracker() {
   }
 }
 
+/**
+ * Last line of defence: an exception thrown during render unmounts the whole React tree, which without
+ * a boundary leaves an empty white page. Here the user gets the message and a "Reload" button instead.
+ */
+class AntigravityErrorBoundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    console.error("Antigravity tracker crashed:", error, info);
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="cf-app-container" data-testid="crash-screen">
+          <div className="cf-crash-screen">
+            <h1>Something went wrong</h1>
+            <p>{this.state.error.message}</p>
+            <button
+              type="button"
+              className="cf-btn cf-btn-primary"
+              onClick={() => window.location.reload()}
+              data-testid="button-reload-after-crash"
+            >
+              Reload
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
 const rootElement = document.getElementById("root");
 if (rootElement) {
   const root = ReactDOM.createRoot(rootElement);
-  root.render(<AntigravityTracker />);
+  root.render(
+    <AntigravityErrorBoundary>
+      <AntigravityTracker />
+    </AntigravityErrorBoundary>,
+  );
 }

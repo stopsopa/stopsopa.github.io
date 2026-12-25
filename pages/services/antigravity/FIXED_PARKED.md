@@ -129,6 +129,25 @@ can be saved - then "Expired Now" renews immediately and the simulation slider h
 
 **Fix.** Local string draft, commit on blur / Enter, clamp to 1..168, ignore empty.
 
+### B6. Errors are only in the console
+
+Fixed 2026-12-25. What was changed:
+
+- `reportError(message, err)`: logs to the console and adds the message to a stack of `<alert-box type="caution">` in the
+  bottom right corner (`data-testid="error-stack"`), each with "Dismiss". The same message is not added twice.
+- all `catch` blocks of load / save / delete call it (before: `console.error` only).
+- `alert-box.js` vendored next to the page (from the `alert-webcomponent` skill), loaded in `index.html`.
+- `AntigravityErrorBoundary` around the app: crash during render shows message + "Reload" button.
+- failed add / rename go to the same stack (form messages stay only for "already exists").
+
+Not covered: errors are not removed automatically, only by "Dismiss".
+
+**Issue.** Every `catch` does `console.error`. Failed save / load / delete looks exactly like a success: modal stays open
+or closes, nothing is said.
+
+**Fix.** One `reportError(message, err)` which shows an alert (`alert-webcomponent` skill) and logs. Use it in all handlers.
+Add an error boundary around the app with a "Reload" button.
+
 ---
 
 ## Parked
