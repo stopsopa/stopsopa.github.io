@@ -175,6 +175,34 @@ export function AntigravityTracker() {
     setReportedErrors((prev) => prev.filter((item) => item.id !== id));
   }
 
+  /*
+   * Pending state of actions writing to the database, by name of the action.
+   * - withPending(name, fn) ignores the call when the same action is still running (double click = one write)
+   * - pending[name] is used to disable the button for that time
+   * The ref is the real guard (synchronous), the state is only for rendering.
+   */
+  const [pending, setPending] = useState<Record<string, boolean>>({});
+  const pendingRef = React.useRef<Record<string, boolean>>({});
+
+  async function withPending(name: string, fn: () => Promise<void>) {
+    if (pendingRef.current[name]) {
+      return;
+    }
+
+    pendingRef.current[name] = true;
+    setPending((prev) => ({ ...prev, [name]: true }));
+    try {
+      await fn();
+    } finally {
+      delete pendingRef.current[name];
+      setPending((prev) => {
+        const next = { ...prev };
+        delete next[name];
+        return next;
+      });
+    }
+  }
+
   // Confirmation dialog state for two-stage disabling & deletion
   type ConfirmActionType = "disable" | "delete";
   interface ConfirmDialogState {
@@ -1321,8 +1349,11 @@ export function AntigravityTracker() {
                               type="button"
                               className="cf-btn-remove-tag"
                               onClick={() => {
-                                handleSaveModels(settings.models.filter((m) => m !== model));
+                                withPending("models", () =>
+                                  handleSaveModels(settings.models.filter((m) => m !== model)),
+                                );
                               }}
+                              disabled={pending["models"]}
                               data-testid={`button-remove-model-${model}`}
                             >
                               &times;
@@ -1348,11 +1379,12 @@ export function AntigravityTracker() {
                               if (settings.models.includes(trimmed)) {
                                 setNewModelName("");
                               } else {
-                                handleSaveModels([...settings.models, trimmed]);
+                                withPending("models", () => handleSaveModels([...settings.models, trimmed]));
                                 setNewModelName("");
                               }
                             }
                           }}
+                          disabled={pending["models"]}
                           data-testid="button-add-model"
                         >
                           Add Model
@@ -1443,7 +1475,15 @@ export function AntigravityTracker() {
             </div>
             <div className="cf-panel-body">
               {/* Add Account Inline Form */}
-              <form onSubmit={handleAddAccount} className="cf-add-account-bar" data-testid="form-add-account">
+              <form
+                onSubmit={(e) => {
+                  // here, not only in handleAddAccount: when the action is still pending the handler is not called at all
+                  e.preventDefault();
+                  withPending("add-account", () => handleAddAccount(e));
+                }}
+                className="cf-add-account-bar"
+                data-testid="form-add-account"
+              >
                 <input
                   type="email"
                   placeholder="Enter Google account email (e.g. user@gmail.com)"
@@ -1455,7 +1495,12 @@ export function AntigravityTracker() {
                   required
                   data-testid="input-new-account-email"
                 />
-                <button type="submit" className="cf-btn cf-btn-primary" data-testid="button-submit-add-account">
+                <button
+                  type="submit"
+                  className="cf-btn cf-btn-primary"
+                  disabled={pending["add-account"]}
+                  data-testid="button-submit-add-account"
+                >
                   Add Account
                 </button>
               </form>
@@ -1626,7 +1671,7 @@ export function AntigravityTracker() {
                               <input
                                 type="radio"
                                 checked={isCurrent}
-                                onClick={() => handleToggleCurrentAccount(encodedEmail)}
+                                onClick={() => withPending("current", () => handleToggleCurrentAccount(encodedEmail))}
                                 readOnly
                                 style={{ cursor: "pointer", accentColor: "#f38020" }}
                                 title="Click to select as current account (or click again to unselect)"
@@ -1862,7 +1907,12 @@ export function AntigravityTracker() {
                                           type="button"
                                           className="cf-btn cf-btn-secondary cf-btn-sm"
                                           style={{ fontSize: "0.7rem", padding: "2px 5px" }}
-                                          onClick={() => handleMarkModelExpiredNow(encodedEmail, modelName)}
+                                          onClick={() =>
+                                            withPending(`expired::${draftKey}`, () =>
+                                              handleMarkModelExpiredNow(encodedEmail, modelName),
+                                            )
+                                          }
+                                          disabled={pending[`expired::${draftKey}`]}
                                           title={`Mark expired now (0%, renews in ${settings.renewalHours}h)`}
                                           data-testid={`btn-expired-now-${encodedEmail}-${modelName}`}
                                         >
@@ -1999,7 +2049,8 @@ export function AntigravityTracker() {
                 <button
                   type="button"
                   className="cf-btn cf-btn-primary"
-                  onClick={handleSaveQuotaModal}
+                  onClick={() => withPending("quota", handleSaveQuotaModal)}
+                  disabled={pending["quota"]}
                   data-testid="button-save-quota-modal"
                 >
                   Save Quota
@@ -2141,7 +2192,8 @@ export function AntigravityTracker() {
                   <button
                     type="button"
                     className="cf-btn cf-btn-primary"
-                    onClick={handleSaveEditedAccount}
+                    onClick={() => withPending("edit-account", handleSaveEditedAccount)}
+                    disabled={pending["edit-account"]}
                     data-testid="button-save-edit-modal"
                   >
                     Save Changes
@@ -2196,7 +2248,8 @@ export function AntigravityTracker() {
                 <button
                   type="button"
                   className={confirmDialog.action === "delete" ? "cf-btn cf-btn-danger" : "cf-btn cf-btn-primary"}
-                  onClick={async () => {
+                  disabled={pending["confirm"]}
+                  onClick={() => withPending("confirm", async () => {
                     const targetKey = confirmDialog.accountKey;
                     if (confirmDialog.action === "delete") {
                       await handleDeleteAccount(targetKey);
@@ -2225,7 +2278,7 @@ export function AntigravityTracker() {
                       }
                       setConfirmDialog(null);
                     }
-                  }}
+                  })}
                   data-testid="button-confirm-action"
                 >
                   {confirmDialog.action === "delete" ? "Yes, Permanently Delete" : "Yes, Disable Account"}
@@ -2298,7 +2351,8 @@ export function AntigravityTracker() {
                 <button
                   type="button"
                   className="cf-btn cf-btn-primary"
-                  onClick={handleSaveAccountNote}
+                  onClick={() => withPending("note", handleSaveAccountNote)}
+                  disabled={pending["note"]}
                   data-testid="button-save-note-modal"
                 >
                   Save Note

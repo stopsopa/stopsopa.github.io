@@ -580,3 +580,10 @@ body {
   padding: 1.5rem;
   text-align: center;
 }
+
+/* action in progress (see withPending) */
+.cf-btn:disabled,
+.cf-btn-remove-tag:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}

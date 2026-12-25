@@ -67,13 +67,6 @@ Recommendation: the simple one.
 3. Pointer events + `setPointerCapture` as in B1.
 4. On load keep only entries where the value is a finite number.
 
-### B7. No pending state, double submit possible
-
-**Issue.** Buttons stay enabled during `await set(...)`: "Save", "Add Account", "Yes, Permanently Delete" can be clicked twice.
-The UI changes only after the server answered.
-
-**Fix.** `saving` flag in the helper from D2; disable the submitting button and show it as busy.
-
 ### B8. Quota modal
 
 **Issue.** (line 1674)
@@ -310,7 +303,7 @@ popconfirm text. Rename / reorder only if needed.
 1. D2 (one write helper). A1 (leaf writes) is parked - see `FIXED_PARKED.md`.
 2. A4 (A2, A3 fixed).
 3. B1, B2, B3 - fixed.
-4. B4, B5, B6, B7.
+4. B4, B5 (B6, B7 fixed).
 5. B8 - B11.
 6. D1 split + D6 tests, then C3 (styles move together with the split).
 7. C1, C2, C5 (skills), C4.

@@ -148,6 +148,23 @@ or closes, nothing is said.
 **Fix.** One `reportError(message, err)` which shows an alert (`alert-webcomponent` skill) and logs. Use it in all handlers.
 Add an error boundary around the app with a "Reload" button.
 
+### B7. No pending state, double submit possible
+
+Fixed 2026-12-25. What was changed:
+
+- `withPending(name, fn)`: second call of the same action while the first is running is ignored; `pending[name]`
+  disables the button (css: `.cf-btn:disabled`).
+- used for: Add Account, Add / remove model, Save Quota, Save Changes (edit account), confirm disable / delete,
+  Save Note, Expired Now (per account + model), "current" radio.
+
+Not covered: the single write helper from D2 (still open in `IMPROVE.md`) - handlers are wrapped at the call sites. UI is still not
+optimistic, it changes after the server answered. Button text doesn't change while pending.
+
+**Issue.** Buttons stay enabled during `await set(...)`: "Save", "Add Account", "Yes, Permanently Delete" can be clicked twice.
+The UI changes only after the server answered.
+
+**Fix.** `saving` flag in the helper from D2; disable the submitting button and show it as busy.
+
 ---
 
 ## Parked
