@@ -137,6 +137,10 @@ export function AntigravityTracker() {
   const [editedEmailValue, setEditedEmailValue] = useState<string>("");
   const [editedDisabledValue, setEditedDisabledValue] = useState<boolean>(false);
 
+  // Messages shown in the "add account" form and in the edit modal (duplicate email, failed write)
+  const [addAccountError, setAddAccountError] = useState<string | null>(null);
+  const [editAccountError, setEditAccountError] = useState<string | null>(null);
+
   // Confirmation dialog state for two-stage disabling & deletion
   type ConfirmActionType = "disable" | "delete";
   interface ConfirmDialogState {
@@ -423,35 +427,63 @@ export function AntigravityTracker() {
     const emailToUse = newEmail.trim();
     if (emailToUse) {
       const encoded = encodeEmailKey(emailToUse);
-      const initialModels: Record<string, ModelUsageData> = {};
-      const nowIso = new Date().toISOString();
-
-      settings.models.forEach((model) => {
-        initialModels[encodeModelKey(model)] = {
-          modelPercentage: 100,
-          renewsAt: nowIso,
-        };
-      });
-
-      const newAccount: AccountUsage = {
-        models: initialModels,
-        updatedAt: nowIso,
-      };
 
       try {
-        await set({
-          key: ["list", encoded],
-          data: newAccount,
-        });
-        setAccounts((prev) => ({
-          ...prev,
-          [encoded]: newAccount,
-        }));
-        setNewEmail("");
+        const exists = await accountExists(encoded);
+        if (exists) {
+          setAddAccountError("Account with this email already exists - nothing was changed.");
+        } else {
+          const initialModels: Record<string, ModelUsageData> = {};
+          const nowIso = new Date().toISOString();
+
+          settings.models.forEach((model) => {
+            initialModels[encodeModelKey(model)] = {
+              modelPercentage: 100,
+              renewsAt: nowIso,
+            };
+          });
+
+          const newAccount: AccountUsage = {
+            models: initialModels,
+            updatedAt: nowIso,
+          };
+
+          await set({
+            key: ["list", encoded],
+            data: newAccount,
+          });
+          setAccounts((prev) => ({
+            ...prev,
+            [encoded]: newAccount,
+          }));
+          setNewEmail("");
+          setAddAccountError(null);
+        }
       } catch (err) {
         console.error("Failed to add account:", err);
+        setAddAccountError("Failed to add account - see console for details.");
       }
     }
+  }
+
+  /**
+   * Guard for add / rename: writing under a key of an existing account would silently replace it.
+   * Local state is checked first, then the database - the account might have been added
+   * in another tab / device since the last refresh. When found only in the database
+   * the list is reloaded, so the user can see the account the error message is about.
+   */
+  async function accountExists(encodedEmail: string): Promise<boolean> {
+    if (accounts[encodedEmail]) {
+      return true;
+    }
+
+    const remote = await get(["list", encodedEmail]);
+    if (remote === null || remote === undefined) {
+      return false;
+    }
+
+    loadData();
+    return true;
   }
 
   /**
@@ -500,34 +532,49 @@ export function AntigravityTracker() {
             console.error("Failed to update account:", err);
           }
         } else {
+          /*
+           * Rename = three separate writes, there is no transaction. Order matters:
+           * 1. copy to the new key, 2. repoint settings.current, 3. delete the old key.
+           * A failure at any step leaves at worst a duplicate, never a lost account
+           * or settings.current pointing to a key which doesn't exist.
+           */
           try {
-            await set({
-              key: ["list", newEncoded],
-              data: updatedData,
-            });
-            await del(["list", editingAccountKey]);
-
-            // If this was current account, update settings.current
-            if (settings.current === editingAccountKey) {
+            const exists = await accountExists(newEncoded);
+            if (exists) {
+              setEditAccountError("Another account with this email already exists - nothing was changed.");
+            } else {
               await set({
-                key: ["settings", "current"],
-                data: newEncoded,
+                key: ["list", newEncoded],
+                data: updatedData,
               });
-              setSettings((prev) => ({
-                ...prev,
-                current: newEncoded,
-              }));
-            }
 
-            setAccounts((prev) => {
-              const copy = { ...prev };
-              delete copy[editingAccountKey];
-              copy[newEncoded] = updatedData;
-              return copy;
-            });
-            setEditingAccountKey(null);
+              // If this was current account, update settings.current
+              if (settings.current === editingAccountKey) {
+                await set({
+                  key: ["settings", "current"],
+                  data: newEncoded,
+                });
+                setSettings((prev) => ({
+                  ...prev,
+                  current: newEncoded,
+                }));
+              }
+
+              await del(["list", editingAccountKey]);
+
+              setAccounts((prev) => {
+                const copy = { ...prev };
+                delete copy[editingAccountKey];
+                copy[newEncoded] = updatedData;
+                return copy;
+              });
+              setEditingAccountKey(null);
+            }
           } catch (err) {
             console.error("Failed to update account email:", err);
+            setEditAccountError("Rename failed part way - the list was reloaded, check it before trying again.");
+            // local state might not match the database after a partial rename - show what is really there
+            loadData();
           }
         }
       }
@@ -1245,7 +1292,10 @@ export function AntigravityTracker() {
                   type="email"
                   placeholder="Enter Google account email (e.g. user@gmail.com)"
                   value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
+                  onChange={(e) => {
+                    setNewEmail(e.target.value);
+                    setAddAccountError(null);
+                  }}
                   required
                   data-testid="input-new-account-email"
                 />
@@ -1253,6 +1303,11 @@ export function AntigravityTracker() {
                   Add Account
                 </button>
               </form>
+              {addAccountError ? (
+                <div className="cf-form-error" role="alert" data-testid="error-add-account">
+                  {addAccountError}
+                </div>
+              ) : null}
 
               {/* Accounts Table with Split Model Columns */}
               <div
@@ -1642,6 +1697,7 @@ export function AntigravityTracker() {
                                     setEditingAccountKey(encodedEmail);
                                     setEditedEmailValue(rawEmail);
                                     setEditedDisabledValue(Boolean(acc.disabled));
+                                    setEditAccountError(null);
                                   }}
                                   title="Edit account email, disabled state, or delete"
                                   data-testid={`button-edit-account-${encodedEmail}`}
@@ -1777,13 +1833,21 @@ export function AntigravityTracker() {
                     id="editEmailInput"
                     type="email"
                     value={editedEmailValue}
-                    onChange={(e) => setEditedEmailValue(e.target.value)}
+                    onChange={(e) => {
+                      setEditedEmailValue(e.target.value);
+                      setEditAccountError(null);
+                    }}
                     required
                     data-testid="input-edit-account-email"
                   />
                   <span className="cf-help-text">
                     Renaming the email address will transfer usage and percentages to the new key.
                   </span>
+                  {editAccountError ? (
+                    <div className="cf-form-error" role="alert" data-testid="error-edit-account">
+                      {editAccountError}
+                    </div>
+                  ) : null}
                 </div>
 
                 <div className="cf-form-group" style={{ marginTop: "0.5rem" }}>

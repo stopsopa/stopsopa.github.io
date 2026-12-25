@@ -534,3 +534,14 @@ body {
     color: var(--cf-text-muted);
   }
 }
+
+/* message under a form when the action was refused or failed (duplicate email, failed write) */
+.cf-form-error {
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.85rem;
+  color: var(--cf-danger, #ef4444);
+  background: var(--cf-danger-bg, #fef2f2);
+  border: 1px solid var(--cf-danger, #ef4444);
+  border-radius: 4px;
+}

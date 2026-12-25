@@ -9,7 +9,33 @@ Items moved here from `IMPROVE.md` (removed there), with original id and full de
 
 ## Fixed
 
-_nothing yet_
+### A2. Add / rename silently overwrites an existing account
+
+Fixed 2026-12-25. What was changed:
+
+- new `accountExists(encodedEmail)`: checks local state, then `get(["list", key])`; found only in the database -> list is reloaded.
+- `handleAddAccount` and rename in `handleSaveEditedAccount` call it first; when the account exists nothing is written and
+  a message is shown (`data-testid="error-add-account"` under the add form, `data-testid="error-edit-account"` in the edit modal).
+- rename order is now `set(new)` -> `set(settings/current)` -> `del(old)`; on failure message + `loadData()`.
+- failed add / rename also shows a message (before only console).
+- new css class `.cf-form-error`.
+
+Not covered: still no transaction, a failed rename can leave a duplicate (visible after the reload) - never a lost account.
+
+**Issue.**
+
+- `handleAddAccount` (line 421): adding an email which already exists replaces that account with a fresh one
+  (all models 100%, note and disabled flag gone). No warning.
+- `handleSaveEditedAccount` (line 502): renaming to an email which already exists overwrites that other account.
+- Rename is `set(new)` then `del(old)` then `set(settings/current)` - three separate calls. A failure in the middle
+  leaves a duplicate account or `settings.current` pointing to a key which no longer exists.
+
+**Fix.**
+
+1. Before add / rename check `accounts[newEncoded]` (and ideally `get(["list", newEncoded])` for fresh state).
+   When it exists: show an error in the form, don't write.
+2. Rename: keep the order `set(new)` -> `set(settings/current)` -> `del(old)` so a failure never loses data, and on
+   failure call `loadData()` to show the real state.
 
 ---
 
