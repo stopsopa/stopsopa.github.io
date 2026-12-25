@@ -11,19 +11,7 @@ Line numbers refer to `antigravity.entry.tsx` at the time of the review.
 
 ## A. Data loss / corruption
 
-### A4. Email key encoding handles only `.`
-
-**Issue.** `encodeEmailKey` (line 48) replaces `.` with `,`. Firebase also forbids `#`, `$`, `/`, `[`, `]`.
-`<input type="email">` accepts `a#b@x.com`, `a/b@x.com`, `a$b@x.com` - the write then throws (or `/` creates a nested path).
-`decodeEmailKey` turns every `,` back into `.`, so the mapping is not reversible for a key which contained a real `,`.
-
-**Fix.** Pick one:
-
-- simple: validate in add / rename forms, reject emails with `# $ / [ ] ,` with a clear message. No data migration.
-- proper: use the same scheme as `encodeModelKey` (`encodeURIComponent` + `.` -> `%2E`) with `decodeURIComponent`.
-  Needs one-time migration of existing keys under `list/` and of `settings/current`.
-
-Recommendation: the simple one.
+Nothing open - A2, A3 fixed, A1, A4 parked, see `FIXED_PARKED.md`.
 
 ---
 
@@ -194,7 +182,7 @@ popconfirm text. Rename / reorder only if needed.
 ## Suggested order of work
 
 1. D2 (one write helper). A1 (leaf writes) is parked - see `FIXED_PARKED.md`.
-2. A4 (A2, A3 fixed).
+2. A2, A3 - fixed, A4 - parked.
 3. B1, B2, B3 - fixed.
 4. B4 - B7 - fixed.
 5. B10, B11 (B8, B9 fixed).

@@ -347,6 +347,22 @@ Fixed 2026-12-25. What was changed:
 
 ## Parked
 
+### A4. Email key encoding handles only `.`
+
+Parked 2026-12-25, no reason given.
+
+**Issue.** `encodeEmailKey` (line 48) replaces `.` with `,`. Firebase also forbids `#`, `$`, `/`, `[`, `]`.
+`<input type="email">` accepts `a#b@x.com`, `a/b@x.com`, `a$b@x.com` - the write then throws (or `/` creates a nested path).
+`decodeEmailKey` turns every `,` back into `.`, so the mapping is not reversible for a key which contained a real `,`.
+
+**Fix.** Pick one:
+
+- simple: validate in add / rename forms, reject emails with `# $ / [ ] ,` with a clear message. No data migration.
+- proper: use the same scheme as `encodeModelKey` (`encodeURIComponent` + `.` -> `%2E`) with `decodeURIComponent`.
+  Needs one-time migration of existing keys under `list/` and of `settings/current`.
+
+Recommendation: the simple one.
+
 ### A1. Every write replaces the whole account, built from a stale copy
 
 Parked 2026-12-25, no reason given. Items D2, E3, E7 in `IMPROVE.md` refer to it.
