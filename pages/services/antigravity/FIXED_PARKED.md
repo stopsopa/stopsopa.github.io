@@ -343,6 +343,20 @@ Fixed 2026-12-25. What was changed:
 
 **Fix.** Decide in D3; when kept, write it as its own leaf only.
 
+### B10. "Hide Emails" leaks emails in modals
+
+Fixed 2026-12-25. What was changed:
+
+- `maskEmail` used in Set Quota, Edit Account, Note headings and in both confirm texts (disable, delete).
+
+Not covered: the email input of the edit modal shows the full email (needed to edit it). `data-testid` attributes
+contain the email too - not visible on the screen, but in the DOM.
+
+**Issue.** `maskEmail` is used in the table and header only. Headings of the Set Quota, Edit Account, Confirm and Note
+modals print the full email (lines 1679, 1762, 1914, 1918, 1980).
+
+**Fix.** Use `maskEmail(...)` in these headings. The email input of the edit modal stays as is.
+
 ---
 
 ## Parked

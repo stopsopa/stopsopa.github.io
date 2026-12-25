@@ -17,13 +17,6 @@ Nothing open - A2, A3 fixed, A1, A4 parked, see `FIXED_PARKED.md`.
 
 ## B. Bugs / wrong behaviour
 
-### B10. "Hide Emails" leaks emails in modals
-
-**Issue.** `maskEmail` is used in the table and header only. Headings of the Set Quota, Edit Account, Confirm and Note
-modals print the full email (lines 1679, 1762, 1914, 1918, 1980).
-
-**Fix.** Use `maskEmail(...)` in these headings. The email input of the edit modal stays as is.
-
 ### B11. Clock
 
 **Issue.**
@@ -185,7 +178,7 @@ popconfirm text. Rename / reorder only if needed.
 2. A2, A3 - fixed, A4 - parked.
 3. B1, B2, B3 - fixed.
 4. B4 - B7 - fixed.
-5. B10, B11 (B8, B9 fixed).
+5. B11 (B8 - B10 fixed).
 6. D1 split + D6 tests, then C3 (styles move together with the split).
 7. C1, C2, C5 (skills), C4.
 8. D3 - D5, D7, E1, E2 (E3 - E7 fixed).

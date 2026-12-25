@@ -2188,7 +2188,7 @@ export function AntigravityTracker() {
             <div className="cf-modal-dialog">
               <div className="cf-modal-header">
                 <h3>
-                  Set Quota: {activeQuotaModal.modelName} ({decodeEmailKey(activeQuotaModal.encodedEmail)})
+                  Set Quota: {activeQuotaModal.modelName} ({maskEmail(decodeEmailKey(activeQuotaModal.encodedEmail))})
                 </h3>
                 <button
                   type="button"
@@ -2285,7 +2285,7 @@ export function AntigravityTracker() {
           <div className="cf-modal-backdrop" data-testid="modal-edit-account">
             <div className="cf-modal-dialog">
               <div className="cf-modal-header">
-                <h3>Edit Account: {decodeEmailKey(editingAccountKey)}</h3>
+                <h3>Edit Account: {maskEmail(decodeEmailKey(editingAccountKey))}</h3>
                 <button
                   type="button"
                   className="cf-btn-close"
@@ -2446,11 +2446,12 @@ export function AntigravityTracker() {
                 {confirmDialog.action === "delete" ? (
                   <p>
                     Are you sure you want to permanently delete account{" "}
-                    <strong>{decodeEmailKey(confirmDialog.accountKey)}</strong>? This operation cannot be undone.
+                    <strong>{maskEmail(decodeEmailKey(confirmDialog.accountKey))}</strong>? This operation cannot be undone.
                   </p>
                 ) : (
                   <p>
-                    Are you sure you want to disable account <strong>{decodeEmailKey(confirmDialog.accountKey)}</strong>
+                    Are you sure you want to disable account{" "}
+                    <strong>{maskEmail(decodeEmailKey(confirmDialog.accountKey))}</strong>
                     ? It will be hidden from the default view until you enable "Show disabled accounts".
                   </p>
                 )}
@@ -2512,7 +2513,7 @@ export function AntigravityTracker() {
           <div className="cf-modal-backdrop" data-testid="modal-edit-note">
             <div className="cf-modal-dialog">
               <div className="cf-modal-header">
-                <h3>Account Note: {decodeEmailKey(editingNoteKey)}</h3>
+                <h3>Account Note: {maskEmail(decodeEmailKey(editingNoteKey))}</h3>
                 <button
                   type="button"
                   className="cf-btn-close"
