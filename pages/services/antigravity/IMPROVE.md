@@ -29,19 +29,6 @@ Recommendation: the simple one.
 
 ## B. Bugs / wrong behaviour
 
-### B2. Percent number input writes to Firebase on every keystroke
-
-**Issue.** (line 1471) `onChange` calls `handleDirectPercentChange` directly:
-
-- typing `45` = two writes (`4`, then `45`),
-- clearing the field gives `NaN` -> saved as `0`,
-- the input is controlled by a value which changes only after `await set(...)`, so on slow network typed characters
-  lag or get lost,
-- on a "renewed" model the first keystroke starts a new cooldown window.
-
-**Fix.** Local string draft per input, commit on `blur` and on `Enter`, `Escape` restores. Don't write when the value is
-empty or unchanged. Reuse the same commit function as the bar (B1).
-
 ### B3. Renewal hours input can't be edited normally
 
 **Issue.** (line 1082) saved on every keystroke, `NaN` falls back to `24`: it is impossible to clear the field to type a new

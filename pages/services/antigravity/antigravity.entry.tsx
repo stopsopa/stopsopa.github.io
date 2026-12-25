@@ -120,6 +120,9 @@ export function AntigravityTracker() {
    */
   const [draftPercents, setDraftPercents] = useState<Record<string, number>>({});
 
+  // Text typed into percent number inputs and not saved yet (same key format), see commitPercentInput
+  const [percentInputDrafts, setPercentInputDrafts] = useState<Record<string, string>>({});
+
   /*
    * Number of the last interaction (drag or keyboard) per bar (same key format).
    * A write started by interaction N removes the draft only when N is still the last one -
@@ -889,6 +892,44 @@ export function AntigravityTracker() {
     removeDraftPercent(`${encodedEmail}::${modelName}`);
   }
 
+  /*
+   * Percent number input: typing changes only the local text (percentInputDrafts), nothing is written.
+   * Commit on blur and on Enter = ONE Firebase write. Escape restores the stored value.
+   * Empty / not a number / the same value as stored: no write, the text is just dropped.
+   * expectedText guards a slow write: the text is removed only when the user didn't type something new meanwhile.
+   */
+  function removePercentInputDraft(key: string, expectedText?: string) {
+    setPercentInputDrafts((prev) => {
+      if (expectedText !== undefined && prev[key] !== expectedText) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }
+
+  async function commitPercentInput(encodedEmail: string, modelName: string, storedPercent: number) {
+    const key = `${encodedEmail}::${modelName}`;
+    const text = percentInputDrafts[key];
+    if (text === undefined) {
+      return;
+    }
+
+    const parsed = parseFloat(text);
+    const safePercent = Math.max(0, Math.min(100, parsed));
+
+    if (text.trim() === "" || isNaN(parsed) || safePercent === storedPercent) {
+      removePercentInputDraft(key);
+      return;
+    }
+
+    // doesn't throw - failed write is handled inside, the input then falls back to the stored value
+    await handleDirectPercentChange(encodedEmail, modelName, safePercent);
+
+    removePercentInputDraft(key, text);
+  }
+
   /**
    * Keyboard control of the progress bar (role="slider"): arrows +-1, PageUp/PageDown +-10, Home 0, End 100.
    * Returns undefined for other keys.
@@ -1575,10 +1616,19 @@ export function AntigravityTracker() {
                                         type="number"
                                         min="0"
                                         max="100"
-                                        value={displayPct}
-                                        onChange={(e) =>
-                                          handleDirectPercentChange(encodedEmail, modelName, parseFloat(e.target.value))
-                                        }
+                                        value={percentInputDrafts[draftKey] ?? String(displayPct)}
+                                        onChange={(e) => {
+                                          const text = e.target.value;
+                                          setPercentInputDrafts((prev) => ({ ...prev, [draftKey]: text }));
+                                        }}
+                                        onBlur={() => commitPercentInput(encodedEmail, modelName, status.percentage)}
+                                        onKeyDown={(e) => {
+                                          if (e.key === "Enter") {
+                                            commitPercentInput(encodedEmail, modelName, status.percentage);
+                                          } else if (e.key === "Escape") {
+                                            removePercentInputDraft(draftKey);
+                                          }
+                                        }}
                                         style={{
                                           width: "44px",
                                           padding: "2px 4px",

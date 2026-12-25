@@ -93,6 +93,28 @@ Not covered: `title` on the bar stays (C1), inline styles stay (C3).
 3. Add `role="slider"`, `tabIndex={0}`, `aria-valuenow/min/max`, arrow keys = +-1, and `touch-action: none` in css.
 4. Remove `THROTTLE_MS` and `throttleTimers`.
 
+### B2. Percent number input writes to Firebase on every keystroke
+
+Fixed 2026-12-25. What was changed:
+
+- typing goes to local text (`percentInputDrafts`), nothing is written.
+- `commitPercentInput` on blur and Enter: one write. Empty / not a number / same as stored: no write. Escape restores.
+- text is removed after the write finished, only when nothing new was typed meanwhile.
+
+Not covered: the bar doesn't move while typing, only after the save. Enter followed by blur before the write finished
+writes the same value twice (harmless).
+
+**Issue.** (line 1471) `onChange` calls `handleDirectPercentChange` directly:
+
+- typing `45` = two writes (`4`, then `45`),
+- clearing the field gives `NaN` -> saved as `0`,
+- the input is controlled by a value which changes only after `await set(...)`, so on slow network typed characters
+  lag or get lost,
+- on a "renewed" model the first keystroke starts a new cooldown window.
+
+**Fix.** Local string draft per input, commit on `blur` and on `Enter`, `Escape` restores. Don't write when the value is
+empty or unchanged. Reuse the same commit function as the bar (B1).
+
 ---
 
 ## Parked
