@@ -11,20 +11,6 @@ Line numbers refer to `antigravity.entry.tsx` at the time of the review.
 
 ## A. Data loss / corruption
 
-### A3. `settings` is saved as a whole object, possibly with `current: undefined`
-
-**Issue.** `handleSaveSettings` (line 406) writes the whole `settings` object from local state:
-
-- it carries local `current`, so changing renewal hours in one tab reverts "current account" chosen in another tab,
-- `loadData` (line 340) creates the key `current: undefined` explicitly. Firebase Realtime Database `set()` rejects
-  objects with `undefined` values. **Verify** whether `useFirebase` strips them - if not, every settings save after the
-  first load fails when no account is marked current (and the failure is only in the console, see B6).
-
-**Fix.**
-
-1. Write leaves: `set({ key: ["settings", "renewalHours"], data })`, `set({ key: ["settings", "models"], data })`.
-2. In `loadData` build the object without the `current` key when there is no value.
-
 ### A4. Email key encoding handles only `.`
 
 **Issue.** `encodeEmailKey` (line 48) replaces `.` with `,`. Firebase also forbids `#`, `$`, `/`, `[`, `]`.
@@ -372,7 +358,7 @@ popconfirm text. Rename / reorder only if needed.
 ## Suggested order of work
 
 1. D2 (one write helper). A1 (leaf writes) is parked - see `FIXED_PARKED.md`.
-2. A2, A3, A4.
+2. A4 (A2, A3 fixed).
 3. B1, B2, B3 (all three use the same "draft, commit once" pattern).
 4. B4, B5, B6, B7.
 5. B8 - B11.

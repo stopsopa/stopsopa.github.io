@@ -338,11 +338,15 @@ export function AntigravityTracker() {
       const data = await get([]);
       if (data) {
         if (data.settings) {
-          setSettings({
+          const loaded: AntigravitySettings = {
             renewalHours: typeof data.settings.renewalHours === "number" ? data.settings.renewalHours : 24,
             models: Array.isArray(data.settings.models) ? data.settings.models : ["gemini-2.5-pro", "gemini-2.5-flash"],
-            current: typeof data.settings.current === "string" ? data.settings.current : undefined,
-          });
+          };
+          // key 'current' is added only when there is a value - object with 'current: undefined' is rejected by Firebase on write
+          if (typeof data.settings.current === "string") {
+            loaded.current = data.settings.current;
+          }
+          setSettings(loaded);
         }
         if (data.list) {
           setAccounts(data.list);
@@ -404,18 +408,44 @@ export function AntigravityTracker() {
     return () => clearInterval(timer);
   }, []);
 
-  /**
-   * Updates global settings in Firebase
+  /*
+   * Settings are saved field by field (settings/renewalHours, settings/models), never as the whole object.
+   * Whole object would carry local copy of 'current' and revert "current account" chosen in another tab / device.
    */
-  async function handleSaveSettings(updated: AntigravitySettings) {
+
+  /**
+   * Updates default renewal interval in Firebase
+   */
+  async function handleSaveRenewalHours(renewalHours: number) {
     try {
       await set({
-        key: "settings",
-        data: updated,
+        key: ["settings", "renewalHours"],
+        data: renewalHours,
       });
-      setSettings(updated);
+      setSettings((prev) => ({
+        ...prev,
+        renewalHours,
+      }));
     } catch (err) {
-      console.error("Failed to update settings:", err);
+      console.error("Failed to update renewal hours:", err);
+    }
+  }
+
+  /**
+   * Updates list of available models in Firebase
+   */
+  async function handleSaveModels(models: string[]) {
+    try {
+      await set({
+        key: ["settings", "models"],
+        data: models,
+      });
+      setSettings((prev) => ({
+        ...prev,
+        models,
+      }));
+    } catch (err) {
+      console.error("Failed to update models:", err);
     }
   }
 
@@ -1134,11 +1164,7 @@ export function AntigravityTracker() {
                         value={settings.renewalHours}
                         onChange={(e) => {
                           const val = parseInt(e.target.value, 10);
-                          const updated = {
-                            ...settings,
-                            renewalHours: isNaN(val) ? 24 : val,
-                          };
-                          handleSaveSettings(updated);
+                          handleSaveRenewalHours(isNaN(val) ? 24 : val);
                         }}
                         data-testid="input-renewal-hours"
                       />
@@ -1157,11 +1183,7 @@ export function AntigravityTracker() {
                               type="button"
                               className="cf-btn-remove-tag"
                               onClick={() => {
-                                const updated = {
-                                  ...settings,
-                                  models: settings.models.filter((m) => m !== model),
-                                };
-                                handleSaveSettings(updated);
+                                handleSaveModels(settings.models.filter((m) => m !== model));
                               }}
                               data-testid={`button-remove-model-${model}`}
                             >
@@ -1188,11 +1210,7 @@ export function AntigravityTracker() {
                               if (settings.models.includes(trimmed)) {
                                 setNewModelName("");
                               } else {
-                                const updated = {
-                                  ...settings,
-                                  models: [...settings.models, trimmed],
-                                };
-                                handleSaveSettings(updated);
+                                handleSaveModels([...settings.models, trimmed]);
                                 setNewModelName("");
                               }
                             }

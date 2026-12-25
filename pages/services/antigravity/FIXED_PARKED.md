@@ -37,6 +37,28 @@ Not covered: still no transaction, a failed rename can leave a duplicate (visibl
 2. Rename: keep the order `set(new)` -> `set(settings/current)` -> `del(old)` so a failure never loses data, and on
    failure call `loadData()` to show the real state.
 
+### A3. `settings` is saved as a whole object, possibly with `current: undefined`
+
+Fixed 2026-12-25. What was changed:
+
+- `handleSaveSettings` removed, replaced by `handleSaveRenewalHours` (`settings/renewalHours`) and `handleSaveModels`
+  (`settings/models`) - `settings/current` is never touched by them.
+- `loadData` adds key `current` to the settings object only when there is a value.
+
+Whether `useFirebase` strips `undefined` was not checked - not needed anymore, no object with `current` is written.
+
+**Issue.** `handleSaveSettings` (line 406) writes the whole `settings` object from local state:
+
+- it carries local `current`, so changing renewal hours in one tab reverts "current account" chosen in another tab,
+- `loadData` (line 340) creates the key `current: undefined` explicitly. Firebase Realtime Database `set()` rejects
+  objects with `undefined` values. **Verify** whether `useFirebase` strips them - if not, every settings save after the
+  first load fails when no account is marked current (and the failure is only in the console, see B6).
+
+**Fix.**
+
+1. Write leaves: `set({ key: ["settings", "renewalHours"], data })`, `set({ key: ["settings", "models"], data })`.
+2. In `loadData` build the object without the `current` key when there is no value.
+
 ---
 
 ## Parked
