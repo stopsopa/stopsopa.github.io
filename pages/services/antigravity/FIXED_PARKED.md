@@ -185,6 +185,38 @@ Fixed 2026-12-25. What was changed:
 **Fix.** Keep `percent` as string (like `hoursUntilRenew`), parse on save. Initial percent = value displayed in the row.
 Require `hours > 0`, or show "0h = renewed, percentage is ignored".
 
+### B4. Refresh on focus: duplicated, unguarded, can overwrite fresher local state
+
+Fixed 2026-12-25. What was changed:
+
+- one entry point `loadData({ dim })`: guarded by `ready`, callers share the running request, `pageshow` dropped.
+- all writes go through `set` / `del` wrappers which count them; a response fetched while any write was running is
+  dropped and fetched again (max 3 attempts, then local state stays until the next refresh).
+- response of a previous session (sign out in the meantime) is ignored.
+- table is dimmed only on first load and by the "Refresh" button, refresh on focus is silent.
+- empty section resets the list of accounts.
+
+Not covered: empty section doesn't reset `settings` to defaults.
+
+
+**Issue.** (line 369)
+
+- Switching back to the tab fires `focus` + `visibilitychange` (+ `pageshow` on load) -> 2-3 parallel `get([])`.
+- ~~No `ready` check: before sign-in / after sign-out it calls `get` anyway and logs an error.~~
+  Fixed 2026-12-25: `loadData` returns early when `ready` is false. Rest of B4 still open.
+- Every refresh greys out the table and blocks clicks (`pointerEvents: none`) for request time + 300ms, on every focus.
+- No ordering: a response of an older request can land after a newer one, or after a local write, and replace state with
+  older data. It also runs while a drag or modal edit is in progress.
+- When the section is empty (`data === null`) state is not reset.
+
+**Fix.**
+
+1. One `refresh()` guarded by `ready`, which returns the in-flight promise when a request is already running.
+2. Trigger only from `visibilitychange` (visible) and `focus`, through the same guard - drop `pageshow`.
+3. Request counter: ignore a response when it is not the latest one, or when a local write happened after it started.
+4. Dim the table only for the manual "Refresh" button; background refresh stays silent.
+5. `data === null` -> `setAccounts({})`.
+
 ### B5. Column resize can crash and writes localStorage on every pixel
 
 Fixed 2026-12-25. What was changed:

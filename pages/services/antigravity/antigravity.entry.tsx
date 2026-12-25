@@ -97,9 +97,45 @@ function getProgressColor(percent: number): string {
  * Main Antigravity AI Usage Tracker Component
  */
 export function AntigravityTracker() {
-  const { ready, username, error, get, set, del, signIn, signOut } = useCustomState<AntigravityDatabaseData>({
+  const {
+    ready,
+    username,
+    error,
+    get,
+    set: storageSet,
+    del: storageDel,
+    signIn,
+    signOut,
+  } = useCustomState<AntigravityDatabaseData>({
     section: "antigravity_cli",
   });
+
+  /*
+   * Bookkeeping for loadData:
+   * - writeVersionRef changes when a write starts and when it ends, activeWritesRef = writes running right now.
+   *   With both loadData knows that its response might be older than what is on the screen
+   * - loadInFlightRef: the running request, shared by all callers
+   * - sessionRef: changes on sign in / sign out
+   */
+  const writeVersionRef = React.useRef(0);
+  const activeWritesRef = React.useRef(0);
+  const loadInFlightRef = React.useRef<Promise<void> | null>(null);
+  const sessionRef = React.useRef(0);
+
+  async function trackWrite(write: () => Promise<void>) {
+    writeVersionRef.current += 1;
+    activeWritesRef.current += 1;
+    try {
+      await write();
+    } finally {
+      activeWritesRef.current -= 1;
+      writeVersionRef.current += 1;
+    }
+  }
+
+  // every write in this component has to go through these two, never through storageSet / storageDel directly
+  const set: typeof storageSet = (opt) => trackWrite(() => storageSet(opt));
+  const del: typeof storageDel = (key) => trackWrite(() => storageDel(key));
 
   const [settings, setSettings] = useState<AntigravitySettings>({
     renewalHours: 24,
@@ -421,16 +457,30 @@ export function AntigravityTracker() {
   /**
    * Refreshes settings and list from Firebase Realtime Database
    */
-  async function loadData() {
-    // focus / visibilitychange / pageshow fire also before sign in and after sign out - state methods throw then
-    if (!ready) {
-      return;
-    }
-
-    setIsRefreshing(true);
+  async function fetchAndApplyData() {
+    const session = sessionRef.current;
     try {
-      // no key = whole section, type AntigravityDatabaseData | null comes from useCustomState<AntigravityDatabaseData>
-      const data = await get([]);
+      /*
+       * Response is dropped when any write started, finished or was still running during the request: it might not
+       * contain that write and would bring the old value back on the screen. Then try again, but not forever -
+       * after the last attempt local state stays as it is until the next refresh.
+       */
+      let data: AntigravityDatabaseData | null = null;
+      let isFresh = false;
+      for (let attempt = 0; attempt < 3 && !isFresh; attempt += 1) {
+        const version = writeVersionRef.current;
+        // no key = whole section, type AntigravityDatabaseData | null comes from useCustomState<AntigravityDatabaseData>
+        data = await get([]);
+        // signed out in the meantime
+        if (session !== sessionRef.current) {
+          return;
+        }
+        isFresh = activeWritesRef.current === 0 && version === writeVersionRef.current;
+      }
+      if (!isFresh) {
+        return;
+      }
+
       if (data) {
         if (data.settings) {
           const loaded: AntigravitySettings = {
@@ -448,10 +498,43 @@ export function AntigravityTracker() {
         } else {
           setAccounts({});
         }
+      } else {
+        // nothing stored in the section
+        setAccounts({});
       }
     } catch (err) {
-      reportError("Failed to load Antigravity data from Firebase", err);
-    } finally {
+      if (session === sessionRef.current) {
+        reportError("Failed to load Antigravity data from Firebase", err);
+      }
+    }
+  }
+
+  /**
+   * The only entry point to refresh data. Calls made while a request is running share that request.
+   * dim: true - grey out and block the table for that time (first load, "Refresh" button),
+   * without it the refresh is silent (focus of the page).
+   */
+  async function loadData({ dim = false }: { dim?: boolean } = {}) {
+    // focus / visibilitychange fire also before sign in and after sign out - state methods throw then
+    if (!ready) {
+      return;
+    }
+
+    if (dim) {
+      setIsRefreshing(true);
+    }
+
+    if (!loadInFlightRef.current) {
+      const request = fetchAndApplyData().finally(() => {
+        if (loadInFlightRef.current === request) {
+          loadInFlightRef.current = null;
+        }
+      });
+      loadInFlightRef.current = request;
+    }
+    await loadInFlightRef.current;
+
+    if (dim) {
       setTimeout(() => {
         setIsRefreshing(false);
       }, 300);
@@ -463,8 +546,11 @@ export function AntigravityTracker() {
 
   // Ready gate: initialize data when authenticated user is present
   useEffect(() => {
+    // new session: request started in the previous one must not be shared nor applied
+    sessionRef.current += 1;
+    loadInFlightRef.current = null;
     if (ready) {
-      loadDataRef.current();
+      loadDataRef.current({ dim: true });
     }
   }, [ready]);
 
@@ -485,12 +571,10 @@ export function AntigravityTracker() {
     }
 
     window.addEventListener("focus", handleFocus);
-    window.addEventListener("pageshow", handleFocus);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       window.removeEventListener("focus", handleFocus);
-      window.removeEventListener("pageshow", handleFocus);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
@@ -1475,7 +1559,7 @@ export function AntigravityTracker() {
                 <button
                   type="button"
                   className="cf-btn cf-btn-secondary cf-btn-sm"
-                  onClick={() => loadData()}
+                  onClick={() => loadData({ dim: true })}
                   title="Refresh data"
                   data-testid="button-refresh-accounts"
                 >

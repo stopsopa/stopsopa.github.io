@@ -29,26 +29,6 @@ Recommendation: the simple one.
 
 ## B. Bugs / wrong behaviour
 
-### B4. Refresh on focus: duplicated, unguarded, can overwrite fresher local state
-
-**Issue.** (line 369)
-
-- Switching back to the tab fires `focus` + `visibilitychange` (+ `pageshow` on load) -> 2-3 parallel `get([])`.
-- ~~No `ready` check: before sign-in / after sign-out it calls `get` anyway and logs an error.~~
-  Fixed 2026-12-25: `loadData` returns early when `ready` is false. Rest of B4 still open.
-- Every refresh greys out the table and blocks clicks (`pointerEvents: none`) for request time + 300ms, on every focus.
-- No ordering: a response of an older request can land after a newer one, or after a local write, and replace state with
-  older data. It also runs while a drag or modal edit is in progress.
-- When the section is empty (`data === null`) state is not reset.
-
-**Fix.**
-
-1. One `refresh()` guarded by `ready`, which returns the in-flight promise when a request is already running.
-2. Trigger only from `visibilitychange` (visible) and `focus`, through the same guard - drop `pageshow`.
-3. Request counter: ignore a response when it is not the latest one, or when a local write happened after it started.
-4. Dim the table only for the manual "Refresh" button; background refresh stays silent.
-5. `data === null` -> `setAccounts({})`.
-
 ### B10. "Hide Emails" leaks emails in modals
 
 **Issue.** `maskEmail` is used in the table and header only. Headings of the Set Quota, Edit Account, Confirm and Note
@@ -255,7 +235,7 @@ popconfirm text. Rename / reorder only if needed.
 1. D2 (one write helper). A1 (leaf writes) is parked - see `FIXED_PARKED.md`.
 2. A4 (A2, A3 fixed).
 3. B1, B2, B3 - fixed.
-4. B4, B5 (B6, B7 fixed).
+4. B4 - B7 - fixed.
 5. B10, B11 (B8, B9 fixed).
 6. D1 split + D6 tests, then C3 (styles move together with the split).
 7. C1, C2, C5 (skills), C4.
