@@ -67,17 +67,6 @@ Recommendation: the simple one.
 3. Pointer events + `setPointerCapture` as in B1.
 4. On load keep only entries where the value is a finite number.
 
-### B8. Quota modal
-
-**Issue.** (line 1674)
-
-- `percent` is a number: clearing the field stores `NaN` -> React warning "Received NaN for the `value` attribute".
-- With no stored data the modal opens with `0%` while the table shows `100%`.
-- `hours = 0` saves `renewsAt = now`: the model is "renewed" immediately and the entered percentage is ignored. No hint.
-
-**Fix.** Keep `percent` as string (like `hoursUntilRenew`), parse on save. Initial percent = value displayed in the row.
-Require `hours > 0`, or show "0h = renewed, percentage is ignored".
-
 ### B9. Table: empty state, colSpan, sorting
 
 **Issue.**
@@ -304,7 +293,7 @@ popconfirm text. Rename / reorder only if needed.
 2. A4 (A2, A3 fixed).
 3. B1, B2, B3 - fixed.
 4. B4, B5 (B6, B7 fixed).
-5. B8 - B11.
+5. B9 - B11 (B8 fixed).
 6. D1 split + D6 tests, then C3 (styles move together with the split).
 7. C1, C2, C5 (skills), C4.
 8. D3 - D5, D7, E.

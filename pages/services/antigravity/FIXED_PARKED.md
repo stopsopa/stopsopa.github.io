@@ -165,6 +165,26 @@ The UI changes only after the server answered.
 
 **Fix.** `saving` flag in the helper from D2; disable the submitting button and show it as busy.
 
+### B8. Quota modal
+
+Fixed 2026-12-25. What was changed:
+
+- `percent` in the modal state is text, parsed on save - no more `NaN` in `value`.
+- modal opens with the percentage displayed in the row (100 when renewed / no data), not `0`.
+- save validates: percentage 0..100, hours a number >= 0; otherwise message in the modal
+  (`data-testid="error-quota-modal"`), nothing is written. Before: empty fields were saved as 0.
+- hours = 0 is still allowed (the only way to mark "renewed now"), with a hint that the percentage is ignored
+  (`data-testid="hint-modal-hours-zero"`).
+
+**Issue.** (line 1674)
+
+- `percent` is a number: clearing the field stores `NaN` -> React warning "Received NaN for the `value` attribute".
+- With no stored data the modal opens with `0%` while the table shows `100%`.
+- `hours = 0` saves `renewsAt = now`: the model is "renewed" immediately and the entered percentage is ignored. No hint.
+
+**Fix.** Keep `percent` as string (like `hoursUntilRenew`), parse on save. Initial percent = value displayed in the row.
+Require `hours > 0`, or show "0h = renewed, percentage is ignored".
+
 ---
 
 ## Parked

@@ -277,8 +277,11 @@ export function AntigravityTracker() {
   interface ModalQuotaState {
     encodedEmail: string;
     modelName: string;
-    percent: number;
+    // text of the input, not a number: the field can be empty while typing (number would be NaN there), parsed on save
+    percent: string;
     hoursUntilRenew: string;
+    // validation message shown in the modal after "Save Quota", removed on next change of any field
+    error?: string;
   }
   const [activeQuotaModal, setActiveQuotaModal] = useState<ModalQuotaState | null>(null);
 
@@ -800,9 +803,21 @@ export function AntigravityTracker() {
   async function handleSaveQuotaModal() {
     if (activeQuotaModal) {
       const { encodedEmail, modelName, percent, hoursUntilRenew } = activeQuotaModal;
-      const safePercent = Math.max(0, Math.min(100, isNaN(percent) ? 0 : percent));
+      const percentNum = parseFloat(percent);
       const hoursNum = parseFloat(hoursUntilRenew);
-      const safeHours = isNaN(hoursNum) ? 0 : hoursNum;
+
+      // nothing is guessed from invalid input (before: empty percent was saved as 0%, empty hours as "renewed now")
+      if (isNaN(percentNum) || percentNum < 0 || percentNum > 100) {
+        setActiveQuotaModal({ ...activeQuotaModal, error: "Percentage has to be a number from 0 to 100." });
+        return;
+      }
+      if (isNaN(hoursNum) || hoursNum < 0) {
+        setActiveQuotaModal({ ...activeQuotaModal, error: "Hours have to be a number, 0 or more." });
+        return;
+      }
+
+      const safePercent = percentNum;
+      const safeHours = hoursNum;
 
       // Calculate future renewsAt timestamp based on hours provided
       const targetTimeMs = Date.now() + safeHours * 60 * 60 * 1000;
@@ -1875,13 +1890,11 @@ export function AntigravityTracker() {
                                             const modelKey = encodeModelKey(modelName);
                                             const existingModelData = acc.models ? acc.models[modelKey] : undefined;
 
-                                            let initialPercent = 0;
+                                            // the same value as displayed in the row (100 when renewed or no data yet)
+                                            const initialPercent = String(status.percentage);
                                             let initialHours = String(settings.renewalHours);
 
                                             if (existingModelData) {
-                                              if (typeof existingModelData.modelPercentage === "number") {
-                                                initialPercent = existingModelData.modelPercentage;
-                                              }
                                               if (existingModelData.renewsAt) {
                                                 const renewsAtMs = new Date(existingModelData.renewsAt).getTime();
                                                 const diffHours = (renewsAtMs - Date.now()) / (1000 * 60 * 60);
@@ -2005,7 +2018,8 @@ export function AntigravityTracker() {
                     onChange={(e) =>
                       setActiveQuotaModal({
                         ...activeQuotaModal,
-                        percent: parseFloat(e.target.value),
+                        percent: e.target.value,
+                        error: undefined,
                       })
                     }
                     data-testid="input-modal-model-percent"
@@ -2027,6 +2041,7 @@ export function AntigravityTracker() {
                       setActiveQuotaModal({
                         ...activeQuotaModal,
                         hoursUntilRenew: e.target.value,
+                        error: undefined,
                       })
                     }
                     data-testid="input-modal-hours-renew"
@@ -2034,7 +2049,18 @@ export function AntigravityTracker() {
                   <span className="cf-help-text">
                     Calculates future renewsAt timestamp by adding these hours to current time.
                   </span>
+                  {parseFloat(activeQuotaModal.hoursUntilRenew) === 0 ? (
+                    <span className="cf-help-text" data-testid="hint-modal-hours-zero">
+                      <strong>0h = renewed right away:</strong> the model will show 100%, the percentage above is
+                      ignored.
+                    </span>
+                  ) : null}
                 </div>
+                {activeQuotaModal.error ? (
+                  <div className="cf-form-error" role="alert" data-testid="error-quota-modal">
+                    {activeQuotaModal.error}
+                  </div>
+                ) : null}
               </div>
 
               <div className="cf-modal-footer">
