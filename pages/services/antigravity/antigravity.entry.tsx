@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import ReactDOM from "react-dom/client";
 import useCustomState from "../../useCustomState";
 import CustomStateGate from "../../CustomStateGate";
+import "../../../lib/popover/popover.css";
 import "./antigravity.entry.css";
 
 /**
@@ -30,7 +31,6 @@ interface AccountUsage {
   models?: Record<string, ModelUsageData>;
   notes?: string;
   disabled?: boolean;
-  updatedAt?: string;
 }
 
 /**
@@ -93,6 +93,33 @@ function getProgressColor(percent: number): string {
   }
 }
 
+// name of the section in the custom state, the data lives under users/<userId>/<SECTION>
+const SECTION = "antigravity_cli";
+
+/**
+ * Link to the data of this page in the Firebase console, built from env exposed in /public/preprocessed.js.
+ * Format: /project/<project id>/database/<database instance>/data/~2Fusers~2F...
+ * ("~2F" is "/" - the console encodes the path as an url component with "~" in place of "%").
+ * Returns undefined when env is not available - then no link is rendered.
+ */
+function firebaseConsoleUrl(userId: string | undefined): string | undefined {
+  const env = (window as any).process?.env || {};
+  const projectId = env.FIREBASE_PROJECT_ID;
+  const databaseUrl = env.FIREBASE_DATABASE_URL;
+  if (!userId || !projectId || !databaseUrl) {
+    return undefined;
+  }
+
+  try {
+    // instance = first part of the host: https://<instance>.firebaseio.com, https://<instance>.<region>.firebasedatabase.app
+    const instance = new URL(databaseUrl).hostname.split(".")[0];
+    const path = encodeURIComponent(`/users/${userId}/${SECTION}`).replace(/%/g, "~");
+    return `https://console.firebase.google.com/project/${projectId}/database/${instance}/data/${path}`;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Main Antigravity AI Usage Tracker Component
  */
@@ -100,6 +127,7 @@ export function AntigravityTracker() {
   const {
     ready,
     username,
+    userId,
     error,
     get,
     set: storageSet,
@@ -107,7 +135,7 @@ export function AntigravityTracker() {
     signIn,
     signOut,
   } = useCustomState<AntigravityDatabaseData>({
-    section: "antigravity_cli",
+    section: SECTION,
   });
 
   /*
@@ -170,7 +198,24 @@ export function AntigravityTracker() {
   const draftSequence = React.useRef<Record<string, number>>({});
 
   // Time simulation state
-  const [isFakeTimeEnabled, setIsFakeTimeEnabled] = useState<boolean>(false);
+  // Off = the panel is collapsed to a single checkbox. Persisted in localStorage so it survives page reloads
+  const [isFakeTimeEnabled, setIsFakeTimeEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("antigravity_fake_time_enabled") === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  function handleFakeTimeEnabledChange(enabled: boolean) {
+    setIsFakeTimeEnabled(enabled);
+    try {
+      localStorage.setItem("antigravity_fake_time_enabled", String(enabled));
+    } catch {
+      // ignore
+    }
+  }
+
   const [fakeTimeOffsetHours, setFakeTimeOffsetHours] = useState<number>(0);
 
   // Account Edit Modal state (for editing email, disabled state, or deleting)
@@ -685,7 +730,6 @@ export function AntigravityTracker() {
 
           const newAccount: AccountUsage = {
             models: initialModels,
-            updatedAt: nowIso,
           };
 
           await set({
@@ -753,7 +797,6 @@ export function AntigravityTracker() {
         const updatedData: AccountUsage = {
           ...existingData,
           disabled: editedDisabledValue,
-          updatedAt: new Date().toISOString(),
         };
 
         if (newEncoded === editingAccountKey) {
@@ -862,7 +905,6 @@ export function AntigravityTracker() {
     const updatedAccount: AccountUsage = {
       ...targetAccount,
       disabled: newDisabled,
-      updatedAt: new Date().toISOString(),
     };
 
     try {
@@ -888,7 +930,6 @@ export function AntigravityTracker() {
       const updatedAccount: AccountUsage = {
         ...targetAccount,
         notes: editedNoteValue,
-        updatedAt: new Date().toISOString(),
       };
 
       try {
@@ -945,7 +986,6 @@ export function AntigravityTracker() {
       const updatedAccount: AccountUsage = {
         ...targetAccount,
         models: currentModels,
-        updatedAt: new Date().toISOString(),
       };
 
       try {
@@ -985,7 +1025,6 @@ export function AntigravityTracker() {
     const updatedAccount: AccountUsage = {
       ...targetAccount,
       models: currentModels,
-      updatedAt: new Date().toISOString(),
     };
 
     try {
@@ -999,6 +1038,41 @@ export function AntigravityTracker() {
       }));
     } catch (err) {
       reportError("Failed to mark model expired now", err);
+    }
+  }
+
+  /*
+   * Confirmation of "Expired Now": one popover for all rows, opened next to the clicked button.
+   * The target is state (question text + "Yes"), visibility is native - click outside, Esc and "No" close it.
+   */
+  const [expiredTarget, setExpiredTarget] = useState<{ encodedEmail: string; modelName: string } | null>(null);
+  const expiredConfirmRef = React.useRef<HTMLDivElement>(null);
+  const expiredConfirmNoRef = React.useRef<HTMLButtonElement>(null);
+
+  function openExpiredConfirm(button: HTMLElement, encodedEmail: string, modelName: string) {
+    setExpiredTarget({ encodedEmail, modelName });
+    // any: "source" option (the anchor) is newer than typescript dom types
+    const popover = expiredConfirmRef.current as any;
+    if (popover) {
+      // still open for another button: close it first, otherwise it stays next to the old one
+      if (popover.matches(":popover-open")) {
+        popover.hidePopover();
+      }
+      popover.showPopover({ source: button });
+      // focus on the safe answer
+      expiredConfirmNoRef.current?.focus();
+    }
+  }
+
+  function closeExpiredConfirm() {
+    (expiredConfirmRef.current as any)?.hidePopover();
+  }
+
+  function handleExpiredConfirmed() {
+    closeExpiredConfirm();
+    if (expiredTarget) {
+      const { encodedEmail, modelName } = expiredTarget;
+      withPending(`expired::${encodedEmail}::${modelName}`, () => handleMarkModelExpiredNow(encodedEmail, modelName));
     }
   }
 
@@ -1044,7 +1118,6 @@ export function AntigravityTracker() {
     const updatedAccount: AccountUsage = {
       ...targetAccount,
       models: currentModels,
-      updatedAt: new Date().toISOString(),
     };
 
     try {
@@ -1282,6 +1355,7 @@ export function AntigravityTracker() {
       return 0;
     });
 
+    const consoleUrl = firebaseConsoleUrl(userId);
     const maxOffsetHours = settings.renewalHours * 2;
     const effectiveNow = isFakeTimeEnabled ? currentTime + fakeTimeOffsetHours * 60 * 60 * 1000 : currentTime;
 
@@ -1314,16 +1388,16 @@ export function AntigravityTracker() {
         </header>
 
         <main className="cf-main-content">
-          {/* Time simulation driver bar */}
+          {/* Time simulation driver bar - only the checkbox when off, sticky with slider and clocks when on */}
           <div
             style={{
-              position: "sticky",
+              position: isFakeTimeEnabled ? "sticky" : "static",
               top: 0,
               zIndex: 100,
               background: "#ffffff",
               border: "1px solid #cbd5e1",
               borderRadius: "6px",
-              padding: "1rem 1.25rem",
+              padding: isFakeTimeEnabled ? "1rem 1.25rem" : "0.4rem 1.25rem",
               boxShadow: "0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1)",
               display: "flex",
               flexDirection: "column",
@@ -1352,7 +1426,7 @@ export function AntigravityTracker() {
                 <input
                   type="checkbox"
                   checked={isFakeTimeEnabled}
-                  onChange={(e) => setIsFakeTimeEnabled(e.target.checked)}
+                  onChange={(e) => handleFakeTimeEnabledChange(e.target.checked)}
                   data-testid="checkbox-fake-time-enabled"
                 />
                 Simulate Future Time
@@ -1361,12 +1435,10 @@ export function AntigravityTracker() {
               <div
                 style={{
                   flex: 1,
-                  display: "flex",
+                  display: isFakeTimeEnabled ? "flex" : "none",
                   alignItems: "center",
                   gap: "0.75rem",
                   minWidth: "260px",
-                  opacity: isFakeTimeEnabled ? 1 : 0.4,
-                  pointerEvents: isFakeTimeEnabled ? "auto" : "none",
                 }}
               >
                 <input
@@ -1406,7 +1478,7 @@ export function AntigravityTracker() {
               style={{
                 fontSize: "0.8rem",
                 color: "#64748b",
-                display: "flex",
+                display: isFakeTimeEnabled ? "flex" : "none",
                 justifyContent: "space-between",
                 flexWrap: "wrap",
                 gap: "0.5rem",
@@ -2043,11 +2115,7 @@ export function AntigravityTracker() {
                                           type="button"
                                           className="cf-btn cf-btn-secondary cf-btn-sm"
                                           style={{ fontSize: "0.7rem", padding: "2px 5px" }}
-                                          onClick={() =>
-                                            withPending(`expired::${draftKey}`, () =>
-                                              handleMarkModelExpiredNow(encodedEmail, modelName),
-                                            )
-                                          }
+                                          onClick={(e) => openExpiredConfirm(e.currentTarget, encodedEmail, modelName)}
                                           disabled={pending[`expired::${draftKey}`]}
                                           title={`Mark expired now (0%, renews in ${settings.renewalHours}h)`}
                                           data-testid={`btn-expired-now-${encodedEmail}-${modelName}`}
@@ -2414,7 +2482,6 @@ export function AntigravityTracker() {
                       const updatedAccount: AccountUsage = {
                         ...targetAccount,
                         disabled: true,
-                        updatedAt: new Date().toISOString(),
                       };
                       try {
                         await set({
@@ -2537,18 +2604,51 @@ export function AntigravityTracker() {
           </div>
         ) : null}
 
-        {/* Footer with Firebase console dashboard link */}
-        <footer className="cf-footer" data-testid="footer-container">
-          Firebase Console:{" "}
-          <a
-            href="https://console.firebase.google.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-            data-testid="link-firebase-dashboard"
-          >
-            https://console.firebase.google.com/
-          </a>
-        </footer>
+        {/* Confirmation of "Expired Now", see openExpiredConfirm. Spread: "popover" is not in types of react 18 */}
+        <div
+          ref={expiredConfirmRef}
+          {...{ popover: "auto" }}
+          data-popover
+          className="top cf-popconfirm"
+          data-testid="popconfirm-expired-now"
+        >
+          {expiredTarget ? (
+            <p>
+              Mark <strong>{expiredTarget.modelName}</strong> of{" "}
+              <strong>{maskEmail(decodeEmailKey(expiredTarget.encodedEmail))}</strong> as expired?
+              <br />
+              Sets 0% and renewal in {settings.renewalHours}h, current values are lost.
+            </p>
+          ) : null}
+          <div className="cf-popconfirm-buttons">
+            <button
+              ref={expiredConfirmNoRef}
+              type="button"
+              className="cf-btn cf-btn-secondary cf-btn-sm"
+              onClick={closeExpiredConfirm}
+              data-testid="button-expired-now-no"
+            >
+              No
+            </button>
+            <button
+              type="button"
+              className="cf-btn cf-btn-danger cf-btn-sm"
+              onClick={handleExpiredConfirmed}
+              data-testid="button-expired-now-yes"
+            >
+              Yes, expired
+            </button>
+          </div>
+        </div>
+
+        {/* Footer with Firebase console dashboard link - straight to the data of this page */}
+        {consoleUrl ? (
+          <footer className="cf-footer" data-testid="footer-container">
+            <a href={consoleUrl} target="_blank" rel="noopener noreferrer" data-testid="link-firebase-dashboard">
+              Data of this page in Firebase Console
+            </a>
+          </footer>
+        ) : null}
       </div>
     );
   } else {

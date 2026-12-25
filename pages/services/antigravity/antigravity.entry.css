@@ -589,3 +589,31 @@ body {
   opacity: 0.55;
   cursor: progress;
 }
+
+/* small question next to the button (native popover, placed by lib/popover/popover.css) */
+.cf-popconfirm {
+  max-width: 320px;
+  padding: 12px 16px;
+  font-size: 0.85rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+
+  p {
+    margin: 0 0 0.75rem;
+    line-height: 1.4;
+  }
+
+  .cf-popconfirm-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+}
+
+/* static text in index.html, visible until react renders the app */
+.cf-boot-loading {
+  margin: 4rem 0;
+  text-align: center;
+  color: #64748b;
+}

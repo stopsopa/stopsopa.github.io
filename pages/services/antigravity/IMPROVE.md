@@ -136,9 +136,8 @@ Handlers become one call each.
 
 - `handleToggleAccountDisabled` (line 573) is never called.
 - `formatTimeLeft` `else` branch and `timeLeftLabel` of renewed states are never displayed (UI prints "Renewed").
-- `updatedAt` is written everywhere and never read.
 
-**Fix.** Remove the first two. `updatedAt`: show it (e.g. in the hover card of the account) or stop writing it.
+**Fix.** Remove both.
 
 ### D4. Defaults defined twice, differently
 
@@ -190,44 +189,6 @@ old values back. No rename, no reorder. Removal is one click without confirmatio
 **Fix.** Popconfirm on remove. Decide: delete the model data from all accounts on removal, or keep it and say so in the
 popconfirm text. Rename / reorder only if needed.
 
-### E3. "Expired Now" is one click, no undo
-
-**Issue.** Sits next to "Set Quota...", sets 0% and a new renewal time immediately.
-
-**Fix.** Popconfirm, or a toast with "Undo" which writes the previous leaf back (cheap after A1).
-
-### E4. Simulation panel is always on screen
-
-**Issue.** A debugging / planning tool is sticky at the top and takes two rows permanently.
-
-**Fix.** Collapse it to a single toggle by default; expand when enabled. Remember the state in localStorage (D5 hook).
-
-### E5. Footer link
-
-**Issue.** Links to the generic `https://console.firebase.google.com/`, not to this data.
-
-**Fix.** Deep link to the database path of the section when the project id is available in env, otherwise remove.
-
-### E6. `index.html`
-
-**Issue.**
-
-- Favicon is loaded from a third party CDN (`files.svgcdn.io`): external dependency and request on every visit, no icon offline.
-- `#root` is empty until the bundle runs: blank page on slow network, nothing at all when the bundle fails or JS is off.
-- No `<meta name="robots" content="noindex">` on a private tool.
-
-**Fix.**
-
-1. Copy the svg to `pages/services/antigravity/favicon.svg` (or `/img/`) and link it locally.
-2. Put a static "Loading..." inside `#root` (React replaces it) and a `<noscript>` message.
-3. Add the `robots` meta.
-
-### E7. `updatedAt`
-
-**Issue.** See D3 - written on every change, never used; with leaf writes (A1) it costs a second write per action.
-
-**Fix.** Decide in D3; when kept, write it as its own leaf only.
-
 ---
 
 ## Suggested order of work
@@ -239,4 +200,4 @@ popconfirm text. Rename / reorder only if needed.
 5. B10, B11 (B8, B9 fixed).
 6. D1 split + D6 tests, then C3 (styles move together with the split).
 7. C1, C2, C5 (skills), C4.
-8. D3 - D5, D7, E.
+8. D3 - D5, D7, E1, E2 (E3 - E7 fixed).

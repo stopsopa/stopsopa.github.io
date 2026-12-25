@@ -272,6 +272,77 @@ Fixed 2026-12-25. What was changed:
 3. Sort "Renews" by `remainingMs` (renewed = 0).
 4. Compute status once per account/model before sorting, sort and render from that.
 
+### E3. "Expired Now" is one click, no undo
+
+Fixed 2026-12-25. What was changed:
+
+- one shared popconfirm (native popover, `popover-react-popconfirm` skill, css from `lib/popover/popover.css`) opened next to
+  the clicked button, focus on "No". Test ids: `popconfirm-expired-now`, `button-expired-now-yes`, `button-expired-now-no`.
+
+
+**Issue.** Sits next to "Set Quota...", sets 0% and a new renewal time immediately.
+
+**Fix.** Popconfirm, or a toast with "Undo" which writes the previous leaf back (cheap after A1).
+
+### E4. Simulation panel is always on screen
+
+Fixed 2026-12-25. What was changed:
+
+- off (default): only the checkbox, not sticky. On: slider and clocks, sticky as before.
+- state remembered in localStorage (`antigravity_fake_time_enabled`), the offset is not (starts from 0).
+
+Not covered: the shared localStorage hook (D5) doesn't exist yet, written the same way as the other two settings.
+
+
+**Issue.** A debugging / planning tool is sticky at the top and takes two rows permanently.
+
+**Fix.** Collapse it to a single toggle by default; expand when enabled. Remember the state in localStorage (D5 hook).
+
+### E5. Footer link
+
+Fixed 2026-12-25. What was changed:
+
+- link goes to `users/<userId>/antigravity_cli` in the console, built from `FIREBASE_PROJECT_ID` and
+  `FIREBASE_DATABASE_URL`; no env = no footer. The email is only in the url, not in the text.
+
+Format of the console url was written from memory, not clicked - to verify.
+
+
+**Issue.** Links to the generic `https://console.firebase.google.com/`, not to this data.
+
+**Fix.** Deep link to the database path of the section when the project id is available in env, otherwise remove.
+
+### E6. `index.html`
+
+Fixed 2026-12-25. What was changed:
+
+- `favicon.svg` stored next to the page, "Loading..." inside `#root`, `<noscript>` message, `robots` noindex.
+
+
+**Issue.**
+
+- Favicon is loaded from a third party CDN (`files.svgcdn.io`): external dependency and request on every visit, no icon offline.
+- `#root` is empty until the bundle runs: blank page on slow network, nothing at all when the bundle fails or JS is off.
+- No `<meta name="robots" content="noindex">` on a private tool.
+
+**Fix.**
+
+1. Copy the svg to `pages/services/antigravity/favicon.svg` (or `/img/`) and link it locally.
+2. Put a static "Loading..." inside `#root` (React replaces it) and a `<noscript>` message.
+3. Add the `robots` meta.
+
+### E7. `updatedAt`
+
+Fixed 2026-12-25. What was changed:
+
+- decision: not written anymore, removed from the type too (also covers the bullet in D3). Nothing reads it, also not
+  `pages/databases/firebase/agy_usage.sh` which uses the same data. Old values in the database stay where they are.
+
+
+**Issue.** See D3 - written on every change, never used; with leaf writes (A1) it costs a second write per action.
+
+**Fix.** Decide in D3; when kept, write it as its own leaf only.
+
 ---
 
 ## Parked

@@ -4,11 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Antigravity AI Usage Tracker</title>
-    <link rel="icon" type="image/svg+xml" href="https://files.svgcdn.io/ix/ai.svg" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="/pages/services/antigravity/favicon.svg" />
     <link rel="stylesheet" href="/dist/antigravity.entry.bundle.css" />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- content of #root is visible only until react renders the app -->
+    <div id="root">
+      <p class="cf-boot-loading">Loading...</p>
+    </div>
+    <noscript>This page needs JavaScript to work.</noscript>
 
     <!-- <alert-box> web component, used by the app to show errors of load / save -->
     <script src="/pages/services/antigravity/alert-box.js"></script>
