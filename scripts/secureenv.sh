@@ -25,7 +25,31 @@ if [ "${1}" != "encode" ] && [ "${1}" != "decode" ]; then
     exit 1;
 fi
 
-source "bash/auth/auth.sh" "?p=github.com/stopsopa/stopsopa.github.io&s=scripts/secureenv.sh" --html --map password PASSWORD <<EEE
+# check early, before asking for the password - no point to bother the user when the tool is missing
+if ! command -v securenv >/dev/null 2>&1; then
+
+    cat <<EEE
+${0} error: cli tool 'securenv' not found in PATH
+
+How to install:
+
+  1. download binary for your platform (each release lists curl / wget commands and SHA-256 checksums):
+       https://github.com/stopsopa/securenv/releases
+
+  2. move it to PATH and make it executable:
+       sudo cp securenv /usr/local/bin/securenv
+       sudo chmod a+x /usr/local/bin/securenv
+
+  3. verify:
+       securenv --help
+
+  later update with: sudo securenv --update
+
+EEE
+    exit 1
+fi
+
+source"bash/auth/auth.sh" "?p=github.com/stopsopa/stopsopa.github.io&s=scripts/secureenv.sh" --html --map password PASSWORD <<EEE
 <script src="https://stopsopa.github.io/alert-webcomponent/alert-box.js"></script>
 
 <div style="max-width: 1000px; margin: 0 auto">
