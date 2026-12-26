@@ -230,7 +230,7 @@ ___auth_main() {
 
     _HELP="$(cat <<EEE
 ${_GREEN}
-Skill securenv-xx - home project: https://github.com/stopsopa/encrypt
+Skill securenv-xx - home project: https://github.com/stopsopa/stopsopa.github.io
 
   Ready use case of this library: "xx secureenv" command (encode .env -> .env.enc, decode .env.enc -> .env
   with securenv cli, password delivered by this script).
