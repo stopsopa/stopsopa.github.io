@@ -223,7 +223,8 @@ ___auth_main() {
 
     # the help is long - the skill and its home project go first, in green, to not get lost
     # (local names with underscore: not to overwrite GREEN / RESET of the calling shell when sourced)
-    _GREEN=$'\033[32m'
+    # green background + black text: plain green text was barely visible on light terminal themes
+    _GREEN=$'\033[42m\033[30m'
 
     _RESET=$'\033[0m'
 
