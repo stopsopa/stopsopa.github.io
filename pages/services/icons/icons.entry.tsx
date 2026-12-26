@@ -37,6 +37,10 @@
  * The third tab: "Install" in a regular browser tab (button installing the app, component InstallTab), "Cache" in
  * the installed app (directory of the cache and the button to pick another one, component CacheTab).
  *
+ * Opening the installed app from outside (terminal, AI - the stopsopa_icons skill does it): links of its own
+ * protocol, open "web+icons://search?q=trash,delete" - the same keys as in the url above (./protocolLink.ts).
+ * The window which is already open is reused ("launch_handler" of manifest.webmanifest).
+ *
  * Clicks on cards are handled by one listener on the grid (data-action on buttons, data-id on the card):
  * there can be thousands of cards, this way they need no callbacks and React.memo keeps them from rerendering.
  */
@@ -48,6 +52,7 @@ import CustomStateGate from "../../CustomStateGate";
 import { Tabs, Tab } from "../../tabs/Tabs.tsx";
 import { Modal } from "../../../lib/popover/PopoverModal.tsx";
 import UrlBar from "./UrlBar";
+import { searchOfLink } from "./protocolLink";
 import { createUseQueryParams } from "../../queryparams/react/useQueryParams.ts";
 
 import "../../tabs/vanilla-tabs.css";
@@ -97,6 +102,14 @@ interface IconsState {
 }
 
 const section = "icons_library";
+
+// Started by a link of the protocol of the installed app (open "web+icons://search?q=trash", ./protocolLink.ts):
+// the link is unpacked into the regular url of the page here, before anything reads the url.
+const searchFromLink = searchOfLink(location.search);
+
+if (searchFromLink !== null) {
+  history.replaceState(history.state, "", `${location.pathname}${searchFromLink}${location.hash}`);
+}
 
 // State kept in the url. One config per component: a component rerenders only when its own keys change.
 const text = { encode: (value: string) => value, decode: (value: string) => value };

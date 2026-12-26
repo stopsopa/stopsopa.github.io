@@ -6,6 +6,15 @@
   "start_url": "/pages/services/icons/index.html?pwa",
   "scope": "/pages/services/icons/",
   "display": "standalone",
+  "protocol_handlers": [
+    {
+      "protocol": "web+icons",
+      "url": "/pages/services/icons/index.html?pwa&link=%s"
+    }
+  ],
+  "launch_handler": {
+    "client_mode": ["navigate-existing", "auto"]
+  },
   "theme_color": "#ffffff",
   "background_color": "#ffffff",
   "icons": [

@@ -38,7 +38,13 @@ Directory where to copy icon svg files in this project is `relative/directory/he
 
 ## 2. Search and show
 
-`index.html`, next to this file, does the search in the browser. It goes through all Iconify collections, so it shows hundreds of icons, where one `better-icons` search stops at 128. Don't search or list icons yourself.
+The picker does the search in the browser. It goes through all Iconify collections, so it shows hundreds of icons, where one `better-icons` search stops at 128. Don't search or list icons yourself.
+
+The picker exists in three places, the block below tries them in this order and prints which one it opened:
+
+1. `app`: the app "Icons" installed from https://stopsopa.github.io/pages/services/icons/index.html (it caches Iconify on the disk and has the library of saved icons), opened with a link of its protocol `web+icons://`.
+2. `browser`: the same page in a tab of the browser, when the app is not installed (nothing handles the protocol, so `open` fails).
+3. `file`: `index.html` next to this file, when nothing could open the url.
 
 Set `SKILL_DIR` to the directory of this file and `PHRASES` to the phrase plus 1-3 useful synonyms, separated by commas (English letters, digits, spaces and `-` only). Run the whole block:
 
@@ -47,19 +53,33 @@ SKILL_DIR="/absolute/path/to/stopsopa_icons"
 PHRASES="trash, delete, bin"
 
 PHRASES="$(printf '%s' "${PHRASES}" | tr -cd 'A-Za-z0-9 ,-')"
-PAGE="$(mktemp -d)/icons.html"
-if sed "s/name=\"icon-query\" content=\"\"/name=\"icon-query\" content=\"${PHRASES}\"/" "${SKILL_DIR}/index.html" > "${PAGE}"; then
-  echo "${PAGE}"
-  if command -v open > /dev/null; then open "${PAGE}"; else xdg-open "${PAGE}"; fi
+QUERY="$(printf '%s' "${PHRASES}" | sed -E 's/ *, */,/g; s/^ +//; s/ +$//; s/ /%20/g')"
+APP="web+icons://search?q=${QUERY}"
+WEB="https://stopsopa.github.io/pages/services/icons/index.html?q=${QUERY}"
+OPEN="xdg-open"
+if command -v open > /dev/null; then OPEN="open"; fi
+
+if "${OPEN}" "${APP}" 2> /dev/null; then
+  echo "app: ${APP}"
+elif "${OPEN}" "${WEB}" 2> /dev/null; then
+  echo "browser: ${WEB}"
+else
+  PAGE="$(mktemp -d)/icons.html"
+  if sed "s/name=\"icon-query\" content=\"\"/name=\"icon-query\" content=\"${PHRASES}\"/" "${SKILL_DIR}/index.html" > "${PAGE}"; then
+    echo "file: ${PAGE}"
+    "${OPEN}" "${PAGE}"
+  fi
 fi
 ```
 
-The phrases go into a copy of the page, because `open` on macOS can drop `?q=` from a file path. When the page is served over http, `?q=trash,delete` works too.
+- Other keys of the url of the page work in both links too: `n` filter by name, `c` collection (prefix, `tabler`), `l` license, `t=library` the tab with saved icons: `web+icons://search?q=trash&n=outline`.
+- The user says the page of the browser can't be reached (offline): run only the `else` part, the local file needs the network just for Iconify.
+- In the local file the phrases go into a copy of the page, because `open` on macOS can drop `?q=` from a file path.
 
 - Opening the page needs no permission. Path only requested: skip opening.
 - Page can't be opened (e.g. remote machine): say so, and give links to `https://icon-sets.iconify.design/?query=<phrase>`.
 
-Then say the page is open and give the full path as a fallback. If the user only wanted to find an icon, ask which one they like. If the icon is part of UI being built, follow "Building UI: icons on the side" below. Mention that a click copies the icon's name, and that the page can filter by name, collection and license, and search other phrases.
+Then say where the picker is open (app, browser or file) and give the printed link or path as a fallback. If the user only wanted to find an icon, ask which one they like. If the icon is part of UI being built, follow "Building UI: icons on the side" below. Mention that a click copies the icon's name, and that the page can filter by name, collection and license, and search other phrases.
 
 ### Building UI: icons on the side
 

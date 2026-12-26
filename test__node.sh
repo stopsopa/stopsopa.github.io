@@ -43,6 +43,7 @@ TESTS=(
   "pages/services/strikethrough/strikethrough.test.ts"
   "pages/services/unicode-styler/unicode-styler.test.ts"
   "pages/services/icons/urlBarAddress.test.ts"
+  "pages/services/icons/protocolLink.test.ts"
 )
 
 if [[ "${1}" = "--help" ]]; then
