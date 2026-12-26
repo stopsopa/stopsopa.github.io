@@ -186,7 +186,7 @@ fi
 # Returns 0 on success, 1 on error (after printing the message to stderr).
 ___auth_main() {
 
-  local _SUFFIX _PREFIX _URL _ENV _SCHEMA _HOST _PORT _SHELL _DIR _0 _SCRIPT _BINARY _ROOT _ARG _MAP _JSON _OUT _TMP _EXPORTS _CODE _GENERATE _GEN_SCRIPT _GEN_EXTRA _GEN_REMOTE _GEN_PROJECT _HELP
+  local _SUFFIX _PREFIX _URL _ENV _SCHEMA _HOST _PORT _SHELL _DIR _0 _SCRIPT _BINARY _ROOT _ARG _MAP _JSON _OUT _TMP _EXPORTS _CODE _GENERATE _GEN_SCRIPT _GEN_EXTRA _GEN_REMOTE _GEN_PROJECT _HELP _GREEN _RESET
 
   _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
   _SHELL="$(basename ${_SHELL//-/})"
@@ -221,8 +221,21 @@ ___auth_main() {
   # No arguments -> stderr + error on purpose: PASSWORD="$(/bin/bash auth.sh)" must not capture the help as the value
   if [[ "${#}" == "0" || "${1}" == "--help" || "${1}" == "-h" ]]; then
 
-    _HELP="$(cat <<EEE
+    # the help is long - the skill and its home project go first, in green, to not get lost
+    # (local names with underscore: not to overwrite GREEN / RESET of the calling shell when sourced)
+    _GREEN=$'\033[32m'
 
+    _RESET=$'\033[0m'
+
+    _HELP="$(cat <<EEE
+${_GREEN}
+Skill securenv-xx - home project: https://github.com/stopsopa/encrypt
+
+  Ready use case of this library: "xx secureenv" command (encode .env -> .env.enc, decode .env.enc -> .env
+  with securenv cli, password delivered by this script).
+  The skill "securenv-xx" mounts it in xx.ts of any project (brings needed files, adds the command to xx.ts,
+  uses --generate to set up the Bitwarden item).
+${_RESET}
 cliauth (${_SCRIPT}) - delivers values (passwords) from password manager (Bitwarden) to cli scripts
 through the browser: opens static landing page /auth.html, the values typed / autofilled there
 are printed to stdout or exported to the calling shell. No backend needed.
@@ -280,13 +293,6 @@ Env vars (all optional):
   AUTH_TIMEOUT=120        seconds to wait for the values
   AUTH_PORT               force port of the temporary listener on 127.0.0.1 (default: free port)
   BROWSER                 the same as --browser
-
-Skill securenv-xx:
-
-  Ready use case of this library: "xx secureenv" command (encode .env -> .env.enc, decode .env.enc -> .env
-  with securenv cli, password delivered by this script).
-  The skill "securenv-xx" mounts it in xx.ts of any project (brings needed files, adds the command to xx.ts,
-  uses --generate to set up the Bitwarden item). Home project of the skill: https://github.com/stopsopa/encrypt
 
 More: comment at the top of ${_SCRIPT}
 
