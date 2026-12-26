@@ -19,7 +19,7 @@
 #   CLIAUTH_SCHEMA, CLIAUTH_HOSTNAME, CLIAUTH_PORT - OPTIONAL, defaults are hardcoded in this script:
 #         CLIAUTH_SCHEMA="https"
 #         CLIAUTH_HOSTNAME="stopsopa.github.io"
-#         CLIAUTH_PORT=""          (empty = default port of the schema)
+#         CLIAUTH_PORT="443"
 #       which gives https://stopsopa.github.io/auth.html...
 #       So nothing has to be defined to use the public page - that is on purpose, to not require
 #       these variables in .env of every project which uses this script.
@@ -186,7 +186,7 @@ fi
 # Returns 0 on success, 1 on error (after printing the message to stderr).
 ___auth_main() {
 
-  local _SUFFIX _PREFIX _URL _ENV _SCHEMA _HOST _PORT _SHELL _DIR _0 _SCRIPT _BINARY _ROOT _ARG _MAP _JSON _OUT _TMP _EXPORTS _CODE _GENERATE _GEN_SCRIPT _GEN_EXTRA _GEN_REMOTE _GEN_PROJECT _HELP _GREEN _RESET
+  local _SUFFIX _PREFIX _URL _ENV _SCHEMA _HOST _PORT _SHELL _DIR _0 _SCRIPT _BINARY _ROOT _ARG _MAP _JSON _OUT _TMP _EXPORTS _CODE _GENERATE _GEN_SCRIPT _GEN_EXTRA _GEN_REMOTE _GEN_PROJECT _HELP _GREEN _RESET _DEFAULT_SCHEMA _DEFAULT_HOSTNAME _DEFAULT_PORT
 
   _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
   _SHELL="$(basename ${_SHELL//-/})"
@@ -288,8 +288,10 @@ Examples:
 Env vars (all optional):
 
   CLIAUTH_SCHEMA, CLIAUTH_HOSTNAME, CLIAUTH_PORT
-                          where /auth.html is, default https://stopsopa.github.io
-                          order: environment > .env in the root of the project > default
+                          where /auth.html is, hardcoded defaults: "https", "stopsopa.github.io", "443"
+                          (https://stopsopa.github.io/auth.html). Each one is overridable:
+                          environment > .env in the root of the project > default, e.g.:
+                          CLIAUTH_SCHEMA="http" CLIAUTH_HOSTNAME="localhost" CLIAUTH_PORT="8080" /bin/bash ${_SCRIPT} ...
   CLIAUTH_NO_BROWSER=true terminal mode (ssh, no browser): fields are asked in the terminal
   AUTH_TIMEOUT=120        seconds to wait for the values
   AUTH_PORT               force port of the temporary listener on 127.0.0.1 (default: free port)
@@ -343,17 +345,32 @@ EEE
     return 1
   fi
 
+  # HARDCODED DEFAULTS of CLIAUTH_SCHEMA, CLIAUTH_HOSTNAME, CLIAUTH_PORT - the public landing page
+  # https://stopsopa.github.io/auth.html. Each one is overridable (separately):
+  #   exported in the environment > .env in the root of the project > these defaults
+  # The default port is used only together with the default schema (it is the port of that schema):
+  # CLIAUTH_SCHEMA="http" without CLIAUTH_PORT means port 80, not http://host:443
+  _DEFAULT_SCHEMA="https"
+
+  _DEFAULT_HOSTNAME="stopsopa.github.io"
+
+  _DEFAULT_PORT="443"
+
   # read the variables from .env (optional file) in a subshell: other variables from .env are not leaked
   # to the calling shell. exportsource.sh without override mode: value already exported in the environment wins
   # (CLIAUTH_SCHEMA, CLIAUTH_HOSTNAME, CLIAUTH_PORT - one per line, in this order)
-  # Hardcoded defaults (the public landing page https://stopsopa.github.io/auth.html) are used for what is
-  # defined neither in the environment nor in .env - to not require these variables in every project.
-  # No default for the port on purpose: empty means default port of the schema, so nothing is added to the url.
+  # Hardcoded defaults (above) are used for what is defined neither in the environment nor in .env -
+  # to not require these variables in every project.
   _ENV="$(
     if [[ -f "${_ROOT}/.env" ]]; then
       eval "$(/bin/bash "${_ROOT}/bash/exportsource.sh" "${_ROOT}/.env")"
     fi
-    printf '%s\n%s\n%s\n' "${CLIAUTH_SCHEMA:-https}" "${CLIAUTH_HOSTNAME:-stopsopa.github.io}" "${CLIAUTH_PORT}"
+    CLIAUTH_SCHEMA="${CLIAUTH_SCHEMA:-${_DEFAULT_SCHEMA}}"
+    CLIAUTH_HOSTNAME="${CLIAUTH_HOSTNAME:-${_DEFAULT_HOSTNAME}}"
+    if [[ -z "${CLIAUTH_PORT}" && "${CLIAUTH_SCHEMA}" == "${_DEFAULT_SCHEMA}" ]]; then
+      CLIAUTH_PORT="${_DEFAULT_PORT}"
+    fi
+    printf '%s\n%s\n%s\n' "${CLIAUTH_SCHEMA}" "${CLIAUTH_HOSTNAME}" "${CLIAUTH_PORT}"
   )"
 
   {

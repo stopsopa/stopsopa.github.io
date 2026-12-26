@@ -31,3 +31,4 @@ pages/utf8/Unicode_Chart.html
 /lib/popover/popover.js
 /pages/services/generator/index.js
 # prettierignore-generated.sh ^^^
+/__linked/
