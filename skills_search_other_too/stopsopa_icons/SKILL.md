@@ -42,7 +42,7 @@ The picker does the search in the browser. It goes through all Iconify collectio
 
 The picker exists in three places, the block below tries them in this order and prints which one it opened:
 
-1. `app`: the app "Icons" installed from https://stopsopa.github.io/pages/services/icons/index.html (it caches Iconify on the disk and has the library of saved icons), opened with a link of its protocol `web+icons://`.
+1. `app`: the app "Icons" installed from https://stopsopa.github.io/pages/services/icons/index.html (it caches Iconify on the disk and has the library of saved icons), opened with a link of its protocol: the address of the page with `web+icons://` in the place of `https://stopsopa.github.io/`.
 2. `browser`: the same page in a tab of the browser, when the app is not installed (nothing handles the protocol, so `open` fails).
 3. `file`: `index.html` next to this file, when nothing could open the url.
 
@@ -54,8 +54,9 @@ PHRASES="trash, delete, bin"
 
 PHRASES="$(printf '%s' "${PHRASES}" | tr -cd 'A-Za-z0-9 ,-')"
 QUERY="$(printf '%s' "${PHRASES}" | sed -E 's/ *, */,/g; s/^ +//; s/ +$//; s/ /%20/g')"
-APP="web+icons://search?q=${QUERY}"
-WEB="https://stopsopa.github.io/pages/services/icons/index.html?q=${QUERY}"
+ADDRESS="pages/services/icons/index.html?q=${QUERY}"
+APP="web+icons://${ADDRESS}"
+WEB="https://stopsopa.github.io/${ADDRESS}"
 OPEN="xdg-open"
 if command -v open > /dev/null; then OPEN="open"; fi
 
@@ -72,7 +73,7 @@ else
 fi
 ```
 
-- Other keys of the url of the page work in both links too: `n` filter by name, `c` collection (prefix, `tabler`), `l` license, `t=library` the tab with saved icons: `web+icons://search?q=trash&n=outline`.
+- Other keys of the url of the page work in both links too: `n` filter by name, `c` collection (prefix, `tabler`), `l` license, `t=library` the tab with saved icons: `web+icons://pages/services/icons/index.html?q=trash&n=outline`.
 - The user says the page of the browser can't be reached (offline): run only the `else` part, the local file needs the network just for Iconify.
 - In the local file the phrases go into a copy of the page, because `open` on macOS can drop `?q=` from a file path.
 

@@ -1,55 +1,81 @@
 /**
- * Tests of ./protocolLink.ts: link of the protocol "web+icons" -> query string of the page.
+ * Tests of ./protocolLink.ts: link of the protocol "web+icons" -> page of the app.
  *
  * /bin/bash test__node.sh pages/services/icons/protocolLink.test.ts
  */
 import { describe, it } from "node:test";
 import assert from "node:assert";
 
-import { searchOfLink } from "./protocolLink.ts";
+import { pageOfLink } from "./protocolLink.ts";
+
+const scope = "/pages/services/icons/";
+const pathname = "/pages/services/icons/index.html";
 
 // what Chrome does with %s of "protocol_handlers"
-const launched = (link: string) => `?pwa&link=${encodeURIComponent(link)}`;
+const launched = (link: string) => ({ pathname, search: `?pwa&link=${encodeURIComponent(link)}`, hash: "" });
 
 describe("describe_test: pages/services/icons/protocolLink.test.ts", () => {
   it("no link", () => {
-    assert.strictEqual(searchOfLink("?pwa&q=trash"), null);
-    assert.strictEqual(searchOfLink(""), null);
+    assert.strictEqual(pageOfLink({ pathname, search: "?pwa&q=trash", hash: "" }, scope), null);
+    assert.strictEqual(pageOfLink({ pathname, search: "", hash: "" }, scope), null);
   });
 
-  it("phrases and filters", () => {
-    assert.strictEqual(
-      searchOfLink(launched("web+icons://search?q=trash,delete&n=outline")),
-      "?pwa=&q=trash,delete&n=outline",
+  it("the link is the address of the page: path, query and hash as they are", () => {
+    assert.deepStrictEqual(
+      pageOfLink(launched("web+icons://pages/services/icons/index.html?q=trash,delete&n=outline#x"), scope),
+      { pathname, search: "?q=trash,delete&n=outline", hash: "#x" },
     );
   });
 
   it("phrase with a space", () => {
-    assert.strictEqual(searchOfLink(launched("web+icons://search?q=arrow%20left,back")), "?pwa=&q=arrow+left,back");
+    assert.deepStrictEqual(
+      pageOfLink(launched("web+icons://pages/services/icons/index.html?q=arrow%20left,back"), scope),
+      { pathname, search: "?q=arrow%20left,back", hash: "" },
+    );
   });
 
-  it("tab", () => {
-    assert.strictEqual(searchOfLink(launched("web+icons://open?t=library&f=trash")), "?pwa=&t=library&f=trash");
+  it("link without a query", () => {
+    assert.deepStrictEqual(pageOfLink(launched("web+icons://pages/services/icons/"), scope), {
+      pathname: "/pages/services/icons/",
+      search: "",
+      hash: "",
+    });
   });
 
-  it("link without a query only opens the app", () => {
-    assert.strictEqual(searchOfLink(launched("web+icons://open")), "?pwa=");
+  it("outside of the scope: only removed", () => {
+    assert.deepStrictEqual(pageOfLink(launched("web+icons://pages/bash/index.html?q=trash"), scope), {
+      pathname,
+      search: "?pwa=",
+      hash: "",
+    });
   });
 
-  it("hash of the link is ignored", () => {
-    assert.strictEqual(searchOfLink(launched("web+icons://search?q=bin#x")), "?pwa=&q=bin");
+  it("'..' can't leave the scope", () => {
+    assert.deepStrictEqual(pageOfLink(launched("web+icons://pages/services/icons/../../bash/index.html"), scope), {
+      pathname,
+      search: "?pwa=",
+      hash: "",
+    });
   });
 
-  it("value of the link wins over the one of the page", () => {
-    assert.strictEqual(searchOfLink(`?q=old&link=${encodeURIComponent("web+icons://search?q=new")}`), "?q=new");
+  it("another host can't be smuggled with extra slashes", () => {
+    assert.deepStrictEqual(pageOfLink(launched("web+icons:////github.com/pages/services/icons/"), scope), {
+      pathname,
+      search: "?pwa=",
+      hash: "",
+    });
   });
 
-  it("not a link of this app: only removed", () => {
-    assert.strictEqual(searchOfLink(launched("https://github.com/?q=trash")), "?pwa=");
-    assert.strictEqual(searchOfLink("?link=abc"), "");
-  });
-
-  it("a link can't carry another link", () => {
-    assert.strictEqual(searchOfLink(launched("web+icons://search?q=bin&link=web%2Bicons%3A%2F%2Fx")), "?pwa=&q=bin");
+  it("not a link of this protocol: only removed", () => {
+    assert.deepStrictEqual(pageOfLink(launched("https://github.com/pages/services/icons/"), scope), {
+      pathname,
+      search: "?pwa=",
+      hash: "",
+    });
+    assert.deepStrictEqual(pageOfLink({ pathname, search: "?link=abc", hash: "#h" }, scope), {
+      pathname,
+      search: "",
+      hash: "#h",
+    });
   });
 });

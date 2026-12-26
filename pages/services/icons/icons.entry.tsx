@@ -38,7 +38,8 @@
  * the installed app (directory of the cache and the button to pick another one, component CacheTab).
  *
  * Opening the installed app from outside (terminal, AI - the stopsopa_icons skill does it): links of its own
- * protocol, open "web+icons://search?q=trash,delete" - the same keys as in the url above (./protocolLink.ts).
+ * protocol: the address of the page with "web+icons://" in the place of "https://<host>/" (./protocolLink.ts),
+ * open "web+icons://pages/services/icons/index.html?q=trash,delete".
  * The window which is already open is reused ("launch_handler" of manifest.webmanifest).
  *
  * Clicks on cards are handled by one listener on the grid (data-action on buttons, data-id on the card):
@@ -52,7 +53,7 @@ import CustomStateGate from "../../CustomStateGate";
 import { Tabs, Tab } from "../../tabs/Tabs.tsx";
 import { Modal } from "../../../lib/popover/PopoverModal.tsx";
 import UrlBar from "./UrlBar";
-import { searchOfLink } from "./protocolLink";
+import { pageOfLink } from "./protocolLink";
 import { createUseQueryParams } from "../../queryparams/react/useQueryParams.ts";
 
 import "../../tabs/vanilla-tabs.css";
@@ -103,12 +104,20 @@ interface IconsState {
 
 const section = "icons_library";
 
-// Started by a link of the protocol of the installed app (open "web+icons://search?q=trash", ./protocolLink.ts):
-// the link is unpacked into the regular url of the page here, before anything reads the url.
-const searchFromLink = searchOfLink(location.search);
+// Started by a link of the protocol of the installed app (./protocolLink.ts):
+//   open "web+icons://pages/services/icons/index.html?q=trash"
+// The page the link points to is set here, before anything reads the url.
+const pageFromLink = pageOfLink(location, "/pages/services/icons/");
 
-if (searchFromLink !== null) {
-  history.replaceState(history.state, "", `${location.pathname}${searchFromLink}${location.hash}`);
+if (pageFromLink !== null) {
+  const target = `${pageFromLink.pathname}${pageFromLink.search}${pageFromLink.hash}`;
+
+  if (pageFromLink.pathname === location.pathname) {
+    history.replaceState(history.state, "", target);
+  } else {
+    // another file of the app: has to be loaded
+    location.replace(target);
+  }
 }
 
 // State kept in the url. One config per component: a component rerenders only when its own keys change.
