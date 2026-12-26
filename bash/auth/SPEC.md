@@ -44,7 +44,11 @@ auth.sh "<suffix>" [--browser <name|path>] [--html] [--json <field> ... | --map 
 - `<suffix>` - required, what goes after `/auth.html`, has to start with `?` or `#`.
   Convention: `?p=<project>&s=<script>` (see "Binding with Bitwarden").
 - url of the page: `${CLIAUTH_SCHEMA}://${CLIAUTH_HOSTNAME}[:${CLIAUTH_PORT}]/auth.html<suffix>`.
-  `CLIAUTH_*` come from `.env` of the project (through `bash/exportsource.sh`), variables already exported win.
+  `CLIAUTH_*` are optional: exported in the environment > `.env` of the project (optional file, through
+  `bash/exportsource.sh`) > defaults hardcoded in `auth.sh` (`https`, `stopsopa.github.io`, empty port =
+  https://stopsopa.github.io/auth.html).
+- `auth.sh --generate <script> [extra query]` only prints the url of the generator:
+  `<prefix>/auth.html?project=<git remote origin as https url>&script=<script>[&<extra query>]`.
   Port is skipped when empty or default for the schema.
 - `--browser` or env var `BROWSER`: macOS application name or `*.app` path (`open -a`), linux/windows binary.
 - `--html`: html from stdin is shown above the fields, its `<script>` tags are executed.
@@ -103,7 +107,7 @@ For pure terminal environment (ssh, server without a browser). Only the exact va
 
 Ignored in this mode: `--html` (stdin is not read), `--browser`, `AUTH_TIMEOUT` (no timeout), `AUTH_PORT`.
 Ctrl+C or closing the terminal: `auth.ts error: ...` on stderr, exit 1.
-`CLIAUTH_SCHEMA`, `CLIAUTH_HOSTNAME`, `CLIAUTH_PORT` are still required: the url is built and printed.
+`CLIAUTH_SCHEMA`, `CLIAUTH_HOSTNAME`, `CLIAUTH_PORT` are still used (or their defaults): the url is built and printed.
 
 ```
 CLIAUTH_NO_BROWSER=true /bin/bash bash/auth/env_vars.sh

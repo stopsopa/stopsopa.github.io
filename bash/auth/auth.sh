@@ -16,16 +16,19 @@
 #
 #   ${CLIAUTH_SCHEMA}://${CLIAUTH_HOSTNAME}[:${CLIAUTH_PORT}]/auth.html<first argument>
 #
-#   CLIAUTH_SCHEMA, CLIAUTH_HOSTNAME, CLIAUTH_PORT - read from .env in the root of the project
-#       (through bash/exportsource.sh), e.g.:
+#   CLIAUTH_SCHEMA, CLIAUTH_HOSTNAME, CLIAUTH_PORT - OPTIONAL, defaults are hardcoded in this script:
 #         CLIAUTH_SCHEMA="https"
 #         CLIAUTH_HOSTNAME="stopsopa.github.io"
-#         CLIAUTH_PORT="443"
-#       gives https://stopsopa.github.io/auth.html...
+#         CLIAUTH_PORT=""          (empty = default port of the schema)
+#       which gives https://stopsopa.github.io/auth.html...
+#       So nothing has to be defined to use the public page - that is on purpose, to not require
+#       these variables in .env of every project which uses this script.
+#       To override: define them in .env in the root of the project (optional file, read through
+#       bash/exportsource.sh) or export them in the environment.
+#       Order: exported in the environment > .env > hardcoded default (each variable separately).
 #       The port is added to the url only when it is not default for the schema:
 #       not for https + 443, not for http + 80, not when CLIAUTH_PORT is empty.
-#       The script fails when .env doesn't exist, CLIAUTH_SCHEMA is not "http" or "https",
-#       CLIAUTH_HOSTNAME is empty or CLIAUTH_PORT is not a number.
+#       The script fails when CLIAUTH_SCHEMA is not "http" or "https" or CLIAUTH_PORT is not a number.
 #       Variables already exported in the environment win over .env, that is the way to run it
 #       against any other server which serves /auth.html and /public/preprocessed.js
 #       (e.g. local dev server of this project):
@@ -56,6 +59,22 @@
 #   Only the exact value "true" switches it on.
 #     CLIAUTH_NO_BROWSER=true /bin/bash bash/auth/env_vars.sh
 #     export CLIAUTH_NO_BROWSER=true      # e.g. in the profile of a server without a browser
+#
+# Generator link: --generate <script> [extra query]
+#   Doesn't capture anything, opens nothing - only prints (stdout) the url of the generator on the landing page
+#   for given script of the current project. The user opens it, creates the login item in Bitwarden
+#   and gets the "?p=...&s=..." string (the first argument for this script) with the ready snippet.
+#     project - "git remote get-url origin" of the repository this script lives in,
+#               normalised to https://<host>/<owner>/<repo> (ssh form and .git suffix are handled)
+#     script  - first argument after --generate: path of the script relative to the root of the project.
+#               The file has to exist (protection against typos - Bitwarden item is matched by that path).
+#     extra query - optional, added as is after "&" (other parameters of the generator, see SPEC.md)
+#
+#   /bin/bash bash/auth/auth.sh --generate scripts/secureenv.sh
+#       https://stopsopa.github.io/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh
+#
+#   /bin/bash bash/auth/auth.sh --generate scripts/secureenv.sh "fields=abcc:ABCC&mode=json"
+#       https://stopsopa.github.io/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh&fields=abcc:ABCC&mode=json
 #
 # Examples:
 #
@@ -164,7 +183,7 @@ fi
 # Returns 0 on success, 1 on error (after printing the message to stderr).
 ___auth_main() {
 
-  local _SUFFIX _PREFIX _URL _ENV _SCHEMA _HOST _PORT _SHELL _DIR _0 _SCRIPT _BINARY _ROOT _ARG _MAP _JSON _OUT _TMP _EXPORTS _CODE
+  local _SUFFIX _PREFIX _URL _ENV _SCHEMA _HOST _PORT _SHELL _DIR _0 _SCRIPT _BINARY _ROOT _ARG _MAP _JSON _OUT _TMP _EXPORTS _CODE _GENERATE _GEN_SCRIPT _GEN_EXTRA _GEN_REMOTE _GEN_PROJECT
 
   _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
   _SHELL="$(basename ${_SHELL//-/})"
@@ -195,12 +214,20 @@ ___auth_main() {
 
   # ${_SCRIPT} instead of ${0} in error messages: when sourced ${0} is the name of the calling script
 
+  # --generate <script> [extra query]: only print the url of the generator (handled below, when the prefix is known)
+  _GENERATE="false"
+
+  if [[ "${1}" == "--generate" ]]; then
+
+    _GENERATE="true"
+  fi
+
   # first argument: what goes after /auth.html (query and/or hash), required
   _SUFFIX="${1}"
 
-  if [[ "${_SUFFIX}" != "?"* && "${_SUFFIX}" != "#"* ]]; then
+  if [[ "${_GENERATE}" == "false" && "${_SUFFIX}" != "?"* && "${_SUFFIX}" != "#"* ]]; then
 
-    echo "${_SCRIPT} error: first argument (query and/or hash to add after /auth.html) is required and has to start with ? or #, it is _SUFFIX=>${_SUFFIX}<, usage: /bin/bash ${_SCRIPT} \"?query=string#hash\" [--browser <name>] [--html] [--json <field> ... | --map <field> <ENV> ...]" >&2
+    echo "${_SCRIPT} error: first argument (query and/or hash to add after /auth.html) is required and has to start with ? or #, it is _SUFFIX=>${_SUFFIX}<, usage: /bin/bash ${_SCRIPT} \"?query=string#hash\" [--browser <name>] [--html] [--json <field> ... | --map <field> <ENV> ...] or /bin/bash ${_SCRIPT} --generate <script> [extra query]" >&2
 
     return 1
   fi
@@ -216,19 +243,17 @@ ___auth_main() {
     return 1
   fi
 
-  if [[ ! -f "${_ROOT}/.env" ]]; then
-
-    echo "${_SCRIPT} error: file >${_ROOT}/.env< doesn't exist, CLIAUTH_SCHEMA, CLIAUTH_HOSTNAME and CLIAUTH_PORT are expected to be defined there" >&2
-
-    return 1
-  fi
-
-  # read the variables from .env in a subshell: other variables from .env are not leaked
+  # read the variables from .env (optional file) in a subshell: other variables from .env are not leaked
   # to the calling shell. exportsource.sh without override mode: value already exported in the environment wins
   # (CLIAUTH_SCHEMA, CLIAUTH_HOSTNAME, CLIAUTH_PORT - one per line, in this order)
+  # Hardcoded defaults (the public landing page https://stopsopa.github.io/auth.html) are used for what is
+  # defined neither in the environment nor in .env - to not require these variables in every project.
+  # No default for the port on purpose: empty means default port of the schema, so nothing is added to the url.
   _ENV="$(
-    eval "$(/bin/bash "${_ROOT}/bash/exportsource.sh" "${_ROOT}/.env")"
-    printf '%s\n%s\n%s\n' "${CLIAUTH_SCHEMA}" "${CLIAUTH_HOSTNAME}" "${CLIAUTH_PORT}"
+    if [[ -f "${_ROOT}/.env" ]]; then
+      eval "$(/bin/bash "${_ROOT}/bash/exportsource.sh" "${_ROOT}/.env")"
+    fi
+    printf '%s\n%s\n%s\n' "${CLIAUTH_SCHEMA:-https}" "${CLIAUTH_HOSTNAME:-stopsopa.github.io}" "${CLIAUTH_PORT}"
   )"
 
   {
@@ -239,21 +264,21 @@ ___auth_main() {
 
   if [[ "${_SCHEMA}" != "http" && "${_SCHEMA}" != "https" ]]; then
 
-    echo "${_SCRIPT} error: CLIAUTH_SCHEMA=>${_SCHEMA}< from >${_ROOT}/.env< should be 'http' or 'https'" >&2
+    echo "${_SCRIPT} error: CLIAUTH_SCHEMA=>${_SCHEMA}< (environment or >${_ROOT}/.env<) should be 'http' or 'https'" >&2
 
     return 1
   fi
 
   if [[ -z "${_HOST}" ]]; then
 
-    echo "${_SCRIPT} error: CLIAUTH_HOSTNAME is not defined or empty in >${_ROOT}/.env<" >&2
+    echo "${_SCRIPT} error: CLIAUTH_HOSTNAME is empty (environment or >${_ROOT}/.env<)" >&2
 
     return 1
   fi
 
   if [[ ! "${_PORT}" =~ ^[0-9]*$ ]]; then
 
-    echo "${_SCRIPT} error: CLIAUTH_PORT=>${_PORT}< from >${_ROOT}/.env< should be a number or empty" >&2
+    echo "${_SCRIPT} error: CLIAUTH_PORT=>${_PORT}< (environment or >${_ROOT}/.env<) should be a number or empty" >&2
 
     return 1
   fi
@@ -264,6 +289,67 @@ ___auth_main() {
   if [[ -n "${_PORT}" && "${_SCHEMA}:${_PORT}" != "https:443" && "${_SCHEMA}:${_PORT}" != "http:80" ]]; then
 
     _PREFIX="${_PREFIX}:${_PORT}"
+  fi
+
+  # --generate: print the url of the generator for given script of this project and finish
+  if [[ "${_GENERATE}" == "true" ]]; then
+
+    # "${@}" after the shift above: <script> [extra query]
+    _GEN_SCRIPT="${1#./}"
+
+    _GEN_EXTRA="${2#&}"
+
+    if [[ -z "${_GEN_SCRIPT}" ]]; then
+
+      echo "${_SCRIPT} error: --generate requires path of the script relative to the root of the project, usage: /bin/bash ${_SCRIPT} --generate <script> [extra query]" >&2
+
+      return 1
+    fi
+
+    if [[ ! -f "${_ROOT}/${_GEN_SCRIPT}" ]]; then
+
+      echo "${_SCRIPT} error: --generate: script _GEN_SCRIPT=>${_GEN_SCRIPT}< doesn't exist in the root of the project >${_ROOT}< (the path has to be relative to that directory)" >&2
+
+      return 1
+    fi
+
+    if ! _GEN_REMOTE="$(git -C "${_ROOT}" remote get-url origin 2> /dev/null)"; then
+
+      echo "${_SCRIPT} error: --generate: 'git -C \"${_ROOT}\" remote get-url origin' failed - not a git repository or no remote 'origin'" >&2
+
+      return 1
+    fi
+
+    # normalise to https://<host>/<owner>/<repo>:
+    #   git@github.com:owner/repo.git            -> https://github.com/owner/repo
+    #   ssh://git@github.com[:22]/owner/repo.git -> https://github.com/owner/repo
+    #   https://user:token@github.com/owner/repo -> https://github.com/owner/repo (credentials never land in the url)
+    _GEN_PROJECT="$(
+      printf '%s\n' "${_GEN_REMOTE}" | sed -E \
+        -e 's#/+$##' \
+        -e 's#\.git$##' \
+        -e 's#^ssh://([^@/]+@)?([^/:]+)(:[0-9]+)?/#https://\2/#' \
+        -e 's#^[^@/:]+@([^:/]+):#https://\1/#' \
+        -e 's#^(https?://)[^/@]+@#\1#'
+    )"
+
+    if [[ "${_GEN_PROJECT}" != "http://"* && "${_GEN_PROJECT}" != "https://"* ]]; then
+
+      echo "${_SCRIPT} error: --generate: can't turn the remote _GEN_REMOTE=>${_GEN_REMOTE}< into http(s) url, got _GEN_PROJECT=>${_GEN_PROJECT}<" >&2
+
+      return 1
+    fi
+
+    _URL="${_PREFIX}/auth.html?project=${_GEN_PROJECT}&script=${_GEN_SCRIPT}"
+
+    if [[ -n "${_GEN_EXTRA}" ]]; then
+
+      _URL="${_URL}&${_GEN_EXTRA}"
+    fi
+
+    printf '%s\n' "${_URL}"
+
+    return 0
   fi
 
   _URL="${_PREFIX}/auth.html${_SUFFIX}"
