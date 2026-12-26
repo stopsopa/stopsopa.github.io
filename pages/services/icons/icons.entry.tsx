@@ -20,7 +20,11 @@
  *
  * Stored tree: icons/<symbol> = SavedIcon. Symbols of Iconify are [a-z0-9-]:[a-z0-9-], so safe as firebase key.
  *
- * Url: ?q=trash,delete starts the search on load (as in the skill).
+ * Url: ?q=trash,delete starts the search on load (as in the skill). Every submitted search writes its phrases
+ * there (history.pushState), so the url is a link to that search and back / forward walk through searches.
+ *
+ * Installed as an app the window has no address bar of the browser, so the page renders its own one at the top:
+ * ./UrlBar.tsx (back, forward, the address, reload, copy; logic of typed addresses: ./urlBarAddress.ts).
  *
  * Installed as an app (PWA: manifest.webmanifest, "Install" in the address bar of Chrome): the app doesn't start
  * until a directory of the disk is picked (component DirectoryGate), and everything fetched from Iconify is cached
@@ -39,6 +43,7 @@ import useCustomState from "../../useCustomState";
 import CustomStateGate from "../../CustomStateGate";
 import { Tabs, Tab } from "../../tabs/Tabs.tsx";
 import { Modal } from "../../../lib/popover/PopoverModal.tsx";
+import UrlBar from "./UrlBar";
 
 import "../../tabs/vanilla-tabs.css";
 import "../../../lib/popover/popover.css";
@@ -419,8 +424,38 @@ function SearchTab({ saved, cache, copy, onSave }: SearchTabProps) {
       start(query);
     }
 
-    return () => observerRef.current?.disconnect();
+    // back / forward: the search of the url the window went to
+    const onPopState = () => {
+      const text = new URLSearchParams(location.search).get("q") ?? "";
+      setQuery(text);
+      start(text);
+    };
+    window.addEventListener("popstate", onPopState);
+
+    return () => {
+      observerRef.current?.disconnect();
+      window.removeEventListener("popstate", onPopState);
+    };
   }, []);
+
+  // the submitted search lands in the url: ?q=trash,delete
+  function rememberInUrl(text: string) {
+    const url = new URL(location.href);
+    const phrases = parsePhrases(text);
+
+    if (phrases.length > 0) {
+      url.searchParams.set("q", phrases.join(","));
+    } else {
+      url.searchParams.delete("q");
+    }
+
+    // commas readable, as in links written by hand
+    url.search = url.search.replaceAll("%2C", ",");
+
+    if (url.href !== location.href) {
+      history.pushState(null, "", url);
+    }
+  }
 
   // watch cards which still have no picture
   useEffect(() => {
@@ -492,6 +527,7 @@ function SearchTab({ saved, cache, copy, onSave }: SearchTabProps) {
           data-testid="icon-search-form"
           onSubmit={(e) => {
             e.preventDefault();
+            rememberInUrl(query);
             start(query);
           }}
         >
@@ -1335,4 +1371,13 @@ const App = ({ cache, onChangeDirectory }: AppProps) => {
 const appContainer = document.getElementById("root");
 if (appContainer) {
   createRoot(appContainer).render(<Main />);
+}
+
+// The installed app has no address bar of the browser: the page renders its own one (./UrlBar.tsx),
+// in a React root of its own, so it is there also while DirectoryGate is shown instead of the app.
+const urlBarContainer = document.getElementById("icons_urlbar");
+if (urlBarContainer && isPwa()) {
+  // class: padding of <body> for the fixed bar (UrlBar.css)
+  document.documentElement.classList.add("icons_urlbar_on");
+  createRoot(urlBarContainer).render(<UrlBar />);
 }

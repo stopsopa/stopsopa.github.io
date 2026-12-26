@@ -1,0 +1,130 @@
+/*
+  Look of the address bar of the installed app "Icons" (UrlBar.tsx), bundled to /dist/icons.entry.bundle.css.
+  Plain css of the component, not gcp-css fields: those have a floating label and a bigger height.
+  "Glued": the input has no right border and only its left corners round, reload has no round corners and
+  no right border, copy (the last one) has the right corners round.
+  All classes have prefix "icons_urlbar".
+*/
+:root {
+  --icons-urlbar-height: 38px;
+}
+
+/* class set by icons.entry.tsx only when the bar is rendered: the fixed bar covers nothing */
+html.icons_urlbar_on body {
+  padding-top: calc(var(--icons-urlbar-height) + 16px);
+}
+
+.icons_urlbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  height: var(--icons-urlbar-height);
+  padding: 5px 8px;
+  background: #f1f3f4;
+  border-bottom: 1px solid #dadce0;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 32px;
+    padding: 0;
+    border: 1px solid #c4c7c5;
+    background: #fff;
+    color: #3c4043;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: #e8f0fe;
+      color: #0b62d6;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #0b62d6;
+      outline-offset: -2px;
+    }
+
+    &:disabled {
+      color: #bdc1c6;
+      cursor: default;
+    }
+
+    svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  .icons_urlbar_history {
+    display: flex;
+    margin-right: 8px;
+
+    button:first-child {
+      border-right: 0;
+      border-radius: 4px 0 0 4px;
+    }
+
+    button:last-child {
+      border-radius: 0 4px 4px 0;
+    }
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 0 8px;
+    border: 1px solid #c4c7c5;
+    border-right: 0;
+    border-radius: 4px 0 0 4px;
+    background: #fff;
+    color: #1c1c1c;
+    font: 13px/1 ui-monospace, Menlo, monospace;
+
+    &:focus {
+      outline: 2px solid #0b62d6;
+      outline-offset: -2px;
+    }
+
+    &.icons_urlbar_invalid {
+      border-color: #d93025;
+      color: #d93025;
+      background: #fce8e6;
+
+      &:focus {
+        outline-color: #d93025;
+      }
+    }
+  }
+
+  .icons_urlbar_reload {
+    border-right: 0;
+  }
+
+  .icons_urlbar_copy {
+    border-radius: 0 4px 4px 0;
+  }
+}
+
+/* in the top layer (native popover), placed by lib/popover/popover.css.
+   NOTICE: no "display" here - it would show the closed popover */
+.icons_urlbar_tip {
+  --popover-offset: 6px;
+  max-width: min(560px, calc(100vw - 16px));
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: #3c4043;
+  color: #fff;
+  font-size: 12px;
+
+  &.icons_urlbar_tip_error {
+    background: #d93025;
+  }
+}
