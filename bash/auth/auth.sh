@@ -60,6 +60,9 @@
 #     CLIAUTH_NO_BROWSER=true /bin/bash bash/auth/env_vars.sh
 #     export CLIAUTH_NO_BROWSER=true      # e.g. in the profile of a server without a browser
 #
+# Help page: --help (or -h) prints it to stdout (exit 0). No arguments at all: the same page on stderr and exit 1
+#   (stderr, to not let PASSWORD="$(/bin/bash bash/auth/auth.sh)" capture the help as the value).
+#
 # Generator link: --generate <script> [extra query]
 #   Doesn't capture anything, opens nothing - only prints (stdout) the url of the generator on the landing page
 #   for given script of the current project. The user opens it, creates the login item in Bitwarden
@@ -183,7 +186,7 @@ fi
 # Returns 0 on success, 1 on error (after printing the message to stderr).
 ___auth_main() {
 
-  local _SUFFIX _PREFIX _URL _ENV _SCHEMA _HOST _PORT _SHELL _DIR _0 _SCRIPT _BINARY _ROOT _ARG _MAP _JSON _OUT _TMP _EXPORTS _CODE _GENERATE _GEN_SCRIPT _GEN_EXTRA _GEN_REMOTE _GEN_PROJECT
+  local _SUFFIX _PREFIX _URL _ENV _SCHEMA _HOST _PORT _SHELL _DIR _0 _SCRIPT _BINARY _ROOT _ARG _MAP _JSON _OUT _TMP _EXPORTS _CODE _GENERATE _GEN_SCRIPT _GEN_EXTRA _GEN_REMOTE _GEN_PROJECT _HELP
 
   _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
   _SHELL="$(basename ${_SHELL//-/})"
@@ -213,6 +216,96 @@ ___auth_main() {
   _ROOT="$(cd "${_DIR}/../.." && pwd)"
 
   # ${_SCRIPT} instead of ${0} in error messages: when sourced ${0} is the name of the calling script
+
+  # help page: --help (stdout, code 0) or no arguments at all (stderr, code 1).
+  # No arguments -> stderr + error on purpose: PASSWORD="$(/bin/bash auth.sh)" must not capture the help as the value
+  if [[ "${#}" == "0" || "${1}" == "--help" || "${1}" == "-h" ]]; then
+
+    _HELP="$(cat <<EEE
+
+cliauth (${_SCRIPT}) - delivers values (passwords) from password manager (Bitwarden) to cli scripts
+through the browser: opens static landing page /auth.html, the values typed / autofilled there
+are printed to stdout or exported to the calling shell. No backend needed.
+
+Usage:
+
+  /bin/bash ${_SCRIPT} "?query=string#hash" [--browser <name>] [--html] [--json <field> ... | --map <field> <ENV> ...]
+  source    ${_SCRIPT} "?query=string#hash" [--browser <name>] [--html] [--json <field> ... | --map <field> <ENV> ...]
+  /bin/bash ${_SCRIPT} --generate <script> [extra query]
+  /bin/bash ${_SCRIPT} --help
+
+  first argument   everything what goes after /auth.html, has to start with ? or # (just "?" when nothing needed).
+                   Password manager matches the login item by it, normally "?p=<project>&s=<script>" - see --generate
+  --browser <name> particular browser (name or path), also BROWSER env var
+  --html           html from stdin (heredoc) is shown on the page above the fields
+  --json <field>.. executed: one line of json on stdout, sourced: json in \${JSON_STDOUT}
+  --map <field> <ENV>..
+                   executed: ENV='value' lines on stdout, sourced: variables exported to the calling shell
+  (no --json / --map: one field, its value on stdout)
+
+Examples:
+
+  PASSWORD="\$(/bin/bash ${_SCRIPT} "?p=github.com/owner/repo&s=scripts/my.sh")"
+
+  source ${_SCRIPT} "?p=github.com/owner/repo&s=scripts/my.sh" --map username MY_USER password MY_PASS
+
+  source ${_SCRIPT} "?p=github.com/owner/repo&s=scripts/my.sh" --html --map password PASSWORD <<EOF
+  <h2>Password for my script</h2>
+  EOF
+
+--generate <script> [extra query]
+
+  Start here when you add this library to a new script.
+  Specify the path to the script in which you will use this library (relative to the root of the project,
+  the file has to exist) and it will generate (print to stdout) the link to the generator on the landing page:
+
+    /bin/bash ${_SCRIPT} --generate scripts/secureenv.sh
+
+    https://stopsopa.github.io/auth.html?project=https://github.com/owner/repo&script=scripts/secureenv.sh
+
+  "project" is taken from "git remote get-url origin" of this repository, "script" is the given path.
+  Open that link: it guides through creating the login item in Bitwarden for that script
+  and gives ready snippet with the first argument ("?p=...&s=...") to paste into the script.
+  Nothing is captured and no browser is opened in this mode.
+  [extra query] - other parameters of the generator, added as is, e.g.:
+
+    /bin/bash ${_SCRIPT} --generate scripts/secureenv.sh "fields=abcc:ABCC&mode=json"
+
+Env vars (all optional):
+
+  CLIAUTH_SCHEMA, CLIAUTH_HOSTNAME, CLIAUTH_PORT
+                          where /auth.html is, default https://stopsopa.github.io
+                          order: environment > .env in the root of the project > default
+  CLIAUTH_NO_BROWSER=true terminal mode (ssh, no browser): fields are asked in the terminal
+  AUTH_TIMEOUT=120        seconds to wait for the values
+  AUTH_PORT               force port of the temporary listener on 127.0.0.1 (default: free port)
+  BROWSER                 the same as --browser
+
+Skill securenv-xx:
+
+  Ready use case of this library: "xx secureenv" command (encode .env -> .env.enc, decode .env.enc -> .env
+  with securenv cli, password delivered by this script).
+  The skill "securenv-xx" mounts it in xx.ts of any project (brings needed files, adds the command to xx.ts,
+  uses --generate to set up the Bitwarden item). Home project of the skill: https://github.com/stopsopa/encrypt
+
+More: comment at the top of ${_SCRIPT}
+
+EEE
+)"
+
+    if [[ "${#}" == "0" ]]; then
+
+      printf '%s\n\n' "${_HELP}" >&2
+
+      echo "${_SCRIPT} error: no arguments given - help printed above" >&2
+
+      return 1
+    fi
+
+    printf '%s\n\n' "${_HELP}"
+
+    return 0
+  fi
 
   # --generate <script> [extra query]: only print the url of the generator (handled below, when the prefix is known)
   _GENERATE="false"
