@@ -806,11 +806,11 @@ function AiMdTab({ saved, copy }: AiMdTabProps) {
   const dir = directory.trim().replace(/^(\.?\/)+/, "").replace(/\/+$/, "");
 
   const lines = Object.values(saved ?? {})
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt)) // oldest first, as a list grown by appending
     .map((icon) => {
       const file = `${icon.id.replace(":", "-")}.svg`;
       return `- [${icon.phrases}](${dir ? `${dir}/` : ""}${file}) \`${icon.id}\``;
-    });
+    })
+    .sort((a, b) => a.localeCompare(b)); // rows in alphabetical order: by phrases, a row starts with them
 
   const text = [
     "# stopsopa-icon",
