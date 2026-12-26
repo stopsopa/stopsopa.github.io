@@ -57,7 +57,7 @@ ai linkrepo
   Its exit code is ignored.
 - missing (renamed, moved, deleted): silently skipped, flow continues like nothing happened.
 
-The same check is also a position of `ai status`: `pages/ai/xx/status/scripts/vite_watch.sh` (uses this tool, no questions).
+The same check is also a position of `ai status`: `pages/ai/xx/status/scripts/vite_watch.sh` (uses this tool, one question for all configs).
 
 ## vscode settings: not here, in "ai status"
 

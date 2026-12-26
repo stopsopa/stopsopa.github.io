@@ -10,7 +10,9 @@
 #   CHECK: directory ./__linked doesn't exist (nothing to ignore),
 #          or no vite config in current directory and its subdirectories,
 #          or every config found has in server.watch.ignored: '**/__linked/**', '**/build/**', '**/cdn/**'
-#   FIX:   adds what is missing to every config, in place (comments and formatting stay)
+#   FIX:   1. prints the search (find), configs found and for each of them what is missing and where it will be added
+#          2. one question for all of them (bash/prompt/radio.sh): no (default, also esc and without terminal) / yes
+#          3. yes: adds what is missing to every config, in place (comments and formatting stay)
 #
 # - vite config: vite.config.js .mjs .ts .cjs .mts .cts, searched with find in current directory and all subdirectories.
 #   Directories never entered: node_modules, .git, .venv, __linked (configs of linked repositories are not ours)
@@ -25,7 +27,7 @@
 # Called by ../status.sh, contract of scripts: ../DESING_STATUS.md
 #   cd /any/project (its root)
 #   /bin/bash /path/to/vite_watch.sh --label   # prints "ERROR ..." or "CORRECT ...", changes nothing
-#   /bin/bash /path/to/vite_watch.sh           # fix, safe to repeat. Exit code 0 = done, 1 = error
+#   /bin/bash /path/to/vite_watch.sh           # fix, safe to repeat. Exit code 0 = done or skipped, 1 = error
 #
 
 GRAY=$'\033[38;5;244m'
@@ -50,6 +52,11 @@ esac
 
 _PWD="$(pwd)"
 
+# needed only to reach the menu: bash/prompt/radio.sh
+_ROOT="$(cd "${_DIR}/../../../../.." && pwd)"
+
+RADIO="${_ROOT}/bash/prompt/radio.sh"
+
 # commit note, see pages/ai/PROMPT.md "Commit notes". Optional: never changes the result of this script
 COMMITS_MANAGER="${_DIR}/git_auto_commit/commits_manager.sh"
 
@@ -60,6 +67,17 @@ TOOL="${_DIR}/../../linkrepo/linkrepo_vite_patch.ts"
 export NODE_OPTIONS=
 
 SUBJECT="vite watcher"
+
+# the search for vite configs, executed in current directory. Also printed (function searched), so one place
+# the same search is in linkrepo_vite_patch.sh
+FIND=(
+  find .
+  "(" -type d "(" -name "node_modules" -o -name ".git" -o -name ".venv" -o -name "__linked" ")" -prune ")"
+  -o "(" -type f "("
+    -name "vite.config.js" -o -name "vite.config.mjs" -o -name "vite.config.ts"
+    -o -name "vite.config.cjs" -o -name "vite.config.mts" -o -name "vite.config.cts"
+  ")" -print ")"
+)
 
 # sets REASON, FOUND (all configs), MISSING (configs to patch), BROKEN (configs which can't be patched):
 # paths relative to current directory, one in each line
@@ -79,15 +97,7 @@ function check {
     return 0
   fi
 
-  # the same search as in linkrepo_vite_patch.sh
-  FOUND="$(
-    cd "${_PWD}" && find . \
-      \( -type d \( -name 'node_modules' -o -name '.git' -o -name '.venv' -o -name '__linked' \) -prune \) \
-      -o \( -type f \( \
-        -name 'vite.config.js' -o -name 'vite.config.mjs' -o -name 'vite.config.ts' \
-        -o -name 'vite.config.cjs' -o -name 'vite.config.mts' -o -name 'vite.config.cts' \
-      \) -print \) 2> /dev/null | sed 's#^\./##' | sort
-  )"
+  FOUND="$(cd "${_PWD}" && "${FIND[@]}" 2> /dev/null | sed 's#^\./##' | sort)"
 
   if [[ -z "${FOUND}" ]]; then
 
@@ -122,7 +132,7 @@ function check {
 
   if [[ -n "${MISSING}" ]]; then
 
-    REASON="server.watch.ignored of $(short_list "${MISSING}") has not all of __linked, build, cdn, pick to add what is missing"
+    REASON="__linked, build or cdn not ignored in $(short_list "${MISSING}"), pick to add"
 
     if [[ -n "${BROKEN}" ]]; then
 
@@ -158,6 +168,27 @@ function short_list {
 
     echo "${1//$'\n'/, }"
   fi
+}
+
+# prints how vite configs were searched and what was found (nothing when the search was not needed)
+function searched {
+
+  if [[ ! -d "${_PWD}/__linked" ]]; then
+
+    return 0
+  fi
+
+  cat <<EEE
+${GRAY}
+vite configs searched in ${_PWD} with:
+
+  $(printf '%q ' "${FIND[@]}")
+
+found:
+
+${FOUND:-nothing}
+${RESET}
+EEE
 }
 
 # the menu of status.sh covers the output, so it has to wait until the output is read
@@ -203,6 +234,8 @@ case "${1}" in
       fail "${REASON}, pwd=>$(pwd)<"
     fi
 
+    searched
+
     if [[ "${CODE}" = "0" ]]; then
 
       echo "${GREEN}${SUBJECT}: ${REASON}${RESET}"
@@ -216,9 +249,37 @@ case "${1}" in
 
     if [[ -n "${MISSING}" ]]; then
 
+      # everything is presented first: what was found in each config, what is missing and where it will be added
       while IFS= read -r NAME; do
 
-        # prints what was added and where
+        cat <<EEE
+${NAME}:
+${GRAY}
+$(node "${TOOL}" check "${_PWD}/${NAME}" 2>&1)
+${RESET}
+EEE
+      done <<< "${MISSING}"
+
+      echo "patch what is listed above? (esc = no)"
+      echo ""
+
+      # "no" is first = default, also without terminal. Not zero exit code = esc
+      if ! ANSWER="$(/bin/bash "${RADIO}" --list <(printf '%s\n' "no: nothing will be modified" "yes: add what is missing to: ${MISSING//$'\n'/, }"))"; then
+
+        ANSWER="no"
+      fi
+
+      if [[ "${ANSWER}" != "yes" ]]; then
+
+        echo "${SUBJECT}: skipped, nothing is modified"
+
+        pause
+
+        exit 0
+      fi
+
+      while IFS= read -r NAME; do
+
         if node "${TOOL}" write "${_PWD}/${NAME}"; then
 
           echo "${GREEN}${SUBJECT}: done ${NAME}${RESET}"
