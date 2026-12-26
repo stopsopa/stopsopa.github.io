@@ -148,7 +148,8 @@ the string returned by the user:
 source "bash/auth/auth.sh" "<string from the user>" --html --map password PASSWORD <<EEE
 ```
 
-Nothing else in that file changes.
+Nothing else in that file changes. (Exception: when the downloaded line is `source"bash/auth/auth.sh"` - no space
+after `source`, a bug of one published version - add the space, the script doesn't work without it.)
 
 ### 5. `.env`
 
