@@ -382,9 +382,13 @@ EEE
 fi
 
 if [[ "${FORCE}" == "0" ]]; then
-  read -r -p "Rewrite the history? [y/N]: " ANSWER
+  echo "Rewrite the history?"
 
-  if [[ "${ANSWER}" != "y" && "${ANSWER}" != "Y" ]]; then
+  # menu bash/prompt/radio.sh (4 levels up = root of the project): "no" is first = preselected,
+  # it is also returned when there is nobody to ask. Esc = nothing returned, treated as "no" too
+  ANSWER="$(/bin/bash "${_DIR}/../../../../bash/prompt/radio.sh" --list <(printf 'no: stop, nothing changes\nyes: rewrite the history\n') --preselected <(echo "no") || true)"
+
+  if [[ "${ANSWER}" != "yes" ]]; then
     echo "stopped, nothing changed"
     exit 0
   fi
