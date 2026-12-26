@@ -20,8 +20,12 @@
  *
  * Stored tree: icons/<symbol> = SavedIcon. Symbols of Iconify are [a-z0-9-]:[a-z0-9-], so safe as firebase key.
  *
- * Url: ?q=trash,delete starts the search on load (as in the skill). Every submitted search writes its phrases
- * there (history.pushState), so the url is a link to that search and back / forward walk through searches.
+ * Url (pages/queryparams, configs below the imports): everything typed or selected is kept in the query string,
+ * so a reload or a copied link opens the page in the same state:
+ *   t - selected tab (back / forward of the browser walk through tabs)
+ *   q - phrases of the search, ?q=trash,delete starts the search on load (as in the skill)
+ *   n, c, l - filters of the found icons: name, collection, license
+ *   f - filter of the library, d - directory of svg files of the tab "ai.md"
  *
  * Installed as an app the window has no address bar of the browser, so the page renders its own one at the top:
  * ./UrlBar.tsx (back, forward, the address, reload, copy; logic of typed addresses: ./urlBarAddress.ts).
@@ -44,6 +48,7 @@ import CustomStateGate from "../../CustomStateGate";
 import { Tabs, Tab } from "../../tabs/Tabs.tsx";
 import { Modal } from "../../../lib/popover/PopoverModal.tsx";
 import UrlBar from "./UrlBar";
+import { createUseQueryParams } from "../../queryparams/react/useQueryParams.ts";
 
 import "../../tabs/vanilla-tabs.css";
 import "../../../lib/popover/popover.css";
@@ -92,6 +97,39 @@ interface IconsState {
 }
 
 const section = "icons_library";
+
+// State kept in the url. One config per component: a component rerenders only when its own keys change.
+const text = { encode: (value: string) => value, decode: (value: string) => value };
+
+/** the last tab is "Install" in a regular browser tab and "Cache" in the installed app */
+const TABS = ["search", "library", "aimd", "more"] as const;
+
+type TabName = (typeof TABS)[number];
+
+const { useQueryParams: useTabParams } = createUseQueryParams({
+  tab: {
+    default: "search" as TabName,
+    key: "t",
+    history: "push",
+    encode: (value) => value,
+    decode: (value) => (TABS.includes(value as TabName) ? (value as TabName) : "search"),
+  },
+});
+
+const { useQueryParams: useSearchParams } = createUseQueryParams({
+  query: { default: "", key: "q", fastChanging: true, ...text },
+  name: { default: "", key: "n", fastChanging: true, ...text },
+  collection: { default: "", key: "c", ...text },
+  license: { default: "", key: "l", ...text },
+});
+
+const { useQueryParams: useLibraryParams } = createUseQueryParams({
+  filter: { default: "", key: "f", fastChanging: true, ...text },
+});
+
+const { useQueryParams: useAiMdParams } = createUseQueryParams({
+  directory: { default: "svg", key: "d", fastChanging: true, ...text },
+});
 
 /** what the modal is opened with */
 type Draft = Pick<SavedIcon, "id" | "phrases" | "svg" | "license">;
@@ -196,14 +234,16 @@ type PictureJob = { prefix: string; names: string[] };
  * The picker of the stopsopa_icons skill
  */
 function SearchTab({ saved, cache, copy, onSave }: SearchTabProps) {
-  const [query, setQuery] = useState(() => new URLSearchParams(location.search).get("q") ?? "");
+  const { params, setParam } = useSearchParams();
+  const { query, name, collection, license } = params;
+  const setQuery = (value: string) => setParam("query", value);
+  const setName = (value: string) => setParam("name", value);
+  const setCollection = (value: string) => setParam("collection", value);
+  const setLicense = (value: string) => setParam("license", value);
   const [ids, setIds] = useState<string[]>([]); // found icons, sorted
   const [svgs, setSvgs] = useState<Record<string, string>>({});
   const [collections, setCollections] = useState<IconifyCollections | null>(null);
   const [message, setMessage] = useState("Type a phrase to search.");
-  const [name, setName] = useState("");
-  const [collection, setCollection] = useState("");
-  const [license, setLicense] = useState("");
   const [picked, setPicked] = useState("");
 
   // state of the search which doesn't render anything by itself
@@ -424,38 +464,8 @@ function SearchTab({ saved, cache, copy, onSave }: SearchTabProps) {
       start(query);
     }
 
-    // back / forward: the search of the url the window went to
-    const onPopState = () => {
-      const text = new URLSearchParams(location.search).get("q") ?? "";
-      setQuery(text);
-      start(text);
-    };
-    window.addEventListener("popstate", onPopState);
-
-    return () => {
-      observerRef.current?.disconnect();
-      window.removeEventListener("popstate", onPopState);
-    };
+    return () => observerRef.current?.disconnect();
   }, []);
-
-  // the submitted search lands in the url: ?q=trash,delete
-  function rememberInUrl(text: string) {
-    const url = new URL(location.href);
-    const phrases = parsePhrases(text);
-
-    if (phrases.length > 0) {
-      url.searchParams.set("q", phrases.join(","));
-    } else {
-      url.searchParams.delete("q");
-    }
-
-    // commas readable, as in links written by hand
-    url.search = url.search.replaceAll("%2C", ",");
-
-    if (url.href !== location.href) {
-      history.pushState(null, "", url);
-    }
-  }
 
   // watch cards which still have no picture
   useEffect(() => {
@@ -527,7 +537,6 @@ function SearchTab({ saved, cache, copy, onSave }: SearchTabProps) {
           data-testid="icon-search-form"
           onSubmit={(e) => {
             e.preventDefault();
-            rememberInUrl(query);
             start(query);
           }}
         >
@@ -629,7 +638,9 @@ type LibraryTabProps = {
  * Icons saved in firebase
  */
 function LibraryTab({ saved, copy, onEdit, onDelete }: LibraryTabProps) {
-  const [filter, setFilter] = useState("");
+  const { params, setParam } = useLibraryParams();
+  const filter = params.filter;
+  const setFilter = (value: string) => setParam("filter", value);
   const [picked, setPicked] = useState("");
   const [toDelete, setToDelete] = useState("");
   const [message, setMessage] = useState("");
@@ -760,7 +771,9 @@ type AiMdTabProps = {
  * Format (stopsopa_icons skill): - [phrases](<directory>/<prefix>-<name>.svg) `<prefix>:<name>`
  */
 function AiMdTab({ saved, copy }: AiMdTabProps) {
-  const [directory, setDirectory] = useState("svg");
+  const { params, setParam } = useAiMdParams();
+  const directory = params.directory;
+  const setDirectory = (value: string) => setParam("directory", value);
   // content of the textarea: the generated list, free to edit by hand before copying
   const [value, setValue] = useState("");
 
@@ -1254,6 +1267,8 @@ const App = ({ cache, onChangeDirectory }: AppProps) => {
 
   const { error, ready, get, set, del, signIn } = useCustomState<IconsState>({ section });
 
+  const { params, setParam } = useTabParams();
+
   useEffect(() => {
     if (ready) {
       (async () => {
@@ -1322,7 +1337,7 @@ const App = ({ cache, onChangeDirectory }: AppProps) => {
 
   return (
     <div className="icons_app">
-      <Tabs>
+      <Tabs index={TABS.indexOf(params.tab)} onChange={(index) => setParam("tab", TABS[index])}>
         <Tab label="Search" buttonProps={{ "data-testid": "icons-tab-search" }}>
           <SearchTab saved={saved} cache={cache} copy={copy} onSave={openModal} />
         </Tab>
