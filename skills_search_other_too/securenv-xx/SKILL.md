@@ -34,7 +34,7 @@ Other requirements:
 
 - `node` with native type stripping (runs `*.ts` directly)
 - `securenv` cli in PATH - `scripts/secureenv.sh` detects that it is missing and prints how to install it
-- `.env` in the project root with `ENCODEMASK` (step 5). `CLIAUTH_SCHEMA`, `CLIAUTH_HOSTNAME`, `CLIAUTH_PORT`
+- `.env` in the project root with `ENCODEMASK` (generated in step 5). `CLIAUTH_SCHEMA`, `CLIAUTH_HOSTNAME`, `CLIAUTH_PORT`
   are not needed - `auth.sh` defaults to https://stopsopa.github.io/auth.html
 
 ## How to talk to the user (IMPORTANT)
@@ -173,22 +173,42 @@ source "bash/auth/auth.sh" "<string from the user>" --html --map password PASSWO
 Nothing else in that file changes. (Exception: when the downloaded line is `source"bash/auth/auth.sh"` - no space
 after `source`, a bug of one published version - add the space silently, the script doesn't work without it.)
 
-### 5. `.env`
+### 5. `ENCODEMASK` in `.env`
 
-`ENCODEMASK` in `.env` in the project root (the user sets it, mention it in the final report) - regex selecting names of variables which `securenv`
-should encrypt (the script passes `--mask ENCODEMASK`), e.g.:
+`ENCODEMASK` - regex selecting names of variables which `securenv` should encrypt (the script passes
+`--mask ENCODEMASK`). When `.env` already has `ENCODEMASK` leave it as is. Otherwise generate it:
 
-```sh
-ENCODEMASK="/(^FIREBASE_|^(API_KEY|DB_PASSWORD)$)/"
-```
+1. List only the NAMES of variables from `.env` - never read or print the values (they are secrets):
 
-`ENCODEMASK` itself has to stay not encrypted - it is read from `.env.enc` / `.env` as plain value.
+   ```sh
+   grep -oE '^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=' .env | sed -E 's/^[[:space:]]*(export[[:space:]]+)?//; s/=$//'
+   ```
+
+2. Pick the names which look like secrets:
+   - by words in the name: `PASSWORD`, `PASS`, `PWD`, `SECRET`, `TOKEN`, `KEY` (`API_KEY`, `PRIVATE_KEY`, `ACCESS_KEY`),
+     `CREDENTIAL`, `AUTH`, `CERT`, `SALT`, `SIGNATURE`, `DSN`, `CONNECTION_STRING`, `WEBHOOK`
+   - by service: `DATABASE_URL` and other urls which usually embed credentials, `CLIENT_SECRET`,
+     identifiers of private accounts (`*_EMAIL`, `*_CLIENT_ID`) when in doubt
+   - never: `ENCODEMASK` itself (it is read as plain value from `.env.enc`), `CLIAUTH_*`, and obviously public
+     configuration (`PORT`, `HOST`, `NODE_ENV`, `PROJECT_NAME`, feature flags, public urls)
+   - not sure about a name: include it - an encrypted public value does no harm, a leaked secret does
+
+3. Add the line to `.env` (at the top). Exact names in one anchored group, a prefix only when a whole family
+   of variables is secret:
+
+   ```sh
+   ENCODEMASK="/(^FIREBASE_|^(API_KEY|DB_PASSWORD|GITHUB_TOKEN)$)/"
+   ```
+
+No `.env` in the project, or no name looks like a secret: don't create anything, put the line with the example
+above in the final report for the user to fill in.
 
 ### 6. Report
 
 Final message, only these lines:
 
 - usage: `xx secureenv` (from the project root)
-- set `ENCODEMASK` in `.env` (with the example from step 5) - only when it is not set yet
+- `ENCODEMASK` added to `.env`: list of the names it covers, in one line, to review
+  (or: "set `ENCODEMASK` in `.env`" with the example - when it was not generated)
 - overwritten files (only when there were any)
 - `.env.enc` is the file to commit, `.env` should be in `.gitignore` - only when `.env` is not ignored
