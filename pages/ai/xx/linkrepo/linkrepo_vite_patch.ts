@@ -21,6 +21,8 @@
  *        defineConfig(() => { ...; return { ... } })      (first "return {" after defineConfig)
  *        export default { ... }
  *        module.exports = { ... }
+ *        const config = { ... }  +  defineConfig(config) / export default config / module.exports = config
+ *          (also let / var and with a type: "const config: UserConfig = {")
  *   3. walk server -> watch -> ignored, the first missing level is added with everything below it:
  *        no server            -> server: { watch: { ignored: [...] } } added as first property of the config
  *        no server.watch      -> watch: { ignored: [...] } added as first property of server
@@ -373,6 +375,24 @@ function findConfigObject(m: string): { open: number; how: string } | null {
     }
   }
 
+  // config kept in a variable: name of the variable is taken from the place where it is handed over to vite,
+  // then its declaration with object literal is searched
+  const used =
+    /defineConfig\s*\(\s*([A-Za-z_$][\w$]*)\s*\)/.exec(m) ||
+    /export\s+default\s+([A-Za-z_$][\w$]*)\s*(?:;|$)/m.exec(m) ||
+    /module\.exports\s*=\s*([A-Za-z_$][\w$]*)\s*(?:;|$)/m.exec(m);
+
+  if (used) {
+    const name = used[1].replace(/\$/g, "\\$");
+
+    // "[^=;{]*" is optional type annotation (": any", ": UserConfig")
+    const declared = new RegExp(`\\b(?:const|let|var)\\s+${name}\\b[^=;{]*=\\s*\\{`).exec(m);
+
+    if (declared) {
+      return { open: declared.index + declared[0].length - 1, how: `const ${used[1]} = { ... }` };
+    }
+  }
+
   return null;
 }
 
@@ -486,7 +506,7 @@ function analyze(src: string): Analysis {
 
     return error(
       "object literal of the config not found (looked for: defineConfig({...}), defineConfig(() => ({...})), " +
-        "defineConfig(() => { return {...} }), export default {...}, module.exports = {...})",
+        "defineConfig(() => { return {...} }), export default {...}, module.exports = {...}, const config = {...} given to one of these)",
     );
   }
 

@@ -201,7 +201,8 @@ How `linkrepo.sh` applies them (picker mode only, before the picker, in this ord
 
 Patch which makes sense on its own, not only together with the leaf, belongs to `ai status` instead
 (`xx/status/DESING_STATUS.md`): `.vscode/settings.json` ignoring `__linked` is there
-(`xx/status/scripts/vscode_settings.sh`). The same script makes sure `__linked` is ignored by git:
+(`xx/status/scripts/vscode_settings.sh`), `.prettierignore` with `/__linked/` too (`xx/status/scripts/prettier_ignore.sh`),
+and the vite patch is repeated there without questions (`xx/status/scripts/vite_watch.sh`). The vscode script makes sure `__linked` is ignored by git:
 check = `git check-ignore -q __linked` (asks git, doesn't matter in which gitignore file the rule is),
 fix = menu with gitignore files used in that repository (`bash/git/list-gitignores.sh`: `.gitignore` of the root +
 file from `core.excludesFile`), `/__linked/` is added to the picked one. When something from `__linked` is tracked already

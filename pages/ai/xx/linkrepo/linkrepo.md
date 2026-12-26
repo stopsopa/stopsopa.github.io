@@ -57,6 +57,8 @@ ai linkrepo
   Its exit code is ignored.
 - missing (renamed, moved, deleted): silently skipped, flow continues like nothing happened.
 
+The same check is also a position of `ai status`: `pages/ai/xx/status/scripts/vite_watch.sh` (uses this tool, no questions).
+
 ## vscode settings: not here, in "ai status"
 
 `.vscode/settings.json` ignoring `__linked` (search, watchers, git scan) is checked and fixed by
@@ -102,7 +104,8 @@ The list is in `REQUIRED` at the top of `linkrepo_vite_patch.ts` (also in messag
 - the config is code, so (like `jsonInPlace.ts`: no library) own scanner: comments / strings / regex are masked,
   then positions are found and text is inserted. Nothing existing is rewritten.
 - supported shapes of config: `defineConfig({})`, `defineConfig(() => ({}))`, `defineConfig(() => { return {} })`,
-  `export default {}`, `module.exports = {}`. Anything not literal on the way (`server: variable`, `watch: null`,
+  `export default {}`, `module.exports = {}`, and config in a variable (`const config = {}` + `defineConfig(config)` /
+  `export default config` / `module.exports = config`). Anything not literal on the way (`server: variable`, `watch: null`,
   `ignored` not an array, `mergeConfig(...)`) = error with rules to add by hand, nothing is guessed.
 - before writing the result is analysed again, still something missing = nothing written
 
