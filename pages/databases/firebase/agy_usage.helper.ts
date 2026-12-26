@@ -35,22 +35,51 @@ async function readStdin(): Promise<string> {
 
 /**
  * Maps agy group names to target Firebase model keys.
+ * One group can feed many keys (all models of the group share one weekly limit).
  * Map definition:
- *   "Gemini Models" -> "Gemini%203%2E8%20Flash"
- *   "Claude and GPT models" -> "Claude%20Sonnet%204%2E6%20(Thinking)"
+ *   "Gemini Models" -> ["Gemini%20Helium", "Gemini%20Hydrogen"]
+ *
+ * Group not present in the map is not skipped: keys are derived from its description
+ * ("Models within this group: A, B"), see modelsFromDescription(). So new group reported by agy
+ * shows up without touching the map; the map is needed only to override that.
  */
-const DEFAULT_MAP: Record<string, string> = {
-  "Gemini Models": "Gemini%203%2E8%20Flash",
-  "Claude and GPT models": "Claude%20Sonnet%204%2E6%20(Thinking)",
+type Mapping = Record<string, string | string[]>;
+
+const DEFAULT_MAP: Mapping = {
+  "Gemini Models": ["Gemini%20Helium", "Gemini%20Hydrogen"],
 };
+
+/**
+ * The same encoding as encodeModelKey in pages/services/antigravity (firebase key can't contain dots).
+ */
+function encodeModelKey(name: string): string {
+  return encodeURIComponent(name).replace(/\./g, "%2E");
+}
+
+/**
+ * Extracts firebase model keys from group description like "Models within this group: Gemini Helium, Gemini Hydrogen".
+ */
+function modelsFromDescription(description?: string): string[] {
+  const match = (description || "").match(/Models within this group:\s*(.+)$/i);
+  if (!match) {
+    return [];
+  }
+  return match[1]
+    .replace(/\.\s*$/, "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean)
+    .map(encodeModelKey);
+}
 
 /**
  * Transforms raw agy usage JSON into Firebase models structure.
  */
-function transformUsageJson(rawJsonStr: string, mapping: Record<string, string> = DEFAULT_MAP): string {
+function transformUsageJson(rawJsonStr: string, mapping: Mapping = DEFAULT_MAP): string {
   const data = JSON.parse(rawJsonStr);
   const groups: Array<{
     name: string;
+    description?: string;
     buckets?: Array<{
       remaining_fraction?: number;
       reset_time?: string;
@@ -60,8 +89,9 @@ function transformUsageJson(rawJsonStr: string, mapping: Record<string, string> 
   const result: Record<string, { modelPercentage: number; renewsAt: string }> = {};
 
   for (const group of groups) {
-    const targetKey = mapping[group.name];
-    if (!targetKey) {
+    const mapped = mapping[group.name];
+    const targetKeys = mapped ? [mapped].flat() : modelsFromDescription(group.description);
+    if (targetKeys.length === 0) {
       continue;
     }
 
@@ -74,10 +104,12 @@ function transformUsageJson(rawJsonStr: string, mapping: Record<string, string> 
     const percentage = Math.round(fraction * 100);
     const renewsAt = bucket.reset_time ? normalizeTime(bucket.reset_time) : "";
 
-    result[targetKey] = {
-      modelPercentage: percentage,
-      renewsAt: renewsAt,
-    };
+    for (const targetKey of targetKeys) {
+      result[targetKey] = {
+        modelPercentage: percentage,
+        renewsAt: renewsAt,
+      };
+    }
   }
 
   return JSON.stringify(result, null, 4);

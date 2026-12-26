@@ -53,11 +53,11 @@ export FB_SECTION=antigravity_cli
 export NODE_OPTIONS=;
 
 # I need to define some kind of map here
-# "Gemini Models" from pages/databases/firebase/agy_usage.json is related to key "Gemini%203%2E8%20Flash" in the firebase
-# "Claude and GPT models" from pages/databases/firebase/agy_usage.json is related to key "Claude%20Sonnet%204%2E6%20(Thinking)" in the firebase
+# group "Gemini Models" from agy /usage (shape: pages/databases/firebase/agy_usage.json) feeds keys
+# "Gemini%20Helium" and "Gemini%20Hydrogen" in the firebase (models of one group share one weekly limit)
+# Group not listed here is not skipped: helper derives keys from its description ("Models within this group: A, B")
 MAPPING_JSON='{
-    "Gemini Models": "Gemini%203%2E8%20Flash",
-    "Claude and GPT models": "Claude%20Sonnet%204%2E6%20(Thinking)"
+    "Gemini Models": ["Gemini%20Helium", "Gemini%20Hydrogen"]
 }'
 
 agy_usage() {
