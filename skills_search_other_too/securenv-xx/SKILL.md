@@ -60,7 +60,10 @@ they differ.
 ### 2. Add the entry to `xx.ts`
 
 Add to the list of commands in `xx.ts` of the target project (it is inside a template literal, so `${...}` of
-the shell has to stay escaped as `\${...}`):
+the shell has to stay escaped as `\${...}`).
+
+Position: second command from the top - right under `help` (`xx help`), above all other commands.
+When `xx.ts` has no `help` entry in the list put it as the first one:
 
 ```ts
     [`secureenv`]: {
