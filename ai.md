@@ -2,14 +2,17 @@
 
 Directory where to copy icon svg files in this project is `svg`
 
-- [copy, duplicate, clipboard, clone](svg/coolicons-copy.svg) `coolicons:copy`
-- [trash, delete, remove](svg/gg-trash.svg) `gg:trash`
-- [npm](svg/logos-npm.svg) `logos:npm`
-- [edit, pencil, pen](svg/fa7-solid-edit.svg) `fa7-solid:edit`
-- [detach, remove from projects](svg/uix-sharp-detach.svg) `uix-sharp:detach`
-- [paperclip, unlink, attach, add to projects](svg/fa6-solid-paperclip.svg) `fa6-solid:paperclip`
+- [edit](svg/fa7-solid-edit.svg) `fa7-solid:edit`
+- [pause, hold, suspend](svg/boxicons-pause.svg) `boxicons:pause`
+- [restart, replay, refresh, reload](svg/humbleicons-restart.svg) `humbleicons:restart`
+- [power off, reset](svg/boxicons-power.svg) `boxicons:power`
+- [copy](svg/coolicons-copy.svg) `coolicons:copy`
+- [trash](svg/gg-trash.svg) `gg:trash`
+- [npm](svg/logos-npm-icon.svg) `logos:npm-icon`
+- [detach](svg/uix-sharp-detach.svg) `uix-sharp:detach`
+- [paperclip](svg/fa6-solid-paperclip.svg) `fa6-solid:paperclip`
 - [github](svg/bxl-github.svg) `bxl:github`
-- [debug, bug, step into](svg/coolicons-bug.svg) `coolicons:bug`
+- [bug](svg/coolicons-bug.svg) `coolicons:bug`
 - [branch, app icon of pwa icons service](svg/logos-branch-icon.svg) `logos:branch-icon`
 - [iconamoon, moon](svg/andrsrxn-moon.svg) `andrsrxn:moon`
 - [solar, sun](svg/andrsrxn-sun.svg) `andrsrxn:sun`
