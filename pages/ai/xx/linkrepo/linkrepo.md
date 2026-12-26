@@ -68,6 +68,8 @@ and there is no detection of IDE. But it runs the check of `ai status` at the en
 - no `.git` in current directory: skipped (gray line)
 - `git check-ignore __linked/x` says ignored (any place: `.gitignore`, `.git/info/exclude`, global excludes;
   any spelling: `__linked`, `/__linked/` ...): gray line, no questions
+- ignored but something from it is tracked (committed before the rule existed): yellow warning, nothing is changed here.
+  `ai status` (`vscode_settings.sh`) offers to untrack it
 - not ignored: question `[y/N]`, y = line `/__linked/` appended to `./.gitignore` (created if missing)
 - only the directory is ignored. `__linked.json` is not touched on purpose - it can be committed.
 

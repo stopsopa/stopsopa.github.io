@@ -9,6 +9,8 @@
 #   1. no .git in current directory (not a repository, or not its root) -> gray line, exit 0
 #   2. git says it is ignored already (git check-ignore: whatever the place and spelling of the rule -
 #      .gitignore, .git/info/exclude, global excludes file, "__linked", "/__linked/" ...) -> gray line, exit 0
+#      (yellow warning instead when something from __linked is tracked: the rule doesn't work for tracked files.
+#      Only reported here, untracking is in "ai status": pages/ai/xx/status/scripts/vscode_settings.sh)
 #   3. not ignored -> question [y/N], y = line "/__linked/" is appended to ./.gitignore (file is created if missing)
 #
 # Exit code:
@@ -66,6 +68,19 @@ RULE="/${NAME}/"
 
 GITIGNORE="${_PWD}/.gitignore"
 
+# rules don't apply to files which are tracked already
+function warn_tracked {
+
+  if [[ -n "$(git -C "${_PWD}" ls-files -- "${NAME}" 2>/dev/null | head -n 1)" ]]; then
+
+    echo "${YELLOW}gitignore: ${NAME} is ignored, but something from it is tracked by git already - to untrack: ai status, position .vscode/settings.json${RESET}"
+
+    return 0
+  fi
+
+  return 1
+}
+
 if [[ ! -e "${_PWD}/.git" ]]; then
 
   echo "${GRAY}gitignore: no .git in ${_PWD} - skipping${RESET}"
@@ -77,7 +92,7 @@ fi
 # and the directory might not exist yet (first run, before anything was linked)
 if git -C "${_PWD}" check-ignore -q "${NAME}/x" 2>/dev/null; then
 
-  echo "${GRAY}gitignore: ${NAME} is ignored already${RESET}"
+  warn_tracked || echo "${GRAY}gitignore: ${NAME} is ignored already${RESET}"
 
   exit 0
 fi
@@ -114,6 +129,8 @@ if printf '%s\n' "${RULE}" >> "${GITIGNORE}"; then
   echo "${GREEN}gitignore: added to ${GITIGNORE}${RESET}"
 
   echo "chore: ignore directory __linked in .gitignore" | /bin/bash "${COMMITS_MANAGER}" add --if-changed "${GITIGNORE}" || true
+
+  warn_tracked || true
 else
 
   echo "${RED}${0} error: can't write GITIGNORE=>${GITIGNORE}<${RESET}"

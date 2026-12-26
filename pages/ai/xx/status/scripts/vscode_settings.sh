@@ -7,18 +7,20 @@
 #          and "git check-ignore -q --no-index __linked" returns 0 and nothing from __linked is tracked
 #   FIX:   1. no rule in git: menu (bash/prompt/radio.sh) with gitignore files used here
 #             (bash/git/list-gitignores.sh), "/__linked/" is added at the end of the picked one. esc = skip
-#             rule is there but something from __linked is tracked: nothing is added, only the command to untrack
-#             is printed (it changes the index, so it is left to the user)
+#             rule is there (also just added) but something from __linked is tracked: question, yes (default) =
+#             "git rm -r --cached -- __linked". Files stay on the disk, removal is staged and left to be committed
 #          2. adds to .vscode/settings.json what is missing in place (bash/node/json/jsonInPlace.ts, comments stay),
 #             creates the file if needed
 #
 # - git part asks git, it doesn't read gitignore files: it doesn't matter in which of them the rule is.
 #   Skipped when cwd is not a git repository
 # - .gitignore of the root of the repository is on the menu also when it doesn't exist yet (it is created then)
-# - without terminal the menu returns its first position: that .gitignore
+# - without terminal menus return their first position: that .gitignore, and yes for untracking
 # - --no-index on purpose: without it git says "not ignored" about tracked paths even when the rule matches,
 #   which looked like a missing rule and the rule was added again and again
-# - tracked files stay tracked no matter the rule, to untrack: git rm -r --cached __linked
+# - tracked files stay tracked no matter the rule, that is why they have to be removed from the index.
+#   Never with -f: when git refuses its error is shown, the rest is still done and exit code is 1
+# - commit with that removal deletes these links from the disk in other clones which pull it (ai linkrepo restores them)
 # - "files.exclude" is not used on purpose: the directory has to stay visible in explorer
 # - not covered: language server of TypeScript, add __linked to "exclude" of tsconfig.json by hand
 # - forks of vscode (antigravity, cursor ...) read the same file
@@ -33,6 +35,7 @@
 GRAY=$'\033[38;5;244m'
 RED=$'\033[31m'
 GREEN=$'\033[32m'
+YELLOW=$'\033[33m'
 RESET=$'\033[0m'
 
 _SHELL="$(ps -p $$ -o comm=)"; # bash || sh || zsh
@@ -155,23 +158,61 @@ function check_git {
   return 0
 }
 
-# rule can't help here, prints what is tracked and how to untrack it
-function tracked_git {
+# rule can't help here: shows what is tracked, asks and removes it from the index (never from the disk)
+# returns 0 = untracked or skipped by the user, 1 = git refused
+function untrack_git {
 
-  cat <<EEE >&2
-${RED}
-__linked: rule ignoring it is already there, nothing is added to any gitignore file.
-But these are tracked by git (rules don't apply to tracked files):
+  local ANSWER
+  local OUTPUT
+
+  cat <<EEE
+${YELLOW}
+__linked: ignored by git, but these are tracked already (rules don't apply to tracked files):
 
 $(git ls-files -- __linked | head -n 20)
 
-to untrack them (files stay on the disk) run and commit:
-  git rm -r --cached __linked
+to untrack them (files stay on the disk, removal is staged, commit it yourself):
+  git rm -r --cached -- __linked
+
+other clones: these links disappear from the disk after pulling that commit, "ai linkrepo" restores them
+${RESET}
+untrack? (esc = skip)
+
+EEE
+
+  # not zero exit code = esc
+  if ! ANSWER="$(/bin/bash "${RADIO}" --list <(printf '%s\n' "yes: untrack, files stay on the disk" "no: leave them tracked"))"; then
+
+    ANSWER="no"
+  fi
+
+  if [[ "${ANSWER}" != "yes" ]]; then
+
+    echo "__linked: skipped, still tracked by git"
+
+    return 0
+  fi
+
+  if ! OUTPUT="$(git rm -r --cached -- __linked 2>&1)"; then
+
+    cat <<EEE >&2
+${RED}
+${0} error: can't untrack __linked in $(pwd), git said:
+
+${OUTPUT}
 ${RESET}
 EEE
+
+    return 1
+  fi
+
+  echo "${GREEN}__linked: untracked, removal is staged - commit it${RESET}"
+
+  echo "chore(git): untrack __linked" | /bin/bash "${COMMITS_MANAGER}" add --if-changed __linked || true
 }
 
 # asks in which gitignore file the rule should land and adds it there
+# returns 1 only when untracking (needed when something was committed before the rule) failed
 function fix_git {
 
   local TOPLEVEL
@@ -229,8 +270,12 @@ EEE
 
   if [[ "${?}" = "3" ]]; then
 
-    tracked_git
+    untrack_git
+
+    return "${?}"
   fi
+
+  return 0
 }
 
 # the menu of status.sh covers the output, so it has to wait until the output is read
@@ -271,7 +316,7 @@ case "${1}" in
 
       if [[ "${GIT_CODE}" = "3" ]]; then
 
-        echo "ERROR   ${SUBJECT}: is fine, but directory ./__linked is ${GIT_REASON}, pick to see how to untrack"
+        echo "ERROR   ${SUBJECT}: is fine, but directory ./__linked is ${GIT_REASON}, pick to untrack"
       else
 
         echo "ERROR   ${SUBJECT}: is fine, but directory ./__linked is ${GIT_REASON}, pick to choose gitignore file for the rule"
@@ -290,14 +335,18 @@ case "${1}" in
     check_git
     GIT_CODE="${?}"
 
+    GIT_FAILED=""
+
     if [[ "${GIT_CODE}" = "1" ]]; then
 
-      fix_git
+      fix_git || GIT_FAILED="1"
 
       echo ""
     elif [[ "${GIT_CODE}" = "3" ]]; then
 
-      tracked_git
+      untrack_git || GIT_FAILED="1"
+
+      echo ""
     fi
 
     check
@@ -340,6 +389,12 @@ EEE
     fi
 
     pause
+
+    # reported above, by untrack_git
+    if [[ -n "${GIT_FAILED}" ]]; then
+
+      exit 1
+    fi
     ;;
   *)
 
