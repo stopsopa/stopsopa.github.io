@@ -668,6 +668,7 @@ function LibraryTab({ saved, copy, onEdit, onDelete }: LibraryTabProps) {
   const [message, setMessage] = useState("");
 
   const confirmRef = useRef<HTMLDivElement>(null);
+  const filterRef = useRef<HTMLInputElement>(null);
 
   const filterId = useId();
 
@@ -716,16 +717,35 @@ function LibraryTab({ saved, copy, onEdit, onDelete }: LibraryTabProps) {
   return (
     <div className="icons_library">
       <div className="gcp-css icons_header">
-        <div className="input-wrapper">
-          <input
-            type="text"
-            id={filterId}
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder="e.g. trash"
-            data-testid="library-filter"
-          />
-          <label htmlFor={filterId}>Search saved icons by name or phrase</label>
+        <div className="icons_filter_row">
+          <div className="input-wrapper">
+            <input
+              ref={filterRef}
+              type="text"
+              id={filterId}
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder="e.g. trash"
+              data-testid="library-filter"
+            />
+            <label htmlFor={filterId}>Search saved icons by name or phrase</label>
+          </div>
+          <button
+            type="button"
+            className="secondary icons_filter_clear"
+            disabled={filter === ""}
+            onClick={() => {
+              setFilter("");
+              filterRef.current?.focus();
+            }}
+            aria-label="clear the filter"
+            data-testid="library-filter-clear"
+          >
+            {/* plain X drawn by hand, inlined to follow the color of the text */}
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2.5" d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
         </div>
         <p className="icons_status" role="status" data-testid="library-status">
           {visible.length} of {all.length} saved icons. {message}
@@ -915,6 +935,11 @@ function SaveModal({ open, draft, exists, ready, onSubmit, onClose }: SaveModalP
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
 
+    // Enter in a field gets here also when the button "save" is disabled
+    if (saving || !ready) {
+      return;
+    }
+
     const value = parsePhrases(phrases).join(", ");
 
     if (value.length === 0) {
@@ -962,6 +987,9 @@ function SaveModal({ open, draft, exists, ready, onSubmit, onClose }: SaveModalP
       }
     >
       <form onSubmit={submit} noValidate>
+        {/* Enter in any field submits the form: with more than one field the browser does it only when the form
+            has a submit button, and "save" is in the footer of the modal, outside of the form */}
+        <button type="submit" hidden tabIndex={-1} aria-hidden="true" />
         <div className="icons_modal_preview" data-testid="icon-save-preview">
           {draft && [96, 48, 24].map((size) => <img key={size} alt="" height={size} src={toSrc(draft.svg)} />)}
         </div>

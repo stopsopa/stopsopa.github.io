@@ -35,6 +35,20 @@ body {
       min-width: 200px;
     }
 
+    /* field with a button clearing it on its right */
+    .icons_filter_row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      .icons_filter_clear {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        padding: 0 10px;
+      }
+    }
+
     .icons_status {
       margin: 8px 0 0;
     }
