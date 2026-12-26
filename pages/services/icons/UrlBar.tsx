@@ -47,8 +47,47 @@ const navigation = (window as any).navigation as
   | (EventTarget & { canGoBack: boolean; canGoForward: boolean })
   | undefined;
 
-const Placeholder = ({ phrase }: { phrase: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" data-icon-placeholder={phrase} aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" strokeDasharray="3 3"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.2M12 16.5h.01"/></svg>
+// Icons of the bar: the same ones as in the original bar (AgentsMD Studio, electron/ui/Icons.tsx).
+// Inlined to follow the color of the button. Not from Iconify, so not on the list of ai.md.
+const svgProps = {
+  xmlns: "http://www.w3.org/2000/svg",
+  width: 16,
+  height: 16,
+  viewBox: "0 0 24 24",
+  "aria-hidden": true,
+  fill: "none",
+  stroke: "currentColor",
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+} as const;
+
+// plain arrows drawn by hand
+const ArrowLeftIcon = () => (
+  <svg {...svgProps} strokeWidth="2.5">
+    <path d="M20 12H5m6-7l-7 7l7 7" />
+  </svg>
+);
+
+const ArrowRightIcon = () => (
+  <svg {...svgProps} strokeWidth="2.5">
+    <path d="M4 12h15m-6-7l7 7l-7 7" />
+  </svg>
+);
+
+// arrow going round
+const ReloadIcon = () => (
+  <svg {...svgProps} strokeWidth="2">
+    <polyline points="23 4 23 10 17 10"></polyline>
+    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+  </svg>
+);
+
+// two sheets
+const CopyIcon = () => (
+  <svg {...svgProps} strokeWidth="2">
+    <rect x="9" y="9" width="12" height="12" rx="2"></rect>
+    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+  </svg>
 );
 
 export default function UrlBar() {
@@ -167,7 +206,7 @@ export default function UrlBar() {
           aria-label="back"
           data-testid="urlbar-back"
         >
-          <Placeholder phrase="arrow left" />
+          <ArrowLeftIcon />
         </button>
         <button
           type="button"
@@ -176,7 +215,7 @@ export default function UrlBar() {
           aria-label="forward"
           data-testid="urlbar-forward"
         >
-          <Placeholder phrase="arrow right" />
+          <ArrowRightIcon />
         </button>
       </div>
       <input
@@ -229,7 +268,7 @@ export default function UrlBar() {
         aria-label="reload this page"
         data-testid="urlbar-reload"
       >
-        <Placeholder phrase="reload" />
+        <ReloadIcon />
       </button>
       <button
         ref={copyEl}
@@ -239,17 +278,7 @@ export default function UrlBar() {
         aria-label="copy the address"
         data-testid="urlbar-copy"
       >
-        {/* svg/coolicons-copy.svg - coolicons:copy (list of icons of the project: ai.md), inlined to follow the color of the text */}
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            fill="none"
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="2"
-            d="M3 9a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm4-6h12a2 2 0 0 1 2 2v12"
-          />
-        </svg>
+        <CopyIcon />
       </button>
 
       <span
