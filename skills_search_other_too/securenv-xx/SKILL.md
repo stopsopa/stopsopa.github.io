@@ -37,6 +37,25 @@ Other requirements:
 - `.env` in the project root with `ENCODEMASK` (step 5). `CLIAUTH_SCHEMA`, `CLIAUTH_HOSTNAME`, `CLIAUTH_PORT`
   are not needed - `auth.sh` defaults to https://stopsopa.github.io/auth.html
 
+## How to talk to the user (IMPORTANT)
+
+Be short and precise. Don't narrate what was downloaded, don't review the downloaded scripts, don't list
+observations about the project, don't ask side questions. The whole run has only two messages:
+
+1. the pause in step 3 - exactly this shape, nothing more:
+
+   ```
+   Open this link, decide there what you need and give me back the string it generates:
+
+   <link>
+
+   expected form: ?p=github.com/<owner>/<repo>&s=scripts/secureenv.sh
+   ```
+
+2. the final report from step 6 (few lines)
+
+Anything really blocking (a step failed and can't be worked around) - one line, in the message where it matters.
+
 ## Steps
 
 ### 1. Download the files
@@ -54,10 +73,12 @@ curl -fL -o bash/auth/auth.ts      https://stopsopa.github.io/bash/auth/auth.ts
 curl -fL -o bash/exportsource.sh   https://stopsopa.github.io/bash/exportsource.sh
 ```
 
-If any of these files already exists in the target project compare before overwriting and ask the user when
-they differ.
+Files which already exist in the target project are overwritten with the downloaded version without asking
+(the user reviews it with `git diff`) - just list overwritten files in one line of the final report.
 
 ### 2. Add the entry to `xx.ts`
+
+(When the project has `xx.cjs` instead of `xx.ts` - add it there, the same way.)
 
 Add to the list of commands in `xx.ts` of the target project (it is inside a template literal, so `${...}` of
 the shell has to stay escaped as `\${...}`).
@@ -105,13 +126,15 @@ eval "\${SELECTED}"
 
 ### 3. Generate the link for the user (Bitwarden secret of this project)
 
-Downloaded `scripts/secureenv.sh` has the phrase of the stopsopa.github.io project hardcoded:
+Downloaded `scripts/secureenv.sh` has the link and the phrase of the stopsopa.github.io project hardcoded:
 
 ```sh
+# generated with (open to change it):
+# https://stopsopa.github.io/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh
 source "bash/auth/auth.sh" "?p=github.com/stopsopa/stopsopa.github.io&s=scripts/secureenv.sh" --html --map password PASSWORD <<EEE
 ```
 
-Every project needs its own phrase (it is what Bitwarden matches the secret by). To get it:
+Every project needs its own (the phrase is what Bitwarden matches the secret by).
 
 1. Generate the link in the target project (run from its root):
 
@@ -119,41 +142,40 @@ Every project needs its own phrase (it is what Bitwarden matches the secret by).
    /bin/bash bash/auth/auth.sh --generate scripts/secureenv.sh
    ```
 
-   It prints the url of the generator with `project` (from `git remote get-url origin` of the target project)
-   and `script` already injected, e.g. for this repository:
+   It prints the link with `project` (from `git remote get-url origin`) and `script` injected, e.g.:
 
    ```
-   https://stopsopa.github.io/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh
+   https://stopsopa.github.io/auth.html?project=https://github.com/stopsopa/job-offers&script=scripts/secureenv.sh
    ```
 
-   When it fails (no git repository, no remote `origin`) ask the user for the url of the project.
+   Fallback when `--generate` fails: build the same link by hand (`project` = origin remote normalised to
+   `https://github.com/<owner>/<repo>`, no `.git`). No remote: ask the user for the url of the project.
 
-2. Present that url to the user as a clickable link and ask them to:
-   - open it and create the secret in Bitwarden for it (the password `securenv` will encrypt / decrypt with,
-     field `password` - the script reads it with `--map password PASSWORD`)
-   - return the string the page gives, in the form:
+2. Send the user the message from "How to talk to the user" with that link. Don't explain Bitwarden, fields or
+   anything else - the page explains itself.
 
-     ```
-     ?p=github.com/<owner>/<repo>&s=scripts/secureenv.sh
-     ```
-
-Stop here and wait for that string. Don't invent it.
+Stop here and wait for the string (`?p=github.com/<owner>/<repo>&s=scripts/secureenv.sh`). Don't invent it.
 
 ### 4. Update local `scripts/secureenv.sh`
 
-Replace the first argument of `source "bash/auth/auth.sh"` in `scripts/secureenv.sh` of the target project with
-the string returned by the user:
+Update both lines in `scripts/secureenv.sh` of the target project:
+
+1. the link in the comment above `source` - replace with the link generated in step 3
+   (create that two line comment when the downloaded version doesn't have it)
+2. the first argument of `source "bash/auth/auth.sh"` - replace with the string returned by the user
 
 ```sh
+# generated with (open to change it):
+# <link from step 3>
 source "bash/auth/auth.sh" "<string from the user>" --html --map password PASSWORD <<EEE
 ```
 
 Nothing else in that file changes. (Exception: when the downloaded line is `source"bash/auth/auth.sh"` - no space
-after `source`, a bug of one published version - add the space, the script doesn't work without it.)
+after `source`, a bug of one published version - add the space silently, the script doesn't work without it.)
 
 ### 5. `.env`
 
-Tell the user to set `ENCODEMASK` in `.env` in the project root - regex selecting names of variables which `securenv`
+`ENCODEMASK` in `.env` in the project root (the user sets it, mention it in the final report) - regex selecting names of variables which `securenv`
 should encrypt (the script passes `--mask ENCODEMASK`), e.g.:
 
 ```sh
@@ -164,8 +186,9 @@ ENCODEMASK="/(^FIREBASE_|^(API_KEY|DB_PASSWORD)$)/"
 
 ### 6. Report
 
-Tell the user:
+Final message, only these lines:
 
-- usage: `xx secureenv` (or directly `/bin/bash scripts/secureenv.sh encode|decode`), always from the project root
-- `.env.enc` is the file to commit, `.env` should be in `.gitignore`
-- `ENCODEMASK` has to be set in `.env` (step 5)
+- usage: `xx secureenv` (from the project root)
+- set `ENCODEMASK` in `.env` (with the example from step 5) - only when it is not set yet
+- overwritten files (only when there were any)
+- `.env.enc` is the file to commit, `.env` should be in `.gitignore` - only when `.env` is not ignored

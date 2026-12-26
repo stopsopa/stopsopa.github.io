@@ -49,6 +49,8 @@ EEE
     exit 1
 fi
 
+# generated with (open to change it):
+# https://stopsopa.github.io/auth.html?project=https://github.com/stopsopa/stopsopa.github.io&script=scripts/secureenv.sh
 source "bash/auth/auth.sh" "?p=github.com/stopsopa/stopsopa.github.io&s=scripts/secureenv.sh" --html --map password PASSWORD <<EEE
 <script src="https://stopsopa.github.io/alert-webcomponent/alert-box.js"></script>
 
