@@ -162,7 +162,7 @@ export async function searchAll(
   phrases: string[],
   prefixes: string[],
   onIcons: (ids: string[], phrase: string) => void,
-  isCurrent: () => boolean = () => true,
+  isCurrent: () => boolean = () => true
 ): Promise<SearchAllResult> {
   type Job = { phrase: string; prefixes: string[] | null };
 

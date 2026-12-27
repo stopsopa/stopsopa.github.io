@@ -35,7 +35,9 @@ export function pageOf(url: URL | Location): string {
 export function pageOfAddress(typed: string, { href, scope }: Where): string {
   const text = typed.trim();
 
-  const accepted = `Accepted: an address of this app (${new URL(scope, href).href}...), a path starting with "${scope}", "?query" or "#hash".`;
+  const accepted = `Accepted: an address of this app (${
+    new URL(scope, href).href
+  }...), a path starting with "${scope}", "?query" or "#hash".`;
 
   if (text === "") {
     throw new Error(`The address is empty. ${accepted}`);

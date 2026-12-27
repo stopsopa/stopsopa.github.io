@@ -351,7 +351,7 @@ export default function useAntigravityData(reportError: (message: string, err?: 
             return copy;
           });
         }
-      },
+      }
     );
 
     if (done) {
@@ -416,7 +416,7 @@ export default function useAntigravityData(reportError: (message: string, err?: 
       encodedEmail,
       modelName,
       { modelPercentage: clampPercent(percent), renewsAt },
-      "Failed to update percentage directly",
+      "Failed to update percentage directly"
     );
   }
 

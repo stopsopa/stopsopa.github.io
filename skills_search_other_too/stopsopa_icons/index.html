@@ -174,11 +174,15 @@
         </div>
         <!-- The empty first option means "all": gcp-css then shows the label inside the field. -->
         <div class="input-wrapper">
-          <select id="collection" data-testid="icon-filter-collection"><option value=""></option></select>
+          <select id="collection" data-testid="icon-filter-collection">
+            <option value=""></option>
+          </select>
           <label for="collection">Collection</label>
         </div>
         <div class="input-wrapper">
-          <select id="license" data-testid="icon-filter-license"><option value=""></option></select>
+          <select id="license" data-testid="icon-filter-license">
+            <option value=""></option>
+          </select>
           <label for="license">License</label>
         </div>
       </div>
@@ -189,7 +193,12 @@
 
     <!-- bx:copy, the only copy of this icon: every card points to it with <use> -->
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
-      <symbol id="icon-copy" viewBox="0 0 24 24"><path fill="currentColor" d="M20 2H10c-1.103 0-2 .897-2 2v4H4c-1.103 0-2 .897-2 2v10c0 1.103.897 2 2 2h10c1.103 0 2-.897 2-2v-4h4c1.103 0 2-.897 2-2V4c0-1.103-.897-2-2-2M4 20V10h10l.002 10zm16-6h-4v-4c0-1.103-.897-2-2-2h-4V4h10z"/></symbol>
+      <symbol id="icon-copy" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M20 2H10c-1.103 0-2 .897-2 2v4H4c-1.103 0-2 .897-2 2v10c0 1.103.897 2 2 2h10c1.103 0 2-.897 2-2v-4h4c1.103 0 2-.897 2-2V4c0-1.103-.897-2-2-2M4 20V10h10l.002 10zm16-6h-4v-4c0-1.103-.897-2-2-2h-4V4h10z"
+        />
+      </symbol>
     </svg>
 
     <template id="card">
@@ -427,7 +436,10 @@
         function showSvg(id, svg) {
           // As <img> with a data URL, an icon can't run scripts or clash with ids of other icons.
           const src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
-          cards.get(id)?.querySelectorAll("img").forEach((img) => (img.src = src));
+          cards
+            .get(id)
+            ?.querySelectorAll("img")
+            .forEach((img) => (img.src = src));
         }
 
         async function pictureWorker() {
@@ -460,22 +472,30 @@
 
         const observer = new IntersectionObserver(
           (entries) => {
-            const prefixes = entries.filter((entry) => entry.isIntersecting).map((entry) => prefixOf(entry.target.dataset.id));
+            const prefixes = entries
+              .filter((entry) => entry.isIntersecting)
+              .map((entry) => prefixOf(entry.target.dataset.id));
             new Set(prefixes).forEach(requestCollection);
           },
-          { rootMargin: "400px" },
+          { rootMargin: "400px" }
         );
 
         function render() {
           const all = [...icons].sort((a, b) => score(a, phrases) - score(b, phrases) || a.localeCompare(b));
-          fillSelect($("collection"), new Map(all.map((id) => [prefixOf(id), collections[prefixOf(id)]?.name ?? prefixOf(id)])));
+          fillSelect(
+            $("collection"),
+            new Map(all.map((id) => [prefixOf(id), collections[prefixOf(id)]?.name ?? prefixOf(id)]))
+          );
           fillSelect($("license"), new Map(all.map((id) => [licenseOf(id), licenseOf(id)])));
 
           const text = $("name").value.trim().toLowerCase();
           const prefix = $("collection").value;
           const license = $("license").value;
           const visible = all.filter(
-            (id) => id.includes(text) && (prefix === "" || prefixOf(id) === prefix) && (license === "" || licenseOf(id) === license),
+            (id) =>
+              id.includes(text) &&
+              (prefix === "" || prefixOf(id) === prefix) &&
+              (license === "" || licenseOf(id) === license)
           );
 
           observer.disconnect();
@@ -485,7 +505,7 @@
                 cards.set(id, createCard(id));
               }
               return cards.get(id);
-            }),
+            })
           );
           visible.filter((id) => requested.has(id) === false).forEach((id) => observer.observe(cards.get(id)));
           $("status").textContent = `${visible.length} of ${all.length} icons. ${message}`;
@@ -529,7 +549,7 @@
               ids.forEach((icon) => icons.add(icon));
               scheduleRender();
             },
-            () => id === searchId,
+            () => id === searchId
           );
           if (id === searchId) {
             message = "Click an icon to copy its name.";

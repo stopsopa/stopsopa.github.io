@@ -8,7 +8,6 @@ metadata:
   website: https://github.com/stopsopa/stopsopa.github.io
 ---
 
-
 <context-logger>
 
 # 1. PURPOSE

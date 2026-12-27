@@ -157,7 +157,12 @@ export default function BridgeLab() {
             >
               sample
             </button>
-            <button type="button" className="secondary" onClick={() => setText("")} data-testid="agents-md-bridge-lab-empty">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setText("")}
+              data-testid="agents-md-bridge-lab-empty"
+            >
               empty
             </button>
           </p>
@@ -220,16 +225,18 @@ export default function BridgeLab() {
               />
               {/* gcp-css only on the button: the number inputs of the row stay plain */}
               <span className="gcp-css">
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setRanges(ranges.filter((_, j) => j !== i))}
-                data-testid={`agents-md-bridge-lab-range-${i}-remove`}
-              >
-                remove
-              </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setRanges(ranges.filter((_, j) => j !== i))}
+                  data-testid={`agents-md-bridge-lab-range-${i}-remove`}
+                >
+                  remove
+                </button>
               </span>
-              {(first === null || last === null) && <span className="agents_md_bridge_lab_incomplete">not complete: not sent</span>}
+              {(first === null || last === null) && (
+                <span className="agents_md_bridge_lab_incomplete">not complete: not sent</span>
+              )}
             </p>
           ))}
         </div>

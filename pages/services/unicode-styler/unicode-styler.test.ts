@@ -162,7 +162,23 @@ describe(`describe_test: ${relativeFilename} encode`, () => {
   });
 
   it("NFKC normalization of styled text gives the plain one", () => {
-    for (const style of ["b", "i", "bi", "sc", "bsc", "fr", "ds", "bfr", "ss", "ssb", "ssi", "ssbi", "mo", "fw", "ci"]) {
+    for (const style of [
+      "b",
+      "i",
+      "bi",
+      "sc",
+      "bsc",
+      "fr",
+      "ds",
+      "bfr",
+      "ss",
+      "ssb",
+      "ssi",
+      "ssbi",
+      "mo",
+      "fw",
+      "ci",
+    ]) {
       const encoded = encode(ASCII, 0, ASCII.length, style);
       assert.strictEqual(encoded.normalize("NFKC"), ASCII, style);
       // no unassigned code points (holes): every character is a letter, a number or a symbol

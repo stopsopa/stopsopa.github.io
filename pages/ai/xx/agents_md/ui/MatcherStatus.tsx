@@ -219,35 +219,35 @@ export default function MatcherStatus() {
 
   // the badge + "stop": rendered into <header> of the page (see the effect with setHeader), not where this component is
   const bar = (
-      <div className="agents_md_matcher_bar no-gcp-css">
+    <div className="agents_md_matcher_bar no-gcp-css">
+      <button
+        type="button"
+        className={`agents_md_matcher_status ${state}`}
+        aria-label={title}
+        onClick={() => {
+          setOpen(true);
+
+          // binary + socket for the command of the modal
+          check();
+        }}
+        data-testid="agents-md-matcher-status"
+      >
+        <span className="dot" />
+        {label}
+      </button>
+
+      {state === "running" && (
         <button
           type="button"
-          className={`agents_md_matcher_status ${state}`}
-          aria-label={title}
-          onClick={() => {
-            setOpen(true);
-
-            // binary + socket for the command of the modal
-            check();
-          }}
-          data-testid="agents-md-matcher-status"
+          className="stop"
+          aria-label="stop the matcher process now (the next request starts it again)"
+          onClick={stop}
+          data-testid="agents-md-matcher-stop"
         >
-          <span className="dot" />
-          {label}
+          stop
         </button>
-
-        {state === "running" && (
-          <button
-            type="button"
-            className="stop"
-            aria-label="stop the matcher process now (the next request starts it again)"
-            onClick={stop}
-            data-testid="agents-md-matcher-stop"
-          >
-            stop
-          </button>
-        )}
-      </div>
+      )}
+    </div>
   );
 
   return (

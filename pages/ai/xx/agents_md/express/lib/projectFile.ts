@@ -75,7 +75,9 @@ export function getMatcherDir(): string {
   const value = process.env[MATCHER_DIR_ENV];
 
   if (typeof value !== "string" || value.trim() === "") {
-    throw new Error(`env var ${MATCHER_DIR_ENV} is not set (data directory of agents_md: config.json, snippets, projects, reports)`);
+    throw new Error(
+      `env var ${MATCHER_DIR_ENV} is not set (data directory of agents_md: config.json, snippets, projects, reports)`
+    );
   }
 
   // relative path is resolved from AGENTS_MD_WORKDIR (needed only then)

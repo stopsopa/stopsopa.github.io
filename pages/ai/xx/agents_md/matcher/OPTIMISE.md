@@ -71,10 +71,10 @@ on one thread, again on every request.
 
 Both changes return exactly what the code before returned, they only skip work.
 
-| change | where | 1.75s -> |
-| --- | --- | --- |
-| levenshtein of two lines stops when the distance is over the limit | `levenshtein_bounded()` in `src/matching.rs` | 1.63s |
-| cost of a pair of lines computed once per request | `LineCosts` in `src/matching.rs` | 0.71s |
+| change                                                             | where                                        | 1.75s -> |
+| ------------------------------------------------------------------ | -------------------------------------------- | -------- |
+| levenshtein of two lines stops when the distance is over the limit | `levenshtein_bounded()` in `src/matching.rs` | 1.63s    |
+| cost of a pair of lines computed once per request                  | `LineCosts` in `src/matching.rs`             | 0.71s    |
 
 1. **`levenshtein_bounded()`**: `line_cost()` needs the exact distance only for similar lines (up to
    `LINE_SAME_LIMIT` = 0.5 of the longer line), every other pair costs `1` no matter how different. So the
@@ -130,14 +130,14 @@ missing / extra / conflicts, threshold 50) and it still costs the same on every 
   Hashing of the memo: ~4% (`Sip13` 76 + `hash_one` 58). Substring search: ~1%. Reading files: nothing
 - one project at a time (`GET /agents_md/project/sync?name=...`, the same code, memo of one project only):
 
-  | project | time |
-  | --- | --- |
-  | 7 small ones (`AGENTS.md` ~300 lines) | 0.19 - 0.23s each |
-  | `telazekah-machines`, `tools-old` | 0.25 - 0.28s |
-  | `~~claude` | 0.41s |
-  | `stopsopa.github.io` (`AGENTS.md` 752 lines) | **0.64s** |
-  | sum of all 11 | 2.98s |
-  | all 11 in one request | 0.67 - 0.77s |
+  | project                                      | time              |
+  | -------------------------------------------- | ----------------- |
+  | 7 small ones (`AGENTS.md` ~300 lines)        | 0.19 - 0.23s each |
+  | `telazekah-machines`, `tools-old`            | 0.25 - 0.28s      |
+  | `~~claude`                                   | 0.41s             |
+  | `stopsopa.github.io` (`AGENTS.md` 752 lines) | **0.64s**         |
+  | sum of all 11                                | 2.98s             |
+  | all 11 in one request                        | 0.67 - 0.77s      |
 
 ## What it says
 
@@ -188,11 +188,11 @@ missing / extra / conflicts, threshold 50) and it still costs the same on every 
 
 ## Done: point 1, `LineCosts` kept between requests
 
-| | before | after |
-| --- | --- | --- |
+|                                                                       | before       | after              |
+| --------------------------------------------------------------------- | ------------ | ------------------ |
 | `project/list?sync=1`, every request except the first after the start | 0.67 - 0.77s | **0.044 - 0.047s** |
-| `project/sync?name=...stopsopa.github.io.git` | 0.64s | 0.017s |
-| first request after the start of the process (start + empty memo) | - | 1.5s |
+| `project/sync?name=...stopsopa.github.io.git`                         | 0.64s        | 0.017s             |
+| first request after the start of the process (start + empty memo)     | -            | 1.5s               |
 
 The answer is byte for byte the same as before the change (`cmp`). Memory of the process after it: 19 MB (rss).
 

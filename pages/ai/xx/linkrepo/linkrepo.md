@@ -12,16 +12,15 @@ Reason: to show AI agent working in one repository things from other projects (e
 
 ## Files (all in pages/ai/xx/linkrepo/)
 
-
-| file                                           | role                                                                                                |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `linkrepo.sh`                                  | main script, registered in `pages/ai/xx.ts` as command `linkrepo`                                   |
-| `linkrepo_find.sh`                             | default list of directories to choose from (`WORKSPACE_DIR_LIST`)                                   |
-| `linkrepo_gitignore_patch.sh`                  | optional step before the picker: `__linked` ignored by git                                          |
-| `linkrepo_vite_patch.sh`                       | optional step before the picker (after gitignore): vite config, `server.watch.ignored`              |
-| `linkrepo_vite_patch.ts`                       | tool of `linkrepo_vite_patch.sh`: finds what is missing in vite config and adds it in place         |
-| `bash/node/json/jsonInPlace.ts` (project root) | universal tool: adds keys / elements to json in place, keeps comments                               |
-| `linkrepo.md`                                  | this file                                                                                           |
+| file                                           | role                                                                                        |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `linkrepo.sh`                                  | main script, registered in `pages/ai/xx.ts` as command `linkrepo`                           |
+| `linkrepo_find.sh`                             | default list of directories to choose from (`WORKSPACE_DIR_LIST`)                           |
+| `linkrepo_gitignore_patch.sh`                  | optional step before the picker: `__linked` ignored by git                                  |
+| `linkrepo_vite_patch.sh`                       | optional step before the picker (after gitignore): vite config, `server.watch.ignored`      |
+| `linkrepo_vite_patch.ts`                       | tool of `linkrepo_vite_patch.sh`: finds what is missing in vite config and adds it in place |
+| `bash/node/json/jsonInPlace.ts` (project root) | universal tool: adds keys / elements to json in place, keeps comments                       |
+| `linkrepo.md`                                  | this file                                                                                   |
 
 `pages/ai/xx.ts` is not used directly, it is behind alias `ai='xx --config ".../pages/ai/xx.ts"'`,
 so scripts run in the directory where `ai` was typed. Scripts find each other through own location (`_DIR`),

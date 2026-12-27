@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -32,9 +32,7 @@
         </div>
         <button type="button" class="secondary" id="fc-swap" data-testid="fc-swap">⇄ swap</button>
         <button type="button" class="secondary" id="fc-reload" data-testid="fc-reload">↻ reload list</button>
-        <button type="button" class="secondary" popovertarget="fc-howto" data-testid="fc-howto-open">
-          + add font
-        </button>
+        <button type="button" class="secondary" popovertarget="fc-howto" data-testid="fc-howto-open">+ add font</button>
         <span id="fc-status" class="fc-status" data-testid="fc-status"></span>
       </div>
       <div class="input-wrapper">
@@ -65,7 +63,9 @@ pages/services/font_compare/fonts/my-font/
 
 { "family": "My Font", "dir": "my-font" }</pre
       >
-      <p>Native (installed with the operating system, nothing is loaded) - no <code>css</code> and no <code>dir</code>:</p>
+      <p>
+        Native (installed with the operating system, nothing is loaded) - no <code>css</code> and no <code>dir</code>:
+      </p>
       <pre>{ "family": "Georgia", "fallback": "serif" }</pre>
       <p>
         <code>family</code> - exactly the <code>font-family</code> declared by that css, <code>name</code> (optional) -

@@ -66,7 +66,14 @@ import { HttpError } from "./snippetFile.ts";
 
 import { getSnippetsDir } from "./snippetsDir.ts";
 
-import { getMatcherDir, getProjectsDir, getReportsDir, getWorkdir, MATCHER_DIR_ENV, WORKDIR_ENV } from "./projectFile.ts";
+import {
+  getMatcherDir,
+  getProjectsDir,
+  getReportsDir,
+  getWorkdir,
+  MATCHER_DIR_ENV,
+  WORKDIR_ENV,
+} from "./projectFile.ts";
 
 const SOCKET_ENV = "AGENTS_MD_MATCHER_SOCKET";
 const LOCK_ENV = "AGENTS_MD_MATCHER_LOCK";

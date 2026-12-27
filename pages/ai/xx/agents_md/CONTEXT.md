@@ -30,11 +30,11 @@ repository; [config.json](config.json) next to this file is only an example). Ma
 }
 ```
 
-| key                               | type            | meaning                                                                                                                                                                                                                                                                              |
-| --------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `similarity_threshold_percentage` | integer 0 - 100 | acceptance threshold: a snippet is accepted as **matching** the md file when its `similarity` (`matcher/MATCHER.md` "Similarity") is equal or higher than this                                                                                                                       |
+| key                               | type            | meaning                                                                                                                                                        |
+| --------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `similarity_threshold_percentage` | integer 0 - 100 | acceptance threshold: a snippet is accepted as **matching** the md file when its `similarity` (`matcher/MATCHER.md` "Similarity") is equal or higher than this |
 
-| `open_in_ide_command`             | string          | default command which opens a file of a project in an IDE (`express/lib/openCommand.ts`, `express/ENDPOINTS.md` "Open in IDE"): used for every project whose json file has no `open_command`, and the form of a new project starts with it. Has to contain `$ABSOLUTE_PATH_TO_FILE`, `$LINE`, `$COLUMN`; optional `$AGENTS_MD_WORKDIR/$project_dir` = directory of the project. Read by express on every use and by the ui (form of a project) |
+| `open_in_ide_command` | string | default command which opens a file of a project in an IDE (`express/lib/openCommand.ts`, `express/ENDPOINTS.md` "Open in IDE"): used for every project whose json file has no `open_command`, and the form of a new project starts with it. Has to contain `$ABSOLUTE_PATH_TO_FILE`, `$LINE`, `$COLUMN`; optional `$AGENTS_MD_WORKDIR/$project_dir` = directory of the project. Read by express on every use and by the ui (form of a project) |
 
 Who reads it:
 
@@ -56,14 +56,14 @@ to stop `server.ts`. Except in CI, where the problems are only printed), not the
 `cli/matcher.sh`). No defaults, no optional ones. Everybody lists all the problems together. The UI has no env
 vars of its own, it lives on the endpoints of the server.
 
-| env var                            | has to be                                                                     |
-| ---------------------------------- | ----------------------------------------------------------------------------- |
-| `AGENTS_MD_WORKDIR`                | absolute path of an existing directory                                        |
-| `AGENTS_MD_STORAGE`            | existing data directory (relative: from `AGENTS_MD_WORKDIR`) with fixed layout: `config.json` (existing, valid), `snippets/` (existing), `projects/` and `reports/` (created when missing; `reports/`: reports of changed snippets + `journal.json`, [CHANGE_SNIPPET_CONTENT.md](CHANGE_SNIPPET_CONTENT.md)) |
-| `AGENTS_MD_MATCHER_SOCKET`         | path of the unix socket of the matcher process (relative: from the root of this repository) |
-| `AGENTS_MD_MATCHER_LOCK`           | path of its lock file, the same                                               |
-| `AGENTS_MD_MATCHER_LOG`            | path of its log file, the same                                                |
-| `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` | number > 0: seconds the matcher process lives after the last request          |
+| env var                            | has to be                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AGENTS_MD_WORKDIR`                | absolute path of an existing directory                                                                                                                                                                                                                                                                       |
+| `AGENTS_MD_STORAGE`                | existing data directory (relative: from `AGENTS_MD_WORKDIR`) with fixed layout: `config.json` (existing, valid), `snippets/` (existing), `projects/` and `reports/` (created when missing; `reports/`: reports of changed snippets + `journal.json`, [CHANGE_SNIPPET_CONTENT.md](CHANGE_SNIPPET_CONTENT.md)) |
+| `AGENTS_MD_MATCHER_SOCKET`         | path of the unix socket of the matcher process (relative: from the root of this repository)                                                                                                                                                                                                                  |
+| `AGENTS_MD_MATCHER_LOCK`           | path of its lock file, the same                                                                                                                                                                                                                                                                              |
+| `AGENTS_MD_MATCHER_LOG`            | path of its log file, the same                                                                                                                                                                                                                                                                               |
+| `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` | number > 0: seconds the matcher process lives after the last request                                                                                                                                                                                                                                         |
 
 A new `AGENTS_MD_*` variable: add it to this table and to all four checks.
 
@@ -166,10 +166,9 @@ Nothing else may write an md file of a project without the md5 sequence.
 
 You can see them in directories
 
-__linked/STOPSOPA__agents_md/snippets
+**linked/STOPSOPA**agents_md/snippets
 and
-__linked/STOPSOPA__agents_md/projects
+**linked/STOPSOPA**agents_md/projects
 
 in this repository
 these live there but I have linked them into this project for AI to see under this locations
-

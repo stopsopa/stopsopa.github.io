@@ -176,7 +176,7 @@ export function sortAccounts(
   entries: [string, AccountUsage][],
   sort: SortConfig | null,
   current: string | undefined,
-  now: number,
+  now: number
 ): [string, AccountUsage][] {
   // value of every account computed once, not on every comparison
   const values = new Map<string, number>();

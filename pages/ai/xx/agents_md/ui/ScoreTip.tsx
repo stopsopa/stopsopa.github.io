@@ -46,7 +46,8 @@ type Props = {
 };
 
 // name of a criterion in its look of the table (Highlight.tsx), plain when it has none (snippets of projects)
-const Name = ({ field }: { field: string }) => (isHitKind(field) ? <HitText kind={field}>{field}</HitText> : <>{field}</>);
+const Name = ({ field }: { field: string }) =>
+  isHitKind(field) ? <HitText kind={field}>{field}</HitText> : <>{field}</>;
 
 function Breakdown({ item, priority }: { item: Scored; priority: readonly string[] }) {
   // criteria given in the query: the matcher returns null for the ones which were not

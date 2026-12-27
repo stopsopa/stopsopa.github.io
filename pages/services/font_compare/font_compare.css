@@ -315,9 +315,7 @@ popover-modal:not(:defined) {
     height: 2px;
     border-radius: 2px;
     background: #1d1d1f;
-    transition:
-      transform 0.3s,
-      opacity 0.3s;
+    transition: transform 0.3s, opacity 0.3s;
   }
 
   /* burger -> x while the menu (the next element) is open */

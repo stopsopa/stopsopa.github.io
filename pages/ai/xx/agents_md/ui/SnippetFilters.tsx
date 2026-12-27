@@ -242,7 +242,6 @@ export default function SnippetFilters({ value, onChange, allTags, testid = "age
             ✕
           </button>
         </div>
-
       </div>
 
       {/* own row (second .query) below the three inputs above: tags 2/3 of the width, dir 1/3 (SearchTab.css) */}

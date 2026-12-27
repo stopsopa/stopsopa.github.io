@@ -1,12 +1,12 @@
 # Server and process behind a socket on demand
 
-| file                 | what it is                                                                               |
-| -------------------- | ---------------------------------------------------------------------------------------- |
-| `onDemandSocket.ts`  | **the reusable library**, uses `lib/cli.ts`. `createClient()` + `serve()`                |
-| `onDemandSocket.sh`  | shell equivalent of `createClient().request()`: json on stdin -> process -> one line out |
-| `demoServer.ts`      | consumer: http server, talks to the process only through `createClient()`                |
-| `demoProcess.ts`     | the process behind the socket, built with `serve()`. Stops after `KEEP_ALIVE_SEC`        |
-| `demoDashboard.html` | page served by `demoServer.ts`: live state of the process + buttons to send requests     |
+| file                                   | what it is                                                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `onDemandSocket.ts`                    | **the reusable library**, uses `lib/cli.ts`. `createClient()` + `serve()`                                    |
+| `onDemandSocket.sh`                    | shell equivalent of `createClient().request()`: json on stdin -> process -> one line out                     |
+| `demoServer.ts`                        | consumer: http server, talks to the process only through `createClient()`                                    |
+| `demoProcess.ts`                       | the process behind the socket, built with `serve()`. Stops after `KEEP_ALIVE_SEC`                            |
+| `demoDashboard.html`                   | page served by `demoServer.ts`: live state of the process + buttons to send requests                         |
 | `pages/ai/xx/agents_md/cli/matcher.sh` | like onDemandSocket.ts spawns one instance, makes a request and leaves matcher running for soncecutive calls |
 
 # mental model - livecycle

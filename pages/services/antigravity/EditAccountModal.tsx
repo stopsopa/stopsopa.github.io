@@ -190,8 +190,8 @@ export default function EditAccountModal({ data, encodedEmail, emailLabel, onClo
         >
           {confirm === "delete" ? (
             <p>
-              Are you sure you want to permanently delete account <strong>{emailLabel}</strong>? This operation cannot be
-              undone.
+              Are you sure you want to permanently delete account <strong>{emailLabel}</strong>? This operation cannot
+              be undone.
             </p>
           ) : (
             <p>

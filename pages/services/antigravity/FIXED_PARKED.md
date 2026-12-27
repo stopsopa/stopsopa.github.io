@@ -198,7 +198,6 @@ Fixed 2026-12-25. What was changed:
 
 Not covered: empty section doesn't reset `settings` to defaults.
 
-
 **Issue.** (line 369)
 
 - Switching back to the tab fires `focus` + `visibilitychange` (+ `pageshow` on load) -> 2-3 parallel `get([])`.
@@ -227,7 +226,6 @@ Fixed 2026-12-25. What was changed:
 - widths read from localStorage: only finite positive numbers are taken.
 - removing a model in settings removes the width of its column.
 
-
 **Issue.** (line 271)
 
 - `resizingRef.current!.colKey` is read inside the `setColWidths` updater. Updaters run later, during render;
@@ -254,7 +252,6 @@ Fixed 2026-12-25. What was changed:
 - sort by "Renews" compares time left, renewed models and models without data are equal.
 - status used for sorting is computed once per account. Rows still compute their own statuses for display.
 
-
 **Issue.**
 
 - Disabled accounts are filtered inside `.map` (`return null`, line 1392). When all accounts are disabled and hidden,
@@ -279,7 +276,6 @@ Fixed 2026-12-25. What was changed:
 - one shared popconfirm (native popover, `popover-react-popconfirm` skill, css from `lib/popover/popover.css`) opened next to
   the clicked button, focus on "No". Test ids: `popconfirm-expired-now`, `button-expired-now-yes`, `button-expired-now-no`.
 
-
 **Issue.** Sits next to "Set Quota...", sets 0% and a new renewal time immediately.
 
 **Fix.** Popconfirm, or a toast with "Undo" which writes the previous leaf back (cheap after A1).
@@ -292,7 +288,6 @@ Fixed 2026-12-25. What was changed:
 - state remembered in localStorage (`antigravity_fake_time_enabled`), the offset is not (starts from 0).
 
 Not covered: the shared localStorage hook (D5) doesn't exist yet, written the same way as the other two settings.
-
 
 **Issue.** A debugging / planning tool is sticky at the top and takes two rows permanently.
 
@@ -307,7 +302,6 @@ Fixed 2026-12-25. What was changed:
 
 Format of the console url was written from memory, not clicked - to verify.
 
-
 **Issue.** Links to the generic `https://console.firebase.google.com/`, not to this data.
 
 **Fix.** Deep link to the database path of the section when the project id is available in env, otherwise remove.
@@ -317,7 +311,6 @@ Format of the console url was written from memory, not clicked - to verify.
 Fixed 2026-12-25. What was changed:
 
 - `favicon.svg` stored next to the page, "Loading..." inside `#root`, `<noscript>` message, `robots` noindex.
-
 
 **Issue.**
 
@@ -337,7 +330,6 @@ Fixed 2026-12-25. What was changed:
 
 - decision: not written anymore, removed from the type too (also covers the bullet in D3). Nothing reads it, also not
   `pages/databases/firebase/agy_usage.sh` which uses the same data. Old values in the database stay where they are.
-
 
 **Issue.** See D3 - written on every change, never used; with leaf writes (A1) it costs a second write per action.
 

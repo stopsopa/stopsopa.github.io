@@ -125,7 +125,17 @@ export type SnippetRow = {
 
 export type RowState = "listed" | "not_listed" | "excluded" | "conflict" | "missing" | "removed";
 
-export type RowAction = "add" | "pick" | "swap" | "keep" | "diff" | "insert" | "remove" | "delete" | "undo" | "highlight";
+export type RowAction =
+  | "add"
+  | "pick"
+  | "swap"
+  | "keep"
+  | "diff"
+  | "insert"
+  | "remove"
+  | "delete"
+  | "undo"
+  | "highlight";
 
 type Props = {
   rows: SnippetRow[];
@@ -389,8 +399,7 @@ export default function SnippetRows({
   const gapsAbove = (index: number) =>
     gaps
       .filter(
-        (gap) =>
-          gap.start < firstLine(groups[index]) && (index === 0 || gap.start >= firstLine(groups[index - 1]))
+        (gap) => gap.start < firstLine(groups[index]) && (index === 0 || gap.start >= firstLine(groups[index - 1]))
       )
       .map((gap) => (
         <li
@@ -530,33 +539,33 @@ export default function SnippetRows({
           </b>
         </p>
       ) : (
-      <p
-        // busy: the rows are being checked again, the verdict is about to change - shown faded
-        className={`snippets_status${todo.length === 0 ? " snippets_ok" : ""}${busy ? " snippets_busy" : ""}`}
-        data-in-sync={todo.length === 0}
-        data-testid="agents-md-rows-status"
-      >
-        {todo.length === 0 ? (
-          <b>✓ in sync - nothing needs attention</b>
-        ) : (
-          <>
-            <b>✕ needs attention:</b>
-            {todo.map((item) => (
-              <span
-                key={item.kind}
-                className={`snippets_${item.kind}`}
-                // hover: the rows (and bars of the map) this reason is about are lit
-                // (a reason from prop "extra" is about no row: nothing changes)
-                onMouseEnter={() => setLit(item.snippets.length > 0 ? item.snippets : null)}
-                onMouseLeave={() => setLit(null)}
-                data-testid={`agents-md-rows-status-${item.kind}`}
-              >
-                {item.label}
-              </span>
-            ))}
-          </>
-        )}
-      </p>
+        <p
+          // busy: the rows are being checked again, the verdict is about to change - shown faded
+          className={`snippets_status${todo.length === 0 ? " snippets_ok" : ""}${busy ? " snippets_busy" : ""}`}
+          data-in-sync={todo.length === 0}
+          data-testid="agents-md-rows-status"
+        >
+          {todo.length === 0 ? (
+            <b>✓ in sync - nothing needs attention</b>
+          ) : (
+            <>
+              <b>✕ needs attention:</b>
+              {todo.map((item) => (
+                <span
+                  key={item.kind}
+                  className={`snippets_${item.kind}`}
+                  // hover: the rows (and bars of the map) this reason is about are lit
+                  // (a reason from prop "extra" is about no row: nothing changes)
+                  onMouseEnter={() => setLit(item.snippets.length > 0 ? item.snippets : null)}
+                  onMouseLeave={() => setLit(null)}
+                  data-testid={`agents-md-rows-status-${item.kind}`}
+                >
+                  {item.label}
+                </span>
+              ))}
+            </>
+          )}
+        </p>
       )}
 
       {/*

@@ -171,12 +171,12 @@ echo "chore(skills): update local skills" | /bin/bash "${COMMITS_MANAGER}" add -
 
 Type is the bump of the version of the project in cwd, not importance of the change:
 
-| type                          | bump  | when                                                                                    |
-| ----------------------------- | ----- | --------------------------------------------------------------------------------------- |
-| `chore`                       | none  | default, all leaves now: tooling, skills, IDE, gitignore, `ai.md`. Users of the project don't notice |
-| `fix`                         | patch | the leaf repairs code which is released                                                 |
-| `feat`                        | minor | the leaf adds something for users of the project                                        |
-| `feat!` + `BREAKING CHANGE:`  | major | the leaf breaks existing usage. Such leaf should rather leave the message to a human    |
+| type                         | bump  | when                                                                                                 |
+| ---------------------------- | ----- | ---------------------------------------------------------------------------------------------------- |
+| `chore`                      | none  | default, all leaves now: tooling, skills, IDE, gitignore, `ai.md`. Users of the project don't notice |
+| `fix`                        | patch | the leaf repairs code which is released                                                              |
+| `feat`                       | minor | the leaf adds something for users of the project                                                     |
+| `feat!` + `BREAKING CHANGE:` | major | the leaf breaks existing usage. Such leaf should rather leave the message to a human                 |
 
 No note when there is nothing to commit:
 

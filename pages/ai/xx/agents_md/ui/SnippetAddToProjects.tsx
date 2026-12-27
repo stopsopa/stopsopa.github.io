@@ -345,20 +345,10 @@ export default function SnippetAddToProjects({ mode = "add", snippet, onClose, o
         data-testid={`${prefix}`}
         footer={
           <>
-            <button
-              type="button"
-              className="secondary"
-              onClick={onClose}
-              data-testid={`${prefix}-cancel`}
-            >
+            <button type="button" className="secondary" onClick={onClose} data-testid={`${prefix}-cancel`}>
               Cancel
             </button>
-            <button
-              type="button"
-              onClick={add}
-              disabled={selected.size === 0 || sending}
-              data-testid={`${prefix}-add`}
-            >
+            <button type="button" onClick={add} disabled={selected.size === 0 || sending} data-testid={`${prefix}-add`}>
               {detach && (sending ? "Detaching..." : `Detach from ${selected.size} md file(s)`)}
               {!detach && (sending ? "Adding..." : `Add to ${selected.size} md file(s)`)}
             </button>

@@ -82,9 +82,7 @@
           border-radius: 22px;
           overflow: hidden;
           background: #000000;
-          box-shadow:
-            0 0 0 2px #0a2e16,
-            0 0 60px rgba(51, 255, 119, 0.18);
+          box-shadow: 0 0 0 2px #0a2e16, 0 0 60px rgba(51, 255, 119, 0.18);
 
           /* Flicker: black layer over the screen, own compositor layer (will-change), shown for a moment by
              class ub-flicker set from js (see flicker() in the script).
@@ -969,7 +967,7 @@
             input.blur();
           }
         },
-        true,
+        true
       );
 
       window.addEventListener("mouseup", () => {
@@ -1002,7 +1000,7 @@
             clickable.click();
           }
         },
-        true,
+        true
       );
 
       toggle.addEventListener("click", () => {
@@ -1163,36 +1161,36 @@
   <body>
     <div class="ub gcp-css">
       <div class="ub-tv">
-      <div class="ub-screen ub-curved">
-        <div class="ub-header">
-          <span class="ub-title">&gt; URL BREAKDOWN</span>
-          <button type="button" class="ub-toggle no-gcp-css" data-testid="urlbreakdown-curve-toggle">[ flat ]</button>
-          <a href="/index.html" class="no-gcp-css" data-testid="urlbreakdown-index-link">[ index ]</a>
-        </div>
-        <div class="ub-scroll">
-          <div class="ub-stage">
-            <div class="ub-diagram ub-above" data-testid="urlbreakdown-above"></div>
-            <div class="input-wrapper">
-              <input
-                type="text"
-                id="ub-url"
-                name="url"
-                placeholder=" "
-                autocomplete="off"
-                autocapitalize="off"
-                spellcheck="false"
-                data-testid="urlbreakdown-input"
-              />
-              <label for="ub-url">Paste url here</label>
-              <div class="ub-mirror" aria-hidden="true" data-testid="urlbreakdown-mirror"></div>
-            </div>
-            <div class="ub-diagram ub-below" data-testid="urlbreakdown-below"></div>
+        <div class="ub-screen ub-curved">
+          <div class="ub-header">
+            <span class="ub-title">&gt; URL BREAKDOWN</span>
+            <button type="button" class="ub-toggle no-gcp-css" data-testid="urlbreakdown-curve-toggle">[ flat ]</button>
+            <a href="/index.html" class="no-gcp-css" data-testid="urlbreakdown-index-link">[ index ]</a>
           </div>
+          <div class="ub-scroll">
+            <div class="ub-stage">
+              <div class="ub-diagram ub-above" data-testid="urlbreakdown-above"></div>
+              <div class="input-wrapper">
+                <input
+                  type="text"
+                  id="ub-url"
+                  name="url"
+                  placeholder=" "
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  data-testid="urlbreakdown-input"
+                />
+                <label for="ub-url">Paste url here</label>
+                <div class="ub-mirror" aria-hidden="true" data-testid="urlbreakdown-mirror"></div>
+              </div>
+              <div class="ub-diagram ub-below" data-testid="urlbreakdown-below"></div>
+            </div>
+          </div>
+          <div class="ub-status" aria-live="polite" data-testid="urlbreakdown-status"></div>
+          <a class="ub-example no-gcp-css" data-testid="urlbreakdown-example-link"></a>
+          <div class="ub-toast" aria-hidden="true" data-testid="urlbreakdown-toast"></div>
         </div>
-        <div class="ub-status" aria-live="polite" data-testid="urlbreakdown-status"></div>
-        <a class="ub-example no-gcp-css" data-testid="urlbreakdown-example-link"></a>
-        <div class="ub-toast" aria-hidden="true" data-testid="urlbreakdown-toast"></div>
-      </div>
       </div>
       <!-- filter of .ub-screen.ub-curved, its image and scale are set in updateCurve() -->
       <svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -1207,7 +1205,14 @@
         >
           <feImage x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="mapX" />
           <feImage x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="mapY" />
-          <feDisplacementMap in="SourceGraphic" in2="mapX" scale="0" xChannelSelector="R" yChannelSelector="B" result="x1" />
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="mapX"
+            scale="0"
+            xChannelSelector="R"
+            yChannelSelector="B"
+            result="x1"
+          />
           <feDisplacementMap in="x1" in2="mapX" scale="0" xChannelSelector="G" yChannelSelector="B" result="x2" />
           <feDisplacementMap in="x2" in2="mapY" scale="0" xChannelSelector="R" yChannelSelector="G" />
         </filter>

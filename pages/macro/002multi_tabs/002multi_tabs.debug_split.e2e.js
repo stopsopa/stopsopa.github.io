@@ -14,7 +14,10 @@ import { test, expect } from "@playwright/test";
  */
 
 test.describe("adeeditor makro", () => {
-  for (const url of ["/pages/macro/002multi_tabs/index.html?clicksecure", "/pages/macro/003next/index.html?clicksecure"]) {
+  for (const url of [
+    "/pages/macro/002multi_tabs/index.html?clicksecure",
+    "/pages/macro/003next/index.html?clicksecure",
+  ]) {
     test(`debug panel: border between the boxes can be dragged up and down: ${url}`, async ({ page }) => {
       await page.goto(url);
 

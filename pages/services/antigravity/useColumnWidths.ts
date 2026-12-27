@@ -35,7 +35,7 @@ export default function useColumnWidths(models: string[]) {
   const [widths, saveWidths, setWidths] = useLocalStorageState<Widths>(
     "antigravity_table_col_widths_v2",
     DEFAULT_WIDTHS,
-    parseWidths,
+    parseWidths
   );
 
   // Forgets widths of columns of models removed from settings, otherwise they stay in localStorage forever

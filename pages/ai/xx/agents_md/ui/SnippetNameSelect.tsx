@@ -84,7 +84,7 @@ export default function SnippetNameSelect({
 
   // while typing the first option is highlighted: Enter picks it
   useEffect(() => {
-    mgr()?.options.highlightAndScrollToElementOnTheList(text ? (options[0]?.id ?? null) : null);
+    mgr()?.options.highlightAndScrollToElementOnTheList(text ? options[0]?.id ?? null : null);
   }, [text, options]);
 
   // "+ use ..." looks different, the other options stay default

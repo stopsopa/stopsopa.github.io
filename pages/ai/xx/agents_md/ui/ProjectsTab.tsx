@@ -61,12 +61,7 @@ import SyncX from "./SyncX.tsx";
 // dark tooltip of the flags (.agents_md_snippet_sync_hint), the same as the one of the flag of a snippet
 import "./SnippetSync.css";
 
-import {
-  DEFAULT_PROJECT_PRIORITY,
-  useNewProjectParams,
-  useProjectsSearchParams,
-  useTabParams,
-} from "./urlState.ts";
+import { DEFAULT_PROJECT_PRIORITY, useNewProjectParams, useProjectsSearchParams, useTabParams } from "./urlState.ts";
 
 import "./ProjectsTab.css";
 
@@ -123,7 +118,13 @@ export type ProjectWithSync = Project & {
  */
 export function NotCloned() {
   return (
-    <svg viewBox="0 0 16 16" width="16" height="16" aria-label="repository not cloned here" style={{ display: "block" }}>
+    <svg
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      aria-label="repository not cloned here"
+      style={{ display: "block" }}
+    >
       <rect x="0.5" y="0.5" width="15" height="15" fill="white" stroke="#9aa0a6" strokeDasharray="2 2" />
       <path d="M4 8 L12 8" stroke="#9aa0a6" strokeWidth="2" strokeLinecap="round" />
     </svg>
@@ -187,7 +188,9 @@ function syncTitle(project: ProjectWithSync): string {
 
       if (row.stale?.length > 0) {
         lines.push(
-          `  in the file, but not the same as the snippet: ${row.stale.map((s) => `${s.snippet} (${s.similarity}%)`).join(", ")}`
+          `  in the file, but not the same as the snippet: ${row.stale
+            .map((s) => `${s.snippet} (${s.similarity}%)`)
+            .join(", ")}`
         );
       }
 
@@ -610,10 +613,10 @@ export default function ProjectsTab() {
                     project.cloned === false
                       ? "missing"
                       : project.in_sync === null
-                        ? "unknown"
-                        : project.in_sync
-                          ? "ok"
-                          : "bad";
+                      ? "unknown"
+                      : project.in_sync
+                      ? "ok"
+                      : "bad";
 
                   // in sync: nothing to signal
                   if (state === "ok") {
@@ -625,36 +628,36 @@ export default function ProjectsTab() {
 
                   return (
                     <>
-                    <a
-                      href={`?t=project&project=${encodeURIComponent(project.name)}${
-                        md ? `&md=${encodeURIComponent(md)}` : ""
-                      }`}
-                      className={`agents_md_sync_flag ${state}`}
-                      aria-describedby={tipId}
-                      {...{ popovertarget: tipId, popovertargetaction: "show", "data-popover-hover": "" }}
-                      onClick={(e) => {
-                        if (!e.metaKey && !e.ctrlKey) {
-                          e.preventDefault();
+                      <a
+                        href={`?t=project&project=${encodeURIComponent(project.name)}${
+                          md ? `&md=${encodeURIComponent(md)}` : ""
+                        }`}
+                        className={`agents_md_sync_flag ${state}`}
+                        aria-describedby={tipId}
+                        {...{ popovertarget: tipId, popovertargetaction: "show", "data-popover-hover": "" }}
+                        onClick={(e) => {
+                          if (!e.metaKey && !e.ctrlKey) {
+                            e.preventDefault();
 
-                          setParams({ tab: "project", project: project.name, md_file: md, delete_mode: null });
-                        }
-                      }}
-                      data-testid={`agents-md-projects-sync-${project.name}`}
-                      data-sync={state}
-                      data-no-link-popup=""
-                    >
-                      {state === "bad" ? <SyncX /> : state === "missing" ? <NotCloned /> : "?"}
-                    </a>
-                    {/* dark tooltip: what is not in sync / that the repository is not here. One line per fact */}
-                    <span
-                      id={tipId}
-                      data-popover
-                      className="right agents_md_snippet_sync_hint"
-                      data-testid={`agents-md-projects-sync-tip-${project.name}`}
-                      {...{ popover: "hint" }}
-                    >
-                      {syncTitle(project)}
-                    </span>
+                            setParams({ tab: "project", project: project.name, md_file: md, delete_mode: null });
+                          }
+                        }}
+                        data-testid={`agents-md-projects-sync-${project.name}`}
+                        data-sync={state}
+                        data-no-link-popup=""
+                      >
+                        {state === "bad" ? <SyncX /> : state === "missing" ? <NotCloned /> : "?"}
+                      </a>
+                      {/* dark tooltip: what is not in sync / that the repository is not here. One line per fact */}
+                      <span
+                        id={tipId}
+                        data-popover
+                        className="right agents_md_snippet_sync_hint"
+                        data-testid={`agents-md-projects-sync-tip-${project.name}`}
+                        {...{ popover: "hint" }}
+                      >
+                        {syncTitle(project)}
+                      </span>
                     </>
                   );
                 })()}
@@ -758,9 +761,7 @@ export default function ProjectsTab() {
                   type="button"
                   className="secondary"
                   // delete mode of the tab "Project", nothing is deleted here
-                  onClick={() =>
-                    setParams({ tab: "project", project: project.name, md_file: null, delete_mode: true })
-                  }
+                  onClick={() => setParams({ tab: "project", project: project.name, md_file: null, delete_mode: true })}
                   data-testid={`agents-md-projects-delete-${project.name}`}
                 >
                   Delete

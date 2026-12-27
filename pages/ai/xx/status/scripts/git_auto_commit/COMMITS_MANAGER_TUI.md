@@ -26,11 +26,11 @@ So the file is not really a FIFO anymore: the order in the file is only the orde
 
 Exit code:
 
-| code | meaning                                                                      | stdout            |
-| ---- | ---------------------------------------------------------------------------- | ----------------- |
+| code | meaning                                                                      | stdout             |
+| ---- | ---------------------------------------------------------------------------- | ------------------ |
 | 0    | `enter` with at least one message picked                                     | the commit message |
-| 1    | error (stderr): no file / no messages, not a git repository, no terminal ... | nothing           |
-| 2    | left without picking (second `esc`, or the last message was deleted)        | nothing           |
+| 1    | error (stderr): no file / no messages, not a git repository, no terminal ... | nothing            |
+| 2    | left without picking (second `esc`, or the last message was deleted)         | nothing            |
 
 Code 2 is not in the original idea (0 = message, 1 = error). Proposed because "I only deleted two messages and left"
 is not an error, and the caller should stay silent then.
@@ -54,14 +54,15 @@ lines when it has a body.
 - `>` is the cursor
 - below the list: preview of the message which would be created now (updated after every `tab` / `space`)
 - under the line of keys, after an empty line: how to call `commits_manager_interactive.sh` (menus for all commands of `commits_manager.sh`, also how to add messages to the queue)
+
 ## Keys
 
-| key                 | effect                                                                                      |
-| ------------------- | ------------------------------------------------------------------------------------------- |
-| `up` / `down`       | move the cursor                                                                             |
-| `tab` / `space`     | pick the row: it gets the next number. On a row which has a number already: nothing         |
-| `esc`               | something is picked: clear all numbers, start again. Nothing is picked: exit with code 2    |
-| `enter`             | at least one picked: build the message, remove picked messages from the file, exit with 0. Nothing picked: nothing |
+| key                 | effect                                                                                                                                                                                             |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `up` / `down`       | move the cursor                                                                                                                                                                                    |
+| `tab` / `space`     | pick the row: it gets the next number. On a row which has a number already: nothing                                                                                                                |
+| `esc`               | something is picked: clear all numbers, start again. Nothing is picked: exit with code 2                                                                                                           |
+| `enter`             | at least one picked: build the message, remove picked messages from the file, exit with 0. Nothing picked: nothing                                                                                 |
 | `del` / `backspace` | remove the message under the cursor from the file **immediately, no confirmation**. Numbers of other rows are kept (renumbered without a gap). Last message removed = file is deleted, exit with 2 |
 
 ## How the message is built
@@ -137,12 +138,12 @@ because Sublime Merge started from the Dock doesn't have variables of my shell).
 a generated `run.sh` in a temporary directory (nothing to escape for AppleScript), it also writes its pid: when the
 window is closed by hand (process gone, no `code`) `add_q.sh` stops waiting, the same as "nothing picked":
 
-| value            | how the window is opened                                                                                  |
-| ---------------- | --------------------------------------------------------------------------------------------------------- |
-| `iterm` (default, it is installed) | `osascript`: `tell application "iTerm" to create window with default profile command "<command>"`. The window belongs to the command: it closes by itself when the command ends |
-| `terminal`       | `osascript`: `tell application "Terminal" to do script "<command>; exit"`, and after `code` appears the window is closed by AppleScript (Terminal.app by default leaves it open with "[Process completed]") |
-| anything else    | treated as a command template, `{}` = the command to run. For terminals which can run a command in a new window and wait: `wezterm start -- {}`, `kitty {}`, `alacritty -e {}`, `ghostty -e {}` |
-| `none`           | no window, `cmd+s` works as before: commits with the first message                                         |
+| value                              | how the window is opened                                                                                                                                                                                    |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `iterm` (default, it is installed) | `osascript`: `tell application "iTerm" to create window with default profile command "<command>"`. The window belongs to the command: it closes by itself when the command ends                             |
+| `terminal`                         | `osascript`: `tell application "Terminal" to do script "<command>; exit"`, and after `code` appears the window is closed by AppleScript (Terminal.app by default leaves it open with "[Process completed]") |
+| anything else                      | treated as a command template, `{}` = the command to run. For terminals which can run a command in a new window and wait: `wezterm start -- {}`, `kitty {}`, `alacritty -e {}`, `ghostty -e {}`             |
+| `none`                             | no window, `cmd+s` works as before: commits with the first message                                                                                                                                          |
 
 Recommended: `iterm` + a dedicated profile `commits_manager` (small window, bigger font, no "close confirmation"),
 picked with `create window with profile "commits_manager"` when such profile exists. That is the "pops out, I do what
@@ -151,7 +152,6 @@ I need, it disappears" behaviour.
 First use: macOS asks once to allow Sublime Merge to control iTerm / Terminal (Automation in Privacy settings).
 
 ### Other options considered
-
 
 - native dialog (`osascript ... choose from list`): no terminal needed, but multiple choice has no order and no delete.
   Not enough
@@ -171,7 +171,7 @@ First use: macOS asks once to allow Sublime Merge to control iTerm / Terminal (A
 
 1. `--git [present]` from the request: not clear what it should do, not implemented. Path to another repository
    (like `git -C <path>`)? Or a flag "commit right after enter"?
-2. ` - ` or `- ` in front of reduced messages
+2. `-` or `- ` in front of reduced messages
 3. exit code 2 for "left without picking": ok?
 4. one message in the file: skip the window (proposed) or always show it?
 5. name of the env var `COMMITS_MANAGER_TERMINAL` and its default `iterm`

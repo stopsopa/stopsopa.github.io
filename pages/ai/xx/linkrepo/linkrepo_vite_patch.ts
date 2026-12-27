@@ -428,7 +428,7 @@ function insertProp(
   m: string,
   open: number,
   unit: string,
-  render: (indent: string, inline: boolean) => string,
+  render: (indent: string, inline: boolean) => string
 ): Edit {
   const close = matchClose(m, open);
 
@@ -493,7 +493,7 @@ function analyze(src: string): Analysis {
       `missing:               ${missing.join(", ")}`,
       "",
       `to add (line ${lineNumber(src, edit.start)}):`,
-      edit.text.replace(/^\n+|\n[ \t]*$/g, ""),
+      edit.text.replace(/^\n+|\n[ \t]*$/g, "")
     );
 
     return { status: "add", report, edits: [edit] };
@@ -506,7 +506,7 @@ function analyze(src: string): Analysis {
 
     return error(
       "object literal of the config not found (looked for: defineConfig({...}), defineConfig(() => ({...})), " +
-        "defineConfig(() => { return {...} }), export default {...}, module.exports = {...}, const config = {...} given to one of these)",
+        "defineConfig(() => { return {...} }), export default {...}, module.exports = {...}, const config = {...} given to one of these)"
     );
   }
 
@@ -515,7 +515,11 @@ function analyze(src: string): Analysis {
   const server = findProp(src, m, config.open, "server");
 
   if (!server) {
-    report.push("server:                not found", "server.watch:          not found", "server.watch.ignored:  not found");
+    report.push(
+      "server:                not found",
+      "server.watch:          not found",
+      "server.watch.ignored:  not found"
+    );
 
     return add(insertProp(src, m, config.open, unit, renderServer), REQUIRED);
   }
@@ -537,7 +541,9 @@ function analyze(src: string): Analysis {
   report.push(`server.watch:          found at line ${lineNumber(src, watch.keyStart)}`);
 
   if (m[watch.valueStart] !== "{") {
-    return error("server.watch is not an object literal (watch: null switches the watcher off, nothing to ignore then)");
+    return error(
+      "server.watch is not an object literal (watch: null switches the watcher off, nothing to ignore then)"
+    );
   }
 
   const ignored = findProp(src, m, watch.valueStart, "ignored");
@@ -559,7 +565,9 @@ function analyze(src: string): Analysis {
   const close = matchClose(m, open);
 
   report.push(
-    `server.watch.ignored:  found at line ${lineNumber(src, ignored.keyStart)}: ${src.slice(open, close + 1).replace(/\s+/g, " ")}`,
+    `server.watch.ignored:  found at line ${lineNumber(src, ignored.keyStart)}: ${src
+      .slice(open, close + 1)
+      .replace(/\s+/g, " ")}`
   );
 
   // elements of the array: [start, end) of each, trimmed, split by commas of the array itself

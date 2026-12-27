@@ -178,7 +178,12 @@ export default function TabModal({
             <button type="button" className="secondary" onClick={closeConfirm} data-testid={`${testid}-delete-no`}>
               no
             </button>
-            <button type="button" className="gcp-error tab_modal_confirm_yes" onClick={confirmDelete} data-testid={`${testid}-delete-yes`}>
+            <button
+              type="button"
+              className="gcp-error tab_modal_confirm_yes"
+              onClick={confirmDelete}
+              data-testid={`${testid}-delete-yes`}
+            >
               yes, delete
             </button>
           </div>

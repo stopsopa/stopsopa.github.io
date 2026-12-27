@@ -526,7 +526,9 @@ export default function SearchTab({ allTags, onTags }: Props) {
                   type="button"
                   className="no-gcp-css"
                   onClick={() => setParam("projects_order", NEXT_ORDER[projects_order])}
-                  aria-label={`sort by number of projects${projects_order === "" ? "" : ` (now ${projects_order}ending)`}`}
+                  aria-label={`sort by number of projects${
+                    projects_order === "" ? "" : ` (now ${projects_order}ending)`
+                  }`}
                   data-testid="agents-md-search-sort-projects"
                   data-order={projects_order}
                 >

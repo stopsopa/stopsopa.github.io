@@ -52,9 +52,17 @@
             <code>handleCheckboxFixed</code> binds one delegated <code>change</code> listener to the form for a
             <strong>fixed</strong> set of checkboxes, each registered under a unique key with a css selector.
             <ul>
-              <li>On every change it calls back with an object like <code>{ a: false, b: true, c: true }</code>, shown in "values" below (newest on top).</li>
-              <li>It can set default checked state from js (here a: off, b: on, c: on, overriding the html), unless <code>dontSetDefaultValues</code>.</li>
-              <li><code>onLoad: true</code> fires the callback once on start, so the initial state is logged immediately.</li>
+              <li>
+                On every change it calls back with an object like <code>{ a: false, b: true, c: true }</code>, shown in
+                "values" below (newest on top).
+              </li>
+              <li>
+                It can set default checked state from js (here a: off, b: on, c: on, overriding the html), unless
+                <code>dontSetDefaultValues</code>.
+              </li>
+              <li>
+                <code>onLoad: true</code> fires the callback once on start, so the initial state is logged immediately.
+              </li>
               <li>It does not cope with checkboxes added later, see <code>handleCheckboxDynamic</code> for that.</li>
             </ul>
           </alert-box>

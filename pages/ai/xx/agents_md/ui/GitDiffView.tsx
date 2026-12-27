@@ -186,7 +186,7 @@ export default function GitDiffView({ id, language, original, modified }: Props)
               if (index !== -1) {
                 select(index);
               }
-            }),
+            })
           );
         }
       })

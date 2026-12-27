@@ -72,11 +72,7 @@ export default function AccountsTable({
   }
 
   const resizer = (column: string) => (
-    <div
-      className="cf-col-resizer"
-      onPointerDown={(e) => startResize(e, column)}
-      data-testid={`resizer-${column}`}
-    />
+    <div className="cf-col-resizer" onPointerDown={(e) => startResize(e, column)} data-testid={`resizer-${column}`} />
   );
 
   function toggleCurrent(encodedEmail: string) {

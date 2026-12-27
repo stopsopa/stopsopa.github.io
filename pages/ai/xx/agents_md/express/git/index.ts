@@ -95,7 +95,11 @@ export type GitFile = {
   untracked: boolean;
 };
 
-function git(cwd: string, args: string[], { buffer = false } = {}): Promise<{ stdout: string | Buffer; code: number; stderr: string }> {
+function git(
+  cwd: string,
+  args: string[],
+  { buffer = false } = {}
+): Promise<{ stdout: string | Buffer; code: number; stderr: string }> {
   return new Promise((resolve) => {
     execFile(
       "git",
@@ -103,7 +107,7 @@ function git(cwd: string, args: string[], { buffer = false } = {}): Promise<{ st
       { cwd, maxBuffer: 64 * 1024 * 1024, encoding: buffer ? "buffer" : "utf8" },
       (error, stdout, stderr) => {
         resolve({ stdout, code: error ? Number((error as any).code ?? 1) || 1 : 0, stderr: String(stderr) });
-      },
+      }
     );
   });
 }
@@ -155,7 +159,7 @@ async function gitNetwork(cwd: string, args: string[]): Promise<{ code: number; 
         }
 
         resolve({ code: error ? Number(error.code) || 1 : 0, output: output.join("\n") });
-      },
+      }
     );
   });
 }
@@ -312,7 +316,7 @@ async function diff(req: Request, res: Response) {
       original = await show(dir, "HEAD", entry.orig ?? file);
       modified = await show(dir, "", file);
     } else {
-      original = entry.untracked ? null : ((await show(dir, "", file)) ?? (await show(dir, "HEAD", file)));
+      original = entry.untracked ? null : (await show(dir, "", file)) ?? (await show(dir, "HEAD", file));
 
       const abs = path.join(dir, file);
 
@@ -560,7 +564,7 @@ async function pull(req: Request, res: Response) {
 
         throw new HttpError(
           409,
-          `pull aborted, nothing has changed - merge it in a terminal (git pull --no-rebase):\n${output}`,
+          `pull aborted, nothing has changed - merge it in a terminal (git pull --no-rebase):\n${output}`
         );
       }
 
@@ -587,7 +591,7 @@ async function push(req: Request, res: Response) {
 
     const { code, output } = await gitNetwork(
       dir,
-      upstream === null ? ["push", "-u", "origin", branch] : ["-c", "push.default=simple", "push"],
+      upstream === null ? ["push", "-u", "origin", branch] : ["-c", "push.default=simple", "push"]
     );
 
     if (code !== 0) {

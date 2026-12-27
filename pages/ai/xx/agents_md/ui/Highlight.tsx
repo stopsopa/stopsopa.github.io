@@ -193,15 +193,7 @@ function render(text: string, ranges: [HitKind, Hit[]][]) {
 }
 
 // text with words matching the fuzzy query marked. kind: the look, default yellow (also used by tabs of projects)
-export function Fuzzy({
-  text,
-  query,
-  kind = "description",
-}: {
-  text: string;
-  query: string;
-  kind?: FuzzyKind;
-}) {
+export function Fuzzy({ text, query, kind = "description" }: { text: string; query: string; kind?: FuzzyKind }) {
   return render(text, [[kind, fuzzyRanges(text, query)]]);
 }
 
@@ -278,7 +270,9 @@ export function HitSample({ kind, testid }: { kind: HitKind; testid?: string }) 
         {
           key: "strong",
           look: kind,
-          text: `Match ${WHERE[kind]}: ${kind === "dir" ? "directory equal to one of the selected segments" : "one of the selected values"}.`,
+          text: `Match ${WHERE[kind]}: ${
+            kind === "dir" ? "directory equal to one of the selected segments" : "one of the selected values"
+          }.`,
         },
       ];
 

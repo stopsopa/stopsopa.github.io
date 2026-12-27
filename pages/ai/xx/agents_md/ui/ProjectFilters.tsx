@@ -81,7 +81,8 @@ const INPUTS: { field: ProjectField; label: string; placeholder: string }[] = [
 // notHave: the selected snippets only filter the table (checkbox "not have"), they give no score
 export function givenFields(value: ProjectQuery, notHave = false): ProjectField[] {
   return INPUTS.map((input) => input.field).filter(
-    (field) => /[\p{L}\p{N}_]/u.test(value[field]) || (field === "snippets" && !notHave && value.snippets_list.length > 0)
+    (field) =>
+      /[\p{L}\p{N}_]/u.test(value[field]) || (field === "snippets" && !notHave && value.snippets_list.length > 0)
   );
 }
 

@@ -144,12 +144,7 @@ export function AntigravityTracker() {
               <span className="cf-user-email" data-testid="user-display">
                 {displayEmail(username || "")}
               </span>
-              <button
-                type="button"
-                className="cf-btn-signout"
-                onClick={() => signOut()}
-                data-testid="button-signout"
-              >
+              <button type="button" className="cf-btn-signout" onClick={() => signOut()} data-testid="button-signout">
                 Sign out
               </button>
               <button
@@ -292,6 +287,6 @@ if (rootElement) {
   root.render(
     <AntigravityErrorBoundary>
       <AntigravityTracker />
-    </AntigravityErrorBoundary>,
+    </AntigravityErrorBoundary>
   );
 }

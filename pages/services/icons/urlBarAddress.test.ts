@@ -21,7 +21,7 @@ describe("describe_test: pages/services/icons/urlBarAddress.test.ts", () => {
   it("full address of the app", () => {
     assert.strictEqual(
       pageOfAddress("  https://example.com/pages/services/icons/index.html?q=bin,delete  ", where),
-      "/pages/services/icons/index.html?q=bin,delete",
+      "/pages/services/icons/index.html?q=bin,delete"
     );
   });
 

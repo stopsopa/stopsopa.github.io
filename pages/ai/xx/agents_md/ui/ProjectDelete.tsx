@@ -43,8 +43,8 @@ export function ProjectDeleteAlert({ onLeave }: { onLeave: () => void }) {
         "alert-box",
         { type: "caution", alert: "Delete mode", "data-testid": "agents-md-project-delete-alert" },
         <p>
-          This is not the regular page of the project: it is opened to <b>delete</b> the project. There is no "Save" here
-          and the editor is read only.
+          This is not the regular page of the project: it is opened to <b>delete</b> the project. There is no "Save"
+          here and the editor is read only.
         </p>,
         <ul>
           <li>
@@ -54,12 +54,7 @@ export function ProjectDeleteAlert({ onLeave }: { onLeave: () => void }) {
           <li>The list of snippets of the project is kept, so the project can be restored later.</li>
           <li>When no text of any snippet is left, the red button "Delete" (right bottom corner) becomes active.</li>
         </ul>,
-        <button
-          type="button"
-          className="secondary"
-          onClick={onLeave}
-          data-testid="agents-md-project-delete-leave"
-        >
+        <button type="button" className="secondary" onClick={onLeave} data-testid="agents-md-project-delete-leave">
           Leave delete mode
         </button>
       )}
@@ -205,8 +200,8 @@ export function ProjectDeleteModal({ project, open, onClose, onDeleted }: ModalP
           the repository <code>{project.project_dir_abs}</code> and what is left in its md files are not touched
         </li>
         <li>
-          to bring it back: <code>ai agents_md -- new_project</code> in the directory of the repository, or "New Project"
-          with the same git url. Then "insert" puts the snippets from the kept lists back to the md files
+          to bring it back: <code>ai agents_md -- new_project</code> in the directory of the repository, or "New
+          Project" with the same git url. Then "insert" puts the snippets from the kept lists back to the md files
         </li>
       </ul>
       {error && (

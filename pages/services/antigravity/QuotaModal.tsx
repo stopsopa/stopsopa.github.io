@@ -113,7 +113,9 @@ export default function QuotaModal({ data, encodedEmail, modelName, emailLabel, 
           }}
           data-testid="input-modal-hours-renew"
         />
-        <span className="cf-help-text">Calculates future renewsAt timestamp by adding these hours to current time.</span>
+        <span className="cf-help-text">
+          Calculates future renewsAt timestamp by adding these hours to current time.
+        </span>
         {parseFloat(hoursUntilRenew) === 0 ? (
           <span className="cf-help-text" data-testid="hint-modal-hours-zero">
             <strong>0h = renewed right away:</strong> the model will show 100%, the percentage above is ignored.

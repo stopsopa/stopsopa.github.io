@@ -384,9 +384,9 @@ curl -X POST "http://localhost:${NODE_API_PORT}/agents_md/prettier" -H "Content-
 }
 ```
 
-| status | when                                                                                             |
-| ------ | ------------------------------------------------------------------------------------------------ |
-| `400`  | `content` missing / not a string, `filename` empty or with a directory                           |
+| status | when                                                                                                |
+| ------ | --------------------------------------------------------------------------------------------------- |
+| `400`  | `content` missing / not a string, `filename` empty or with a directory                              |
 | `422`  | prettier refused the text (syntax error, no parser for the extension) - its full message in `error` |
 
 ## Snippet CRUD: /agents_md/snippet

@@ -12,13 +12,13 @@ Default of both dropdowns is "no font (browser default)": nothing is applied.
 
 ## Files
 
-| file                                 | role                                                                                 |
-| ------------------------------------ | ------------------------------------------------------------------------------------ |
-| `fonts/fonts.json`                   | **registry of fonts**, one record per font. The only file to edit to add a font      |
-| `fonts/<dir>/font.css` + font files  | only for fonts served from this project ("local"), see below. None exists at the moment |
-| `font_compare.ts`                    | all logic. Flat mode (SERVICES_RULES.md): only transpiled to `font_compare.js` next to it, not bundled. Its imports are native browser imports of already transpiled `*.js` |
-| `font_compare.css`                   | styles of the page, loaded with `<link>` in `index.html`. All classes have prefix `fc-` |
-| `index.html`                         | top bar, "add font" help modal, loads `./font_compare.js` (module), `./font_compare.css`, `/lib/popover/popover.css`, `/css/gcp-css.css` and `<ace-editor>` |
+| file                                | role                                                                                                                                                                        |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fonts/fonts.json`                  | **registry of fonts**, one record per font. The only file to edit to add a font                                                                                             |
+| `fonts/<dir>/font.css` + font files | only for fonts served from this project ("local"), see below. None exists at the moment                                                                                     |
+| `font_compare.ts`                   | all logic. Flat mode (SERVICES_RULES.md): only transpiled to `font_compare.js` next to it, not bundled. Its imports are native browser imports of already transpiled `*.js` |
+| `font_compare.css`                  | styles of the page, loaded with `<link>` in `index.html`. All classes have prefix `fc-`                                                                                     |
+| `index.html`                        | top bar, "add font" help modal, loads `./font_compare.js` (module), `./font_compare.css`, `/lib/popover/popover.css`, `/css/gcp-css.css` and `<ace-editor>`                 |
 
 The page doesn't load `/js/github.js` on purpose (its css would set the font of the page).
 
@@ -27,19 +27,23 @@ The page doesn't load `/js/github.js` on purpose (its css would set the font of 
 `fonts.json` is an array. Order in the array = order on the lists (inside of each group).
 
 ```json
-{ "family": "Inter", "fallback": "sans-serif", "css": "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap" }
+{
+  "family": "Inter",
+  "fallback": "sans-serif",
+  "css": "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap"
+}
 ```
 
-| field      | required | meaning                                                                                              |
-| ---------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `family`   | yes      | exactly the `font-family` name declared by the css of the font (or name of the installed font). Used as `font-family: "<family>"`. A css generic keyword (`system-ui`, `serif`, `monospace`...) is allowed and is not quoted |
-| `css`      | no       | url of a stylesheet with `@font-face` rules on a CDN. Array of urls when the CDN has one css per weight / style (fontsource on jsdelivr: `.../npm/@fontsource/<font>/400.css`, `700.css`, `400-italic.css`; don't use jsdelivr `/combine/`: relative urls of font files in these css break) |
-| `dir`      | no       | name of directory `fonts/<dir>/` in this project, with `font.css`. Used only when there is no `css` |
-| `name`     | no       | label on the list, default: `family`                                                                 |
-| `fallback` | no       | appended as is after the font: `"Inter var", Inter, sans-serif`. Usually one generic family, can be a list. Used for missing glyphs and when the font is not available |
-| `features` | no       | value for css `font-feature-settings` (e.g. `"zero", "ss01"`), part of the class of the font and of the integration snippet |
-| `class`    | no       | css class used in the integration snippet. Default: `family` in lowercase, every other character replaced by `_` (`IBM Plex Mono` -> `ibm_plex_mono`). Convention: **write it explicitly in every record** (the default is only a safety net), `Inter var` has `inter` |
-| `defaultBody` | no    | `true` on one record: this font is chosen in "Body font" when the url has no `p` parameter (now: Comic Sans). "browser default" chosen by the user is kept in the url as `p=none` |
+| field         | required | meaning                                                                                                                                                                                                                                                                                     |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `family`      | yes      | exactly the `font-family` name declared by the css of the font (or name of the installed font). Used as `font-family: "<family>"`. A css generic keyword (`system-ui`, `serif`, `monospace`...) is allowed and is not quoted                                                                |
+| `css`         | no       | url of a stylesheet with `@font-face` rules on a CDN. Array of urls when the CDN has one css per weight / style (fontsource on jsdelivr: `.../npm/@fontsource/<font>/400.css`, `700.css`, `400-italic.css`; don't use jsdelivr `/combine/`: relative urls of font files in these css break) |
+| `dir`         | no       | name of directory `fonts/<dir>/` in this project, with `font.css`. Used only when there is no `css`                                                                                                                                                                                         |
+| `name`        | no       | label on the list, default: `family`                                                                                                                                                                                                                                                        |
+| `fallback`    | no       | appended as is after the font: `"Inter var", Inter, sans-serif`. Usually one generic family, can be a list. Used for missing glyphs and when the font is not available                                                                                                                      |
+| `features`    | no       | value for css `font-feature-settings` (e.g. `"zero", "ss01"`), part of the class of the font and of the integration snippet                                                                                                                                                                 |
+| `class`       | no       | css class used in the integration snippet. Default: `family` in lowercase, every other character replaced by `_` (`IBM Plex Mono` -> `ibm_plex_mono`). Convention: **write it explicitly in every record** (the default is only a safety net), `Inter var` has `inter`                      |
+| `defaultBody` | no       | `true` on one record: this font is chosen in "Body font" when the url has no `p` parameter (now: Comic Sans). "browser default" chosen by the user is kept in the url as `p=none`                                                                                                           |
 
 Integration snippet (last section of each column) never applies the font globally: class `.<class>` switches the font
 (and `features`) on, `.no<class>` switches back to the default font of the browser for a child element (`.inter` / `.nointer`).
@@ -54,11 +58,11 @@ not Google Fonts), family `Inter var` (variable) with static `Inter` as fallback
 
 The source of the font is derived from the record, there is no field for it:
 
-| record has        | source   | group on the list           | what is loaded                          |
-| ----------------- | -------- | --------------------------- | --------------------------------------- |
-| `css`             | `cdn`    | "Loaded from CDN"           | `<link rel="stylesheet" href="<css>">`  |
-| `dir` (no `css`)  | `local`  | "Loaded from local files"   | `<link>` to `fonts/<dir>/font.css`      |
-| neither           | `native` | "Native (nothing loaded)"   | nothing, the font must be installed in the operating system |
+| record has       | source   | group on the list         | what is loaded                                              |
+| ---------------- | -------- | ------------------------- | ----------------------------------------------------------- |
+| `css`            | `cdn`    | "Loaded from CDN"         | `<link rel="stylesheet" href="<css>">`                      |
+| `dir` (no `css`) | `local`  | "Loaded from local files" | `<link>` to `fonts/<dir>/font.css`                          |
+| neither          | `native` | "Native (nothing loaded)" | nothing, the font must be installed in the operating system |
 
 Id of a font = `dir` when given, otherwise slug of `family` (lowercase, everything except `a-z0-9` replaced
 by `-`): `IBM Plex Mono` -> `ibm-plex-mono`. The id is the value of the `<option>` and is used in the url

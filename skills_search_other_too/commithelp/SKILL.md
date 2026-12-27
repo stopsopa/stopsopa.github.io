@@ -44,8 +44,9 @@ Keep in mind:
 
   `drop <number>` removes the line at that position of my list (1 = the first waiting one) and prints its text.
   Tell me at the end which lines you dropped and why
+
 - a line with no changes left for it and you are not sure why: stop and ask me
 - at the end tell me which commits you created, which lines you dropped and what is left
 
-If files are staged then first unstage them and then add to stage what goes to first commit and commit with right message, 
+If files are staged then first unstage them and then add to stage what goes to first commit and commit with right message,
 then another changes to stage and commit ... and so on

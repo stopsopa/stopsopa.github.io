@@ -168,7 +168,9 @@ export default function ProjectTab() {
 
     if (row.stale?.length > 0) {
       lines.push(
-        `in the file, but not the same as the snippet: ${row.stale.map((s) => `${s.snippet} (${s.similarity}%)`).join(", ")}`
+        `in the file, but not the same as the snippet: ${row.stale
+          .map((s) => `${s.snippet} (${s.similarity}%)`)
+          .join(", ")}`
       );
     }
 
@@ -227,7 +229,7 @@ export default function ProjectTab() {
 
   const md_file = project?.md_files.some((row) => row.md_file === params.md_file)
     ? params.md_file
-    : (project?.md_files[0]?.md_file ?? "");
+    : project?.md_files[0]?.md_file ?? "";
 
   /**
    * Md files opened in the editor since the project was loaded: each keeps its own <MdFileEditor> mounted (hidden
@@ -392,7 +394,11 @@ export default function ProjectTab() {
                           className="agents_md_sync_flag"
                           tabIndex={0}
                           aria-describedby={`${syncTipId}-${row.md_file}`}
-                          {...{ popovertarget: `${syncTipId}-${row.md_file}`, popovertargetaction: "show", "data-popover-hover": "" }}
+                          {...{
+                            popovertarget: `${syncTipId}-${row.md_file}`,
+                            popovertargetaction: "show",
+                            "data-popover-hover": "",
+                          }}
                         >
                           {sync[row.md_file].in_sync === false ? <SyncX /> : <NotCloned />}
                         </span>
@@ -413,7 +419,11 @@ export default function ProjectTab() {
                           className="agents_md_sync_flag"
                           tabIndex={0}
                           aria-describedby={`${syncTipId}-error-${row.md_file}`}
-                          {...{ popovertarget: `${syncTipId}-error-${row.md_file}`, popovertargetaction: "show", "data-popover-hover": "" }}
+                          {...{
+                            popovertarget: `${syncTipId}-error-${row.md_file}`,
+                            popovertargetaction: "show",
+                            "data-popover-hover": "",
+                          }}
                         >
                           ?
                         </span>
@@ -456,7 +466,10 @@ export default function ProjectTab() {
                     ></a>
                     {/* its editor (can be hidden: another md file is opened) has changes which are not saved */}
                     {unsaved[row.md_file] && (
-                      <span className="agents_md_project_unsaved" data-testid={`agents-md-project-unsaved-${row.md_file}`}>
+                      <span
+                        className="agents_md_project_unsaved"
+                        data-testid={`agents-md-project-unsaved-${row.md_file}`}
+                      >
                         ● not saved
                       </span>
                     )}

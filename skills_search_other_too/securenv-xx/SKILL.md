@@ -21,14 +21,14 @@ exactly these locations, because they refer to each other by these paths.
 
 ## What is needed
 
-| file                      | role                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------ |
-| `scripts/secureenv.sh`    | the command itself: checks `securenv` cli, gets the password, runs encrypt / decrypt |
-| `bash/file/fuzzy.ts`      | interactive menu used by the `xx.ts` entry                                           |
-| `bash/file/fuzzyCore.ts`  | imported by `fuzzy.ts` (`./fuzzyCore.ts`)                                            |
-| `bash/auth/auth.sh`       | sourced by `scripts/secureenv.sh`, opens `auth.html` and exports `PASSWORD`          |
-| `bash/auth/auth.ts`       | executed by `auth.sh` (listener on 127.0.0.1 receiving the values from the browser)  |
-| `bash/exportsource.sh`    | required by `auth.sh` (reads `.env`, exports received values)                        |
+| file                     | role                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------ |
+| `scripts/secureenv.sh`   | the command itself: checks `securenv` cli, gets the password, runs encrypt / decrypt |
+| `bash/file/fuzzy.ts`     | interactive menu used by the `xx.ts` entry                                           |
+| `bash/file/fuzzyCore.ts` | imported by `fuzzy.ts` (`./fuzzyCore.ts`)                                            |
+| `bash/auth/auth.sh`      | sourced by `scripts/secureenv.sh`, opens `auth.html` and exports `PASSWORD`          |
+| `bash/auth/auth.ts`      | executed by `auth.sh` (listener on 127.0.0.1 receiving the values from the browser)  |
+| `bash/exportsource.sh`   | required by `auth.sh` (reads `.env`, exports received values)                        |
 
 Other requirements:
 
@@ -185,6 +185,7 @@ after `source`, a bug of one published version - add the space silently, the scr
    ```
 
 2. Pick the names which look like secrets:
+
    - by words in the name: `PASSWORD`, `PASS`, `PWD`, `SECRET`, `TOKEN`, `KEY` (`API_KEY`, `PRIVATE_KEY`, `ACCESS_KEY`),
      `CREDENTIAL`, `AUTH`, `CERT`, `SALT`, `SIGNATURE`, `DSN`, `CONNECTION_STRING`, `WEBHOOK`
    - by service: `DATABASE_URL` and other urls which usually embed credentials, `CLIENT_SECRET`,

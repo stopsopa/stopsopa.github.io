@@ -16,7 +16,10 @@ test.describe("adeeditor makro", () => {
   /**
    * record, [ play | debug ]: next to each other, not one under another
    */
-  for (const url of ["/pages/macro/002multi_tabs/index.html?clicksecure", "/pages/macro/003next/index.html?clicksecure"]) {
+  for (const url of [
+    "/pages/macro/002multi_tabs/index.html?clicksecure",
+    "/pages/macro/003next/index.html?clicksecure",
+  ]) {
     test(`buttons of the macro in one row, with debug: ${url}`, async ({ page }) => {
       await page.goto(url);
 

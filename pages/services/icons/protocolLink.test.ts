@@ -23,14 +23,14 @@ describe("describe_test: pages/services/icons/protocolLink.test.ts", () => {
   it("the link is the address of the page: path, query and hash as they are", () => {
     assert.deepStrictEqual(
       pageOfLink(launched("web+icons://pages/services/icons/index.html?q=trash,delete&n=outline#x"), scope),
-      { pathname, search: "?q=trash,delete&n=outline", hash: "#x" },
+      { pathname, search: "?q=trash,delete&n=outline", hash: "#x" }
     );
   });
 
   it("phrase with a space", () => {
     assert.deepStrictEqual(
       pageOfLink(launched("web+icons://pages/services/icons/index.html?q=arrow%20left,back"), scope),
-      { pathname, search: "?q=arrow%20left,back", hash: "" },
+      { pathname, search: "?q=arrow%20left,back", hash: "" }
     );
   });
 

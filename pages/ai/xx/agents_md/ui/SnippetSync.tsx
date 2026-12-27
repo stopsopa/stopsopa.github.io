@@ -86,7 +86,11 @@ export default function SnippetSyncFlag({ item, testid }: Props) {
   return (
     <>
       <a
-        href={bad ? `?t=project&project=${encodeURIComponent(bad.project)}&md=${encodeURIComponent(bad.md_file)}` : undefined}
+        href={
+          bad
+            ? `?t=project&project=${encodeURIComponent(bad.project)}&md=${encodeURIComponent(bad.md_file)}`
+            : undefined
+        }
         // agents_md_sync_flag: not styled as a link of a table (agents_md.entry.css)
         className={`agents_md_sync_flag agents_md_snippet_sync ${state}`}
         aria-describedby={id}

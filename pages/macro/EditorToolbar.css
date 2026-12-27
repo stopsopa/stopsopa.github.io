@@ -45,10 +45,8 @@
     border-bottom: 1px dashed #6a6a6a;
     border-radius: 0;
     /* arrow of the dropdown: two small triangles made of gradients, no image needed */
-    background:
-      linear-gradient(45deg, transparent 50%, #a5c261 50%) right 6px center / 4px 4px no-repeat,
-      linear-gradient(-45deg, transparent 50%, #a5c261 50%) right 2px center / 4px 4px no-repeat,
-      transparent;
+    background: linear-gradient(45deg, transparent 50%, #a5c261 50%) right 6px center / 4px 4px no-repeat,
+      linear-gradient(-45deg, transparent 50%, #a5c261 50%) right 2px center / 4px 4px no-repeat, transparent;
     color: #a5c261;
     font: inherit;
     cursor: pointer;

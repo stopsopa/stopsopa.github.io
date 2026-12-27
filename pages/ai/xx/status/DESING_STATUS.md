@@ -31,7 +31,7 @@ Loop over scripts sorted alphabetically, executed with `/bin/bash` in cwd:
 - `--label` failed or printed nothing: the position is shown as `ERROR   <file>: --label failed`.
 - Duplicated labels or no scripts: error, exit code `1`.
 
-## Contract of scripts/*.sh
+## Contract of scripts/\*.sh
 
 | call                | does                                                                                                |
 | ------------------- | --------------------------------------------------------------------------------------------------- |
@@ -47,7 +47,7 @@ Loop over scripts sorted alphabetically, executed with `/bin/bash` in cwd:
   to run by hand and the label says "pick to see the fix" (`git_1_gpgsign.sh`, it automates only loading of the key to ssh-agent).
 - No questions: picking from the menu is the consent, so the `ERROR` label says what picking will do.
   Exceptions, they present what will be changed and ask first, no is default (so without a terminal nothing is changed):
-  `vite_watch.sh` (changes code of the project), `gitz.sh` (stages / commits), `vscode_settings.sh` (untracking of `__linked`, yes is default there).
+  `vite_watch.sh` (changes code of the project), `agents_md.sh` (runs `agentsmd new_project`, opens AgentsMD Studio), `gitz.sh` (stages / commits), `vscode_settings.sh` (untracking of `__linked`, yes is default there).
 - Pause (any key) ends the main logic, also after an error, otherwise the menu covers the output.
   Only under `[[ -t 0 ]]`, so calls without a terminal don't hang.
 - Check impossible (e.g. not a git repository): `--label` prints `ERROR` + reason, `script.sh` fails with a message.

@@ -155,7 +155,11 @@ test.describe("adeeditor makro", () => {
     const lines = text.split("\n");
 
     expect(afterRecording).toEqual(
-      ["aaa abc ujm ddd ujm! yhn hhh ol end ghj aaa", "bbb abc ujm! ddd ujm yhn ol end ghj bbb", ...lines.slice(2)].join("\n")
+      [
+        "aaa abc ujm ddd ujm! yhn hhh ol end ghj aaa",
+        "bbb abc ujm! ddd ujm yhn ol end ghj bbb",
+        ...lines.slice(2),
+      ].join("\n")
     );
 
     // play from the same place: the same result as after recording

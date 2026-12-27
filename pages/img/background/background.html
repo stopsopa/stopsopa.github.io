@@ -224,11 +224,13 @@
             key: "l",
             encode: String,
             decode: (value) =>
-              decodeNumber(value, (n) => Array.from(inputs.loopRows.options).some((option) => Number(option.value) === n)),
+              decodeNumber(value, (n) =>
+                Array.from(inputs.loopRows.options).some((option) => Number(option.value) === n)
+              ),
           },
           topOffset: rangeParam("t", inputs.topOffset),
           opacity: rangeParam("o", inputs.opacity),
-        }),
+        })
       );
 
       const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
@@ -298,7 +300,10 @@
         // replaces only the number, so comments and changes made by hand in the editor survive
         function updateCode(name, value) {
           const option = new RegExp(`^(\\s*${name}: )[\\d.]+`);
-          const row = session.getDocument().getAllLines().findIndex((line) => option.test(line));
+          const row = session
+            .getDocument()
+            .getAllLines()
+            .findIndex((line) => option.test(line));
 
           if (row > -1) {
             const [found, prefix] = session.getLine(row).match(option);

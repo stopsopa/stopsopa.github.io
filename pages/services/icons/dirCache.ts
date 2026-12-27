@@ -181,7 +181,7 @@ export function createDirCache(root: DirHandle): DirCache {
           const dir = await sub("icons");
           const data = await readJson(dir, `${prefix}.json`);
           return data ?? {};
-        })(),
+        })()
       );
     }
     return shards.get(prefix) as Promise<Record<string, string>>;
@@ -232,7 +232,7 @@ export function createDirCache(root: DirHandle): DirCache {
         if (timers.has(prefix) === false) {
           timers.set(
             prefix,
-            setTimeout(() => flush(prefix), WRITE_DELAY),
+            setTimeout(() => flush(prefix), WRITE_DELAY)
           );
         }
       })();

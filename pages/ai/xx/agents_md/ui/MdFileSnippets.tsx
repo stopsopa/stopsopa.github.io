@@ -1093,37 +1093,39 @@ export default function MdFileSnippets({
               checkbox (they stand side by side). Explanations: dark tooltips of the wrappers
               ("popover-react-tooltip" skill, popover.js: popovertarget + data-popover-hover), no "title".
             */
-            addStart={deleting ? undefined : (
-              <>
-                <div
-                  className="gcp-css checkbox-wrapper agents_md_snippets_option"
-                  aria-describedby={`${optionsId}-insert-now-tip`}
-                  {...{
-                    popovertarget: `${optionsId}-insert-now-tip`,
-                    popovertargetaction: "show",
-                    "data-popover-hover": "",
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    id={`${optionsId}-insert-now`}
-                    checked={insertNow}
-                    onChange={(e) => setInsertNow(e.target.checked)}
-                    data-testid="agents-md-md-file-snippets-insert-now"
-                  />
-                  <label htmlFor={`${optionsId}-insert-now`}>insert now</label>
-                </div>
-                <span
-                  id={`${optionsId}-insert-now-tip`}
-                  data-popover
-                  className="top agents_md_snippets_option_tip"
-                  {...{ popover: "hint" }}
-                >
-                  Ticked: "insert" of a row puts the snippet at once above the line of the cursor of the editor (no
-                  cursor: at the end of the file), without the diff. Not ticked: "insert" opens the diff first.
-                </span>
-              </>
-            )}
+            addStart={
+              deleting ? undefined : (
+                <>
+                  <div
+                    className="gcp-css checkbox-wrapper agents_md_snippets_option"
+                    aria-describedby={`${optionsId}-insert-now-tip`}
+                    {...{
+                      popovertarget: `${optionsId}-insert-now-tip`,
+                      popovertargetaction: "show",
+                      "data-popover-hover": "",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      id={`${optionsId}-insert-now`}
+                      checked={insertNow}
+                      onChange={(e) => setInsertNow(e.target.checked)}
+                      data-testid="agents-md-md-file-snippets-insert-now"
+                    />
+                    <label htmlFor={`${optionsId}-insert-now`}>insert now</label>
+                  </div>
+                  <span
+                    id={`${optionsId}-insert-now-tip`}
+                    data-popover
+                    className="top agents_md_snippets_option_tip"
+                    {...{ popover: "hint" }}
+                  >
+                    Ticked: "insert" of a row puts the snippet at once above the line of the cursor of the editor (no
+                    cursor: at the end of the file), without the diff. Not ticked: "insert" opens the diff first.
+                  </span>
+                </>
+              )
+            }
           />
         )}
       </Modal>

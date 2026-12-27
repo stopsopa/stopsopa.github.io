@@ -419,7 +419,7 @@ function SearchTab({ saved, cache, copy, onSave }: SearchTabProps) {
         // Batches arrive many times per second, so rendering is grouped.
         engine.timer ??= setTimeout(flush, 400);
       },
-      () => searchId === engine.searchId,
+      () => searchId === engine.searchId
     );
 
     if (searchId === engine.searchId) {
@@ -467,7 +467,7 @@ function SearchTab({ saved, cache, copy, onSave }: SearchTabProps) {
       (id) =>
         id.includes(text) &&
         (collection === "" || prefixOf(id) === collection) &&
-        (license === "" || licenseOf(id) === license),
+        (license === "" || licenseOf(id) === license)
     );
   }, [ids, collections, name, collection, license]);
 
@@ -479,7 +479,7 @@ function SearchTab({ saved, cache, copy, onSave }: SearchTabProps) {
           .map((entry) => prefixOf((entry.target as HTMLElement).dataset.id as string));
         new Set(prefixes).forEach(requestCollection);
       },
-      { rootMargin: "400px" },
+      { rootMargin: "400px" }
     );
 
     if (query) {
@@ -627,12 +627,7 @@ function SearchTab({ saved, cache, copy, onSave }: SearchTabProps) {
           {visible.length} of {ids.length} icons. {message}
         </p>
       </div>
-      <div
-        ref={gridRef}
-        className="gcp-css icons_grid"
-        data-testid="icon-grid"
-        onClick={(e) => gridClick(e, onAction)}
-      >
+      <div ref={gridRef} className="gcp-css icons_grid" data-testid="icon-grid" onClick={(e) => gridClick(e, onAction)}>
         {visible.map((id) => (
           <Card
             key={id}
@@ -679,7 +674,10 @@ function LibraryTab({ saved, copy, onEdit, onDelete }: LibraryTabProps) {
   const all = Object.values(saved).sort((a, b) => a.id.localeCompare(b.id));
 
   // every word of the filter has to be in the symbol or in the phrases
-  const words = filter.toLowerCase().split(/[\s,]+/).filter(Boolean);
+  const words = filter
+    .toLowerCase()
+    .split(/[\s,]+/)
+    .filter(Boolean);
   const visible = all.filter((icon) => {
     const text = `${icon.id} ${icon.phrases}`.toLowerCase();
     return words.every((word) => text.includes(word));
@@ -743,7 +741,13 @@ function LibraryTab({ saved, copy, onEdit, onDelete }: LibraryTabProps) {
           >
             {/* plain X drawn by hand, inlined to follow the color of the text */}
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2.5" d="M6 6l12 12M18 6L6 18" />
+              <path
+                fill="none"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeWidth="2.5"
+                d="M6 6l12 12M18 6L6 18"
+              />
             </svg>
           </button>
         </div>
@@ -823,7 +827,10 @@ function AiMdTab({ saved, copy }: AiMdTabProps) {
   const textId = useId();
 
   // as in ai.md: relative to the root of the project, without leading "/" or "./" and without "/" at the end
-  const dir = directory.trim().replace(/^(\.?\/)+/, "").replace(/\/+$/, "");
+  const dir = directory
+    .trim()
+    .replace(/^(\.?\/)+/, "")
+    .replace(/\/+$/, "");
 
   const lines = Object.values(saved ?? {})
     .map((icon) => {
@@ -886,7 +893,10 @@ function AiMdTab({ saved, copy }: AiMdTabProps) {
         </div>
       </div>
       <div className="input-wrapper">
-        <textarea id={textId} placeholder=" " rows={Math.max(8, value.split("\n").length + 1)}
+        <textarea
+          id={textId}
+          placeholder=" "
+          rows={Math.max(8, value.split("\n").length + 1)}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           spellCheck={false}
@@ -1066,8 +1076,8 @@ window.addEventListener("appinstalled", () => {
 function Environment() {
   return (
     <p className="icons_environment" data-testid="icon-environment">
-      display mode: {displayMode()} | secure context: {window.isSecureContext ? "yes" : "no"} | access to
-      directories: {isSupported() ? "yes" : "no"}
+      display mode: {displayMode()} | secure context: {window.isSecureContext ? "yes" : "no"} | access to directories:{" "}
+      {isSupported() ? "yes" : "no"}
     </p>
   );
 }
@@ -1082,9 +1092,9 @@ function CacheTab({ cache, onChangeDirectory }: { cache: DirCache; onChangeDirec
         Cache directory: <b data-testid="icon-cache-directory">{cache.name}</b>
       </p>
       <p>
-        Stored there: results of searches per phrase and the list of collections (valid 7 days), svg of every icon
-        seen once (valid forever). To search a phrase in Iconify again before that time delete its file in
-        directory "search". Picking another directory starts the search from scratch.
+        Stored there: results of searches per phrase and the list of collections (valid 7 days), svg of every icon seen
+        once (valid forever). To search a phrase in Iconify again before that time delete its file in directory
+        "search". Picking another directory starts the search from scratch.
       </p>
       <button type="button" onClick={onChangeDirectory} data-testid="icon-cache-change">
         Pick another directory
@@ -1127,9 +1137,9 @@ function InstallTab() {
   return (
     <div className="gcp-css icons_install" data-testid="icon-install">
       <p>
-        Installed as an app this page opens in its own window and keeps a cache in a directory of the disk picked on
-        the first start: results of searches (for 7 days) and svg of every icon seen once, so Iconify is not asked
-        for them again. In this browser tab nothing is cached.
+        Installed as an app this page opens in its own window and keeps a cache in a directory of the disk picked on the
+        first start: results of searches (for 7 days) and svg of every icon seen once, so Iconify is not asked for them
+        again. In this browser tab nothing is cached.
       </p>
       {install.installed ? (
         <p data-testid="icon-install-done">Installed. Open the app "Icons" from the list of apps of the system.</p>
@@ -1248,15 +1258,15 @@ function DirectoryGate({ state, failure, pick, allow }: DirectoryGateProps) {
       {state.status === "loading" && <p>Checking the cache directory…</p>}
       {state.status === "unsupported" && (
         <p data-testid="icon-directory-unsupported">
-          This browser can't work with directories of the disk (File System Access API), and the installed app needs
-          one for its cache. Use Chrome or Edge on a desktop, or open the page in a regular browser tab.
+          This browser can't work with directories of the disk (File System Access API), and the installed app needs one
+          for its cache. Use Chrome or Edge on a desktop, or open the page in a regular browser tab.
         </p>
       )}
       {state.status === "pick" && (
         <>
           <p>
-            Pick a directory for the cache. Results of searches (for 7 days) and svg of every icon seen once are
-            stored there, so Iconify is not asked for them again. The app doesn't start without it.
+            Pick a directory for the cache. Results of searches (for 7 days) and svg of every icon seen once are stored
+            there, so Iconify is not asked for them again. The app doesn't start without it.
           </p>
           <button type="button" onClick={pick} data-testid="icon-directory-pick">
             Pick directory

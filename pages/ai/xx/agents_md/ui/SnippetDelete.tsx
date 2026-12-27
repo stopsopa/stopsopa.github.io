@@ -144,8 +144,8 @@ export default function SnippetDelete({ file, onClose, onDeleted }: Props) {
               {busy && plan !== null
                 ? "Working..."
                 : count > 0
-                  ? `Delete snippet and remove it from ${count} md file(s)`
-                  : "Delete snippet"}
+                ? `Delete snippet and remove it from ${count} md file(s)`
+                : "Delete snippet"}
             </button>
           </>
         )
@@ -165,11 +165,9 @@ export default function SnippetDelete({ file, onClose, onDeleted }: Props) {
             {done === null ? (
               data.projects.length > 0 ? (
                 <p data-testid="agents-md-snippet-delete-used">
-                  <b>
-                    {data.projects.length} project(s) use this snippet.
-                  </b>{" "}
-                  Nothing is deleted yet. "Delete" removes the body of the snippet from their md files, takes the
-                  snippet off their lists and removes it from the library.
+                  <b>{data.projects.length} project(s) use this snippet.</b> Nothing is deleted yet. "Delete" removes
+                  the body of the snippet from their md files, takes the snippet off their lists and removes it from the
+                  library.
                 </p>
               ) : (
                 <p data-testid="agents-md-snippet-delete-unused">

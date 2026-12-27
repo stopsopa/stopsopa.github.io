@@ -87,7 +87,9 @@ export function agentsMdEnvProblems(root: string): string[] {
     if (isDir(dir)) {
       matcherDir = dir;
     } else {
-      problems.push(`env var AGENTS_MD_STORAGE=>${matcherDirValue}< (resolved: >${dir}<) doesn't exist or is not a directory`);
+      problems.push(
+        `env var AGENTS_MD_STORAGE=>${matcherDirValue}< (resolved: >${dir}<) doesn't exist or is not a directory`
+      );
     }
   }
 
@@ -107,7 +109,9 @@ export function agentsMdEnvProblems(root: string): string[] {
 
     if (!isDir(dir)) {
       problems.push(
-        `AGENTS_MD_STORAGE/${name} (resolved: >${dir}<) ${create ? "is not a directory and can't be created" : "doesn't exist or is not a directory"}`
+        `AGENTS_MD_STORAGE/${name} (resolved: >${dir}<) ${
+          create ? "is not a directory and can't be created" : "doesn't exist or is not a directory"
+        }`
       );
     }
   }
@@ -127,7 +131,9 @@ export function agentsMdEnvProblems(root: string): string[] {
       JSON.parse(fs.readFileSync(file, "utf8"));
     } catch (e) {
       problems.push(
-        `AGENTS_MD_STORAGE/config.json (resolved: >${file}<) can't be read or is not a valid json: ${(e as Error).message}`
+        `AGENTS_MD_STORAGE/config.json (resolved: >${file}<) can't be read or is not a valid json: ${
+          (e as Error).message
+        }`
       );
     }
   }

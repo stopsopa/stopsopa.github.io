@@ -15,8 +15,8 @@ Examples (template + `.md` with json, call and real output): [cli/templates](cli
 
 Real templates, rendered by the process itself (`render::render_file()`), not examples:
 
-| template                                         | renders                         | called from                                   | data                         |
-| ------------------------------------------------ | ------------------------------- | --------------------------------------------- | ---------------------------- |
+| template                                           | renders                                               | called from                                       | data                                 |
+| -------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------- | ------------------------------------ |
 | [templates/update_sh.tpl](templates/update_sh.tpl) | `update.sh` of a report (changed and deleted snippet) | `write_update_sh()` of `matcher/src/propagate.rs` | described at the top of the template |
 
 - the directory is found from the location of the binary (`[agents_md]/matcher/target/release/matcher` ->
@@ -58,12 +58,12 @@ template + json object -> text, `Err` = the same message as above.
 
 ## Syntax
 
-| tag                     | meaning                                          | Jinja equivalent |
-| ----------------------- | ------------------------------------------------ | ---------------- |
-| `<%= expression %>`     | value                                            | `{{ }}`          |
-| `<% statement %>`       | `if`, `for`, `set`, `macro`, `include`, `import` | `{% %}`          |
-| `<%# comment %>`        | not in the output, ends at the first `%>`        | `{# #}`          |
-| `<%=- x -%>`, `<%- ... -%>` | `-` trims whitespace before / after the tag  | `{{- -}}`        |
+| tag                         | meaning                                          | Jinja equivalent |
+| --------------------------- | ------------------------------------------------ | ---------------- |
+| `<%= expression %>`         | value                                            | `{{ }}`          |
+| `<% statement %>`           | `if`, `for`, `set`, `macro`, `include`, `import` | `{% %}`          |
+| `<%# comment %>`            | not in the output, ends at the first `%>`        | `{# #}`          |
+| `<%=- x -%>`, `<%- ... -%>` | `-` trims whitespace before / after the tag      | `{{- -}}`        |
 
 ```
 <%= name | upper %>                                   .toUpperCase()
@@ -95,13 +95,13 @@ Full language: builtin [filters](https://docs.rs/minijinja/latest/minijinja/filt
 
 ## Added by matcher
 
-| name               | what                                                                                     |
-| ------------------ | ---------------------------------------------------------------------------------------- |
-| `\| sh`            | value in single quotes for a shell: `it's` -> `'it'\''s'`. Use for EVERY json value in a command |
-| `\| chunks(n)`     | string -> list of pieces of n characters (not bytes): `"abcde" \| chunks(2)` -> `["ab","cd","e"]` |
-| `\| json`          | value -> json text, one line (pass data further to jq / node, booleans as `true`)       |
-| `template.file`    | absolute path of the main template                                                       |
-| `template.dir`     | its directory                                                                            |
+| name            | what                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| `\| sh`         | value in single quotes for a shell: `it's` -> `'it'\''s'`. Use for EVERY json value in a command  |
+| `\| chunks(n)`  | string -> list of pieces of n characters (not bytes): `"abcde" \| chunks(2)` -> `["ab","cd","e"]` |
+| `\| json`       | value -> json text, one line (pass data further to jq / node, booleans as `true`)                 |
+| `template.file` | absolute path of the main template                                                                |
+| `template.dir`  | its directory                                                                                     |
 
 ## Other templates: include / import
 
@@ -127,10 +127,10 @@ Example of all of them: [cli/templates/compose.md](cli/templates/compose.md)
 
 ## Examples
 
-| template                                                  | shows                                                                 |
-| --------------------------------------------------------- | --------------------------------------------------------------------- |
-| [basics](cli/templates/basics.md)                         | variables, string filters, math, `set`, conditions, tests, whitespace |
-| [letters](cli/templates/letters.md)                       | uppercase, string 2 letters at a time (3 ways)                        |
-| [loops](cli/templates/loops.md)                           | arrays, objects, `loop.*`, `for ... if / else`, list filters, groupby |
-| [compose](cli/templates/compose.md)                       | include + with, import of macros, recursive macro, passing objects / arrays |
-| [update_sh](cli/templates/update_sh.md)                   | real use case: update.sh of a report, `\| sh` quoting                 |
+| template                                | shows                                                                       |
+| --------------------------------------- | --------------------------------------------------------------------------- |
+| [basics](cli/templates/basics.md)       | variables, string filters, math, `set`, conditions, tests, whitespace       |
+| [letters](cli/templates/letters.md)     | uppercase, string 2 letters at a time (3 ways)                              |
+| [loops](cli/templates/loops.md)         | arrays, objects, `loop.*`, `for ... if / else`, list filters, groupby       |
+| [compose](cli/templates/compose.md)     | include + with, import of macros, recursive macro, passing objects / arrays |
+| [update_sh](cli/templates/update_sh.md) | real use case: update.sh of a report, `\| sh` quoting                       |

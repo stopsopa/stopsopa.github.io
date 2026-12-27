@@ -420,7 +420,9 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
   }
 
   // live validation of the command: required placeholders which are not in it. Not empty = can't be saved
-  const missingPlaceholders = REQUIRED_PLACEHOLDERS.filter((placeholder) => !(form?.open_command ?? "").includes(placeholder));
+  const missingPlaceholders = REQUIRED_PLACEHOLDERS.filter(
+    (placeholder) => !(form?.open_command ?? "").includes(placeholder)
+  );
 
   return (
     <Modal
@@ -604,8 +606,8 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
                 </span>
               ) : (
                 <>
-                  required: $ABSOLUTE_PATH_TO_FILE, $LINE, $COLUMN. Optional: $AGENTS_MD_WORKDIR/$project_dir
-                  (absolute directory of this project). Written as in a terminal: quotes, \ at the end of a line
+                  required: $ABSOLUTE_PATH_TO_FILE, $LINE, $COLUMN. Optional: $AGENTS_MD_WORKDIR/$project_dir (absolute
+                  directory of this project). Written as in a terminal: quotes, \ at the end of a line
                 </>
               )}
             </div>
@@ -661,43 +663,45 @@ export default function ProjectEditor({ editing, initial, clone = false, onClose
 
           {/* one line: "Add md file" on the left, shortcuts at the right border (ProjectsTab.css) */}
           <div className="agents_md_projects_md_file_buttons">
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setForm({ ...form, md_files: [...form.md_files, EMPTY_MD_FILE] })}
-            disabled={saving}
-            data-testid="agents-md-projects-md-file-add"
-          >
-            Add md file
-          </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setForm({ ...form, md_files: [...form.md_files, EMPTY_MD_FILE] })}
+              disabled={saving}
+              data-testid="agents-md-projects-md-file-add"
+            >
+              Add md file
+            </button>
 
-          {/*
+            {/*
             Shortcuts (primary buttons of gcp-css): the two usual md files, one click each. Hidden when that md file is already on the list.
             Goes into the first completely empty row (a new form starts with one), otherwise a new row
           */}
-          {["AGENTS.md", "CLAUDE.md"]
-            .filter((name) => !form.md_files.some((row) => row.md_file.trim() === name))
-            .map((name) => (
-              <button
-                key={name}
-                type="button"
-                onClick={() => {
-                  const empty = form.md_files.findIndex((row) => row.md_file.trim() === "" && row.snippets.trim() === "");
+            {["AGENTS.md", "CLAUDE.md"]
+              .filter((name) => !form.md_files.some((row) => row.md_file.trim() === name))
+              .map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => {
+                    const empty = form.md_files.findIndex(
+                      (row) => row.md_file.trim() === "" && row.snippets.trim() === ""
+                    );
 
-                  setForm({
-                    ...form,
-                    md_files:
-                      empty === -1
-                        ? [...form.md_files, { ...EMPTY_MD_FILE, md_file: name }]
-                        : form.md_files.map((row, index) => (index === empty ? { ...row, md_file: name } : row)),
-                  });
-                }}
-                disabled={saving}
-                data-testid={`agents-md-projects-md-file-add-${name}`}
-              >
-                {name}
-              </button>
-            ))}
+                    setForm({
+                      ...form,
+                      md_files:
+                        empty === -1
+                          ? [...form.md_files, { ...EMPTY_MD_FILE, md_file: name }]
+                          : form.md_files.map((row, index) => (index === empty ? { ...row, md_file: name } : row)),
+                    });
+                  }}
+                  disabled={saving}
+                  data-testid={`agents-md-projects-md-file-add-${name}`}
+                >
+                  {name}
+                </button>
+              ))}
           </div>
 
           {formError && (

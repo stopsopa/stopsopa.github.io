@@ -114,7 +114,6 @@ type MdFileResponse = {
 // the same snippets in any order = the same list
 const listKey = (snippets: string[]) => [...snippets].sort().join("\n");
 
-
 /**
  * Value of "md5" of PUT reserved for saving the result of the diff resolved by the user: the server skips the check
  * of the file on the disk (../express/ENDPOINTS.md "Save sequence" point 5). Only saveResolved() sends it.
@@ -280,7 +279,10 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
     setSaved(false);
     setLoading(true);
 
-    api<MdFileResponse>("GET", `/project/md_file?name=${encodeURIComponent(name)}&md_file=${encodeURIComponent(md_file)}`)
+    api<MdFileResponse>(
+      "GET",
+      `/project/md_file?name=${encodeURIComponent(name)}&md_file=${encodeURIComponent(md_file)}`
+    )
       .catch((e) => {
         const { status, json } = e as ApiError;
 
@@ -449,7 +451,7 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
         content,
         md5,
         // delete mode: the list in the json stays as it is
-        snippets: deleting ? undefined : (snippets ?? undefined),
+        snippets: deleting ? undefined : snippets ?? undefined,
       });
 
       if (deleting) {
@@ -736,31 +738,31 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
 
         {/* active only when there is something to save */}
         {!deleting && (
-        <button
-          type="button"
-          onClick={saveEditor}
-          // missing: always active - also an empty file can be created
-          disabled={file === null || loading || saving || !(unsaved || missing)}
-          data-testid="agents-md-md-file-save"
-          // padlock: navigation is locked until saved (see the effect with "beforeunload")
-          data-locked={locked ? "true" : "false"}
-        >
-          {/* monochrome padlock, colour of the label of the button (currentColor) */}
-          {locked && (
-            <svg
-              viewBox="0 0 24 24"
-              width="14"
-              height="14"
-              fill="currentColor"
-              aria-hidden="true"
-              style={{ verticalAlign: "-2px", marginRight: "6px" }}
-              data-testid="agents-md-md-file-save-padlock"
-            >
-              <path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6zm3 11a2 2 0 1 1 0-4 2 2 0 0 1 0 4z" />
-            </svg>
-          )}
-          {saving ? "Saving..." : saved && !unsaved ? "Saved" : "Save"}
-        </button>
+          <button
+            type="button"
+            onClick={saveEditor}
+            // missing: always active - also an empty file can be created
+            disabled={file === null || loading || saving || !(unsaved || missing)}
+            data-testid="agents-md-md-file-save"
+            // padlock: navigation is locked until saved (see the effect with "beforeunload")
+            data-locked={locked ? "true" : "false"}
+          >
+            {/* monochrome padlock, colour of the label of the button (currentColor) */}
+            {locked && (
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="currentColor"
+                aria-hidden="true"
+                style={{ verticalAlign: "-2px", marginRight: "6px" }}
+                data-testid="agents-md-md-file-save-padlock"
+              >
+                <path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6zm3 11a2 2 0 1 1 0-4 2 2 0 0 1 0 4z" />
+              </svg>
+            )}
+            {saving ? "Saving..." : saved && !unsaved ? "Saved" : "Save"}
+          </button>
         )}
       </div>
 
@@ -839,8 +841,8 @@ export default function MdFileEditor({ name, md_file, onSnippetsSaved, onDirty, 
         }
       >
         <p>
-          <b>{md_file}</b> has changes which are not saved. Pulling replaces the content of the editor with the file from
-          the disk - those changes will be lost. Are you sure?
+          <b>{md_file}</b> has changes which are not saved. Pulling replaces the content of the editor with the file
+          from the disk - those changes will be lost. Are you sure?
         </p>
       </Modal>
 

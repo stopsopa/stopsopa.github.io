@@ -183,7 +183,9 @@ function checks(row: PropagateMdFile, threshold: number | null, dryrun: boolean,
       skipped: "is the old body of the snippet in the md file",
       ok: remove
         ? already
-          ? `the body of the snippet is not in the md file (best match ${row.similarity ?? 0}%${required}): nothing to remove`
+          ? `the body of the snippet is not in the md file (best match ${
+              row.similarity ?? 0
+            }%${required}): nothing to remove`
           : `the body of the snippet was found: similarity ${row.similarity}%${required}, lines ${row.start}-${row.end}`
         : already
         ? `the new body is already in the md file (lines ${row.start}-${row.end}): nothing to replace`
@@ -211,10 +213,10 @@ function checks(row: PropagateMdFile, threshold: number | null, dryrun: boolean,
       state: "ok",
       text: remove
         ? dryrun
-          ? "nothing was written - these lines will be removed from the md file after \"Delete\""
+          ? 'nothing was written - these lines will be removed from the md file after "Delete"'
           : "these lines were removed, the rest of the md file is untouched"
         : dryrun
-        ? "nothing was written - these lines will be replaced with the new body after \"Proceed\""
+        ? 'nothing was written - these lines will be replaced with the new body after "Proceed"'
         : "these lines were replaced with the new body, the rest of the md file is untouched",
     });
   }
@@ -244,8 +246,8 @@ export default function SnippetPropagate({ data }: Props) {
         {remove ? (
           dryrun ? (
             <>
-              <b>Dry run - nothing was deleted yet.</b> {data.md_files.length} md file(s) list this snippet: {ok} can
-              be cleaned now{failed > 0 ? `, ${failed} can't (left for update.sh of the report)` : ""}.
+              <b>Dry run - nothing was deleted yet.</b> {data.md_files.length} md file(s) list this snippet: {ok} can be
+              cleaned now{failed > 0 ? `, ${failed} can't (left for update.sh of the report)` : ""}.
             </>
           ) : (
             <>
@@ -288,8 +290,8 @@ export default function SnippetPropagate({ data }: Props) {
             {data.coordinate.error
               ? `was not executed: ${data.coordinate.error}`
               : data.coordinate.code === 0
-                ? "- exit code 0, all waiting reports passed"
-                : `- exit code ${data.coordinate.code}: some waiting report is not finished (output inside)`}
+              ? "- exit code 0, all waiting reports passed"
+              : `- exit code ${data.coordinate.code}: some waiting report is not finished (output inside)`}
           </summary>
           <pre>{data.coordinate.output || data.coordinate.script}</pre>
         </details>
@@ -308,84 +310,86 @@ export default function SnippetPropagate({ data }: Props) {
           const diff = row.diff && opened.includes(key) ? sides(row.diff) : null;
 
           return (
-          <li
-            key={key}
-            className={`agents_md_propagate_row ${state(row)}`}
-            data-testid={`agents-md-propagate-row-${row.project}-${row.md_file}`}
-            data-result={row.result}
-          >
-            <div className="agents_md_propagate_head">
-              <span className="agents_md_propagate_badge">
-                {label(row, dryrun, remove)}
-                {row.result === "replaced" && row.similarity !== null && ` ${row.similarity}%`}
-              </span>
-              {/* opens the project in the tab "Project" (another browser tab: the form stays as it is) */}
-              <a
-                href={`?t=project&project=${encodeURIComponent(row.project)}`}
-                target="_blank"
-                rel="noreferrer"
-                data-testid={`agents-md-propagate-project-${row.project}-${row.md_file}`}
-                data-no-link-popup=""
-              >
-                {row.project}
-              </a>
-              {row.result === "replaced" && row.start !== null && (
-                <span className="agents_md_propagate_lines">
-                  lines {row.start}-{row.end}
-                </span>
-              )}
-              {row.in_update_sh && <span className="agents_md_propagate_left">left for update.sh</span>}
-            </div>
-
-            {/* path of the md file + copy, command which opens it at the first replaced line + copy + "open in IDE" */}
-            <FileLine
-              value={row.md_file_abs || `${row.project_dir_abs} ${row.md_file}`}
-              label={`${row.md_file} of ${row.project}`}
-              testid={`agents-md-propagate-path-${row.project}-${row.md_file}`}
-              // also for an md file which is not there now (repository not cloned yet): the modal can stay open
-              // while the repository is brought, the button works then. Pressed too early: the tooltip says why
-              open={row.md_file_abs ? { name: row.project, md_file: row.md_file, line: row.start ?? 1 } : undefined}
-            />
-
-            {/* what was made sure of for this md file, in the order of the checks */}
-            <ul
-              className="agents_md_propagate_checks"
-              data-testid={`agents-md-propagate-checks-${row.project}-${row.md_file}`}
+            <li
+              key={key}
+              className={`agents_md_propagate_row ${state(row)}`}
+              data-testid={`agents-md-propagate-row-${row.project}-${row.md_file}`}
+              data-result={row.result}
             >
-              {checks(row, data.threshold ?? null, dryrun, remove).map((check, i) => (
-                <li key={i} className={check.state}>
-                  {check.text}
-                </li>
-              ))}
-            </ul>
-
-            {row.diff && (
-              <details
-                onToggle={(e) => {
-                  const open = e.currentTarget.open;
-
-                  setOpened((list) => (open ? [...list.filter((k) => k !== key), key] : list.filter((k) => k !== key)));
-                }}
-              >
-                <summary data-testid={`agents-md-propagate-diff-${row.project}-${row.md_file}`}>
-                  {remove
-                    ? "diff (left: lines of the md file which are removed, right: nothing)"
-                    : "diff (left: md file now, right: after the update)"}
-                </summary>
-                {/* MonacoDiff fills its parent: the parent has the height. no-gcp-css: gcp-css must not style Monaco */}
-                {diff && (
-                  <div
-                    className="agents_md_propagate_diff no-gcp-css"
-                    style={{
-                      height: Math.min(DIFF_MAX_PX, Math.max(DIFF_MIN_PX, (diff.lines + 2) * DIFF_LINE_PX)),
-                    }}
-                  >
-                    <MonacoDiff language="markdown" original={diff.original} modified={diff.modified} />
-                  </div>
+              <div className="agents_md_propagate_head">
+                <span className="agents_md_propagate_badge">
+                  {label(row, dryrun, remove)}
+                  {row.result === "replaced" && row.similarity !== null && ` ${row.similarity}%`}
+                </span>
+                {/* opens the project in the tab "Project" (another browser tab: the form stays as it is) */}
+                <a
+                  href={`?t=project&project=${encodeURIComponent(row.project)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  data-testid={`agents-md-propagate-project-${row.project}-${row.md_file}`}
+                  data-no-link-popup=""
+                >
+                  {row.project}
+                </a>
+                {row.result === "replaced" && row.start !== null && (
+                  <span className="agents_md_propagate_lines">
+                    lines {row.start}-{row.end}
+                  </span>
                 )}
-              </details>
-            )}
-          </li>
+                {row.in_update_sh && <span className="agents_md_propagate_left">left for update.sh</span>}
+              </div>
+
+              {/* path of the md file + copy, command which opens it at the first replaced line + copy + "open in IDE" */}
+              <FileLine
+                value={row.md_file_abs || `${row.project_dir_abs} ${row.md_file}`}
+                label={`${row.md_file} of ${row.project}`}
+                testid={`agents-md-propagate-path-${row.project}-${row.md_file}`}
+                // also for an md file which is not there now (repository not cloned yet): the modal can stay open
+                // while the repository is brought, the button works then. Pressed too early: the tooltip says why
+                open={row.md_file_abs ? { name: row.project, md_file: row.md_file, line: row.start ?? 1 } : undefined}
+              />
+
+              {/* what was made sure of for this md file, in the order of the checks */}
+              <ul
+                className="agents_md_propagate_checks"
+                data-testid={`agents-md-propagate-checks-${row.project}-${row.md_file}`}
+              >
+                {checks(row, data.threshold ?? null, dryrun, remove).map((check, i) => (
+                  <li key={i} className={check.state}>
+                    {check.text}
+                  </li>
+                ))}
+              </ul>
+
+              {row.diff && (
+                <details
+                  onToggle={(e) => {
+                    const open = e.currentTarget.open;
+
+                    setOpened((list) =>
+                      open ? [...list.filter((k) => k !== key), key] : list.filter((k) => k !== key)
+                    );
+                  }}
+                >
+                  <summary data-testid={`agents-md-propagate-diff-${row.project}-${row.md_file}`}>
+                    {remove
+                      ? "diff (left: lines of the md file which are removed, right: nothing)"
+                      : "diff (left: md file now, right: after the update)"}
+                  </summary>
+                  {/* MonacoDiff fills its parent: the parent has the height. no-gcp-css: gcp-css must not style Monaco */}
+                  {diff && (
+                    <div
+                      className="agents_md_propagate_diff no-gcp-css"
+                      style={{
+                        height: Math.min(DIFF_MAX_PX, Math.max(DIFF_MIN_PX, (diff.lines + 2) * DIFF_LINE_PX)),
+                      }}
+                    >
+                      <MonacoDiff language="markdown" original={diff.original} modified={diff.modified} />
+                    </div>
+                  )}
+                </details>
+              )}
+            </li>
           );
         })}
       </ul>

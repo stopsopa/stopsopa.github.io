@@ -8,7 +8,15 @@
  */
 import type { Request, Response } from "express";
 
-import { exists, getProjectsDir, isDeleted, loadProject, projectFile, validateProject, writeProject } from "../lib/projectFile.ts";
+import {
+  exists,
+  getProjectsDir,
+  isDeleted,
+  loadProject,
+  projectFile,
+  validateProject,
+  writeProject,
+} from "../lib/projectFile.ts";
 import { HttpError, sendError } from "../lib/snippetFile.ts";
 
 export default async function put(req: Request, res: Response) {

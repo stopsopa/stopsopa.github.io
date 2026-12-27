@@ -239,9 +239,39 @@ export type LabRow = {
 
 // rows the lab starts with (not in the url then): chain a-b-c, a and c don't overlap
 export const DEFAULT_LAB_ROWS: LabRow[] = [
-  { snippet: "stopsopa/popover/overlap/a.md", listed: false, found: true, from: 1, to: 7, similarity: 100, sync: true, unsaved: false, x: 30 },
-  { snippet: "stopsopa/popover/overlap/b.md", listed: false, found: true, from: 5, to: 11, similarity: 87, sync: false, unsaved: false, x: 74 },
-  { snippet: "stopsopa/popover/overlap/c.md", listed: false, found: true, from: 9, to: 16, similarity: 100, sync: true, unsaved: false, x: 118 },
+  {
+    snippet: "stopsopa/popover/overlap/a.md",
+    listed: false,
+    found: true,
+    from: 1,
+    to: 7,
+    similarity: 100,
+    sync: true,
+    unsaved: false,
+    x: 30,
+  },
+  {
+    snippet: "stopsopa/popover/overlap/b.md",
+    listed: false,
+    found: true,
+    from: 5,
+    to: 11,
+    similarity: 87,
+    sync: false,
+    unsaved: false,
+    x: 74,
+  },
+  {
+    snippet: "stopsopa/popover/overlap/c.md",
+    listed: false,
+    found: true,
+    from: 9,
+    to: 16,
+    similarity: 100,
+    sync: true,
+    unsaved: false,
+    x: 118,
+  },
 ];
 
 // the four flags of a LabRow as bits of one hex digit of the url: 1 listed, 2 found, 4 sync, 8 unsaved

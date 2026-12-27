@@ -197,102 +197,102 @@ export default function FileField({ id, value, onChange, disabled, current, onCo
   return (
     // the field and, on its right, the button which flips the case of the typed text
     <div className="agents_md_file_row">
-    {/* gcp-css: data-error on the wrapper switches the error state on (red field, .error visible) */}
-    <div className="input-wrapper agents_md_file_field" data-error={conflict ? "" : undefined}>
-      <input
-        ref={input}
-        type="text"
-        id={id}
-        value={value}
-        onChange={(e) => {
-          wantOpen.current = true;
+      {/* gcp-css: data-error on the wrapper switches the error state on (red field, .error visible) */}
+      <div className="input-wrapper agents_md_file_field" data-error={conflict ? "" : undefined}>
+        <input
+          ref={input}
+          type="text"
+          id={id}
+          value={value}
+          onChange={(e) => {
+            wantOpen.current = true;
 
-          onChange(e.target.value);
-        }}
-        onFocus={() => {
-          wantOpen.current = true;
+            onChange(e.target.value);
+          }}
+          onFocus={() => {
+            wantOpen.current = true;
 
-          suggest(value);
-        }}
-        onKeyDown={onKeyDown}
-        placeholder="directory/another/file.md"
-        disabled={disabled}
-        autoComplete="off"
-        role="combobox"
-        aria-expanded={open}
-        aria-controls={`${id}-list`}
-        aria-autocomplete="list"
-        aria-activedescendant={active === -1 ? undefined : `${id}-option-${active}`}
-        aria-invalid={conflict ? true : undefined}
-        aria-describedby={conflict ? `${id}-helper ${id}-error` : `${id}-helper`}
-        data-testid="agents-md-editor-file"
-      />
-      <label htmlFor={id}>File *</label>
-      <div className="error" id={`${id}-error`} data-testid="agents-md-editor-file-conflict">
-        snippet with this path already exists - change the path, nothing will be overwritten
+            suggest(value);
+          }}
+          onKeyDown={onKeyDown}
+          placeholder="directory/another/file.md"
+          disabled={disabled}
+          autoComplete="off"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={`${id}-list`}
+          aria-autocomplete="list"
+          aria-activedescendant={active === -1 ? undefined : `${id}-option-${active}`}
+          aria-invalid={conflict ? true : undefined}
+          aria-describedby={conflict ? `${id}-helper ${id}-error` : `${id}-helper`}
+          data-testid="agents-md-editor-file"
+        />
+        <label htmlFor={id}>File *</label>
+        <div className="error" id={`${id}-error`} data-testid="agents-md-editor-file-conflict">
+          snippet with this path already exists - change the path, nothing will be overwritten
+        </div>
+        <div className="helper-text" id={`${id}-helper`}>
+          {/* live: the path which will be sent, when it is not exactly what is typed */}
+          {path !== "" && path !== value && (
+            <span className="agents_md_file_normalised">
+              will be saved as: <code data-testid="agents-md-editor-file-normalised">{path}</code>
+              <br />
+            </span>
+          )}
+          {refused.length > 0 && (
+            <span className="invalid" data-testid="agents-md-editor-file-refused">
+              not allowed characters: {refused.join(" ")} - only letters, digits, _ - . and / can be in a path
+              <br />
+            </span>
+          )}
+          {moving
+            ? `snippet will be moved here from ${current}`
+            : "path relative to the snippets directory, missing directories are created. Type anything: spaces, regional characters and a missing .md are fixed for you"}
+        </div>
+
+        {/* always rendered (togglePopover needs the element), in the top layer when open */}
+        <ul
+          ref={list}
+          id={`${id}-list`}
+          className="agents_md_file_list bottom-left no-gcp-css"
+          popover="auto"
+          data-popover
+          role="listbox"
+          data-testid="agents-md-editor-file-list"
+        >
+          {items.map((item, index) => (
+            <li
+              key={item.path}
+              id={`${id}-option-${index}`}
+              role="option"
+              aria-selected={index === active}
+              className={[item.type, index === active ? "active" : ""].join(" ")}
+              // mousedown would move focus out of the input before click
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(item)}
+              data-testid={`agents-md-editor-file-option-${item.path}`}
+            >
+              {item.path}
+              {item.type === "file" && <span className="taken">{item.path === current ? "current" : "exists"}</span>}
+            </li>
+          ))}
+        </ul>
       </div>
-      <div className="helper-text" id={`${id}-helper`}>
-        {/* live: the path which will be sent, when it is not exactly what is typed */}
-        {path !== "" && path !== value && (
-          <span className="agents_md_file_normalised">
-            will be saved as: <code data-testid="agents-md-editor-file-normalised">{path}</code>
-            <br />
-          </span>
-        )}
-        {refused.length > 0 && (
-          <span className="invalid" data-testid="agents-md-editor-file-refused">
-            not allowed characters: {refused.join(" ")} - only letters, digits, _ - . and / can be in a path
-            <br />
-          </span>
-        )}
-        {moving
-          ? `snippet will be moved here from ${current}`
-          : "path relative to the snippets directory, missing directories are created. Type anything: spaces, regional characters and a missing .md are fixed for you"}
-      </div>
+      {/* flips the case of the typed text: all lowercase <-> file name uppercase (flipCase() of normaliseFile.ts) */}
+      <button
+        type="button"
+        className="secondary agents_md_file_case"
+        onClick={() => {
+          onChange(flipCase(value));
 
-      {/* always rendered (togglePopover needs the element), in the top layer when open */}
-      <ul
-        ref={list}
-        id={`${id}-list`}
-        className="agents_md_file_list bottom-left no-gcp-css"
-        popover="auto"
-        data-popover
-        role="listbox"
-        data-testid="agents-md-editor-file-list"
+          input.current?.focus();
+        }}
+        disabled={disabled || value.trim() === ""}
+        aria-label="flip the case of the path: all lowercase / file name uppercase"
+        data-testid="agents-md-editor-file-case"
       >
-        {items.map((item, index) => (
-          <li
-            key={item.path}
-            id={`${id}-option-${index}`}
-            role="option"
-            aria-selected={index === active}
-            className={[item.type, index === active ? "active" : ""].join(" ")}
-            // mousedown would move focus out of the input before click
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => pick(item)}
-            data-testid={`agents-md-editor-file-option-${item.path}`}
-          >
-            {item.path}
-            {item.type === "file" && <span className="taken">{item.path === current ? "current" : "exists"}</span>}
-          </li>
-        ))}
-      </ul>
-    </div>
-    {/* flips the case of the typed text: all lowercase <-> file name uppercase (flipCase() of normaliseFile.ts) */}
-    <button
-      type="button"
-      className="secondary agents_md_file_case"
-      onClick={() => {
-        onChange(flipCase(value));
-
-        input.current?.focus();
-      }}
-      disabled={disabled || value.trim() === ""}
-      aria-label="flip the case of the path: all lowercase / file name uppercase"
-      data-testid="agents-md-editor-file-case"
-    >
-      aA
-    </button>
+        aA
+      </button>
     </div>
   );
 }

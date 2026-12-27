@@ -129,7 +129,13 @@ export default function MacroForm({ library, initial, onDone, onCancel }) {
         <button type="submit" disabled={saving} data-testid="macro-form-submit">
           {creating ? "save" : "update"}
         </button>
-        <button type="button" className="secondary" onClick={onCancel} disabled={saving} data-testid="macro-form-cancel">
+        <button
+          type="button"
+          className="secondary"
+          onClick={onCancel}
+          disabled={saving}
+          data-testid="macro-form-cancel"
+        >
           cancel
         </button>
       </div>

@@ -18,20 +18,20 @@ After that you use plain git: `git add` encrypts, checkout and `git pull` decryp
 
 `gitz init` sets up two separate things inside `.git`:
 
-| | Filter (the lock) | Hooks (the guard) |
-|---|---|---|
-| What it does | encrypts and decrypts the listed files | checks that no listed file is stored plain |
-| When git calls it | when a file goes into git or comes out of it | around commit, push, checkout and pull |
-| Where it is set up | `.git/config` and `.git/info/attributes` | the hooks directory |
-| Depends on `core.hooksPath` | **no** | **yes** |
+|                             | Filter (the lock)                            | Hooks (the guard)                          |
+| --------------------------- | -------------------------------------------- | ------------------------------------------ |
+| What it does                | encrypts and decrypts the listed files       | checks that no listed file is stored plain |
+| When git calls it           | when a file goes into git or comes out of it | around commit, push, checkout and pull     |
+| Where it is set up          | `.git/config` and `.git/info/attributes`     | the hooks directory                        |
+| Depends on `core.hooksPath` | **no**                                       | **yes**                                    |
 
 The four hooks:
 
-| Hook | What it does |
-|---|---|
-| `pre-commit` | stops a commit with a listed file stored plain |
-| `pre-push` | stops a push with a listed file stored plain in any pushed commit |
-| `post-checkout`, `post-merge` | refresh the attributes, say what was decrypted |
+| Hook                          | What it does                                                      |
+| ----------------------------- | ----------------------------------------------------------------- |
+| `pre-commit`                  | stops a commit with a listed file stored plain                    |
+| `pre-push`                    | stops a push with a listed file stored plain in any pushed commit |
+| `post-checkout`, `post-merge` | refresh the attributes, say what was decrypted                    |
 
 Why a guard, when the filter already encrypts? A plain version can still get into git, for
 example when a file was staged before it was put on the list. The hooks look at what is really
@@ -62,14 +62,14 @@ git rev-parse --git-path hooks                  # the directory git really uses
 In all these cases the filter still encrypts. What can be lost is the guard, and **git says
 nothing about missing hooks**. `gitz status` does.
 
-| Situation | What happens | What to do |
-|---|---|---|
-| not set | hooks are in `.git/hooks` | nothing |
-| set before `gitz init` | hooks are installed in that directory | nothing |
-| set or changed after `gitz init` | git looks in the new directory, the hooks are in the old one | `gitz init` again |
-| the directory doesn't exist | git runs no hooks | is the path right? Yes: `gitz init` creates it. No: correct the path, then `gitz init` |
-| absolute path, the repository was moved | the path still points to the old place: git runs no hooks | correct the path **first**, then `gitz init`. Otherwise `gitz init` creates the old directory again |
-| a directory shared by many repositories (e.g. set in `~/.gitconfig`) | the hooks of gitz run in all of them. They do nothing where no file is listed, but without gitz in PATH they stop every commit and push | better a separate directory for the repository |
+| Situation                                                            | What happens                                                                                                                            | What to do                                                                                          |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| not set                                                              | hooks are in `.git/hooks`                                                                                                               | nothing                                                                                             |
+| set before `gitz init`                                               | hooks are installed in that directory                                                                                                   | nothing                                                                                             |
+| set or changed after `gitz init`                                     | git looks in the new directory, the hooks are in the old one                                                                            | `gitz init` again                                                                                   |
+| the directory doesn't exist                                          | git runs no hooks                                                                                                                       | is the path right? Yes: `gitz init` creates it. No: correct the path, then `gitz init`              |
+| absolute path, the repository was moved                              | the path still points to the old place: git runs no hooks                                                                               | correct the path **first**, then `gitz init`. Otherwise `gitz init` creates the old directory again |
+| a directory shared by many repositories (e.g. set in `~/.gitconfig`) | the hooks of gitz run in all of them. They do nothing where no file is listed, but without gitz in PATH they stop every commit and push | better a separate directory for the repository                                                      |
 
 ## Absolute or relative
 

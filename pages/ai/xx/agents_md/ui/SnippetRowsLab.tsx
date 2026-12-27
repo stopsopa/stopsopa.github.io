@@ -99,7 +99,19 @@ let nextId = 1;
 function item(snippet: string, from: number, to: number, patch: Partial<Item> = {}): Item {
   const id = nextId++;
 
-  return { id, snippet, listed: false, found: true, from, to, similarity: 100, sync: true, unsaved: false, x: 30 + ((id - 1) % 6) * 44, ...patch };
+  return {
+    id,
+    snippet,
+    listed: false,
+    found: true,
+    from,
+    to,
+    similarity: 100,
+    sync: true,
+    unsaved: false,
+    x: 30 + ((id - 1) % 6) * 44,
+    ...patch,
+  };
 }
 
 // typical cases, to fill the list with one click
@@ -357,7 +369,12 @@ export default function SnippetRowsLab() {
             />
           </label>
           <label>
-            <input type="checkbox" checked={busy} onChange={(e) => setBusy(e.target.checked)} data-testid="agents-md-lab-busy" />{" "}
+            <input
+              type="checkbox"
+              checked={busy}
+              onChange={(e) => setBusy(e.target.checked)}
+              data-testid="agents-md-lab-busy"
+            />{" "}
             busy
           </label>
         </p>
@@ -436,7 +453,9 @@ export default function SnippetRowsLab() {
                   max={lines}
                   value={row.to}
                   disabled={!row.found}
-                  onChange={(e) => update(row.id, { to: Math.max(Math.min(Number(e.target.value) || 1, lines), row.from) })}
+                  onChange={(e) =>
+                    update(row.id, { to: Math.max(Math.min(Number(e.target.value) || 1, lines), row.from) })
+                  }
                   data-testid={`agents-md-lab-to-${row.id}`}
                 />
               </label>
@@ -447,7 +466,9 @@ export default function SnippetRowsLab() {
                   max={100}
                   value={row.similarity}
                   disabled={!row.found}
-                  onChange={(e) => update(row.id, { similarity: Math.min(Math.max(Number(e.target.value) || 0, 0), 100) })}
+                  onChange={(e) =>
+                    update(row.id, { similarity: Math.min(Math.max(Number(e.target.value) || 0, 0), 100) })
+                  }
                   data-testid={`agents-md-lab-similarity-${row.id}`}
                 />
                 %
@@ -487,7 +508,9 @@ export default function SnippetRowsLab() {
       <div className="board_column">
         <h3>Md file: lines of the matches</h3>
 
-        <p className="tools">drag top / bottom edge of a bar: first / last line. Drag its middle: move the whole bar, any direction.</p>
+        <p className="tools">
+          drag top / bottom edge of a bar: first / last line. Drag its middle: move the whole bar, any direction.
+        </p>
 
         <div className="board" style={{ height: lines * LINE }} data-testid="agents-md-lab-board">
           {/* numbers of lines, every fifth */}
@@ -565,7 +588,8 @@ export default function SnippetRowsLab() {
             onAdd={() => {
               say("onAdd()");
 
-              const free = names.find((name) => !items.some((row) => row.snippet === name)) ?? `new/snippet_${items.length}.md`;
+              const free =
+                names.find((name) => !items.some((row) => row.snippet === name)) ?? `new/snippet_${items.length}.md`;
 
               setItems((items) => [...items, item(free, 1, 5, { listed: true, found: false, unsaved: true })]);
             }}
@@ -575,7 +599,9 @@ export default function SnippetRowsLab() {
               say(row ? `onHover(${row.snippet}, lines ${row.start}-${row.end})` : "onHover(null)");
             }}
             // no library here: the tooltip shows a made up body
-            getBody={async (snippet) => `# body of ${snippet}\n\nMade up text of the lab.\nIn the real box: body of the snippet from the library.`}
+            getBody={async (snippet) =>
+              `# body of ${snippet}\n\nMade up text of the lab.\nIn the real box: body of the snippet from the library.`
+            }
           />
         </div>
 
@@ -594,7 +620,9 @@ export default function SnippetRowsLab() {
               );
             }}
             data-testid="agents-md-lab-save"
-            {...tipOf(`What "Save" does to the list: every row becomes saved, rows "removed" (not on the list, not in the md file) disappear.`)}
+            {...tipOf(
+              `What "Save" does to the list: every row becomes saved, rows "removed" (not on the list, not in the md file) disappear.`
+            )}
           >
             simulate Save
           </button>

@@ -33,13 +33,7 @@ export default function Modal({
       <div className={`cf-modal-dialog${isConfirm ? " cf-modal-dialog-narrow" : ""}`}>
         <div className="cf-modal-header">
           <h3>{title}</h3>
-          <button
-            type="button"
-            className="cf-btn-close"
-            onClick={onClose}
-            aria-label="Close"
-            data-testid={closeTestId}
-          >
+          <button type="button" className="cf-btn-close" onClick={onClose} aria-label="Close" data-testid={closeTestId}>
             &times;
           </button>
         </div>

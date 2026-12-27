@@ -5,11 +5,11 @@ cmd: json files of projects are in memory of the process since its start.
 
 `AGENTS_MD_STORAGE/projects` = `projects/` of this directory (the library of snippets is empty: `out.snippets`):
 
-| project                             | `project_dir`                           | md files -> snippets                             |
-| ----------------------------------- | --------------------------------------- | ------------------------------------------------ |
-| `github.com:stopsopa__play-app.git` | `STOPSOPA__play-app/STOPSOPA__play-app` | `AGENTS.md` -> `context/grug.md`                 |
+| project                             | `project_dir`                           | md files -> snippets                              |
+| ----------------------------------- | --------------------------------------- | ------------------------------------------------- |
+| `github.com:stopsopa__play-app.git` | `STOPSOPA__play-app/STOPSOPA__play-app` | `AGENTS.md` -> `context/grug.md`                  |
 | `github.com:stopsopa__web.git`      | `SPECIAL_web/SPECIAL_web`               | `AGENTS.md` -> `css/nesting.md`, `CLAUDE.md` -> - |
-| `broken`                            | invalid json file (no `project_dir`)    | -                                                |
+| `broken`                            | invalid json file (no `project_dir`)    | -                                                 |
 
 | case                                         | expected                                                                    |
 | -------------------------------------------- | --------------------------------------------------------------------------- |

@@ -49,12 +49,12 @@ reports/
       github.com:a__b.git__AGENTS.md.diff
 ```
 
-| file        | content                                                                              |
-| ----------- | ------------------------------------------------------------------------------------ |
-| `update.sh` | runnable script: checks / updates every md file which lists the snippet (point 6)    |
-| `old.md`    | body of the snippet before the save - what to look for                               |
-| `new.md`    | body of the snippet after the save - what to put instead                             |
-| `diffs/`    | `[project]__[md_file].diff` - what was replaced in an md file, one file per replace  |
+| file        | content                                                                             |
+| ----------- | ----------------------------------------------------------------------------------- |
+| `update.sh` | runnable script: checks / updates every md file which lists the snippet (point 6)   |
+| `old.md`    | body of the snippet before the save - what to look for                              |
+| `new.md`    | body of the snippet after the save - what to put instead                            |
+| `diffs/`    | `[project]__[md_file].diff` - what was replaced in an md file, one file per replace |
 
 - name of the directory: local time (as `created` of snippets, `clock.rs`) + the path of the snippet with `/` ->
   `__` and without `.md`: `css/nesting.md` -> `2026-12-13_10-15-02_css__nesting/`
@@ -87,14 +87,14 @@ Checks for one md file, in this order:
 3. it already has the new body -> nothing to do
 4. the old body is found with at least `similarity_threshold_percentage` -> replaced
 
-| state of the md file                                                  | result        | real run    | exit code of `cli/matcher.sh` | printed                                      |
-| --------------------------------------------------------------------- | ------------- | ----------- | ----------------------------- | -------------------------------------------- |
-| old body found, exact (`100`)                                         | `replaced`    | replaced    | `0`                           | green, path, diff                            |
-| old body found, similar: `similarity_threshold_percentage` ... `99`   | `replaced`    | replaced    | `0`                           | the same + "was not exact: N%" (yellow)      |
-| new body already there (exact)                                        | `already`     | not touched | `0`                           | green "already updated", path                |
-| old body below the threshold / no position                            | `not_found`   | not touched | `1`                           | red, path, the best similarity found         |
-| project of the md file is `"in_sync": false`                          | `not_in_sync` | not touched | `1`                           | red, path, `missing` / `extra` / `conflicts` |
-| md file / directory of the project doesn't exist, no access           | `error`       | not touched | `1`                           | red, path, the reason                        |
+| state of the md file                                                | result        | real run    | exit code of `cli/matcher.sh` | printed                                      |
+| ------------------------------------------------------------------- | ------------- | ----------- | ----------------------------- | -------------------------------------------- |
+| old body found, exact (`100`)                                       | `replaced`    | replaced    | `0`                           | green, path, diff                            |
+| old body found, similar: `similarity_threshold_percentage` ... `99` | `replaced`    | replaced    | `0`                           | the same + "was not exact: N%" (yellow)      |
+| new body already there (exact)                                      | `already`     | not touched | `0`                           | green "already updated", path                |
+| old body below the threshold / no position                          | `not_found`   | not touched | `1`                           | red, path, the best similarity found         |
+| project of the md file is `"in_sync": false`                        | `not_in_sync` | not touched | `1`                           | red, path, `missing` / `extra` / `conflicts` |
+| md file / directory of the project doesn't exist, no access         | `error`       | not touched | `1`                           | red, path, the reason                        |
 
 ## Found: `similarity_threshold_percentage`
 
@@ -123,7 +123,15 @@ The change is applied only to projects with **`"in_sync": true`** - exactly the 
   "name": "github.com:stopsopa__play-app.git",
   "in_sync": true,
   "sync": [
-    { "md_file": "AGENTS.md", "exists": true, "in_sync": true, "missing": [], "extra": [], "conflicts": [], "error": null }
+    {
+      "md_file": "AGENTS.md",
+      "exists": true,
+      "in_sync": true,
+      "missing": [],
+      "extra": [],
+      "conflicts": [],
+      "error": null
+    }
   ]
 }
 ```
@@ -159,14 +167,14 @@ Cmd of matcher which updates **one md file of one project**. Called through `cli
   --snippet css/nesting.md --project github.com:stopsopa__play-app.git --md_file AGENTS.md --old old.md --new new.md
 ```
 
-| argument     | meaning                                                                                    |
-| ------------ | ------------------------------------------------------------------------------------------ |
-| `--snippet`  | path of the snippet in the library                                                         |
-| `--project`  | name of the project = name of its json file in `AGENTS_MD_STORAGE/projects` without `.json`    |
-| `--md_file`  | md file of that project, exactly as in `md_files` of its json file (`AGENTS.md`)           |
-| `--old`      | file with the body to look for (`old.md` of the report)                                    |
-| `--new`      | file with the body to put instead (`new.md` of the report)                                 |
-| `--dryrun`   | all the checks, the answer says what would happen, nothing is written                      |
+| argument    | meaning                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------- |
+| `--snippet` | path of the snippet in the library                                                          |
+| `--project` | name of the project = name of its json file in `AGENTS_MD_STORAGE/projects` without `.json` |
+| `--md_file` | md file of that project, exactly as in `md_files` of its json file (`AGENTS.md`)            |
+| `--old`     | file with the body to look for (`old.md` of the report)                                     |
+| `--new`     | file with the body to put instead (`new.md` of the report)                                  |
+| `--dryrun`  | all the checks, the answer says what would happen, nothing is written                       |
 
 - one execution = one project and one md file of it. The target is named the way the json file of the project
   names it, it is not a path on the disk. The call fails (`error`, exit code `1`, nothing touched) when:
@@ -187,14 +195,14 @@ Cmd of matcher which updates **one md file of one project**. Called through `cli
   coloured line with the result and then the diff as text. Raw json: `--json`.
 - exit code of `cli/matcher.sh` for this cmd (for every other cmd it is `0` for every answer of matcher):
 
-  | exit code | when                                                                                                  |
-  | --------- | ----------------------------------------------------------------------------------------------------- |
+  | exit code | when                                                                                                                                               |
+  | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
   | `0`       | `replaced` - the md file was changed by this run: new body put in / `--remove`: snippet removed (`--dryrun`: it would be, nothing wrong was found) |
-  | `0`       | `already` - nothing to do: the md file already has the new body / `--remove`: the snippet is not in that md file at all |
-  | `1`       | directory of the project doesn't exist (repository not cloned here) / another repository is in it     |
-  | `1`       | md file doesn't exist, can't be read or can't be written, writing failed                              |
-  | `1`       | project / md file not registered, project not in sync, snippet not found (update mode only)           |
-  | `1`       | wrong request, no answer from matcher, anything else                                                   |
+  | `0`       | `already` - nothing to do: the md file already has the new body / `--remove`: the snippet is not in that md file at all                            |
+  | `1`       | directory of the project doesn't exist (repository not cloned here) / another repository is in it                                                  |
+  | `1`       | md file doesn't exist, can't be read or can't be written, writing failed                                                                           |
+  | `1`       | project / md file not registered, project not in sync, snippet not found (update mode only)                                                        |
+  | `1`       | wrong request, no answer from matcher, anything else                                                                                               |
 
   Only these two results give `0`, everything else is `1` - in update mode and with `--remove`, with and without
   `--dryrun`. `update.sh` of a report counts on it: its function `update` returns this exit code, the script counts
@@ -332,11 +340,11 @@ exit "${FAILED}"
 
 `PUT /agents_md/snippet` (cmd `update` of matcher) gets `propagate`:
 
-| `propagate` | what happens                                                                                        |
-| ----------- | --------------------------------------------------------------------------------------------------- |
-| not given   | as today: only the snippet is saved                                                                 |
+| `propagate` | what happens                                                                                          |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
+| not given   | as today: only the snippet is saved                                                                   |
 | `"dryrun"`  | nothing is written - not the snippet, not the md files, no report, no journal. Answer: the list below |
-| `true`      | snippet saved, md files updated, directory of the report written. Answer: the list of what happened |
+| `true`      | snippet saved, md files updated, directory of the report written. Answer: the list of what happened   |
 
 1. the save of the form with a changed body first sends the **dry run**. The answer is the list of md files which
    list the snippet, for each: does the file exist, can it be written, is its project in sync, was the old body
@@ -413,14 +421,14 @@ Rule for the whole tool: **every env var with the prefix `AGENTS_MD_` has to exi
 otherwise nothing starts** - not the server, not the matcher process, not the cli, and so not the UI (it has no
 env vars of its own, it lives on the endpoints of the server).
 
-| env var                            | has to be                                                                     |
-| ---------------------------------- | ----------------------------------------------------------------------------- |
-| `AGENTS_MD_WORKDIR`                | absolute path of an existing directory                                        |
-| `AGENTS_MD_STORAGE`            | existing data directory (relative: from `AGENTS_MD_WORKDIR`) with fixed layout: `config.json` (existing, valid), `snippets/` (existing), `projects/` and `reports/` (created when missing; `reports/`: reports of changed snippets + `journal.json`) |
-| `AGENTS_MD_MATCHER_SOCKET`         | path of the unix socket, its directory exists or can be created               |
-| `AGENTS_MD_MATCHER_LOCK`           | path of the lock file, the same                                               |
-| `AGENTS_MD_MATCHER_LOG`            | path of the log file, the same                                                |
-| `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` | positive integer                                                              |
+| env var                            | has to be                                                                                                                                                                                                                                            |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AGENTS_MD_WORKDIR`                | absolute path of an existing directory                                                                                                                                                                                                               |
+| `AGENTS_MD_STORAGE`                | existing data directory (relative: from `AGENTS_MD_WORKDIR`) with fixed layout: `config.json` (existing, valid), `snippets/` (existing), `projects/` and `reports/` (created when missing; `reports/`: reports of changed snippets + `journal.json`) |
+| `AGENTS_MD_MATCHER_SOCKET`         | path of the unix socket, its directory exists or can be created                                                                                                                                                                                      |
+| `AGENTS_MD_MATCHER_LOCK`           | path of the lock file, the same                                                                                                                                                                                                                      |
+| `AGENTS_MD_MATCHER_LOG`            | path of the log file, the same                                                                                                                                                                                                                       |
+| `AGENTS_MD_MATCHER_KEEP_ALIVE_SEC` | positive integer                                                                                                                                                                                                                                     |
 
 - `AGENTS_MD_STORAGE/reports` is new: where the reports and the journal are. Passed to the matcher process by all
   three starters: express (`express/lib/matcherClient.ts`), `matcher/request.sh`, `cli/matcher.sh`.
@@ -450,8 +458,14 @@ saved, have nothing to update and answer without the report.
 - an entry has two states, because at the beginning the answer is not known yet:
 
   ```json
-  { "md5": "9e107d9d372bb6826bd81d3542a419d6", "snippet": "css/nesting.md", "started": "2026-12-13 10:15:02",
-    "report_dir": "2026-12-13_10-15-02_css__nesting", "done": false, "answer": null }
+  {
+    "md5": "9e107d9d372bb6826bd81d3542a419d6",
+    "snippet": "css/nesting.md",
+    "started": "2026-12-13 10:15:02",
+    "report_dir": "2026-12-13_10-15-02_css__nesting",
+    "done": false,
+    "answer": null
+  }
   ```
 
   1. start of the real run: entry with `done: false` and the name of the directory of the report (decided here,
@@ -480,11 +494,11 @@ Code: `matcher/src/crud.rs` (`delete_dryrun()`, `delete_propagate()`), `matcher/
 
 `DELETE /agents_md/snippet` (cmd `delete` of matcher) gets `propagate`, the same two steps as the save (point 7):
 
-| `propagate` | what happens                                                                                          |
-| ----------- | ----------------------------------------------------------------------------------------------------- |
-| not given   | only the file of the snippet is removed, projects are not touched (as before)                         |
+| `propagate` | what happens                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------- |
+| not given   | only the file of the snippet is removed, projects are not touched (as before)                           |
 | `"dryrun"`  | nothing is written. Answer: `projects` which list the snippet + `md_files`: what would happen with each |
-| `true`      | the real run below                                                                                    |
+| `true`      | the real run below                                                                                      |
 
 Real run, in this order:
 
@@ -579,6 +593,7 @@ Where the code differs from / adds to the points above:
   After the revert `update.sh` answers `would be updated` for that md file again. Under `would be updated` (dry
   run): where the diff will be saved by the real run - nothing was changed yet, so nothing to revert.
   The diff as text is still in the answer of matcher (`--json`, field `diff`) and in the UI.
+
 - **the repository has to be there, and it has to be that repository** (points 3, 6). Checks of an md file, in
   order: project registered -> its directory exists -> that directory is a git repository whose remote `origin`
   is the repository of the project (ssh or https url, both fine) -> md file exists -> can be written -> project in
@@ -600,6 +615,7 @@ Where the code differs from / adds to the points above:
     bring the repository there and run this script again - it will update the file then:
       git clone 'git@github.com:stopsopa/play-app.git' '/Users/me/Workspace/STOPSOPA__play-app/STOPSOPA__play-app'
   ```
+
 - **"in sync" of the list of projects is stricter than the one which allows an update** (point 3).
   `GET /agents_md/project/list?sync=1` (cmd `projects`) also reports `stale` - a listed snippet which is in the md
   file, but not exactly (similarity below 100) - and such a project is `"in_sync": false` there: the tab "Projects"
@@ -608,6 +624,7 @@ Where the code differs from / adds to the points above:
   `extra` and no `conflicts`.
 - **md files updated by the save are not touched by `update.sh`** (points 2, 6 - changed after the first use of
   replaying reports). `update.sh` has only lines of the md files the save could not update:
+
   - `update '<project>' '<md file>'` - project not cloned here, not in sync, not found ...: a call of matcher,
     dry run / `--force`
   - an md file the save has updated itself (or which already had the new body) is **not in the script at all**:
@@ -619,6 +636,7 @@ Where the code differs from / adds to the points above:
   text "similar enough" to its `old.md` and put its own, older body back - every replayed report rewrote a file
   which was fine all the time (it ended right only because the last report ran last).
   Reports generated before this change still have `update` for those md files.
+
 - **`update.sh` is rendered from a template**: `templates/update_sh.tpl` ([TEMPLATE_ENGINE.md](TEMPLATE_ENGINE.md)),
   not built in Rust anymore. `write_update_sh()` of `matcher/src/propagate.rs` only gives the data (path of
   `cli/matcher.sh`, snippet, time, `deleted`, md files left to update). Changing the script = editing that file.

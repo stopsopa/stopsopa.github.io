@@ -218,10 +218,20 @@ export default function StepPlayer({ onBeforeStep }) {
           </div>
         </div>
         <div className="button-group">
-          <button type="button" className="secondary" onClick={() => add("above")} data-testid="macro-stepper-add-above">
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => add("above")}
+            data-testid="macro-stepper-add-above"
+          >
             add above
           </button>
-          <button type="button" className="secondary" onClick={() => add("below")} data-testid="macro-stepper-add-below">
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => add("below")}
+            data-testid="macro-stepper-add-below"
+          >
             add below
           </button>
         </div>

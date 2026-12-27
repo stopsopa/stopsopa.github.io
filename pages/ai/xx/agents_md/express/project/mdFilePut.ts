@@ -47,13 +47,19 @@ export default async function mdFilePut(req: Request, res: Response) {
     const seen = req.body?.md5;
 
     if (typeof seen !== "string" && seen !== null) {
-      throw new HttpError(400, "'md5' is required: md5 received with the content of the file (null: file doesn't exist)");
+      throw new HttpError(
+        400,
+        "'md5' is required: md5 received with the content of the file (null: file doesn't exist)"
+      );
     }
 
     // optional: undefined = json of the project is not touched
     const snippets = req.body?.snippets;
 
-    if (snippets !== undefined && (!Array.isArray(snippets) || snippets.some((snippet) => typeof snippet !== "string"))) {
+    if (
+      snippets !== undefined &&
+      (!Array.isArray(snippets) || snippets.some((snippet) => typeof snippet !== "string"))
+    ) {
       throw new HttpError(400, "'snippets' has to be an array of strings (paths of snippets) when sent");
     }
 

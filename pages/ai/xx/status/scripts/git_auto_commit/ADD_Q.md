@@ -3,7 +3,6 @@
 file SublimeMergeConfig is hardlink to "~/Library/Application Support/Sublime Merge/Packages/User/Default (OSX).sublime-keymap" which is link to main sublime merge config
 So when I ask you to work on SublimeMergeConfig think of it as config for sublime merge because it is that.
 
-
 # Commit notes: cmd+s, cmd+e, cmd+d, cmd+u
 
 How commits are made from Sublime Merge without typing the message. While working, AI (or a human) writes the message
@@ -12,12 +11,12 @@ The keys below use it, or add changes to the last commit when there are no notes
 
 ## Keys
 
-| key      | command                                              | in short                                             |
-| -------- | ---------------------------------------------------- | ---------------------------------------------------- |
-| `cmd+s`  | `git add-q --commit`                                 | commit, careful: never changes a pushed commit       |
-| `cmd+e`  | `git add-q --commit --rewrite-even-when-commit-pushed` | commit, aggressive: never asks for a message       |
-| `cmd+d`  | `git add-q`                                          | next marker in the last commit message, pushed or not |
-| `cmd+u`  | `git push`                                           | ordinary push of the current branch, never forced    |
+| key     | command                                                | in short                                              |
+| ------- | ------------------------------------------------------ | ----------------------------------------------------- |
+| `cmd+s` | `git add-q --commit`                                   | commit, careful: never changes a pushed commit        |
+| `cmd+e` | `git add-q --commit --rewrite-even-when-commit-pushed` | commit, aggressive: never asks for a message          |
+| `cmd+d` | `git add-q`                                            | next marker in the last commit message, pushed or not |
+| `cmd+u` | `git push`                                             | ordinary push of the current branch, never forced     |
 
 `cmd+s` and `cmd+e` work on staged changes only, nothing is staged automatically.
 Nothing staged and at least one message waiting: no commit, a window of the terminal shows the list of waiting
@@ -27,12 +26,12 @@ messages with the prompt for an AI agent (`commits_manager.sh view`), only to co
 
 First matching row wins:
 
-| message typed in Sublime Merge | notes | last commit | result                                                              |
-| ------------------------------ | ----- | ----------- | ------------------------------------------------------------------- |
+| message typed in Sublime Merge | notes | last commit | result                                                                |
+| ------------------------------ | ----- | ----------- | --------------------------------------------------------------------- |
 | yes                            | any   | any         | ordinary commit with the typed message, notes are not used, they stay |
-| no                             | yes   | any         | new commit, message = notes, notes are deleted                      |
-| no                             | no    | not pushed  | staged changes are added to the last commit, its message stays      |
-| no                             | no    | pushed      | nothing is changed, only the message below                          |
+| no                             | yes   | any         | new commit, message = notes, notes are deleted                        |
+| no                             | no    | not pushed  | staged changes are added to the last commit, its message stays        |
+| no                             | no    | pushed      | nothing is changed, only the message below                            |
 
 ```
 Create commit message manually - use meta+e to use --amend mode or type commit message yourself
@@ -52,9 +51,9 @@ the cursor has to be in the message box, in a line which is not empty. Otherwise
 
 ### cmd+e
 
-| notes | result                                                                                  |
-| ----- | --------------------------------------------------------------------------------------- |
-| yes   | new commit, message = notes, notes are deleted                                          |
+| notes | result                                                                                     |
+| ----- | ------------------------------------------------------------------------------------------ |
+| yes   | new commit, message = notes, notes are deleted                                             |
 | no    | staged changes are added to the last commit, its message stays, **also when it is pushed** |
 
 A typed message is always ignored.
@@ -66,10 +65,10 @@ no marker. It works the same **no matter if the commit is pushed or not**.
 
 Place of the marker, first matching row wins:
 
-| first line                                                            | marker goes               | example                                  |
-| --------------------------------------------------------------------- | ------------------------- | ---------------------------------------- |
+| first line                                                                                     | marker goes           | example                         |
+| ---------------------------------------------------------------------------------------------- | --------------------- | ------------------------------- |
 | starts with header of Conventional Commits: `type:`, `type(scope):`, `type!:`, `type(scope)!:` | just after the header | `feat(ai): [no ci] add popover` |
-| anything else                                                         | the very beginning        | `[no ci] Merge branch 'a'`               |
+| anything else                                                                                  | the very beginning    | `[no ci] Merge branch 'a'`      |
 
 "After the first `:`" is not enough, so the header has to be: one word (letters), optional `(scope)`, optional `!`, then `:`
 followed by a space or the end of the line. Not a header, marker goes to the beginning: `fix the bug: details`
@@ -81,7 +80,6 @@ Only the message is changed, staged changes and notes stay. Markers are read by
 `.github/workflows/pipeline.yml` (skip tests, job for skills).
 
 The list comes from the first place which has it:
-
 
 1. section `# add_q` of `ai.md` in the root of the repository, own list of the project:
 
@@ -178,21 +176,21 @@ one object = one binding. There are six of them, the order matters only for `cmd
 
 Fields of every object:
 
-| field     | meaning                                                                                                   |
-| --------- | --------------------------------------------------------------------------------------------------------- |
-| `keys`    | the shortcut, `super` = `cmd`                                                                             |
-| `command` | command of Sublime Merge: `git` = run git, `commit` = the same as pressing the commit button              |
-| `args`    | for `git`: `argv`, words after `git`. `["add-q", "--commit"]` = `git add-q --commit`, `add-q` is our global alias running `add_q.sh` |
+| field     | meaning                                                                                                                                                                   |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `keys`    | the shortcut, `super` = `cmd`                                                                                                                                             |
+| `command` | command of Sublime Merge: `git` = run git, `commit` = the same as pressing the commit button                                                                              |
+| `args`    | for `git`: `argv`, words after `git`. `["add-q", "--commit"]` = `git add-q --commit`, `add-q` is our global alias running `add_q.sh`                                      |
 | `context` | conditions, all have to be true, otherwise the object is skipped. `"merge_mode", "not_equal"` is in all of them: in the merge tool these keys keep their original meaning |
 
 ### 1. `super+s` -> script, lenient
 
 ```json
 {
-    "keys": ["super+s"],
-    "command": "git",
-    "args": {"argv": ["add-q", "--commit"]},
-    "context": [{"key": "merge_mode", "operator": "not_equal"}]
+  "keys": ["super+s"],
+  "command": "git",
+  "args": { "argv": ["add-q", "--commit"] },
+  "context": [{ "key": "merge_mode", "operator": "not_equal" }]
 }
 ```
 
@@ -204,10 +202,10 @@ to type the message or use `cmd+e`.
 
 ```json
 {
-    "keys": ["super+d"],
-    "command": "git",
-    "args": {"argv": ["add-q"]},
-    "context": [{"key": "merge_mode", "operator": "not_equal"}]
+  "keys": ["super+d"],
+  "command": "git",
+  "args": { "argv": ["add-q"] },
+  "context": [{ "key": "merge_mode", "operator": "not_equal" }]
 }
 ```
 
@@ -218,10 +216,10 @@ switched to the next one from the list (`ai.md` or `list.md`), also when the com
 
 ```json
 {
-    "keys": ["super+e"],
-    "command": "git",
-    "args": {"argv": ["add-q", "--commit", "--rewrite-even-when-commit-pushed"]},
-    "context": [{"key": "merge_mode", "operator": "not_equal"}]
+  "keys": ["super+e"],
+  "command": "git",
+  "args": { "argv": ["add-q", "--commit", "--rewrite-even-when-commit-pushed"] },
+  "context": [{ "key": "merge_mode", "operator": "not_equal" }]
 }
 ```
 
@@ -232,16 +230,16 @@ commit also when it is pushed. It never looks at a typed message.
 
 ```json
 {
-    "keys": ["super+s"],
-    "command": "commit",
-    "args": {"mode": "commit"},
-    "context": [
-        {"key": "merge_mode", "operator": "not_equal"},
-        {"key": "is_editing_commit", "operator": "not_equal"},
-        {"key": "can_commit"},
-        {"key": "setting.commit_message"},
-        {"key": "preceding_text", "operator": "regex_contains", "operand": "\\S"}
-    ]
+  "keys": ["super+s"],
+  "command": "commit",
+  "args": { "mode": "commit" },
+  "context": [
+    { "key": "merge_mode", "operator": "not_equal" },
+    { "key": "is_editing_commit", "operator": "not_equal" },
+    { "key": "can_commit" },
+    { "key": "setting.commit_message" },
+    { "key": "preceding_text", "operator": "regex_contains", "operand": "\\S" }
+  ]
 }
 ```
 
@@ -254,7 +252,7 @@ the usual case right after typing.
 The same as object 4, only the last condition is different:
 
 ```json
-{"key": "following_text", "operator": "regex_contains", "operand": "\\S"}
+{ "key": "following_text", "operator": "regex_contains", "operand": "\\S" }
 ```
 
 "There is text after the cursor": needed when the cursor was moved to the beginning of the line.
@@ -263,10 +261,10 @@ The same as object 4, only the last condition is different:
 
 ```json
 {
-    "keys": ["super+u"],
-    "command": "git",
-    "args": {"argv": ["push"]},
-    "context": [{"key": "merge_mode", "operator": "not_equal"}]
+  "keys": ["super+u"],
+  "command": "git",
+  "args": { "argv": ["push"] },
+  "context": [{ "key": "merge_mode", "operator": "not_equal" }]
 }
 ```
 
@@ -277,17 +275,14 @@ Plain `git push`, without our script and without `--force-with-lease`.
 Sublime Merge checks bindings of the pressed key **from the last one in the file to the first** and runs only the first
 one whose all `context` conditions are true. So one key can do different things, and one press never runs two commands.
 
-
-| checked | place among `cmd+s` bindings | command                        | runs when                                                     |
-| ------- | ----------------- | ------------------------------ | ------------------------------------------------------------- |
-| 1st     | last              | built-in `commit`              | message is typed, there is text **after** the cursor          |
-| 2nd     | last but one      | built-in `commit`              | message is typed, there is text **before** the cursor         |
-| 3rd     | first             | `git add-q --commit` (script)  | none of the above: no typed message, or cursor somewhere else |
-| 4th     | defaults of the app | `save` / `stash`             | `save` in the merge tool, `stash` never: the 3rd one is first |
+| checked | place among `cmd+s` bindings | command                       | runs when                                                     |
+| ------- | ---------------------------- | ----------------------------- | ------------------------------------------------------------- |
+| 1st     | last                         | built-in `commit`             | message is typed, there is text **after** the cursor          |
+| 2nd     | last but one                 | built-in `commit`             | message is typed, there is text **before** the cursor         |
+| 3rd     | first                        | `git add-q --commit` (script) | none of the above: no typed message, or cursor somewhere else |
+| 4th     | defaults of the app          | `save` / `stash`              | `save` in the merge tool, `stash` never: the 3rd one is first |
 
 Why it can't be one binding:
-
-
 
 - the script doesn't see the message box, only Sublime Merge knows if something is typed there. A typed message has to
   be committed by its own command `commit`, the same which is behind the commit button
@@ -296,12 +291,12 @@ Why it can't be one binding:
 
 Conditions used:
 
-| condition                                | true when                                                             |
-| ---------------------------------------- | --------------------------------------------------------------------- |
-| `merge_mode` `not_equal`                 | not in the merge tool, `cmd+s` is "save" there                        |
-| `is_editing_commit` `not_equal`          | message of an existing commit is not being edited                     |
-| `can_commit`                             | Sublime Merge allows to commit                                        |
-| `setting.commit_message`                 | the cursor is in the message box                                      |
+| condition                                 | true when                                                               |
+| ----------------------------------------- | ----------------------------------------------------------------------- |
+| `merge_mode` `not_equal`                  | not in the merge tool, `cmd+s` is "save" there                          |
+| `is_editing_commit` `not_equal`           | message of an existing commit is not being edited                       |
+| `can_commit`                              | Sublime Merge allows to commit                                          |
+| `setting.commit_message`                  | the cursor is in the message box                                        |
 | `preceding_text` / `following_text` `\\S` | there is any character other than white space before / after the cursor |
 
 `preceding_text` and `following_text` are not in the docs of Sublime Merge, they come from Sublime Text. If a typed
@@ -356,22 +351,22 @@ cmd+s    use note .git/__commits/<branch>, --amend if not pushed and .git/__comm
          nothing staged: only shows the list of waiting messages (esc closes it)
          stops when no .git/__commits/<branch> and pushed
          (LENIENT MODE - avoiding push --force)
- 
+
 cmd+d    rotate marks '', '[no ci]', 'q', '[skill]', 'q [skill]' (always, also when pushed)
- 
+
 cmd+e    use .git/__commits/<branch>, if it doesn't exist then --amend
          (AGGRESSIVE MODE)
- 
+
 cmd+a    git add .
- 
+
 cmd+shift+a    git reset (unstage everything, files are not changed)
- 
+
 cmd+g    git push
- 
+
 cmd+n    git commit -m [no ci
- 
+
 cmd+y    git pull
- 
+
 cmd+h    open homepage of the repository (GitHub, Bitbucket...) in the browser
 
 ```

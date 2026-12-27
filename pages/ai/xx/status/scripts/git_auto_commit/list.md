@@ -1,14 +1,15 @@
 # add_q
+
 - [no ci]
 
-# you can create section 
+# you can create section
 
 ```
 
 cat <<'EEE' >> ai.md
- 
+
 # add_q
- 
+
 - [no ci]
 - q
 - [skill]

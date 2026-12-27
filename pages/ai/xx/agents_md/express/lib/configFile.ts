@@ -33,7 +33,11 @@ export function readConfig(): Record<string, unknown> {
   try {
     json = JSON.parse(fs.readFileSync(file, "utf8"));
   } catch (e) {
-    throw new Error(`config ${MATCHER_DIR_ENV}/${CONFIG_FILE_NAME}=>${file}< can't be read or is not a valid json: ${(e as Error).message}`);
+    throw new Error(
+      `config ${MATCHER_DIR_ENV}/${CONFIG_FILE_NAME}=>${file}< can't be read or is not a valid json: ${
+        (e as Error).message
+      }`
+    );
   }
 
   if (typeof json !== "object" || json === null || Array.isArray(json)) {

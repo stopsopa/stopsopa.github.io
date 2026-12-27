@@ -56,8 +56,8 @@ export function ErrorStack({ errors, onDismiss }: { errors: ReportedError[]; onD
             data-testid={`button-dismiss-error-${item.id}`}
           >
             Dismiss
-          </button>,
-        ),
+          </button>
+        )
       )}
     </div>
   );

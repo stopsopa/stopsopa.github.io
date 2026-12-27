@@ -262,7 +262,8 @@ function execStep(i) {
           let options = command[1];
 
           if (!options && lastFindType) {
-            options = lastFindType[0] === "search_clipboard" ? { clipboard: true, ...lastFindType[1] } : lastFindType[1];
+            options =
+              lastFindType[0] === "search_clipboard" ? { clipboard: true, ...lastFindType[1] } : lastFindType[1];
           }
 
           options = clipboardToNeedle(options);
@@ -505,7 +506,8 @@ const tool = {
         {
           const text = typeof args === "string" ? args : args && args.text;
 
-          const foreign = typeof text === "string" && text.length > 0 && recordClipboard !== true && recordClipboard !== text;
+          const foreign =
+            typeof text === "string" && text.length > 0 && recordClipboard !== true && recordClipboard !== text;
 
           if (foreign) {
             // copied before the recording or outside of the editor - keep the text itself

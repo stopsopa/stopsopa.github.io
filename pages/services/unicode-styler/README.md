@@ -37,20 +37,20 @@ long as the font on the reader's device has glyphs for that block.
 Each style is a contiguous run in the same order as ASCII, so conversion is just adding a fixed offset to the
 code point.
 
-| style                  | `A`       | `a`       | `0`       | sample   |
-| ---------------------- | --------- | --------- | --------- | -------- |
+| style                  | `A`       | `a`       | `0`       | sample    |
+| ---------------------- | --------- | --------- | --------- | --------- |
 | bold                   | `U+1D400` | `U+1D41A` | `U+1D7CE` | `𝐀𝐛𝐜 𝟏𝟐𝟑` |
-| italic                 | `U+1D434` | `U+1D44E` | -         | `𝐴𝑏𝑐`    |
-| bold italic            | `U+1D468` | `U+1D482` | -         | `𝑨𝒃𝒄`    |
-| script                 | `U+1D49C` | `U+1D4B6` | -         | `𝒜𝒷𝒸`    |
-| bold script            | `U+1D4D0` | `U+1D4EA` | -         | `𝓐𝓫𝓬`    |
-| fraktur                | `U+1D504` | `U+1D51E` | -         | `𝔄𝔟𝔠`    |
+| italic                 | `U+1D434` | `U+1D44E` | -         | `𝐴𝑏𝑐`     |
+| bold italic            | `U+1D468` | `U+1D482` | -         | `𝑨𝒃𝒄`     |
+| script                 | `U+1D49C` | `U+1D4B6` | -         | `𝒜𝒷𝒸`     |
+| bold script            | `U+1D4D0` | `U+1D4EA` | -         | `𝓐𝓫𝓬`     |
+| fraktur                | `U+1D504` | `U+1D51E` | -         | `𝔄𝔟𝔠`     |
 | double-struck          | `U+1D538` | `U+1D552` | `U+1D7D8` | `𝔸𝕓𝕔 𝟙𝟚𝟛` |
-| bold fraktur           | `U+1D56C` | `U+1D586` | -         | `𝕬𝖇𝖈`    |
+| bold fraktur           | `U+1D56C` | `U+1D586` | -         | `𝕬𝖇𝖈`     |
 | sans-serif             | `U+1D5A0` | `U+1D5BA` | `U+1D7E2` | `𝖠𝖻𝖼 𝟣𝟤𝟥` |
 | sans-serif bold        | `U+1D5D4` | `U+1D5EE` | `U+1D7EC` | `𝗔𝗯𝗰 𝟭𝟮𝟯` |
-| sans-serif italic      | `U+1D608` | `U+1D622` | -         | `𝘈𝘣𝘤`    |
-| sans-serif bold italic | `U+1D63C` | `U+1D656` | -         | `𝘼𝙗𝙘`    |
+| sans-serif italic      | `U+1D608` | `U+1D622` | -         | `𝘈𝘣𝘤`     |
+| sans-serif bold italic | `U+1D63C` | `U+1D656` | -         | `𝘼𝙗𝙘`     |
 | monospace              | `U+1D670` | `U+1D68A` | `U+1D7F6` | `𝙰𝚋𝚌 𝟷𝟸𝟹` |
 
 Minimal converter (monospace, the style from the title):

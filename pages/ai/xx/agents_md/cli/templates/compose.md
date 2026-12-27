@@ -147,7 +147,7 @@ root
   b
 
 5. template defined in place (no file): a macro of this template, called with an object
-[BUILD:ok] [TESTS:128] 
+[BUILD:ok] [TESTS:128]
 6. other template rendered to a variable (set block), then changed with a filter
 +-- BOB (CAPTURED)
 |   AGE:   45

@@ -260,9 +260,7 @@ body.layout :is(h1, h2, h3, h4, h5, h6) {
     */
     tbody tr.found:hover {
       background: #d7eedd;
-      box-shadow:
-        inset 4px 0 0 #188038,
-        inset 0 0 0 1px #188038;
+      box-shadow: inset 4px 0 0 #188038, inset 0 0 0 1px #188038;
     }
 
     tbody tr.not_found,
