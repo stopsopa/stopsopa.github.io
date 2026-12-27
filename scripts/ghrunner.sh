@@ -75,7 +75,9 @@ esac
 
 _ROOT="$(cd "${_DIR}/.." && pwd)"
 
+RED=$'\033[31m'
 GREEN=$'\033[32m'
+BOLD=$'\033[1m'
 YELLOW=$'\033[33m'
 RESET=$'\033[0m'
 
@@ -274,8 +276,13 @@ function runner_stop {
 function runner_status {
   local MINUTES
 
+  # the answer everybody looks for: on its own, an empty line above and under, a tab, green or red
   if running; then
-    echo "${GREEN}running${RESET} on this mac as user >${GHRUNNER_USER}<"
+    cat <<EEE
+
+	${BOLD}${GREEN}RUNNING${RESET}${GREEN} on this mac as user >${GHRUNNER_USER}<${RESET}
+
+EEE
     MINUTES="$(watchdog_minutes)"
     if [[ -n "${MINUTES}" ]]; then
       echo "  stops itself after ${MINUTES} minutes without a job"
@@ -283,7 +290,12 @@ function runner_status {
       echo "  ${YELLOW}will not stop itself${RESET} (started without the watchdog): stop it when you don't need it"
     fi
   else
-    echo "${YELLOW}not running${RESET} on this mac (start it: /bin/bash scripts/ghrunner.sh start)"
+    cat <<EEE
+
+	${BOLD}${RED}NOT RUNNING${RESET}${RED} on this mac${RESET}
+
+EEE
+    echo "  start it: /bin/bash scripts/ghrunner.sh start"
   fi
 
   echo "GitHub says:"
