@@ -2,18 +2,20 @@
 # AI agents read their instructions from AGENTS.md (most of them) or CLAUDE.md (claude code) in the root of
 # the project. Without any of them the agent works with no project rules at all.
 # The files are composed in AgentsMD Studio (library of snippets, pages/ai/xx/agents_md/CONTEXT.md), so the fix
-# is to open this project there: "agentsmd new_project", the same call as "ai agents_md -- new_project".
+# is to open this project there: "agentsmd" called without arguments in the directory of the project.
 #
 #   CHECK: file AGENTS.md or CLAUDE.md exists in current directory (one of them is enough)
 #   FIX:   1. one question (bash/prompt/radio.sh): no (default, also esc and without terminal) / yes
-#          2. yes: agentsmd new_project - registers the git repository of current directory (remote "origin")
-#             as a project of AgentsMD Studio, or opens it when it is one already
+#          2. yes: ~/.config/agentsmd-studio/agentsmd (no arguments) - opens the project of current directory
+#             in AgentsMD Studio
 #
 # - this script creates no file itself: the file is generated from AgentsMD Studio, so the label stays ERROR
 #   until it is saved from there
 # - only current directory is checked, not subdirectories
 # - symlink counts when it points to an existing file
-# Requires: agentsmd (globally installed command of AgentsMD Studio, agentsmd --help)
+# - agentsmd is called by its absolute path, not through PATH: ${HOME}/.config/agentsmd-studio/agentsmd
+#   It takes no arguments ("agentsmd new_project" is gone, see: agentsmd --help)
+# Requires: AgentsMD Studio installed in ~/.config/agentsmd-studio
 #
 # Called by ../status.sh, contract of scripts: ../DESING_STATUS.md
 #   cd /any/project (its root)
@@ -49,6 +51,9 @@ RADIO="${_ROOT}/bash/prompt/radio.sh"
 
 SUBJECT="AGENTS.md / CLAUDE.md"
 
+# absolute path on purpose: independent from PATH of the shell which called status.sh
+AGENTSMD="${HOME}/.config/agentsmd-studio/agentsmd"
+
 FILES=("AGENTS.md" "CLAUDE.md")
 
 # sets REASON, returns 0 = as expected, 1 = fix is needed
@@ -72,7 +77,7 @@ function check {
     return 0
   fi
 
-  REASON="none of them here, pick to run: agentsmd new_project (asks first)"
+  REASON="none of them here, pick to run: agentsmd (asks first)"
 
   return 1
 }
@@ -121,9 +126,9 @@ case "${1}" in
       exit 0
     fi
 
-    if ! command -v agentsmd > /dev/null 2>&1; then
+    if [[ ! -f "${AGENTSMD}" ]]; then
 
-      fail "command agentsmd (AgentsMD Studio) is not installed, pwd=>${_PWD}<"
+      fail "AgentsMD Studio is not installed, file not found AGENTSMD=>${AGENTSMD}<"
     fi
 
     cat <<EEE
@@ -132,17 +137,16 @@ no AGENTS.md and no CLAUDE.md in ${_PWD}
 
 AI agents have no project instructions here. Suggested:
 
-  agentsmd new_project
+  ${AGENTSMD}
 
-registers the git repository of this directory (remote "origin") as a project of AgentsMD Studio
-(or opens it when it is one already), the file is composed and saved from there
+opens the project of this directory in AgentsMD Studio, the file is composed and saved from there
 ${RESET}
 run it? (esc = no)
 
 EEE
 
     # "no" is first = default, also without terminal. Not zero exit code = esc
-    if ! ANSWER="$(/bin/bash "${RADIO}" --list <(printf '%s\n' "no: nothing will be executed" "yes: run agentsmd new_project"))"; then
+    if ! ANSWER="$(/bin/bash "${RADIO}" --list <(printf '%s\n' "no: nothing will be executed" "yes: run ${AGENTSMD}"))"; then
 
       ANSWER="no"
     fi
@@ -156,9 +160,9 @@ EEE
       exit 0
     fi
 
-    echo "${GRAY}agentsmd new_project${RESET}"
+    echo "${GRAY}${AGENTSMD}${RESET}"
 
-    agentsmd new_project || fail "agentsmd new_project failed, pwd=>${_PWD}<"
+    "${AGENTSMD}" || fail "agentsmd failed, AGENTSMD=>${AGENTSMD}< pwd=>${_PWD}<"
 
     check
 
