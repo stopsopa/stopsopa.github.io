@@ -80,6 +80,10 @@
           <h2>basics</h2>
           <script type="editor" data-lang="sh">
 
+            # homedirectory user home 
+            eval TARGET="~/.m2";
+            eval __USERDIR="~"
+
             export ENVFILE="${ENVFILE:-.env}"    # <-- I think this one is prefered
             export ENVFILE="${ENVFILE-.env}"
 
