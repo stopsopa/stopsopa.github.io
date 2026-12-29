@@ -410,6 +410,12 @@
           # find top level directory
           git rev-parse --show-toplevel
         </script>
+        <h2>empty push</h2>
+        <script type="editor" data-lang="sh">
+          
+          git commit --allow-empty -m "chore: trigger release" && git push
+          
+        </script>
         <h2>git config</h2>
 
         <script type="editor" data-lang="sh">
