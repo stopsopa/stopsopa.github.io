@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Open in app</title>
+    <link rel="stylesheet" href="/css/gcp-css.css" />
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 24px;
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      Trampoline from a https link to a link of an installed app.
+
+      Why: terminals and chats make only https links clickable, not custom protocols like "web+icons://"
+      (the app "Icons", pages/services/icons/protocolLink.ts).
+
+        /open.html#web+icons://pages/services/icons/index.html?q=trash,delete
+
+      The link goes after "#", as it is: in a query parameter "+" would become a space and "&" would cut the link.
+      Only protocols listed in ALLOWED are opened, otherwise anyone could make this page run "javascript:" links.
+      The browser may ask to confirm, or block opening without a click: then there is the button.
+    -->
+    <div class="gcp-css">
+      <p data-testid="open-status"></p>
+      <a class="gcp-css" data-testid="open-link" hidden>Open in app</a>
+    </div>
+
+    <script>
+      const ALLOWED = ["web+icons://"];
+
+      const status = document.querySelector('[data-testid="open-status"]');
+      const link = document.querySelector('[data-testid="open-link"]');
+
+      const isAllowed = (url) => ALLOWED.some((prefix) => url.startsWith(prefix));
+
+      function readTarget() {
+        const raw = location.hash.slice(1);
+
+        if (isAllowed(raw)) {
+          return raw;
+        }
+
+        // the whole link was encoded by whoever built the address
+        try {
+          return decodeURIComponent(raw);
+        } catch {
+          return raw;
+        }
+      }
+
+      function open() {
+        const target = readTarget();
+
+        if (isAllowed(target)) {
+          status.textContent = `Opening ${target}`;
+          link.href = target;
+          link.hidden = false;
+          location.href = target;
+        } else {
+          status.textContent = `Nothing to open. Use: ${location.pathname}#${ALLOWED[0]}...`;
+          link.hidden = true;
+        }
+      }
+
+      window.addEventListener("hashchange", open);
+
+      open();
+    </script>
+  </body>
+</html>
