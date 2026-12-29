@@ -13,6 +13,7 @@
  *   collections.json        { fetchedAt, data }                    list of collections of Iconify, valid TTL
  *   search/<phrase>.json    { phrase, fetchedAt, capped, ids }     result of the search of ONE phrase, valid TTL
  *   icons/<prefix>.json     { "<name>": "<svg>", ... }             pictures of one collection, valid forever
+ *   sets/<prefix>.json      { fetchedAt, ids }                     all symbols of one collection, valid TTL
  *
  *   - search is stored per phrase, not per query: "trash, delete" reuses the result of "trash".
  *     Only complete results are stored (see icons.entry.tsx: no failed request, search not interrupted)
@@ -50,6 +51,9 @@ export type DirCache = {
   /** null: not cached or older than TTL */
   getSearch: (phrase: string) => Promise<SearchEntry | null>;
   setSearch: (phrase: string, ids: string[], capped: string[]) => Promise<void>;
+  /** all symbols of one collection. null: not cached or older than TTL */
+  getSet: (prefix: string) => Promise<string[] | null>;
+  setSet: (prefix: string, ids: string[]) => Promise<void>;
   /** cached pictures of the collection: { "<name>": "<svg>" } (names without the prefix) */
   getIcons: (prefix: string) => Promise<Record<string, string>>;
   /** found: { "<prefix>:<name>": "<svg>" } as returned by loadSvgs() of iconify.ts */
@@ -221,6 +225,15 @@ export function createDirCache(root: DirHandle): DirCache {
       const dir = await sub("search");
       const entry: SearchEntry = { phrase, fetchedAt: Date.now(), capped, ids };
       await writeJson(dir, phraseFile(phrase), entry);
+    },
+    async getSet(prefix) {
+      const dir = await sub("sets");
+      const entry = await readJson(dir, phraseFile(prefix));
+      return isFresh(entry) && Array.isArray(entry.ids) ? entry.ids : null;
+    },
+    async setSet(prefix, ids) {
+      const dir = await sub("sets");
+      await writeJson(dir, phraseFile(prefix), { fetchedAt: Date.now(), ids });
     },
     getIcons: shard,
     addIcons(prefix, found) {

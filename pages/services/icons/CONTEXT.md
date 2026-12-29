@@ -17,6 +17,7 @@ regular page with a memory. The skill never opens it, it only prints links to it
 | Tab | Function | Needs sign in |
 | --- | -------- | ------------- |
 | Search | phrases separated by commas; filters by name, collection, license; copy name / copy svg / save | no (saving does) |
+| Explore | all icons of one collection (list of all collections or button `explore` of a card), filter by name, link to the page of the collection | no (saving does) |
 | Library (N) | saved icons, local filter (every word must be in symbol or phrases); copy, edit, delete | yes |
 | ai.md | editable list of all saved icons + directory of svg files; copy button | yes |
 | Install | only in a regular browser tab: installs the page as a PWA | no |
@@ -74,8 +75,9 @@ Outside of this directory: `pages/useCustomState`, `pages/CustomStateGate.tsx`, 
 
 ### Pictures
 
-`IntersectionObserver` (400px margin): a card near the viewport requests all missing pictures of its collection,
-first from the cache, the rest from Iconify, 60 icons per request. Svg is shown as `<img>` with a data url, so it
+`IntersectionObserver` (400px margin, `usePictures`): in Search a card near the viewport requests all missing
+pictures of its collection, in Explore only the cards near the viewport are loaded (collections have thousands of
+icons). Always first from the cache, the rest from Iconify, 60 icons per request. Svg is shown as `<img>` with a data url, so it
 can't run scripts or collide with ids of other icons.
 
 ### Library
@@ -93,6 +95,7 @@ can't run scripts or collide with ids of other icons.
 | `t` | tab: `search` (default), `library`, `aimd`, `more`. Changing it adds a history entry |
 | `q` | search phrases; a search starts on load |
 | `n`, `c`, `l` | filter by name, collection, license |
+| `s`, `en` | collection of the tab Explore and its filter by name |
 | `f` | filter of the library |
 | `d` | directory of svg files in tab ai.md (default `svg`) |
 | `pwa` | behave as the installed app |
@@ -104,6 +107,7 @@ can't run scripts or collide with ids of other icons.
 | ---- | ------- | ----- |
 | `collections.json` | list of Iconify collections | 7 days |
 | `search/<phrase>.json` | result of one phrase | 7 days |
+| `sets/<prefix>.json` | all symbols of one collection | 7 days |
 | `icons/<prefix>.json` | svg of seen icons of one collection | forever |
 
 The directory handle is kept in IndexedDB (`icons_dir_cache`); the browser may ask to confirm the permission
@@ -146,10 +150,10 @@ again. Only complete results are cached (no failed request, search not interrupt
 - Unit tests (listed in `test__node.sh`):
 
 ```sh
-node --test pages/services/icons/urlBarAddress.test.ts pages/services/icons/protocolLink.test.ts
+node --test pages/services/icons/urlBarAddress.test.ts pages/services/icons/protocolLink.test.ts pages/services/icons/iconify.test.ts
 ```
 
-- `iconify.ts`, `dirCache.ts` and the components have no unit tests in this directory.
+- `dirCache.ts`, the components and the requests of `iconify.ts` have no unit tests in this directory.
 - PWA behaviour can be switched on in a regular tab with `?pwa` (needs Chrome or Edge on desktop).
 
 ### Where else things are described

@@ -22,7 +22,10 @@ export const ICONS_PER_REQUEST = 60; // pictures of one collection loaded by one
 // CORS headers, so in the browser it looks like a network error: fetch throws, the status is unknown.
 const RETRY_DELAYS = [2000, 5000, 15000, 40000];
 
-export type IconifyCollections = Record<string, { name?: string; license?: { title?: string } }>;
+export type IconifyCollections = Record<
+  string,
+  { name?: string; total?: number; author?: { url?: string }; license?: { title?: string } }
+>;
 
 type IconifyIcon = {
   body: string;
@@ -70,6 +73,20 @@ export async function getJson(path: string): Promise<any> {
     }
     await new Promise((resolve) => setTimeout(resolve, delay as number));
   }
+}
+
+/** response of /collection?prefix=: names of icons, some grouped in categories, one name can be in many of them */
+export type IconifyCollection = { uncategorized?: string[]; categories?: Record<string, string[]> };
+
+// Symbols of all icons of one collection, sorted. Hidden icons of the collection are not in these two lists.
+export function idsOfCollection(prefix: string, data: IconifyCollection): string[] {
+  const names = [...(data.uncategorized ?? []), ...Object.values(data.categories ?? {}).flat()];
+  return [...new Set(names)].sort().map((name) => `${prefix}:${name}`);
+}
+
+export async function loadCollection(prefix: string): Promise<string[]> {
+  const data = await getJson(`/collection?prefix=${encodeURIComponent(prefix)}`);
+  return idsOfCollection(prefix, data);
 }
 
 // Builds a standalone SVG from an Iconify collection response. An alias points to another icon

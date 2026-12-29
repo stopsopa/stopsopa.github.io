@@ -44,6 +44,7 @@ TESTS=(
   "pages/services/unicode-styler/unicode-styler.test.ts"
   "pages/services/icons/urlBarAddress.test.ts"
   "pages/services/icons/protocolLink.test.ts"
+  "pages/services/icons/iconify.test.ts"
 )
 
 if [[ "${1}" = "--help" ]]; then

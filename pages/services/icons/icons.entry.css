@@ -35,6 +35,11 @@ body {
       min-width: 200px;
     }
 
+    /* link next to the filters of the tab "Explore" */
+    .icons_filters a {
+      white-space: nowrap;
+    }
+
     /* field with a button clearing it on its right */
     .icons_filter_row {
       display: flex;

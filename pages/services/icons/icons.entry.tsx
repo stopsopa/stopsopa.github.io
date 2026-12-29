@@ -7,9 +7,11 @@
  * (pages/CUSTOM_STATE.md, section "icons_library"). The svg is stored too, because Iconify has rate limits
  * (429 after a burst of requests) - the library never asks Iconify for anything.
  *
- * Two tabs (pages/tabs/Tabs.tsx):
+ * Tabs (pages/tabs/Tabs.tsx):
  *   - "Search"  - the picker of the skill (logic: ./iconify.ts). Works without signing in.
  *                 Card: click / "copy name" - symbol (e.g. "tabler:trash") to clipboard, "copy svg", "save".
+ *   - "Explore" - all icons of one collection. Picked from the list of all collections or with the button "explore"
+ *                 of a card. Next to it: filter by name, link to the page of the collection.
  *   - "Library" - icons saved in firebase, filtered locally by symbol and phrases. Copy name / svg, edit, delete.
  *
  *   - "ai.md"   - section "# stopsopa-icon" of ai.md (list of icons of a project, format of the stopsopa_icons
@@ -25,6 +27,7 @@
  *   t - selected tab (back / forward of the browser walk through tabs)
  *   q - phrases of the search, ?q=trash,delete starts the search on load (as in the skill)
  *   n, c, l - filters of the found icons: name, collection, license
+ *   s - collection of the tab "Explore", en - its filter by name
  *   f - filter of the library, d - directory of svg files of the tab "ai.md"
  *
  * Installed as an app the window has no address bar of the browser, so the page renders its own one at the top:
@@ -65,6 +68,7 @@ import {
   ICONS_PER_REQUEST,
   PARALLEL,
   getJson,
+  loadCollection,
   loadSvgs,
   parsePhrases,
   prefixOf,
@@ -124,7 +128,7 @@ if (pageFromLink !== null) {
 const text = { encode: (value: string) => value, decode: (value: string) => value };
 
 /** the last tab is "Install" in a regular browser tab and "Cache" in the installed app */
-const TABS = ["search", "library", "aimd", "more"] as const;
+const TABS = ["search", "explore", "library", "aimd", "more"] as const;
 
 type TabName = (typeof TABS)[number];
 
@@ -143,6 +147,11 @@ const { useQueryParams: useSearchParams } = createUseQueryParams({
   name: { default: "", key: "n", fastChanging: true, ...text },
   collection: { default: "", key: "c", ...text },
   license: { default: "", key: "l", ...text },
+});
+
+const { useQueryParams: useExploreParams } = createUseQueryParams({
+  set: { default: "", key: "s", ...text },
+  name: { default: "", key: "en", fastChanging: true, ...text },
 });
 
 const { useQueryParams: useLibraryParams } = createUseQueryParams({
@@ -188,10 +197,12 @@ type CardProps = {
   saved?: boolean;
   /** library tab: phrases of the saved icon. Given = card of the library (edit / delete instead of save) */
   phrases?: string;
+  /** button opening the collection of the icon in the tab "Explore" */
+  explorable?: boolean;
   testid: string;
 };
 
-const Card = memo(function Card({ id, svg, license, picked, saved, phrases, testid }: CardProps) {
+const Card = memo(function Card({ id, svg, license, picked, saved, phrases, explorable, testid }: CardProps) {
   const src = svg ? toSrc(svg) : undefined;
   const library = typeof phrases === "string";
 
@@ -218,6 +229,11 @@ const Card = memo(function Card({ id, svg, license, picked, saved, phrases, test
         <button type="button" className="secondary" data-action="svg" data-testid={`${testid}-copy-svg-${id}`}>
           copy svg
         </button>
+        {explorable && (
+          <button type="button" className="secondary" data-action="explore" data-testid={`${testid}-explore-${id}`}>
+            explore
+          </button>
+        )}
         {library ? (
           <>
             <button type="button" className="secondary" data-action="edit" data-testid={`${testid}-edit-${id}`}>
@@ -248,34 +264,40 @@ type SearchTabProps = {
   cache: DirCache | null;
   copy: CopyFn;
   onSave: (draft: Draft) => void;
+  onExplore: (prefix: string) => void;
 };
 
 type PictureJob = { prefix: string; names: string[] };
 
-/**
- * The picker of the stopsopa_icons skill
- */
-function SearchTab({ saved, cache, copy, onSave }: SearchTabProps) {
-  const { params, setParam } = useSearchParams();
-  const { query, name, collection, license } = params;
-  const setQuery = (value: string) => setParam("query", value);
-  const setName = (value: string) => setParam("name", value);
-  const setCollection = (value: string) => setParam("collection", value);
-  const setLicense = (value: string) => setParam("license", value);
-  const [ids, setIds] = useState<string[]>([]); // found icons, sorted
-  const [svgs, setSvgs] = useState<Record<string, string>>({});
-  const [collections, setCollections] = useState<IconifyCollections | null>(null);
-  const [message, setMessage] = useState("Type a phrase to search.");
-  const [picked, setPicked] = useState("");
+/** list of collections of Iconify: from the cache directory when it is there */
+async function loadCollections(cache: DirCache | null): Promise<IconifyCollections> {
+  const cached = cache ? await cache.getCollections() : null;
 
-  // state of the search which doesn't render anything by itself
+  if (cached) {
+    return cached;
+  }
+
+  const collections = await getJson("/collections");
+  cache?.setCollections(collections).catch(console.error);
+
+  return collections;
+}
+
+/**
+ * Pictures of the cards of a grid: a card close to the viewport requests them, per collection, from the cache
+ * directory first and from Iconify for the rest.
+ * batchOf: which icons to load when a card of the collection shows up. Not given: only the cards which showed up.
+ * NOTICE: the observer is created once, so it keeps functions of the first render: use only refs and setters there.
+ */
+function usePictures(
+  cache: DirCache | null,
+  saved: Record<string, SavedIcon> | null,
+  visible: string[],
+  batchOf?: (prefix: string) => string[]
+) {
+  const [svgs, setSvgs] = useState<Record<string, string>>({});
+
   const engine = useRef({
-    searchId: 0,
-    phrases: [] as string[],
-    icons: new Set<string>(),
-    collections: null as IconifyCollections | null,
-    timer: null as ReturnType<typeof setTimeout> | null,
-    // pictures: a card close to the viewport requests all missing pictures of its collection
     requested: new Set<string>(),
     queue: [] as PictureJob[],
     workers: 0,
@@ -283,13 +305,6 @@ function SearchTab({ saved, cache, copy, onSave }: SearchTabProps) {
 
   const gridRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
-
-  const queryId = useId();
-  const nameId = useId();
-  const collectionId = useId();
-  const licenseId = useId();
-
-  const licenseOf = (id: string) => collections?.[prefixOf(id)]?.license?.title ?? UNKNOWN_LICENSE;
 
   async function pictureWorker() {
     engine.workers += 1;
@@ -308,10 +323,8 @@ function SearchTab({ saved, cache, copy, onSave }: SearchTabProps) {
     engine.workers -= 1;
   }
 
-  async function requestCollection(prefix: string) {
-    let names = [...engine.icons]
-      .filter((id) => prefixOf(id) === prefix && engine.requested.has(id) === false)
-      .map((id) => id.slice(prefix.length + 1));
+  async function request(prefix: string, ids: string[]) {
+    let names = ids.filter((id) => engine.requested.has(id) === false).map((id) => id.slice(prefix.length + 1));
     // before the first await: the same icon is never requested twice
     names.forEach((n) => engine.requested.add(`${prefix}:${n}`));
 
@@ -345,13 +358,307 @@ function SearchTab({ saved, cache, copy, onSave }: SearchTabProps) {
     }
   }
 
+  // forget pictures which wait in the queue: their cards are gone
+  function clearQueue() {
+    engine.queue.forEach(({ prefix, names }) => names.forEach((n) => engine.requested.delete(`${prefix}:${n}`)));
+    engine.queue = [];
+  }
+
+  useEffect(() => {
+    observerRef.current = new IntersectionObserver(
+      (entries) => {
+        const ids = entries
+          .filter((entry) => entry.isIntersecting)
+          .map((entry) => (entry.target as HTMLElement).dataset.id as string);
+
+        new Set(ids.map(prefixOf)).forEach((prefix) =>
+          request(prefix, batchOf ? batchOf(prefix) : ids.filter((id) => prefixOf(id) === prefix))
+        );
+      },
+      { rootMargin: "400px" }
+    );
+
+    return () => observerRef.current?.disconnect();
+  }, []);
+
+  // watch cards which still have no picture
+  useEffect(() => {
+    const observer = observerRef.current;
+    if (observer && gridRef.current) {
+      observer.disconnect();
+      gridRef.current.querySelectorAll<HTMLElement>("[data-id]").forEach((card) => {
+        if (engine.requested.has(card.dataset.id as string) === false) {
+          observer.observe(card);
+        }
+      });
+    }
+  }, [visible]);
+
+  // picture of one icon: loaded already, saved in the library, or fetched now
+  async function svgOf(id: string): Promise<string | undefined> {
+    const known = svgs[id] ?? saved?.[id]?.svg;
+    if (known) {
+      return known;
+    }
+    const prefix = prefixOf(id);
+    const iconName = id.slice(prefix.length + 1);
+    if (cache) {
+      const shard = await cache.getIcons(prefix);
+      if (shard[iconName]) {
+        return shard[iconName];
+      }
+    }
+    const found = await loadSvgs(prefix, [iconName]);
+    cache?.addIcons(prefix, found);
+    setSvgs((prev) => ({ ...prev, ...found }));
+    return found[id];
+  }
+
+  return { svgs, gridRef, svgOf, clearQueue };
+}
+
+type CardActionContext = {
+  copy: CopyFn;
+  svgOf: (id: string) => Promise<string | undefined>;
+  setMessage: (message: string) => void;
+  onSave: (svg: string) => void;
+};
+
+/**
+ * Buttons "copy name", "copy svg" and "save" of an icon found in Iconify
+ */
+async function cardAction(action: string, id: string, anchor: HTMLElement | null, context: CardActionContext) {
+  const { copy, svgOf, setMessage, onSave } = context;
+
+  if (action === "name") {
+    const copied = await copy(id, anchor);
+    setMessage(copied ? `Copied ${id}.` : `Picked ${id}. Copying was blocked.`);
+    return;
+  }
+
+  let svg: string | undefined;
+  try {
+    svg = await svgOf(id);
+  } catch (error) {
+    console.error(error);
+  }
+  if (svg === undefined) {
+    setMessage(`Can't load the svg of ${id} from Iconify. Try again in a moment.`);
+    return;
+  }
+
+  if (action === "svg") {
+    const copied = await copy(svg, anchor);
+    setMessage(copied ? `Copied svg of ${id}.` : `Copying of svg of ${id} was blocked.`);
+  }
+
+  if (action === "save") {
+    onSave(svg);
+  }
+}
+
+type ExploreTabProps = Omit<SearchTabProps, "onExplore">;
+
+/**
+ * All icons of one collection
+ */
+function ExploreTab({ saved, cache, copy, onSave }: ExploreTabProps) {
+  const { params, setParam } = useExploreParams();
+  const { set, name } = params;
+
+  const [collections, setCollections] = useState<IconifyCollections | null>(null);
+  const [found, setFound] = useState<{ set: string; ids: string[] }>({ set: "", ids: [] });
+  const [message, setMessage] = useState("");
+  const [picked, setPicked] = useState("");
+
+  const setId = useId();
+  const nameId = useId();
+
+  // ids of the previous collection are not shown while the next one is loading
+  const ids = useMemo(() => (found.set === set ? found.ids : []), [found, set]);
+
+  const visible = useMemo(() => {
+    const text = name.trim().toLowerCase();
+    return ids.filter((id) => id.includes(text));
+  }, [ids, name]);
+
+  const pictures = usePictures(cache, saved, visible);
+  const { svgs, gridRef } = pictures;
+
+  const info = collections?.[set];
+  const homepage = info?.author?.url;
+  const license = info?.license?.title ?? UNKNOWN_LICENSE;
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const data = await loadCollections(cache);
+        setCollections(data);
+      } catch (error) {
+        console.error(error);
+        setMessage("Can't reach Iconify. Check the connection and reload.");
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    let current = true;
+    pictures.clearQueue();
+    setPicked("");
+
+    if (set) {
+      setMessage("Loading…");
+      (async () => {
+        try {
+          let list = cache ? await cache.getSet(set) : null;
+          if (list === null) {
+            list = await loadCollection(set);
+            cache?.setSet(set, list).catch(console.error);
+          }
+          if (current) {
+            setFound({ set, ids: list });
+            setMessage("Click an icon to copy its name.");
+          }
+        } catch (error) {
+          console.error(error);
+          if (current) {
+            setMessage(`Can't load the collection ${set} from Iconify.`);
+          }
+        }
+      })();
+    } else {
+      setMessage("Pick a collection.");
+    }
+
+    return () => {
+      current = false;
+    };
+  }, [set]);
+
+  const options = useMemo(
+    () =>
+      Object.entries(collections ?? {})
+        .map(([prefix, item]) => [prefix, item.name ?? prefix])
+        .sort((a, b) => a[1].localeCompare(b[1])),
+    [collections]
+  );
+
+  function onAction(action: string, id: string, anchor: HTMLElement | null) {
+    setPicked(id);
+    cardAction(action, id, anchor, {
+      copy,
+      svgOf: pictures.svgOf,
+      setMessage,
+      onSave: (svg) =>
+        onSave({
+          id,
+          svg,
+          license,
+          phrases: saved?.[id]?.phrases ?? id.slice(id.indexOf(":") + 1).replaceAll("-", " "),
+        }),
+    });
+  }
+
+  return (
+    <div className="icons_explore">
+      <div className="gcp-css icons_header">
+        <div className="icons_filters">
+          <div className="input-wrapper">
+            <select
+              id={setId}
+              value={set}
+              onChange={(e) => setParam("set", e.target.value)}
+              data-testid="explore-collection"
+            >
+              <option value=""></option>
+              {options.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <label htmlFor={setId}>Collection</label>
+          </div>
+          <div className="input-wrapper">
+            <input
+              type="text"
+              id={nameId}
+              value={name}
+              onChange={(e) => setParam("name", e.target.value)}
+              placeholder="e.g. outline"
+              data-testid="explore-name"
+            />
+            <label htmlFor={nameId}>Filter by name</label>
+          </div>
+          {homepage && (
+            <a href={homepage} target="_blank" rel="noreferrer" data-testid="explore-homepage">
+              page of the collection
+            </a>
+          )}
+        </div>
+        <p className="icons_status" role="status" data-testid="explore-status">
+          {visible.length} of {ids.length} icons. {set && `License: ${license}.`} {message}
+        </p>
+      </div>
+      <div
+        ref={gridRef}
+        className="gcp-css icons_grid"
+        data-testid="explore-grid"
+        onClick={(e) => gridClick(e, onAction)}
+      >
+        {visible.map((id) => (
+          <Card
+            key={id}
+            id={id}
+            svg={svgs[id] ?? saved?.[id]?.svg}
+            license={license}
+            picked={picked === id}
+            saved={Boolean(saved?.[id])}
+            testid="explore"
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The picker of the stopsopa_icons skill
+ */
+function SearchTab({ saved, cache, copy, onSave, onExplore }: SearchTabProps) {
+  const { params, setParam } = useSearchParams();
+  const { query, name, collection, license } = params;
+  const setQuery = (value: string) => setParam("query", value);
+  const setName = (value: string) => setParam("name", value);
+  const setCollection = (value: string) => setParam("collection", value);
+  const setLicense = (value: string) => setParam("license", value);
+  const [ids, setIds] = useState<string[]>([]); // found icons, sorted
+  const [collections, setCollections] = useState<IconifyCollections | null>(null);
+  const [message, setMessage] = useState("Type a phrase to search.");
+  const [picked, setPicked] = useState("");
+
+  // state of the search which doesn't render anything by itself
+  const engine = useRef({
+    searchId: 0,
+    phrases: [] as string[],
+    icons: new Set<string>(),
+    collections: null as IconifyCollections | null,
+    timer: null as ReturnType<typeof setTimeout> | null,
+  }).current;
+
+  const queryId = useId();
+  const nameId = useId();
+  const collectionId = useId();
+  const licenseId = useId();
+
+  const licenseOf = (id: string) => collections?.[prefixOf(id)]?.license?.title ?? UNKNOWN_LICENSE;
+
   async function start(text: string) {
     const searchId = ++engine.searchId;
     const phrases = parsePhrases(text);
     engine.phrases = phrases;
     engine.icons = new Set();
-    engine.queue.forEach(({ prefix, names }) => names.forEach((n) => engine.requested.delete(`${prefix}:${n}`)));
-    engine.queue = [];
+    pictures.clearQueue();
     setIds([]);
     setPicked("");
 
@@ -363,13 +670,7 @@ function SearchTab({ saved, cache, copy, onSave }: SearchTabProps) {
 
     if (engine.collections === null) {
       try {
-        const cached = cache ? await cache.getCollections() : null;
-        if (cached) {
-          engine.collections = cached;
-        } else {
-          engine.collections = await getJson("/collections");
-          cache?.setCollections(engine.collections).catch(console.error);
-        }
+        engine.collections = await loadCollections(cache);
         setCollections(engine.collections);
       } catch (error) {
         console.error(error);
@@ -471,84 +772,31 @@ function SearchTab({ saved, cache, copy, onSave }: SearchTabProps) {
     );
   }, [ids, collections, name, collection, license]);
 
-  useEffect(() => {
-    observerRef.current = new IntersectionObserver(
-      (entries) => {
-        const prefixes = entries
-          .filter((entry) => entry.isIntersecting)
-          .map((entry) => prefixOf((entry.target as HTMLElement).dataset.id as string));
-        new Set(prefixes).forEach(requestCollection);
-      },
-      { rootMargin: "400px" }
-    );
+  // a card close to the viewport requests all missing pictures of its collection, not only of the cards in view
+  const pictures = usePictures(cache, saved, visible, (prefix) =>
+    [...engine.icons].filter((id) => prefixOf(id) === prefix)
+  );
+  const { svgs, gridRef } = pictures;
 
+  useEffect(() => {
     if (query) {
       start(query);
     }
-
-    return () => observerRef.current?.disconnect();
   }, []);
 
-  // watch cards which still have no picture
-  useEffect(() => {
-    const observer = observerRef.current;
-    if (observer && gridRef.current) {
-      observer.disconnect();
-      gridRef.current.querySelectorAll<HTMLElement>("[data-id]").forEach((card) => {
-        if (engine.requested.has(card.dataset.id as string) === false) {
-          observer.observe(card);
-        }
-      });
-    }
-  }, [visible]);
-
-  // picture of one icon: loaded already, saved in the library, or fetched now
-  async function svgOf(id: string): Promise<string | undefined> {
-    const known = svgs[id] ?? saved?.[id]?.svg;
-    if (known) {
-      return known;
-    }
-    const prefix = prefixOf(id);
-    const iconName = id.slice(prefix.length + 1);
-    if (cache) {
-      const shard = await cache.getIcons(prefix);
-      if (shard[iconName]) {
-        return shard[iconName];
-      }
-    }
-    const found = await loadSvgs(prefix, [iconName]);
-    cache?.addIcons(prefix, found);
-    setSvgs((prev) => ({ ...prev, ...found }));
-    return found[id];
-  }
-
-  async function onAction(action: string, id: string, anchor: HTMLElement | null) {
+  function onAction(action: string, id: string, anchor: HTMLElement | null) {
     setPicked(id);
 
-    if (action === "name") {
-      const copied = await copy(id, anchor);
-      setMessage(copied ? `Copied ${id}.` : `Picked ${id}. Copying was blocked.`);
-      return;
-    }
-
-    let svg: string | undefined;
-    try {
-      svg = await svgOf(id);
-    } catch (error) {
-      console.error(error);
-    }
-    if (svg === undefined) {
-      setMessage(`Can't load the svg of ${id} from Iconify. Try again in a moment.`);
-      return;
-    }
-
-    if (action === "svg") {
-      const copied = await copy(svg, anchor);
-      setMessage(copied ? `Copied svg of ${id}.` : `Copying of svg of ${id} was blocked.`);
-    }
-
-    if (action === "save") {
-      onSave({ id, svg, license: licenseOf(id), phrases: saved?.[id]?.phrases ?? engine.phrases.join(", ") });
+    if (action === "explore") {
+      onExplore(prefixOf(id));
+    } else {
+      cardAction(action, id, anchor, {
+        copy,
+        svgOf: pictures.svgOf,
+        setMessage,
+        onSave: (svg) =>
+          onSave({ id, svg, license: licenseOf(id), phrases: saved?.[id]?.phrases ?? engine.phrases.join(", ") }),
+      });
     }
   }
 
@@ -636,6 +884,7 @@ function SearchTab({ saved, cache, copy, onSave }: SearchTabProps) {
             license={licenseOf(id)}
             picked={picked === id}
             saved={Boolean(saved?.[id])}
+            explorable
             testid="icon"
           />
         ))}
@@ -649,12 +898,13 @@ type LibraryTabProps = {
   copy: CopyFn;
   onEdit: (draft: Draft) => void;
   onDelete: (id: string) => Promise<void>;
+  onExplore: (prefix: string) => void;
 };
 
 /**
  * Icons saved in firebase
  */
-function LibraryTab({ saved, copy, onEdit, onDelete }: LibraryTabProps) {
+function LibraryTab({ saved, copy, onEdit, onDelete, onExplore }: LibraryTabProps) {
   const { params, setParam } = useLibraryParams();
   const filter = params.filter;
   const setFilter = (value: string) => setParam("filter", value);
@@ -699,6 +949,10 @@ function LibraryTab({ saved, copy, onEdit, onDelete }: LibraryTabProps) {
     if (action === "svg") {
       const copied = await copy(icon.svg, anchor);
       setMessage(copied ? `Copied svg of ${id}.` : `Copying of svg of ${id} was blocked.`);
+    }
+
+    if (action === "explore") {
+      onExplore(prefixOf(id));
     }
 
     if (action === "edit") {
@@ -764,6 +1018,7 @@ function LibraryTab({ saved, copy, onEdit, onDelete }: LibraryTabProps) {
             license={icon.license}
             phrases={icon.phrases}
             picked={picked === icon.id}
+            explorable
             testid="library"
           />
         ))}
@@ -1092,7 +1347,8 @@ function CacheTab({ cache, onChangeDirectory }: { cache: DirCache; onChangeDirec
         Cache directory: <b data-testid="icon-cache-directory">{cache.name}</b>
       </p>
       <p>
-        Stored there: results of searches per phrase and the list of collections (valid 7 days), svg of every icon seen
+        Stored there: results of searches per phrase, lists of icons of collections and the list of collections (valid 7
+        days), svg of every icon seen
         once (valid forever). To search a phrase in Iconify again before that time delete its file in directory
         "search". Picking another directory starts the search from scratch.
       </p>
@@ -1328,6 +1584,7 @@ const App = ({ cache, onChangeDirectory }: AppProps) => {
   const { error, ready, get, set, del, signIn } = useCustomState<IconsState>({ section });
 
   const { params, setParam } = useTabParams();
+  const { setParam: setExploreParam } = useExploreParams();
 
   useEffect(() => {
     if (ready) {
@@ -1393,19 +1650,31 @@ const App = ({ cache, onChangeDirectory }: AppProps) => {
     });
   }
 
+  function explore(prefix: string) {
+    // first the collection: the change of the tab is the one which adds the entry of the history
+    setExploreParam("name", "");
+    setExploreParam("set", prefix);
+    setParam("tab", "explore");
+    window.scrollTo(0, 0);
+  }
+
   const count = saved ? Object.keys(saved).length : 0;
 
   return (
     <div className="icons_app">
       <Tabs index={TABS.indexOf(params.tab)} onChange={(index) => setParam("tab", TABS[index])}>
         <Tab label="Search" buttonProps={{ "data-testid": "icons-tab-search" }}>
-          <SearchTab saved={saved} cache={cache} copy={copy} onSave={openModal} />
+          <SearchTab saved={saved} cache={cache} copy={copy} onSave={openModal} onExplore={explore} />
+        </Tab>
+        {/* lazy: nothing is asked from Iconify until the tab is opened */}
+        <Tab label="Explore" lazy buttonProps={{ "data-testid": "icons-tab-explore" }}>
+          <ExploreTab saved={saved} cache={cache} copy={copy} onSave={openModal} />
         </Tab>
         <Tab label={`Library (${count})`} buttonProps={{ "data-testid": "icons-tab-library" }}>
           {error || !ready ? (
             <CustomStateGate ready={ready} error={error} signIn={signIn} />
           ) : (
-            <LibraryTab saved={saved} copy={copy} onEdit={openModal} onDelete={remove} />
+            <LibraryTab saved={saved} copy={copy} onEdit={openModal} onDelete={remove} onExplore={explore} />
           )}
         </Tab>
         <Tab label="ai.md" buttonProps={{ "data-testid": "icons-tab-aimd" }}>
