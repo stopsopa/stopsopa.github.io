@@ -269,6 +269,33 @@ type SearchTabProps = {
 
 type PictureJob = { prefix: string; names: string[] };
 
+type ClearButtonProps = { label: string; disabled: boolean; onClick: () => void; testid: string };
+
+/** button with "X" next to filters, clearing them */
+function ClearButton({ label, disabled, onClick, testid }: ClearButtonProps) {
+  return (
+    <button
+      type="button"
+      className="secondary icons_filter_clear"
+      disabled={disabled}
+      onClick={onClick}
+      aria-label={label}
+      data-testid={testid}
+    >
+      {/* plain X drawn by hand, inlined to follow the color of the text */}
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          fill="none"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeWidth="2.5"
+          d="M6 6l12 12M18 6L6 18"
+        />
+      </svg>
+    </button>
+  );
+}
+
 /** list of collections of Iconify: from the cache directory when it is there */
 async function loadCollections(cache: DirCache | null): Promise<IconifyCollections> {
   const cached = cache ? await cache.getCollections() : null;
@@ -626,7 +653,7 @@ function ExploreTab({ saved, cache, copy, onSave }: ExploreTabProps) {
  * The picker of the stopsopa_icons skill
  */
 function SearchTab({ saved, cache, copy, onSave, onExplore }: SearchTabProps) {
-  const { params, setParam } = useSearchParams();
+  const { params, setParam, setParams } = useSearchParams();
   const { query, name, collection, license } = params;
   const setQuery = (value: string) => setParam("query", value);
   const setName = (value: string) => setParam("name", value);
@@ -870,6 +897,12 @@ function SearchTab({ saved, cache, copy, onSave, onExplore }: SearchTabProps) {
             </select>
             <label htmlFor={licenseId}>License</label>
           </div>
+          <ClearButton
+            label="clear all filters"
+            disabled={name === "" && collection === "" && license === ""}
+            onClick={() => setParams({ name: "", collection: "", license: "" })}
+            testid="icon-filters-clear"
+          />
         </div>
         <p className="icons_status" role="status" data-testid="icon-status">
           {visible.length} of {ids.length} icons. {message}
@@ -982,28 +1015,15 @@ function LibraryTab({ saved, copy, onEdit, onDelete, onExplore }: LibraryTabProp
             />
             <label htmlFor={filterId}>Search saved icons by name or phrase</label>
           </div>
-          <button
-            type="button"
-            className="secondary icons_filter_clear"
+          <ClearButton
+            label="clear the filter"
             disabled={filter === ""}
             onClick={() => {
               setFilter("");
               filterRef.current?.focus();
             }}
-            aria-label="clear the filter"
-            data-testid="library-filter-clear"
-          >
-            {/* plain X drawn by hand, inlined to follow the color of the text */}
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeWidth="2.5"
-                d="M6 6l12 12M18 6L6 18"
-              />
-            </svg>
-          </button>
+            testid="library-filter-clear"
+          />
         </div>
         <p className="icons_status" role="status" data-testid="library-status">
           {visible.length} of {all.length} saved icons. {message}

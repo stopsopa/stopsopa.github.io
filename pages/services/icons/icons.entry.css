@@ -35,6 +35,14 @@ body {
       min-width: 200px;
     }
 
+    .icons_filter_clear {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      align-self: stretch;
+      padding: 0 10px;
+    }
+
     /* link next to the filters of the tab "Explore" */
     .icons_filters a {
       white-space: nowrap;
@@ -45,13 +53,6 @@ body {
       display: flex;
       align-items: center;
       gap: 8px;
-
-      .icons_filter_clear {
-        flex: none;
-        display: inline-flex;
-        align-items: center;
-        padding: 0 10px;
-      }
     }
 
     .icons_status {
