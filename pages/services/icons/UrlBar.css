@@ -1,8 +1,8 @@
 /*
   Look of the address bar of the installed app "Icons" (UrlBar.tsx), bundled to /dist/icons.entry.bundle.css.
   Plain css of the component, not gcp-css fields: those have a floating label and a bigger height.
-  "Glued": the input has no right border and only its left corners round, reload has no round corners and
-  no right border, copy (the last one) has the right corners round.
+  "Glued": the input has no right border and only its left corners round, reload and clone have no round corners
+  and no right border, copy (the last one) has the right corners round.
   All classes have prefix "icons_urlbar".
 */
 :root {
@@ -113,7 +113,8 @@ html.icons_urlbar_on body {
     }
   }
 
-  .icons_urlbar_reload {
+  .icons_urlbar_reload,
+  .icons_urlbar_clone {
     border-right: 0;
   }
 

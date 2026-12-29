@@ -1,5 +1,5 @@
 /**
- * Address bar of the installed app "Icons": [←][→] [ address ............ ][reload][copy], fixed at the top.
+ * Address bar of the installed app "Icons": [←][→] [ address ............ ][reload][clone][copy], fixed at the top.
  *
  * Why: installed as an app (PWA, display "standalone") the page runs in a window without the address bar of the
  * browser: the url can't be seen, copied, corrected or reloaded. This component simulates that bar.
@@ -14,6 +14,8 @@
  *   - typing stops following the page until the input is left. Esc or leaving: back to the address of the page
  *   - Enter: goes to the typed address (the same as the current one: reload). Not understood: red input and
  *     the reason in a red tooltip under it for 8 s, nothing is loaded
+ *   - clone: opens the address of the page in another window of the app. No "noopener" on purpose: Chrome could
+ *     treat such a link as a launch of the app and reuse this window ("launch_handler" of manifest.webmanifest)
  *   - back / forward: history of the window, disabled when there is nowhere to go (Navigation API)
  *   - reload: location.reload(). Copy: what the input shows goes to the clipboard, tooltip "copied" for 1.2 s
  *
@@ -79,6 +81,14 @@ const ReloadIcon = () => (
   <svg {...svgProps} strokeWidth="2">
     <polyline points="23 4 23 10 17 10"></polyline>
     <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+  </svg>
+);
+
+// placeholder until the icon of "clone window" is picked
+const CloneIcon = () => (
+  <svg {...svgProps} strokeWidth="2" data-icon-placeholder="new window">
+    <rect x="3" y="3" width="18" height="18" rx="3" strokeDasharray="3 3" />
+    <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.2M12 16.5h.01" />
   </svg>
 );
 
@@ -269,6 +279,15 @@ export default function UrlBar() {
         data-testid="urlbar-reload"
       >
         <ReloadIcon />
+      </button>
+      <button
+        type="button"
+        className="icons_urlbar_clone"
+        onClick={() => window.open(link, "_blank")}
+        aria-label="open this page in a new window"
+        data-testid="urlbar-clone"
+      >
+        <CloneIcon />
       </button>
       <button
         ref={copyEl}
