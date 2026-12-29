@@ -84,7 +84,7 @@ When working with code and you encounter existing comments avoid removing it. On
   - you can `wget` and `curl` files into project
   - you can interact with package mangers as you see fit
     ... about rest of this kind of commands. ask first if you can run them.
-  - you can run any read commands with github api like: `gh run view 52141780721 --repo stopsopa/gitz --job 161232344093 --log-failed` and other similar, as long as these are read commands, for write commands still ask
+  - you can run any read commands with github api like: `gh run view 52141780721 --repo stopsopaorg/gitz --job 161232344093 --log-failed` and other similar, as long as these are read commands, for write commands still ask
 
 ## Page bootstrap: js/github.js
 

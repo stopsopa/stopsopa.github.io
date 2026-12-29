@@ -3,16 +3,20 @@
 Directory where to copy icon svg files in this project is `svg`
 
 - [bug](svg/coolicons-bug.svg) `coolicons:bug`
-- [copy](svg/coolicons-copy.svg) `coolicons:copy`
+- [copy](svg/boxicons-copy.svg) `boxicons:copy`
 - [detach](svg/uix-sharp-detach.svg) `uix-sharp:detach`
 - [edit](svg/fa7-solid-edit.svg) `fa7-solid:edit`
 - [github](svg/bxl-github.svg) `bxl:github`
 - [npm](svg/logos-npm-icon.svg) `logos:npm-icon`
+- [open](svg/majesticons-open.svg) `majesticons:open`
 - [paperclip](svg/fa6-solid-paperclip.svg) `fa6-solid:paperclip`
 - [pause, hold, suspend](svg/boxicons-pause.svg) `boxicons:pause`
 - [power off, reset](svg/boxicons-power.svg) `boxicons:power`
+- [pull, download, git-pull](svg/bytesize-download.svg) `bytesize:download`
+- [pull, download, git-pull](svg/charm-download.svg) `charm:download`
 - [restart, replay, refresh, reload](svg/humbleicons-restart.svg) `humbleicons:restart`
 - [trash](svg/gg-trash.svg) `gg:trash`
+- [upload](svg/charm-upload.svg) `charm:upload`
 - [branch, app icon of pwa icons service](svg/logos-branch-icon.svg) `logos:branch-icon`
 - [iconamoon, moon](svg/andrsrxn-moon.svg) `andrsrxn:moon`
 - [solar, sun](svg/andrsrxn-sun.svg) `andrsrxn:sun`
