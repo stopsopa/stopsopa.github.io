@@ -43,6 +43,7 @@ Below the React app `index.html` has static links to other icon services. They a
 | `iconify.ts` | requests to Iconify, building svg, ranking. No DOM |
 | `dirCache.ts` | cache in a directory of the disk (File System Access API), detection of the installed app |
 | `UrlBar.tsx`, `UrlBar.css` | address bar of the installed app |
+| `fuzzy.ts` (+ test) | "Filter by name" of Search and Explore: fuzzy match, best first, highlighted letters. No DOM |
 | `urlBarAddress.ts` (+ test) | where a typed address leads. No DOM |
 | `protocolLink.ts` (+ test) | `web+icons://` link to page. No DOM |
 | `manifest.webmanifest` | PWA: scope, `start_url` with `?pwa`, protocol handler, launch handler |
@@ -150,7 +151,7 @@ again. Only complete results are cached (no failed request, search not interrupt
 - Unit tests (listed in `test__node.sh`):
 
 ```sh
-node --test pages/services/icons/urlBarAddress.test.ts pages/services/icons/protocolLink.test.ts pages/services/icons/iconify.test.ts
+node --test pages/services/icons/urlBarAddress.test.ts pages/services/icons/protocolLink.test.ts pages/services/icons/iconify.test.ts pages/services/icons/fuzzy.test.ts
 ```
 
 - `dirCache.ts`, the components and the requests of `iconify.ts` have no unit tests in this directory.

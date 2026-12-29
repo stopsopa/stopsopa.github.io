@@ -56,6 +56,7 @@ import CustomStateGate from "../../CustomStateGate";
 import { Tabs, Tab } from "../../tabs/Tabs.tsx";
 import { Modal } from "../../../lib/popover/PopoverModal.tsx";
 import UrlBar from "./UrlBar";
+import { fuzzyFilter, fuzzyMatch } from "./fuzzy";
 import { pageOfLink } from "./protocolLink";
 import { createUseQueryParams } from "../../queryparams/react/useQueryParams.ts";
 
@@ -199,10 +200,30 @@ type CardProps = {
   phrases?: string;
   /** button opening the collection of the icon in the tab "Explore" */
   explorable?: boolean;
+  /** "Filter by name": matched letters of the symbol are highlighted */
+  query?: string;
   testid: string;
 };
 
-const Card = memo(function Card({ id, svg, license, picked, saved, phrases, explorable, testid }: CardProps) {
+function Highlighted({ text, query }: { text: string; query: string }) {
+  const positions = new Set(fuzzyMatch(text, query)?.positions);
+
+  if (positions.size === 0) {
+    return text;
+  }
+
+  return Array.from(text, (letter, i) =>
+    positions.has(i) ? (
+      <mark key={i} className="icons_match">
+        {letter}
+      </mark>
+    ) : (
+      letter
+    )
+  );
+}
+
+const Card = memo(function Card({ id, svg, license, picked, saved, phrases, explorable, query = "", testid }: CardProps) {
   const src = svg ? toSrc(svg) : undefined;
   const library = typeof phrases === "string";
 
@@ -214,7 +235,7 @@ const Card = memo(function Card({ id, svg, license, picked, saved, phrases, expl
         ))}
       </span>
       <div className="icons_name" data-testid={`${testid}-name-${id}`}>
-        {id}
+        <Highlighted text={id} query={query} />
       </div>
       {library && (
         <div className="icons_phrases" data-testid={`${testid}-phrases-${id}`}>
@@ -505,8 +526,7 @@ function ExploreTab({ saved, cache, copy, onSave }: ExploreTabProps) {
   const ids = useMemo(() => (found.set === set ? found.ids : []), [found, set]);
 
   const visible = useMemo(() => {
-    const text = name.trim().toLowerCase();
-    return ids.filter((id) => id.includes(text));
+    return fuzzyFilter(ids, name);
   }, [ids, name]);
 
   const pictures = usePictures(cache, saved, visible);
@@ -641,6 +661,7 @@ function ExploreTab({ saved, cache, copy, onSave }: ExploreTabProps) {
             license={license}
             picked={picked === id}
             saved={Boolean(saved?.[id])}
+            query={name}
             testid="explore"
           />
         ))}
@@ -790,10 +811,8 @@ function SearchTab({ saved, cache, copy, onSave, onExplore }: SearchTabProps) {
   const licenseOptions = useMemo(() => [...new Set(ids.map(licenseOf))].sort(), [ids, collections]);
 
   const visible = useMemo(() => {
-    const text = name.trim().toLowerCase();
-    return ids.filter(
+    return fuzzyFilter(ids, name).filter(
       (id) =>
-        id.includes(text) &&
         (collection === "" || prefixOf(id) === collection) &&
         (license === "" || licenseOf(id) === license)
     );
@@ -918,6 +937,7 @@ function SearchTab({ saved, cache, copy, onSave, onExplore }: SearchTabProps) {
             picked={picked === id}
             saved={Boolean(saved?.[id])}
             explorable
+            query={name}
             testid="icon"
           />
         ))}

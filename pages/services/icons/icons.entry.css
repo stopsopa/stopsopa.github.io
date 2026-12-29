@@ -111,6 +111,11 @@ body {
       text-align: center;
     }
 
+    .icons_match {
+      background: #ffe27a;
+      color: inherit;
+    }
+
     .icons_phrases {
       max-width: 100%;
       color: #3c4043;
