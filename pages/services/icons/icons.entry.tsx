@@ -1117,8 +1117,9 @@ function AiMdTab({ saved, copy }: AiMdTabProps) {
   const setDirectory = (value: string) => setParam("directory", value);
   // content of the textarea: the generated list, free to edit by hand before copying
   const [value, setValue] = useState("");
-  // id of the icon of the row of the textarea under the mouse: its preview on the right is highlighted
-  const [hovered, setHovered] = useState<string | null>(null);
+  // Icon under the mouse - as a row of the textarea or as its preview on the right: both are highlighted.
+  // row: index of the hovered row of the textarea, null when the preview is hovered (then first row with that id)
+  const [hovered, setHovered] = useState<{ id: string; row: number | null } | null>(null);
   // pictures of icons present in the textarea but not in the library (pasted list), null = Iconify doesn't have it
   const [fetched, setFetched] = useState<Record<string, string | null>>({});
 
@@ -1206,8 +1207,14 @@ function AiMdTab({ saved, copy }: AiMdTabProps) {
     const style = getComputedStyle(textarea);
     const rect = textarea.getBoundingClientRect();
     const y = e.clientY - rect.top - textarea.clientTop - parseFloat(style.paddingTop) + textarea.scrollTop;
-    setHovered(idOfRow(rows[Math.floor(y / parseFloat(style.lineHeight))]));
+    const row = Math.floor(y / parseFloat(style.lineHeight));
+    const id = idOfRow(rows[row]);
+    setHovered(id ? { id, row } : null);
   };
+
+  // The row is highlighted by background of the textarea itself (css: one stripe moved to --icons-aimd-row),
+  // so nothing is selected and focus / caret are not touched.
+  const hoveredRow = hovered ? (hovered.row ?? rows.findIndex((row) => idOfRow(row) === hovered.id)) : -1;
 
   return (
     <div className="gcp-css icons_aimd" data-testid="aimd">
@@ -1254,6 +1261,7 @@ function AiMdTab({ saved, copy }: AiMdTabProps) {
             onMouseMove={onTextMouseMove}
             onMouseLeave={() => setHovered(null)}
             spellCheck={false}
+            style={hoveredRow < 0 ? undefined : ({ "--icons-aimd-row": hoveredRow } as React.CSSProperties)}
             data-testid="aimd-text"
           />
           <label htmlFor={textId}>ai.md - {lines.length} saved icons</label>
@@ -1264,7 +1272,9 @@ function AiMdTab({ saved, copy }: AiMdTabProps) {
             return (
               <div
                 key={id}
-                className={`icons_aimd_icon${hovered === id ? " icons_aimd_icon_active" : ""}`}
+                className={`icons_aimd_icon${hovered?.id === id ? " icons_aimd_icon_active" : ""}`}
+                onMouseEnter={() => setHovered({ id, row: null })}
+                onMouseLeave={() => setHovered(null)}
                 data-id={id}
                 data-testid="aimd-icon"
               >

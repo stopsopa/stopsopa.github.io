@@ -180,6 +180,15 @@ body {
     /* fixed: the row under the mouse is calculated from it (AiMdTab) */
     line-height: 20px;
     white-space: pre;
+
+    /* highlight of one row: stripe of the height of a row, moved to the row --icons-aimd-row (far away = hidden).
+       content-box + local: counted from the first row of the text and scrolled together with it */
+    background-image: linear-gradient(#d2e3fc, #d2e3fc);
+    background-repeat: no-repeat;
+    background-origin: content-box;
+    background-attachment: local;
+    background-size: 100% 20px;
+    background-position: 0 calc(var(--icons-aimd-row, -1000) * 20px);
   }
 
   /* left: the list, right: preview of every icon of the list */
