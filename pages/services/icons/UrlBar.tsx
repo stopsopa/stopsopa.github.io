@@ -84,11 +84,10 @@ const ReloadIcon = () => (
   </svg>
 );
 
-// placeholder until the icon of "clone window" is picked
+// svg/grommet-icons-clone.svg (grommet-icons:clone): button "clone window"
 const CloneIcon = () => (
-  <svg {...svgProps} strokeWidth="2" data-icon-placeholder="new window">
-    <rect x="3" y="3" width="18" height="18" rx="3" strokeDasharray="3 3" />
-    <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.2M12 16.5h.01" />
+  <svg {...svgProps} strokeWidth="2">
+    <path d="M7 23h16V7H7zM17 4V1h-3M1 14v3h3m-3-5V6zM4 1H1v3m5-3h6z" />
   </svg>
 );
 

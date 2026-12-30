@@ -3,6 +3,7 @@
 Directory where to copy icon svg files in this project is `svg`
 
 - [bug](svg/coolicons-bug.svg) `coolicons:bug`
+- [clone](svg/grommet-icons-clone.svg) `grommet-icons:clone`
 - [copy](svg/boxicons-copy.svg) `boxicons:copy`
 - [detach](svg/uix-sharp-detach.svg) `uix-sharp:detach`
 - [edit](svg/fa7-solid-edit.svg) `fa7-solid:edit`
