@@ -5,11 +5,51 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Open in app</title>
     <link rel="stylesheet" href="/css/gcp-css.css" />
+    <link rel="stylesheet" href="/lib/popover/popover.css" />
+    <script type="module" src="https://cdn.jsdelivr.net/npm/interestfor/src/interestfor.min.js"></script>
+    <script src="https://stopsopa.github.io/alert-webcomponent/alert-box.js"></script>
     <style>
       body {
         font-family: sans-serif;
         margin: 24px;
         overflow-wrap: anywhere;
+      }
+
+      .open-generator {
+        .open-row {
+          display: flex;
+          align-items: flex-start;
+          gap: 12px;
+
+          .input-wrapper {
+            flex: 1;
+            min-width: 0;
+          }
+
+          button {
+            flex: none;
+            /* height of the input, so the icon is centered next to it */
+            height: 34px;
+          }
+        }
+
+        .open-copy-icon {
+          display: block;
+          width: 18px;
+          height: 18px;
+          background: currentColor;
+          mask: url("/svg/coolicons-copy.svg") center / contain no-repeat;
+        }
+      }
+
+      .open-tooltip {
+        border: 0;
+        border-radius: 4px;
+        padding: 4px 8px;
+        background: #3c4043;
+        color: #fff;
+        font-size: 12px;
+        --popover-offset: 6px;
       }
     </style>
   </head>
@@ -20,27 +60,74 @@
       Why: terminals and chats make only https links clickable, not custom protocols like "web+icons://"
       (the app "Icons", pages/services/icons/protocolLink.ts).
 
+        /open.html?url=web+icons://pages/services/icons/index.html?q=trash,delete
         /open.html#web+icons://pages/services/icons/index.html?q=trash,delete
 
-      The link goes after "#", as it is: in a query parameter "+" would become a space and "&" would cut the link.
+      The link goes after "?url=" or after "#", as it is. "?url=" is not parsed as a query parameter (there "+" would
+      become a space and "&" would cut the link): everything after "?url=" is taken raw.
       Only protocols listed in ALLOWED are opened, otherwise anyone could make this page run "javascript:" links.
-      The browser may ask to confirm, or block opening without a click: then there is the button.
+      The browser may ask to confirm, or block opening without a click.
+
+      Below there is the generator: paste a link of the app, get the https link of this page to copy or to click.
     -->
     <div class="gcp-css">
-      <p data-testid="open-status"></p>
-      <a class="gcp-css" data-testid="open-link" hidden>Open in app</a>
+      <button type="button" class="secondary" data-testid="open-example">example</button>
     </div>
+
+    <alert-box type="note" alert="What is this page for" data-testid="open-about">
+      Terminals and chats make only <code>https://</code> links clickable, not links of installed apps like
+      <code>web+icons://...</code> (the app "Icons").
+      <ul>
+        <li>
+          This page is the bridge: opened as <code>/open.html?url=web+icons://...</code> it redirects straight to the
+          app.
+        </li>
+        <li>
+          Paste a link of the app below to get such a https link: copy it with the button or click the link under the
+          input.
+        </li>
+      </ul>
+    </alert-box>
+
+    <div class="gcp-css open-generator">
+      <div class="open-row">
+        <div class="input-wrapper" data-testid="open-source-wrapper">
+          <input
+            type="text"
+            id="open-source"
+            name="open-source"
+            placeholder="web+icons://pages/services/icons/index.html?q=error,alert"
+            autocomplete="off"
+            spellcheck="false"
+            aria-describedby="open-source-helper"
+            data-testid="open-source"
+          />
+          <label for="open-source">Link of the app to wrap in a https link</label>
+          <div class="error" id="open-source-error">The link has to start with web+icons://</div>
+          <div class="helper-text" id="open-source-helper">Paste a link, the https link appears below</div>
+        </div>
+        <button type="button" aria-label="copy" interestfor="open-copy-tooltip" data-testid="open-copy" disabled>
+          <span class="open-copy-icon"></span>
+        </button>
+      </div>
+
+      <div data-testid="open-result" hidden>
+        <a target="_blank" rel="noopener" data-testid="open-generated"></a>
+      </div>
+    </div>
+
+    <span id="open-copy-tooltip" popover="hint" data-popover class="top open-tooltip">copy</span>
 
     <script>
       const ALLOWED = ["web+icons://"];
 
-      const status = document.querySelector('[data-testid="open-status"]');
-      const link = document.querySelector('[data-testid="open-link"]');
+      const PARAM = "?url=";
 
       const isAllowed = (url) => ALLOWED.some((prefix) => url.startsWith(prefix));
 
       function readTarget() {
-        const raw = location.hash.slice(1);
+        // raw on purpose, not URLSearchParams: see the comment at the top
+        const raw = location.search.startsWith(PARAM) ? location.search.slice(PARAM.length) : location.hash.slice(1);
 
         if (isAllowed(raw)) {
           return raw;
@@ -58,19 +145,74 @@
         const target = readTarget();
 
         if (isAllowed(target)) {
-          status.textContent = `Opening ${target}`;
-          link.href = target;
-          link.hidden = false;
           location.href = target;
-        } else {
-          status.textContent = `Nothing to open. Use: ${location.pathname}#${ALLOWED[0]}...`;
-          link.hidden = true;
         }
       }
 
       window.addEventListener("hashchange", open);
 
       open();
+
+      // generator: link of the app -> https link of this page
+
+      const source = document.querySelector('[data-testid="open-source"]');
+      const sourceWrapper = document.querySelector('[data-testid="open-source-wrapper"]');
+      const result = document.querySelector('[data-testid="open-result"]');
+      const generated = document.querySelector('[data-testid="open-generated"]');
+      const copy = document.querySelector('[data-testid="open-copy"]');
+      const tooltip = document.querySelector("#open-copy-tooltip");
+
+      function generate() {
+        const value = source.value.trim().replaceAll(" ", "%20");
+        const valid = isAllowed(value);
+        const hasError = value !== "" && !valid;
+
+        sourceWrapper.toggleAttribute("data-error", hasError);
+
+        if (hasError) {
+          source.setAttribute("aria-invalid", "true");
+          source.setAttribute("aria-describedby", "open-source-helper open-source-error");
+        } else {
+          source.removeAttribute("aria-invalid");
+          source.setAttribute("aria-describedby", "open-source-helper");
+        }
+
+        result.hidden = !valid;
+        copy.disabled = !valid;
+
+        if (valid) {
+          const url = `${location.origin}${location.pathname}${PARAM}${value}`;
+          generated.href = url;
+          generated.textContent = url;
+        }
+      }
+
+      source.addEventListener("input", generate);
+
+      const EXAMPLE = "web+icons://pages/services/icons/index.html?q=error,alert,warning,exclamation";
+
+      document.querySelector('[data-testid="open-example"]').addEventListener("click", () => {
+        source.value = EXAMPLE;
+        generate();
+      });
+
+      let tooltipTimer;
+
+      copy.addEventListener("click", async () => {
+        await navigator.clipboard.writeText(generated.href);
+
+        tooltip.textContent = "copied";
+
+        // the click may have closed the hint
+        try {
+          tooltip.showPopover({ source: copy });
+        } catch {}
+
+        clearTimeout(tooltipTimer);
+        tooltipTimer = setTimeout(() => {
+          tooltip.textContent = "copy";
+        }, 1500);
+      });
     </script>
   </body>
 </html>

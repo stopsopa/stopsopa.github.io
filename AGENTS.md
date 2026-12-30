@@ -716,6 +716,8 @@ use:
 - Every time I speak about alert read skill `alert-webcomponent` and use that
 - Every time I say I need `modal` on the page to render something i mean to use `popover-react-modal-dialog` skill for react or `popover-vanilla-modal-dialog` for vanilla js
 - when building tabs is mentioned by default use `vanilla-tabs` skill
+- when prettier is mentioned use `prettier` skill to find out how to handle it
+- every time you work on github actions workflows apply `github-actions-fix` skill
 
 # Commit notes
 
