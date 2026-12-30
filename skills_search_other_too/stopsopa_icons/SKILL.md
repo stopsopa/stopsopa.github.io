@@ -4,7 +4,7 @@ description: Skill for finding icons
 license: GPL-2.0-only
 metadata:
   author: stopsopa
-  version: "1.3.1"
+  version: "1.3.2"
   website: https://github.com/stopsopa/stopsopa.github.io
   created: "2026-12-15 21:55:09"
 ---
@@ -44,7 +44,7 @@ The picker is the page https://stopsopa.github.io/pages/services/icons/index.htm
 
 **Never open the picker yourself** (no `open`, `xdg-open`, no browser tool): only give links, the user opens them. For every searched icon two links to the same search:
 
-- app: opens the installed app. The address of the page with `web+icons://` in the place of `https://stopsopa.github.io/`
+- app: opens the installed app. `https://stopsopa.github.io/open.html?url=` followed by the address of the page with `web+icons://` in the place of `https://stopsopa.github.io/` (a plain https link is clickable everywhere, open.html redirects it to the app)
 - browser: the same page in a tab of the browser, for when the app is not installed
 
 Build them from the phrase plus 1-3 useful synonyms (English letters, digits, spaces and `-` only): phrases separated by `,` without spaces around, a space inside of a phrase written as `%20`:
@@ -52,7 +52,7 @@ Build them from the phrase plus 1-3 useful synonyms (English letters, digits, sp
 ```
 phrases:  trash, delete, recycle bin
 
-app:      web+icons://pages/services/icons/index.html?q=trash,delete,recycle%20bin
+app:      https://stopsopa.github.io/open.html?url=web+icons://pages/services/icons/index.html?q=trash,delete,recycle%20bin
 browser:  https://stopsopa.github.io/pages/services/icons/index.html?q=trash,delete,recycle%20bin
 ```
 
@@ -60,8 +60,8 @@ Present them this way, one line per icon in each group, the links as plain text 
 
 ```
 App:
-- pause: web+icons://pages/services/icons/index.html?q=pause,hold,suspend
-- reset: web+icons://pages/services/icons/index.html?q=reset,clear,eraser,undo
+- pause: https://stopsopa.github.io/open.html?url=web+icons://pages/services/icons/index.html?q=pause,hold,suspend
+- reset: https://stopsopa.github.io/open.html?url=web+icons://pages/services/icons/index.html?q=reset,clear,eraser,undo
 
 Browser:
 - pause: https://stopsopa.github.io/pages/services/icons/index.html?q=pause,hold,suspend
