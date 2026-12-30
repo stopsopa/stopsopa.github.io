@@ -8,6 +8,7 @@ Directory where to copy icon svg files in this project is `svg`
 - [detach](svg/uix-sharp-detach.svg) `uix-sharp:detach`
 - [edit](svg/fa7-solid-edit.svg) `fa7-solid:edit`
 - [error, alert, warning, exclamation](svg/bxs-error.svg) `bxs:error`
+- [warning, behind](svg/famicons-warning.svg) `famicons:warning`
 - [github](svg/bxl-github.svg) `bxl:github`
 - [npm](svg/logos-npm-icon.svg) `logos:npm-icon`
 - [open](svg/majesticons-open.svg) `majesticons:open`

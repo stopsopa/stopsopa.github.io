@@ -1117,6 +1117,10 @@ function AiMdTab({ saved, copy }: AiMdTabProps) {
   const setDirectory = (value: string) => setParam("directory", value);
   // content of the textarea: the generated list, free to edit by hand before copying
   const [value, setValue] = useState("");
+  // id of the icon of the row of the textarea under the mouse: its preview on the right is highlighted
+  const [hovered, setHovered] = useState<string | null>(null);
+  // pictures of icons present in the textarea but not in the library (pasted list), null = Iconify doesn't have it
+  const [fetched, setFetched] = useState<Record<string, string | null>>({});
 
   const directoryId = useId();
   const textId = useId();
@@ -1149,9 +1153,61 @@ function AiMdTab({ saved, copy }: AiMdTabProps) {
     setValue(text);
   }, [text]);
 
+  // The textarea is the source of truth of the previews on the right: one per row with an id, in order of the rows.
+  // The id is read from the row itself (`prefix:name` at its end) - so a pasted or edited list is rendered too.
+  const idOfRow = (row: string | undefined) => row?.match(/`([a-z0-9-]+:[a-z0-9._-]+)`\s*$/i)?.[1] ?? null;
+  const rows = value.split("\n");
+  const ids = [...new Set(rows.map(idOfRow).filter((id): id is string => id !== null))];
+  const missing = ids.filter((id) => !saved?.[id] && !(id in fetched));
+  const missingKey = missing.join(" ");
+
+  // icons not in the library are loaded from Iconify, after a pause in typing
+  useEffect(() => {
+    if (saved === null || missing.length === 0) {
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const groups: Record<string, string[]> = {};
+      for (const id of missing) {
+        (groups[prefixOf(id)] ??= []).push(id.slice(id.indexOf(":") + 1));
+      }
+      const result: Record<string, string | null> = {};
+      await Promise.all(
+        Object.entries(groups).map(async ([prefix, names]) => {
+          let found: Record<string, string> = {};
+          try {
+            found = await loadSvgs(prefix, names);
+          } catch (e) {
+            // unknown collection: all its icons stay "not found"
+          }
+          for (const name of names) {
+            result[`${prefix}:${name}`] = found[name] ?? null;
+          }
+        }),
+      );
+      if (!cancelled) {
+        setFetched((current) => ({ ...current, ...result }));
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [missingKey, saved === null]);
+
   if (saved === null) {
     return <div data-testid="aimd-loading">Loading the library…</div>;
   }
+
+  // Rows of the textarea never wrap (white-space: pre), so the row under the mouse comes from its Y position.
+  const onTextMouseMove = (e: React.MouseEvent<HTMLTextAreaElement>) => {
+    const textarea = e.currentTarget;
+    const style = getComputedStyle(textarea);
+    const rect = textarea.getBoundingClientRect();
+    const y = e.clientY - rect.top - textarea.clientTop - parseFloat(style.paddingTop) + textarea.scrollTop;
+    setHovered(idOfRow(rows[Math.floor(y / parseFloat(style.lineHeight))]));
+  };
 
   return (
     <div className="gcp-css icons_aimd" data-testid="aimd">
@@ -1187,17 +1243,37 @@ function AiMdTab({ saved, copy }: AiMdTabProps) {
           <label htmlFor={directoryId}>Directory of svg files in the project</label>
         </div>
       </div>
-      <div className="input-wrapper">
-        <textarea
-          id={textId}
-          placeholder=" "
-          rows={Math.max(8, value.split("\n").length + 1)}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          spellCheck={false}
-          data-testid="aimd-text"
-        />
-        <label htmlFor={textId}>ai.md - {lines.length} saved icons</label>
+      <div className="icons_aimd_columns">
+        <div className="input-wrapper">
+          <textarea
+            id={textId}
+            placeholder=" "
+            rows={Math.max(8, value.split("\n").length + 1)}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onMouseMove={onTextMouseMove}
+            onMouseLeave={() => setHovered(null)}
+            spellCheck={false}
+            data-testid="aimd-text"
+          />
+          <label htmlFor={textId}>ai.md - {lines.length} saved icons</label>
+        </div>
+        <div className="icons_aimd_icons" data-testid="aimd-icons">
+          {ids.map((id) => {
+            const svg = saved[id]?.svg ?? fetched[id];
+            return (
+              <div
+                key={id}
+                className={`icons_aimd_icon${hovered === id ? " icons_aimd_icon_active" : ""}`}
+                data-id={id}
+                data-testid="aimd-icon"
+              >
+                {/* "?" - Iconify doesn't have it, "…" - still loading */}
+                {svg ? <img alt={id} height={24} src={toSrc(svg)} /> : <span>{svg === null ? "?" : "…"}</span>}
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

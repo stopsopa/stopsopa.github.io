@@ -177,7 +177,58 @@ body {
   textarea {
     font-family: ui-monospace, Menlo, monospace;
     font-size: 13px;
+    /* fixed: the row under the mouse is calculated from it (AiMdTab) */
+    line-height: 20px;
     white-space: pre;
+  }
+
+  /* left: the list, right: preview of every icon of the list */
+  .icons_aimd_columns {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+
+    > .input-wrapper {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+  }
+
+  .icons_aimd_icons {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .icons_aimd_icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    height: 40px;
+    padding: 0 7px;
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    background: #fff;
+
+    img {
+      display: block;
+      max-width: 36px;
+    }
+
+    /* icon without a picture: loading or not found */
+    span {
+      color: #9aa0a6;
+    }
+
+    /* icon of the row of the list under the mouse */
+    &.icons_aimd_icon_active {
+      border-color: #1a73e8;
+      background: #e8f0fe;
+      box-shadow: 0 0 0 2px #1a73e8;
+    }
   }
 }
 
