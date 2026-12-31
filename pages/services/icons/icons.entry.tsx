@@ -983,6 +983,8 @@ function SearchTab({ saved, cache, copy, onSave, onExplore }: SearchTabProps) {
   // options of the selects: only what was found
   const collectionOptions = useMemo(() => {
     const map = new Map(ids.map((id) => [prefixOf(id), collections?.[prefixOf(id)]?.name ?? prefixOf(id)]));
+    // own icons ("stopsopa:") are rendered separately: first and highlighted
+    map.delete(STOPSOPA_PREFIX);
     return [...map].sort((a, b) => a[1].localeCompare(b[1]));
   }, [ids, collections]);
 
@@ -1080,6 +1082,15 @@ function SearchTab({ saved, cache, copy, onSave, onExplore }: SearchTabProps) {
               data-testid="icon-filter-collection"
             >
               <option value=""></option>
+              {ids.some(isStopsopa) && (
+                <option
+                  value={STOPSOPA_PREFIX}
+                  className="icons_own_collection"
+                  data-testid="icon-filter-collection-own"
+                >
+                  @{STOPSOPA_PREFIX}
+                </option>
+              )}
               {collectionOptions.map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
