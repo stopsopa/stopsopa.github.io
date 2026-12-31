@@ -160,6 +160,23 @@ body {
         padding: 0 8px;
         font-size: 13px;
       }
+
+      /* link to the editor of svg, looks like the buttons next to it */
+      .icons_editor_link {
+        display: inline-flex;
+        align-items: center;
+        height: 28px;
+        padding: 0 8px;
+        border-radius: 4px;
+        font-size: 13px;
+        font-weight: 500;
+        color: #1a73e8;
+        text-decoration: none;
+
+        &:hover {
+          background: #e8f0fe;
+        }
+      }
     }
   }
 }
@@ -261,6 +278,13 @@ body {
       box-shadow: 0 0 0 2px #1a73e8;
     }
   }
+}
+
+/* own icons on the list of collections of the tab "Explore" (as much as a native <option> can be styled) */
+.icons_own_collection {
+  font-weight: bold;
+  color: #1a73e8;
+  background: #e8f0fe;
 }
 
 .icons_install {

@@ -52,6 +52,7 @@
  */
 import React, { memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import * as LZString from "lz-string";
 
 import useCustomState from "../../useCustomState";
 import CustomStateGate from "../../CustomStateGate";
@@ -184,6 +185,12 @@ type CopyFn = (text: string, anchor: HTMLElement | null, label?: string) => Prom
 
 const UNKNOWN_LICENSE = "unknown license";
 
+// Editor of svg files. It opens the svg given in the hash, packed with lz-string (as pages/queryparams does):
+//   https://stopsopa.github.io/svg_editor/#<compressToEncodedURIComponent(svg)>
+const SVG_EDITOR_URL = "https://stopsopa.github.io/svg_editor";
+
+const editorLink = (svg: string) => `${SVG_EDITOR_URL}/#${LZString.compressToEncodedURIComponent(svg)}`;
+
 // Button "explore" of own icons (collection "stopsopa:"): they are not in Iconify, their own page is opened.
 function openStopsopaPage() {
   window.open(`${stopsopaUrl()}/`, "_blank", "noopener");
@@ -212,7 +219,7 @@ function HeaderLinks() {
           skill
         </a>
       )}
-      <a href="https://stopsopa.github.io/svg_editor" target="_blank" rel="noreferrer" data-testid="header-link-svg-editor">
+      <a href={SVG_EDITOR_URL} target="_blank" rel="noreferrer" data-testid="header-link-svg-editor">
         svg_editor
       </a>
       {custom && (
@@ -283,6 +290,14 @@ const Card = memo(function Card({ id, svg, license, picked, saved, phrases, hint
   const src = svg ? toSrc(svg) : undefined;
   const library = typeof phrases === "string";
 
+  // Link "edit svg": packing the svg of every card on render would be too expensive, so the real link is
+  // built when the mouse (or focus, or a finger) gets to it - always before the click.
+  const prepareEditorLink = (e: React.SyntheticEvent<HTMLAnchorElement>) => {
+    if (svg) {
+      e.currentTarget.href = editorLink(svg);
+    }
+  };
+
   return (
     <div className={`icons_card${picked ? " icons_picked" : ""}`} data-id={id} data-testid={`${testid}-${id}`}>
       <span className="icons_sizes">
@@ -316,6 +331,20 @@ const Card = memo(function Card({ id, svg, license, picked, saved, phrases, hint
             explore
           </button>
         )}
+        {/* data-action: for the listener of the grid it is a button with no action, not a click on the card */}
+        <a
+          href={SVG_EDITOR_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="icons_editor_link"
+          data-action="editor"
+          onPointerEnter={prepareEditorLink}
+          onPointerDown={prepareEditorLink}
+          onFocus={prepareEditorLink}
+          data-testid={`${testid}-edit-svg-${id}`}
+        >
+          edit svg
+        </a>
         {library ? (
           <>
             <button type="button" className="secondary" data-action="edit" data-testid={`${testid}-edit-${id}`}>
@@ -544,6 +573,11 @@ type CardActionContext = {
 async function cardAction(action: string, id: string, anchor: HTMLElement | null, context: CardActionContext) {
   const { copy, svgOf, setMessage, onSave } = context;
 
+  // link "edit svg" of the card: the browser opens it, nothing to do here
+  if (action === "editor") {
+    return;
+  }
+
   if (action === "name") {
     const copied = await copy(id, anchor);
     setMessage(copied ? `Copied ${id}.` : `Picked ${id}. Copying was blocked.`);
@@ -598,9 +632,22 @@ function ExploreTab({ saved, cache, copy, onSave }: ExploreTabProps) {
   const pictures = usePictures(cache, saved, visible);
   const { svgs, gridRef } = pictures;
 
+  // own icons (collection "stopsopa:", ./stopsopa.ts): not in Iconify, first on the list of collections.
+  // Its svg.json - name of the icon: its phrases - is fetched live every time the collection is picked.
+  const own = set === STOPSOPA_PREFIX;
+  const [stopsopa, setStopsopa] = useState<StopsopaList>({});
+
   const info = collections?.[set];
-  const homepage = info?.author?.url;
-  const license = info?.license?.title ?? UNKNOWN_LICENSE;
+  let homepage = info?.author?.url;
+  let license = info?.license?.title ?? UNKNOWN_LICENSE;
+  if (own) {
+    license = STOPSOPA_LICENSE;
+    try {
+      homepage = `${stopsopaUrl()}/`;
+    } catch (error) {
+      console.error(error);
+    }
+  }
 
   useEffect(() => {
     (async () => {
@@ -623,10 +670,22 @@ function ExploreTab({ saved, cache, copy, onSave }: ExploreTabProps) {
       setMessage("Loading…");
       (async () => {
         try {
-          let list = cache ? await cache.getSet(set) : null;
-          if (list === null) {
-            list = await loadCollection(set);
-            cache?.setSet(set, list).catch(console.error);
+          let list: string[] | null = null;
+          if (own) {
+            // never cached
+            const data = await loadList();
+            list = Object.keys(data)
+              .sort()
+              .map((iconName) => `${STOPSOPA_PREFIX}:${iconName}`);
+            if (current) {
+              setStopsopa(data);
+            }
+          } else {
+            list = cache ? await cache.getSet(set) : null;
+            if (list === null) {
+              list = await loadCollection(set);
+              cache?.setSet(set, list).catch(console.error);
+            }
           }
           if (current) {
             setFound({ set, ids: list });
@@ -635,7 +694,7 @@ function ExploreTab({ saved, cache, copy, onSave }: ExploreTabProps) {
         } catch (error) {
           console.error(error);
           if (current) {
-            setMessage(`Can't load the collection ${set} from Iconify.`);
+            setMessage(own ? `Can't load own icons (${set}:).` : `Can't load the collection ${set} from Iconify.`);
           }
         }
       })();
@@ -667,7 +726,10 @@ function ExploreTab({ saved, cache, copy, onSave }: ExploreTabProps) {
           id,
           svg,
           license,
-          phrases: saved?.[id]?.phrases ?? id.slice(id.indexOf(":") + 1).replaceAll("-", " "),
+          // own icon: its phrases from svg.json
+          phrases:
+            saved?.[id]?.phrases ??
+            ((own && stopsopa[id.slice(id.indexOf(":") + 1)]) || id.slice(id.indexOf(":") + 1).replaceAll("-", " ")),
         }),
     });
   }
@@ -684,6 +746,10 @@ function ExploreTab({ saved, cache, copy, onSave }: ExploreTabProps) {
               data-testid="explore-collection"
             >
               <option value=""></option>
+              {/* own icons: first and highlighted */}
+              <option value={STOPSOPA_PREFIX} className="icons_own_collection" data-testid="explore-collection-own">
+                ★ {STOPSOPA_PREFIX} - own icons
+              </option>
               {options.map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -727,6 +793,7 @@ function ExploreTab({ saved, cache, copy, onSave }: ExploreTabProps) {
             license={license}
             picked={picked === id}
             saved={Boolean(saved?.[id])}
+            hint={own ? stopsopa[id.slice(id.indexOf(":") + 1)] : undefined}
             query={name}
             testid="explore"
           />
