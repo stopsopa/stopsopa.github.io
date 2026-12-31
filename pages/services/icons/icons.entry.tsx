@@ -10,6 +10,8 @@
  * Tabs (pages/tabs/Tabs.tsx):
  *   - "Search"  - the picker of the skill (logic: ./iconify.ts). Works without signing in.
  *                 Card: click / "copy name" - symbol (e.g. "tabler:trash") to clipboard, "copy svg", "save".
+ *                 Second source next to Iconify: own icons, collection "stopsopa:" (./stopsopa.ts), listed first.
+ *                 Fetched live on every search, never cached, "explore" opens their own page.
  *   - "Explore" - all icons of one collection. Picked from the list of all collections or with the button "explore"
  *                 of a card. Next to it: filter by name, link to the page of the collection.
  *   - "Library" - icons saved in firebase, filtered locally by symbol and phrases. Copy name / svg, edit, delete.
@@ -70,13 +72,24 @@ import {
   PARALLEL,
   getJson,
   loadCollection,
-  loadSvgs,
   parsePhrases,
   prefixOf,
   score,
   searchAll,
   type IconifyCollections,
 } from "./iconify";
+
+// own icons, collection "stopsopa:" - loadSvgs() from here handles it and passes other collections to Iconify
+import {
+  STOPSOPA_LICENSE,
+  STOPSOPA_PREFIX,
+  isStopsopa,
+  loadList,
+  loadSvgs,
+  searchList,
+  stopsopaUrl,
+  type StopsopaList,
+} from "./stopsopa";
 
 import {
   createDirCache,
@@ -166,9 +179,50 @@ const { useQueryParams: useAiMdParams } = createUseQueryParams({
 /** what the modal is opened with */
 type Draft = Pick<SavedIcon, "id" | "phrases" | "svg" | "license">;
 
-type CopyFn = (text: string, anchor: HTMLElement | null) => Promise<boolean>;
+/** label: text of the tooltip shown above the anchor, "Copied" when not given */
+type CopyFn = (text: string, anchor: HTMLElement | null, label?: string) => Promise<boolean>;
 
 const UNKNOWN_LICENSE = "unknown license";
+
+// Button "explore" of own icons (collection "stopsopa:"): they are not in Iconify, their own page is opened.
+function openStopsopaPage() {
+  window.open(`${stopsopaUrl()}/`, "_blank", "noopener");
+}
+
+/** links in the top right corner, in the row of the buttons of the tabs */
+function HeaderLinks() {
+  const sources = (window as any).process?.env?.GITHUB_SOURCES_PREFIX;
+
+  let custom: string | null = null;
+  try {
+    custom = `${stopsopaUrl()}/`;
+  } catch (error) {
+    console.error(error);
+  }
+
+  return (
+    <div className="icons_links" data-testid="header-links">
+      {sources && (
+        <a
+          href={`${sources}/tree/master/skills_search_other_too/stopsopa_icons`}
+          target="_blank"
+          rel="noreferrer"
+          data-testid="header-link-skill"
+        >
+          skill
+        </a>
+      )}
+      <a href="https://stopsopa.github.io/svg_editor" target="_blank" rel="noreferrer" data-testid="header-link-svg-editor">
+        svg_editor
+      </a>
+      {custom && (
+        <a href={custom} target="_blank" rel="noreferrer" data-testid="header-link-list">
+          custom icons
+        </a>
+      )}
+    </div>
+  );
+}
 
 // As <img> with a data URL, an icon can't run scripts or clash with ids of other icons.
 const toSrc = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
@@ -198,6 +252,8 @@ type CardProps = {
   saved?: boolean;
   /** library tab: phrases of the saved icon. Given = card of the library (edit / delete instead of save) */
   phrases?: string;
+  /** search tab: phrases of an own icon ("stopsopa:"), from its svg.json */
+  hint?: string;
   /** button opening the collection of the icon in the tab "Explore" */
   explorable?: boolean;
   /** "Filter by name": matched letters of the symbol are highlighted */
@@ -223,7 +279,7 @@ function Highlighted({ text, query }: { text: string; query: string }) {
   );
 }
 
-const Card = memo(function Card({ id, svg, license, picked, saved, phrases, explorable, query = "", testid }: CardProps) {
+const Card = memo(function Card({ id, svg, license, picked, saved, phrases, hint, explorable, query = "", testid }: CardProps) {
   const src = svg ? toSrc(svg) : undefined;
   const library = typeof phrases === "string";
 
@@ -240,6 +296,11 @@ const Card = memo(function Card({ id, svg, license, picked, saved, phrases, expl
       {library && (
         <div className="icons_phrases" data-testid={`${testid}-phrases-${id}`}>
           {phrases}
+        </div>
+      )}
+      {hint && (
+        <div className="icons_phrases" data-testid={`${testid}-hint-${id}`}>
+          {hint}
         </div>
       )}
       <span className="icons_license">{license}</span>
@@ -360,7 +421,10 @@ function usePictures(
       const { prefix, names } = engine.queue.shift() as PictureJob;
       try {
         const found = await loadSvgs(prefix, names);
-        cache?.addIcons(prefix, found);
+        // own icons are edited and expanded all the time: never cached
+        if (prefix !== STOPSOPA_PREFIX) {
+          cache?.addIcons(prefix, found);
+        }
         setSvgs((prev) => ({ ...prev, ...found }));
       } catch (error) {
         console.error(error);
@@ -457,7 +521,9 @@ function usePictures(
       }
     }
     const found = await loadSvgs(prefix, [iconName]);
-    cache?.addIcons(prefix, found);
+    if (prefix !== STOPSOPA_PREFIX) {
+      cache?.addIcons(prefix, found);
+    }
     setSvgs((prev) => ({ ...prev, ...found }));
     return found[id];
   }
@@ -694,12 +760,17 @@ function SearchTab({ saved, cache, copy, onSave, onExplore }: SearchTabProps) {
     timer: null as ReturnType<typeof setTimeout> | null,
   }).current;
 
+  // own icons (collection "stopsopa:"): svg.json of the last search - name of the icon: its phrases
+  const [stopsopa, setStopsopa] = useState<StopsopaList>({});
+  const hintOf = (id: string) => (isStopsopa(id) ? stopsopa[id.slice(STOPSOPA_PREFIX.length + 1)] : undefined);
+
   const queryId = useId();
   const nameId = useId();
   const collectionId = useId();
   const licenseId = useId();
 
-  const licenseOf = (id: string) => collections?.[prefixOf(id)]?.license?.title ?? UNKNOWN_LICENSE;
+  const licenseOf = (id: string) =>
+    isStopsopa(id) ? STOPSOPA_LICENSE : (collections?.[prefixOf(id)]?.license?.title ?? UNKNOWN_LICENSE);
 
   async function start(text: string) {
     const searchId = ++engine.searchId;
@@ -730,9 +801,33 @@ function SearchTab({ saved, cache, copy, onSave, onExplore }: SearchTabProps) {
     const flush = () => {
       engine.timer = null;
       if (searchId === engine.searchId) {
-        setIds([...engine.icons].sort((a, b) => score(a, phrases) - score(b, phrases) || a.localeCompare(b)));
+        // own icons first
+        setIds(
+          [...engine.icons].sort(
+            (a, b) =>
+              Number(isStopsopa(b)) - Number(isStopsopa(a)) ||
+              score(a, phrases) - score(b, phrases) ||
+              a.localeCompare(b)
+          )
+        );
       }
     };
+
+    // Own icons: the list is always fetched live, never from the cache. Not awaited: Iconify is searched meanwhile.
+    let stopsopaFailed = false;
+    const stopsopaSearch = (async () => {
+      try {
+        const list = await loadList();
+        if (searchId === engine.searchId) {
+          setStopsopa(list);
+          searchList(list, phrases).forEach((icon) => engine.icons.add(icon));
+          flush();
+        }
+      } catch (error) {
+        console.error(error);
+        stopsopaFailed = true;
+      }
+    })();
 
     // phrases with a valid result in the directory are not searched in Iconify at all
     const fromCache: string[] = [];
@@ -771,6 +866,8 @@ function SearchTab({ saved, cache, copy, onSave, onExplore }: SearchTabProps) {
       () => searchId === engine.searchId
     );
 
+    await stopsopaSearch;
+
     if (searchId === engine.searchId) {
       if (cache) {
         // only complete results: the search was not interrupted (checked above) and no request of the phrase failed
@@ -793,6 +890,9 @@ function SearchTab({ saved, cache, copy, onSave, onExplore }: SearchTabProps) {
       }
       if (result.failed) {
         text += ` ${result.failed} requests failed, so some icons may be missing. Search again to retry.`;
+      }
+      if (stopsopaFailed) {
+        text += ` Can't load own icons (${STOPSOPA_PREFIX}:).`;
       }
       setMessage(text);
       if (engine.timer) {
@@ -834,14 +934,24 @@ function SearchTab({ saved, cache, copy, onSave, onExplore }: SearchTabProps) {
     setPicked(id);
 
     if (action === "explore") {
-      onExplore(prefixOf(id));
+      if (isStopsopa(id)) {
+        openStopsopaPage();
+      } else {
+        onExplore(prefixOf(id));
+      }
     } else {
       cardAction(action, id, anchor, {
         copy,
         svgOf: pictures.svgOf,
         setMessage,
         onSave: (svg) =>
-          onSave({ id, svg, license: licenseOf(id), phrases: saved?.[id]?.phrases ?? engine.phrases.join(", ") }),
+          onSave({
+            id,
+            svg,
+            license: licenseOf(id),
+            // own icon: its phrases from svg.json
+            phrases: saved?.[id]?.phrases ?? (hintOf(id) || engine.phrases.join(", ")),
+          }),
       });
     }
   }
@@ -936,6 +1046,7 @@ function SearchTab({ saved, cache, copy, onSave, onExplore }: SearchTabProps) {
             license={licenseOf(id)}
             picked={picked === id}
             saved={Boolean(saved?.[id])}
+            hint={hintOf(id)}
             explorable
             query={name}
             testid="icon"
@@ -1005,7 +1116,11 @@ function LibraryTab({ saved, copy, onEdit, onDelete, onExplore }: LibraryTabProp
     }
 
     if (action === "explore") {
-      onExplore(prefixOf(id));
+      if (isStopsopa(id)) {
+        openStopsopaPage();
+      } else {
+        onExplore(prefixOf(id));
+      }
     }
 
     if (action === "edit") {
@@ -1156,7 +1271,7 @@ function AiMdTab({ saved, copy }: AiMdTabProps) {
 
   // The textarea is the source of truth of the previews on the right: one per row with an id, in order of the rows.
   // The id is read from the row itself (`prefix:name` at its end) - so a pasted or edited list is rendered too.
-  const idOfRow = (row: string | undefined) => row?.match(/`([a-z0-9-]+:[a-z0-9._-]+)`\s*$/i)?.[1] ?? null;
+  const idOfRow = (row: string | undefined) => row?.match(/`([a-z0-9-]+:[a-z0-9._:-]+)`\s*$/i)?.[1] ?? null;
   const rows = value.split("\n");
   const ids = [...new Set(rows.map(idOfRow).filter((id): id is string => id !== null))];
   const missing = ids.filter((id) => !saved?.[id] && !(id in fetched));
@@ -1275,6 +1390,7 @@ function AiMdTab({ saved, copy }: AiMdTabProps) {
                 className={`icons_aimd_icon${hovered?.id === id ? " icons_aimd_icon_active" : ""}`}
                 onMouseEnter={() => setHovered({ id, row: null })}
                 onMouseLeave={() => setHovered(null)}
+                onClick={(e) => copy(id, e.currentTarget, `copied ${id}`)}
                 data-id={id}
                 data-testid="aimd-icon"
               >
@@ -1722,7 +1838,7 @@ const App = ({ cache, onChangeDirectory }: AppProps) => {
   }, [ready]);
 
   // copies and shows "Copied" above the anchor (the pressed button). JS moves the anchor name to it.
-  const copy: CopyFn = async (text, anchor) => {
+  const copy: CopyFn = async (text, anchor, label = "Copied") => {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -1737,6 +1853,7 @@ const App = ({ cache, onChangeDirectory }: AppProps) => {
       tooltip.hidePopover();
       copiedState.anchor?.style.removeProperty("anchor-name");
       copiedState.anchor = anchor;
+      tooltip.textContent = label;
       anchor.style.setProperty("anchor-name", "--icons-copied");
       tooltip.showPopover();
       copiedState.timer = setTimeout(() => tooltip.hidePopover(), 1500);
@@ -1788,6 +1905,7 @@ const App = ({ cache, onChangeDirectory }: AppProps) => {
 
   return (
     <div className="icons_app">
+      <HeaderLinks />
       <Tabs index={TABS.indexOf(params.tab)} onChange={(index) => setParam("tab", TABS[index])}>
         <Tab label="Search" buttonProps={{ "data-testid": "icons-tab-search" }}>
           <SearchTab saved={saved} cache={cache} copy={copy} onSave={openModal} onExplore={explore} />

@@ -46,6 +46,7 @@ TESTS=(
   "pages/services/icons/protocolLink.test.ts"
   "pages/services/icons/iconify.test.ts"
   "pages/services/icons/fuzzy.test.ts"
+  "pages/services/icons/stopsopa.test.ts"
 )
 
 if [[ "${1}" = "--help" ]]; then

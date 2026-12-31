@@ -13,6 +13,27 @@ body {
 }
 
 .icons_app {
+  position: relative;
+
+  /* links in the top right corner, in the row of the buttons of the tabs */
+  .icons_links {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    height: 38px;
+    font-size: 14px;
+
+    /* no room next to the buttons of the tabs: above them */
+    @media (max-width: 800px) {
+      position: static;
+      justify-content: flex-end;
+    }
+  }
+
   .icons_header {
     --gcp-css-field-gap: 0px;
     padding: 18px 0 12px;
@@ -211,16 +232,17 @@ body {
     gap: 8px;
   }
 
+  /* the border goes exactly around the canvas of the svg (no padding): shows how the icon is centered in it */
   .icons_aimd_icon {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-width: 40px;
-    height: 40px;
-    padding: 0 7px;
+    min-width: 24px;
+    height: 24px;
+    box-sizing: content-box;
     border: 1px solid #dadce0;
-    border-radius: 8px;
     background: #fff;
+    cursor: pointer; /* click copies the name of the icon */
 
     img {
       display: block;

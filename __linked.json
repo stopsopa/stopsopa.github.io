@@ -5,16 +5,15 @@
 [
   "STOPSOPA____claude",
   "STOPSOPA__agents_md",
-  "STOPSOPA__agentsmd-studio",
   "STOPSOPA__databases",
   "STOPSOPA__gcp-css",
   "STOPSOPA__gits",
-  "STOPSOPA__gitz",
   "STOPSOPA__os-browser-bridge",
   "STOPSOPA__popover",
   "STOPSOPA__queryParams",
   "STOPSOPA__select-component-sandbox",
   "STOPSOPA__select-component",
+  "STOPSOPA__svg",
   "STOPSOPA__tabs",
   "STOPSOPA__xx"
 ]
