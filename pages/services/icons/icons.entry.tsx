@@ -196,8 +196,16 @@ function openStopsopaPage() {
   window.open(`${stopsopaUrl()}/`, "_blank", "noopener");
 }
 
-/** links in the top right corner, in the row of the buttons of the tabs */
-function HeaderLinks() {
+/**
+ * Links in the top right corner, in the row of the buttons of the tabs.
+ * Click doesn't open them: the address is copied, as "edit svg" of the cards does.
+ */
+function HeaderLinks({ copy }: { copy: CopyFn }) {
+  const onClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    copy(e.currentTarget.href, e.currentTarget, "copied link");
+  };
+
   const sources = (window as any).process?.env?.GITHUB_SOURCES_PREFIX;
 
   let custom: string | null = null;
@@ -214,16 +222,17 @@ function HeaderLinks() {
           href={`${sources}/tree/master/skills_search_other_too/stopsopa_icons`}
           target="_blank"
           rel="noreferrer"
+          onClick={onClick}
           data-testid="header-link-skill"
         >
           skill
         </a>
       )}
-      <a href={SVG_EDITOR_URL} target="_blank" rel="noreferrer" data-testid="header-link-svg-editor">
+      <a href={SVG_EDITOR_URL} target="_blank" rel="noreferrer" onClick={onClick} data-testid="header-link-svg-editor">
         svg_editor
       </a>
       {custom && (
-        <a href={custom} target="_blank" rel="noreferrer" data-testid="header-link-list">
+        <a href={custom} target="_blank" rel="noreferrer" onClick={onClick} data-testid="header-link-list">
           custom icons
         </a>
       )}
@@ -331,7 +340,6 @@ const Card = memo(function Card({ id, svg, license, picked, saved, phrases, hint
             explore
           </button>
         )}
-        {/* data-action: for the listener of the grid it is a button with no action, not a click on the card */}
         <a
           href={SVG_EDITOR_URL}
           target="_blank"
@@ -341,6 +349,8 @@ const Card = memo(function Card({ id, svg, license, picked, saved, phrases, hint
           onPointerEnter={prepareEditorLink}
           onPointerDown={prepareEditorLink}
           onFocus={prepareEditorLink}
+          // the link is copied (listener of the grid, action "editor"), not opened
+          onClick={(e) => e.preventDefault()}
           data-testid={`${testid}-edit-svg-${id}`}
         >
           edit svg
@@ -573,11 +583,6 @@ type CardActionContext = {
 async function cardAction(action: string, id: string, anchor: HTMLElement | null, context: CardActionContext) {
   const { copy, svgOf, setMessage, onSave } = context;
 
-  // link "edit svg" of the card: the browser opens it, nothing to do here
-  if (action === "editor") {
-    return;
-  }
-
   if (action === "name") {
     const copied = await copy(id, anchor);
     setMessage(copied ? `Copied ${id}.` : `Picked ${id}. Copying was blocked.`);
@@ -598,6 +603,12 @@ async function cardAction(action: string, id: string, anchor: HTMLElement | null
   if (action === "svg") {
     const copied = await copy(svg, anchor);
     setMessage(copied ? `Copied svg of ${id}.` : `Copying of svg of ${id} was blocked.`);
+  }
+
+  // link "edit svg" of the card: not opened, its address is copied
+  if (action === "editor") {
+    const copied = await copy(editorLink(svg), anchor, "copied link");
+    setMessage(copied ? `Copied link to the editor of ${id}.` : `Copying of the link of ${id} was blocked.`);
   }
 
   if (action === "save") {
@@ -1188,6 +1199,12 @@ function LibraryTab({ saved, copy, onEdit, onDelete, onExplore }: LibraryTabProp
       } else {
         onExplore(prefixOf(id));
       }
+    }
+
+    // link "edit svg": not opened, its address is copied
+    if (action === "editor") {
+      const copied = await copy(editorLink(icon.svg), anchor, "copied link");
+      setMessage(copied ? `Copied link to the editor of ${id}.` : `Copying of the link of ${id} was blocked.`);
     }
 
     if (action === "edit") {
@@ -1972,7 +1989,7 @@ const App = ({ cache, onChangeDirectory }: AppProps) => {
 
   return (
     <div className="icons_app">
-      <HeaderLinks />
+      <HeaderLinks copy={copy} />
       <Tabs index={TABS.indexOf(params.tab)} onChange={(index) => setParam("tab", TABS[index])}>
         <Tab label="Search" buttonProps={{ "data-testid": "icons-tab-search" }}>
           <SearchTab saved={saved} cache={cache} copy={copy} onSave={openModal} onExplore={explore} />
