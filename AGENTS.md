@@ -718,6 +718,9 @@ use:
 - when building tabs is mentioned by default use `vanilla-tabs` skill
 - when prettier is mentioned use `prettier` skill to find out how to handle it
 - every time you work on github actions workflows apply `github-actions-fix` skill
+- when asked to use component `toast` use skills `popover-vanilla-toast` for vanilla and `popover-react-toast` for react
+- when mentioned to use `popover-react-popconfirm` or `popover-vanilla-popconfirm` skill to build confirmation on action then make sure to bind button which accepts the action with `data-keybinding="escape"` keybinding and the one which cancells  with `data-keybinding="escape"` keybinding with `keys-opus56` skill.
+- when working with keyboard shortcuts bound to button clicks use skill `keys-opus56`
 
 # Commit notes
 
