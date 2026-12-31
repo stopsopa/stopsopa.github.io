@@ -710,7 +710,6 @@ use:
 - When file named `xx.ts` or `xx.cjs` mentioned or generaly `xx` mentioned out of the blue then know to load `xx` skill.
 - when working with bash and generally any shell script absolutely always follow `bash-scripting` skill when editing and when creating new shell scripts
 - Every time you are tempted to use 'title' html attribute instead of it use either `popover-vanilla-tooltip` skill for vanilla js `popover-react-tooltip` skill for react js
-- When aksed to find svg icon follow skill `stopsopa_icons`
 - Every time I mention ace editor see into skills `ace-editor-web-component`
 - Every time delete button on the CRUD is mentioned guard it with `popover-react-popconfirm` skill for react and `popover-vanilla-popconfirm` for vanillajs.
 - Every time I speak about alert read skill `alert-webcomponent` and use that
@@ -719,8 +718,9 @@ use:
 - when prettier is mentioned use `prettier` skill to find out how to handle it
 - every time you work on github actions workflows apply `github-actions-fix` skill
 - when asked to use component `toast` use skills `popover-vanilla-toast` for vanilla and `popover-react-toast` for react
-- when mentioned to use `popover-react-popconfirm` or `popover-vanilla-popconfirm` skill to build confirmation on action then make sure to bind button which accepts the action with `data-keybinding="escape"` keybinding and the one which cancells  with `data-keybinding="escape"` keybinding with `keys-opus56` skill.
-- when working with keyboard shortcuts bound to button clicks use skill `keys-opus56`
+- when working with keyboard shortcuts bound to button clicks use skill `keys-opus56` (with that to show what keybinding is attachd to what button use one of `key-span-tooltip-vanilla` for vanilla or `key-span-tooltip-react` for react, and yes please do use these)
+- when mentioned to use `popover-react-popconfirm` or `popover-vanilla-popconfirm` skill to build confirmation on action then make sure to bind button which accepts the action with `data-keybinding="escape"` keybinding and the one which cancells with `data-keybinding="escape"` keybinding with `keys-opus56` skill. (also wrap buttons with `key-span-tooltip-vanilla` or `key-span-tooltip-react`)
+- When aksed to find svg icon follow skill `stopsopa_icons`
 
 # Commit notes
 
