@@ -58,6 +58,8 @@ import useCustomState from "../../useCustomState";
 import CustomStateGate from "../../CustomStateGate";
 import { Tabs, Tab } from "../../tabs/Tabs.tsx";
 import { Modal } from "../../../lib/popover/PopoverModal.tsx";
+import { activate } from "../../../lib/keys/keys.ts";
+import KeybindingTip from "./KeybindingTip";
 import UrlBar from "./UrlBar";
 import { fuzzyFilter, fuzzyMatch } from "./fuzzy";
 import { pageOfLink } from "./protocolLink";
@@ -1226,6 +1228,8 @@ function LibraryTab({ saved, copy, onEdit, onDelete, onExplore }: LibraryTabProp
       setToDelete(id);
       // @ts-ignore - "source" (the element the popover is positioned to) is newer than the types of the project
       confirmRef.current?.showPopover({ source: anchor });
+      // not a button: "delete" pressed with Enter held down would confirm at once. Out of the filter: Enter works
+      confirmRef.current?.focus();
     }
   }
 
@@ -1278,6 +1282,7 @@ function LibraryTab({ saved, copy, onEdit, onDelete, onExplore }: LibraryTabProp
       <div
         ref={confirmRef}
         popover="auto"
+        tabIndex={-1}
         data-popover
         className="top-left icons_confirm gcp-css"
         data-testid="library-delete-confirm"
@@ -1286,26 +1291,37 @@ function LibraryTab({ saved, copy, onEdit, onDelete, onExplore }: LibraryTabProp
           Remove <b>{toDelete}</b> from the library?
         </p>
         <div className="icons_confirm_buttons">
-          <button type="button" className="secondary" onClick={closeConfirm} data-testid="library-delete-no">
-            no
-          </button>
-          <button
-            type="button"
-            className="icons_red"
-            onClick={async () => {
-              closeConfirm();
-              try {
-                await onDelete(toDelete);
-                setMessage(`Removed ${toDelete}.`);
-              } catch (error) {
-                console.error(error);
-                setMessage(`Removing of ${toDelete} failed: ${String(error)}`);
-              }
-            }}
-            data-testid="library-delete-yes"
-          >
-            yes, delete
-          </button>
+          <KeybindingTip shortcut="escape">
+            <button
+              type="button"
+              className="secondary"
+              data-keybinding="escape"
+              onClick={closeConfirm}
+              data-testid="library-delete-no"
+            >
+              no
+            </button>
+          </KeybindingTip>{" "}
+          <KeybindingTip shortcut="enter">
+            <button
+              type="button"
+              className="icons_red"
+              data-keybinding="enter"
+              onClick={async () => {
+                closeConfirm();
+                try {
+                  await onDelete(toDelete);
+                  setMessage(`Removed ${toDelete}.`);
+                } catch (error) {
+                  console.error(error);
+                  setMessage(`Removing of ${toDelete} failed: ${String(error)}`);
+                }
+              }}
+              data-testid="library-delete-yes"
+            >
+              yes, delete
+            </button>
+          </KeybindingTip>
         </div>
       </div>
     </div>
@@ -1922,6 +1938,9 @@ const App = ({ cache, onChangeDirectory }: AppProps) => {
 
   const { params, setParam } = useTabParams();
   const { setParam: setExploreParam } = useExploreParams();
+
+  // shortcuts of the page: elements with data-keybinding, they work only while visible
+  useEffect(() => activate(), []);
 
   useEffect(() => {
     if (ready) {
