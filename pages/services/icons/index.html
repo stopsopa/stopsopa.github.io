@@ -8,7 +8,12 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="theme-color" content="#ffffff" />
     <!-- logos:branch-icon (list of icons of the project: ai.md), the same file is the icon of the installed app -->
-    <link rel="icon" type="image/svg+xml" href="/svg/logos-branch-icon.svg" />
+    <!--
+      ./app-icon.svg is a copy of /svg/logos-branch-icon.svg. The copy is needed because on production the url /svg/*
+      is taken by GitHub Pages of the separate repository stopsopa/svg, so files of the directory svg/ of this
+      project return 404 there. With 404 for the icon of the manifest Chrome doesn't offer the installation at all.
+    -->
+    <link rel="icon" type="image/svg+xml" href="./app-icon.svg" />
     <link rel="stylesheet" href="/css/gcp-css.css" />
     <link rel="stylesheet" href="/dist/icons.entry.bundle.css" />
     <style>

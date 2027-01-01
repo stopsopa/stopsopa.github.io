@@ -19,7 +19,7 @@
   "background_color": "#ffffff",
   "icons": [
     {
-      "src": "/svg/logos-branch-icon.svg",
+      "src": "/pages/services/icons/app-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
