@@ -2,24 +2,33 @@
 
 Directory where to copy icon svg files in this project is `svg`
 
+- [arrow redo outline](svg/famicons-arrow-redo-outline.svg) `famicons:arrow-redo-outline`
+- [arrow undo outline](svg/famicons-arrow-undo-outline.svg) `famicons:arrow-undo-outline`
 - [bug](svg/coolicons-bug.svg) `coolicons:bug`
-- [clone](svg/grommet-icons-clone.svg) `grommet-icons:clone`
-- [copy](svg/boxicons-copy.svg) `boxicons:copy`
-- [detach](svg/uix-sharp-detach.svg) `uix-sharp:detach`
+- [cancel](svg/fa7-solid-cancel.svg) `fa7-solid:cancel`
+- [copy](svg/biskit-copy-2.svg) `biskit:copy-2`
+- [create](svg/gridicons-create.svg) `gridicons:create`
+- [download](svg/reicon-download2-duotone.svg) `reicon:download2-duotone`
 - [edit](svg/fa7-solid-edit.svg) `fa7-solid:edit`
-- [error, alert, warning, exclamation](svg/bxs-error.svg) `bxs:error`
-- [warning, behind](svg/famicons-warning.svg) `famicons:warning`
 - [github](svg/bxl-github.svg) `bxl:github`
-- [npm](svg/logos-npm-icon.svg) `logos:npm-icon`
+- [grid](svg/dinkie-icons-grid.svg) `dinkie-icons:grid`
+- [house](svg/pepicons-pop-house.svg) `pepicons-pop:house`
 - [open](svg/majesticons-open.svg) `majesticons:open`
 - [paperclip](svg/fa6-solid-paperclip.svg) `fa6-solid:paperclip`
-- [pause, hold, suspend](svg/boxicons-pause.svg) `boxicons:pause`
 - [power off, reset](svg/boxicons-power.svg) `boxicons:power`
 - [pull, download, git-pull](svg/bytesize-download.svg) `bytesize:download`
 - [pull, download, git-pull](svg/charm-download.svg) `charm:download`
+- [push, upload](svg/stopsopa-boxicons:pause:push.svg) `stopsopa:boxicons:pause:push`
+- [raw](svg/iconoir-raw-format.svg) `iconoir:raw-format`
+- [rectangle](svg/cil-rectangle.svg) `cil:rectangle`
 - [restart, replay, refresh, reload](svg/humbleicons-restart.svg) `humbleicons:restart`
+- [rotate](svg/gis-rotate.svg) `gis:rotate`
+- [select](svg/uix-solid-select.svg) `uix-solid:select`
+- [sheep](svg/stopsopa-sheep.svg) `stopsopa:sheep`
+- [svg](svg/hugeicons-svg-02.svg) `hugeicons:svg-02`
 - [trash](svg/gg-trash.svg) `gg:trash`
 - [upload](svg/charm-upload.svg) `charm:upload`
+- [warning](svg/famicons-warning.svg) `famicons:warning`
 - [branch, app icon of pwa icons service](svg/logos-branch-icon.svg) `logos:branch-icon`
 - [iconamoon, moon](svg/andrsrxn-moon.svg) `andrsrxn:moon`
 - [solar, sun](svg/andrsrxn-sun.svg) `andrsrxn:sun`
