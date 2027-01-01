@@ -719,8 +719,10 @@ use:
 - every time you work on github actions workflows apply `github-actions-fix` skill
 - when asked to use component `toast` use skills `popover-vanilla-toast` for vanilla and `popover-react-toast` for react
 - when working with keyboard shortcuts bound to button clicks use skill `keys-opus56` (with that to show what keybinding is attachd to what button use one of `key-span-tooltip-vanilla` for vanilla or `key-span-tooltip-react` for react, and yes please do use these)
-- when mentioned to use `popover-react-popconfirm` or `popover-vanilla-popconfirm` skill to build confirmation on action then make sure to bind button which accepts the action with `data-keybinding="escape"` keybinding and the one which cancells with `data-keybinding="escape"` keybinding with `keys-opus56` skill. (also wrap buttons with `key-span-tooltip-vanilla` or `key-span-tooltip-react`)
+- when mentioned to use `popover-react-popconfirm` or `popover-vanilla-popconfirm` skill to build confirmation on action then make sure to bind button which accepts the action with `data-keybinding="enter"` keybinding and the one which cancells with `data-keybinding="escape"` keybinding with `keys-opus56` skill. (also wrap buttons with `key-span-tooltip-vanilla` or `key-span-tooltip-react`)
 - When aksed to find svg icon follow skill `stopsopa_icons`
+- for presenting snippets of code if there is such need use `ace-editor-web-component` skill
+- for handling input[type=number] always use `data-gcp-number` from `gcp-css` skill
 
 # Commit notes
 
